@@ -18,7 +18,14 @@ import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
 import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
 import { useMovies } from "@/hooks/use-movies";
+import { useWatchlistAvailability } from "@/hooks/use-watch-availability";
 import { fetchMovieDetail } from "@/lib/api/movies";
+import {
+  matchesWatchSubscriptions,
+  readSubscribedWatchServices,
+  WATCH_SERVICES_METADATA_KEY,
+} from "@/lib/watch-providers";
+import { WatchlistProviderFilter } from "@/components/movies/watchlist-provider-filter";
 import { MainNav } from "./main-nav";
 import { sortLogs } from "@/lib/tier-view";
 import { Segmented } from "./segmented";
@@ -139,6 +146,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   };
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DiscoveryFilter>("all");
+  const [showSubscribedOnly, setShowSubscribedOnly] = useState(false);
   const [watchedPage, setWatchedPage] = useState(1);
   const focusWatchedPage = useRef(false);
   const firstWatchedPosterRef = useRef<HTMLButtonElement>(null);
@@ -219,6 +227,19 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const watchlistIds = useMemo(() => new Set(
     overview?.watchlistIds ?? savedMovies?.filter(saved => saved.userId === accountId).map(saved => saved.movieId),
   ), [overview, savedMovies, accountId]);
+  const savedWatchServices = user?.user_metadata?.[WATCH_SERVICES_METADATA_KEY];
+  const subscribedIds = useMemo(() => readSubscribedWatchServices(savedWatchServices), [savedWatchServices]);
+  const subscribedServiceIds = useMemo(() => new Set(subscribedIds), [subscribedIds]);
+  const isOttFilterApplied = !!user && view === "discover" && filter === "watchlist" &&
+    showSubscribedOnly && subscribedServiceIds.size > 0;
+  const watchlistMovieIds = useMemo(() => [...watchlistIds].filter(
+    (movieId) => /^[1-9]\d{0,9}$/.test(movieId) && Number(movieId) <= 2_147_483_647,
+  ), [watchlistIds]);
+  const { snapshot: watchAvailability, retry: retryWatchAvailability } = useWatchlistAvailability(
+    isOttFilterApplied ? watchlistMovieIds.join(",") : "",
+  );
+  const isCheckingWatchlist = isOttFilterApplied &&
+    (watchAvailability?.checkedCount ?? 0) < watchlistMovieIds.length;
 
   const searchTerm = query.trim();
   const usesRemoteWatchedPage = !!overview && view === "discover" && filter === "watched" && (watchedPage !== 1 || !!searchTerm);
@@ -249,9 +270,17 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     return candidates.filter(movie => {
       if (filter === "watched" && !latestLogByMovieId.has(movie.id)) return false;
       if (filter === "watchlist" && !watchlistIds.has(movie.id)) return false;
+      if (isOttFilterApplied && (!watchAvailability || !matchesWatchSubscriptions(
+        watchAvailability.movies.get(movie.id),
+        subscribedServiceIds,
+        watchAvailability.nowMs,
+      ))) return false;
       return !searchTerm || `${movie.title} ${movie.originalTitle} ${movie.director ?? ""}`.toLowerCase().includes(searchTerm);
     });
-  }, [view, filter, libraryMode, liveMovies, movies, query, latestLogByMovieId, watchlistIds, overview, usesRemoteWatchedPage, watchedResult]);
+  }, [
+    view, filter, libraryMode, liveMovies, movies, query, latestLogByMovieId, watchlistIds, overview,
+    usesRemoteWatchedPage, watchedResult, isOttFilterApplied, watchAvailability, subscribedServiceIds,
+  ]);
   if (!state) return <div className={styles.app}>
     <WorkspaceHeader user={user} profile={profile} incomingRequests={incomingRequests} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} />
     {error
@@ -424,6 +453,22 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
             </div>
             {filter === "all" && libraryMode === "tmdb" && !query.trim() && !apiQuery && <span className={styles.catalogOrdering}>국내 공개작 · TMDB 인기순</span>}
           </div>
+          {user && filter === "watchlist" && (
+            <WatchlistProviderFilter
+              userId={user.id}
+              subscribedIds={subscribedIds}
+              isApplied={isOttFilterApplied}
+              onToggle={() => setShowSubscribedOnly((previous) => !previous)}
+              totalCount={watchlistMovieIds.length}
+              checkedCount={watchAvailability?.checkedCount ?? 0}
+              failedCount={watchAvailability
+                ? [...watchAvailability.movies.values()].filter((availability) => !availability).length
+                : 0}
+              usesWatchmode={Boolean(watchAvailability &&
+                [...watchAvailability.movies.values()].some((availability) => availability?.usesWatchmode))}
+              retry={retryWatchAvailability}
+            />
+          )}
           {libraryMode === "tmdb" && filter === "all" && <CatalogFeedback result={catalog.result} onRetry={catalog.retry} onDemo={() => changeLibrary("sample")} />}
           <div className={styles.movieGrid}>
             {visibleFilms.map((movie, index) => {
@@ -452,7 +497,16 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
           </div>
           {isWatchedPageLoading && <p role="status">본 영화를 불러오고 있어요…</p>}
           {usesRemoteWatchedPage && watchedMovies.error && <div role="alert">{watchedMovies.error} <button onClick={watchedMovies.retry}>다시 불러오기</button></div>}
-          {!isWatchedPageLoading && !(usesRemoteWatchedPage && watchedMovies.error) && films.length === 0 && (filter !== "all" || libraryMode === "sample" || catalog.result?.status === "success") && <Empty title="찾는 영화가 없어요">다른 영화 제목으로 검색해 보세요.</Empty>}
+          {!isWatchedPageLoading && !isCheckingWatchlist && !(usesRemoteWatchedPage && watchedMovies.error) &&
+            films.length === 0 && (filter !== "all" || libraryMode === "sample" || catalog.result?.status === "success") && (
+            isOttFilterApplied ? (
+              <Empty title="내 구독 OTT에서 확인된 영화가 없어요">
+                필터를 끄면 보고 싶은 영화 전체를 볼 수 있어요.
+              </Empty>
+            ) : (
+              <Empty title="찾는 영화가 없어요">다른 영화 제목으로 검색해 보세요.</Empty>
+            )
+          )}
           {filter === "watched" && <CatalogPagination label="내가 본 영화 페이지" totalPages={watchedPageCount} page={currentWatchedPage} onChange={changeWatchedPage} />}
           {libraryMode === "tmdb" && filter === "all" && <CatalogPagination totalPages={catalog.result?.status === "success" ? catalog.result.data.pagination.totalPages : 0} page={page} onChange={setPage} />}
         </section>
