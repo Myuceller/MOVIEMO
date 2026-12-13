@@ -7,6 +7,8 @@ import { GET as getMyTierLists, POST as createTierList } from "../src/app/api/ti
 import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
 import { createTierListRepository } from "../src/server/tier-lists/repository";
+import { normalizeMovie } from "../src/lib/archive-movies";
+import { movies } from "../src/data/movies";
 
 const content = { title: "테스트 티어", visibility: "public" as const, ranks: [{ id: "s", name: "최고" }], items: [] };
 
@@ -87,11 +89,16 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   const ownLists = await getMyTierLists(authenticatedRequest("owner"));
   assert.equal((await ownLists.json()).some((list: { id: string }) => list.id === createdList.id), true);
   assert.equal((await getTierList(authenticatedRequest("friend"), forId(createdList.id))).status, 404);
-  const updateBody = { content: { ...content, title: "변경한 티어", visibility: "friends" }, revision: createdList.revision };
+  const addedMovie = normalizeMovie(movies[0]);
+  const updateBody = { content: { ...content, title: "변경한 티어", visibility: "friends", items: [{ movie: addedMovie, rankId: "s" }] }, revision: createdList.revision };
   assert.equal((await updateTierList(authenticatedRequest("friend", "PUT", updateBody), forId(createdList.id))).status, 409);
   const updateResponse = await updateTierList(authenticatedRequest("owner", "PUT", updateBody), forId(createdList.id));
   assert.equal(updateResponse.status, 200);
-  assert.equal((await getTierList(authenticatedRequest("friend"), forId(createdList.id))).status, 200);
+  const friendResponse = await getTierList(authenticatedRequest("friend"), forId(createdList.id));
+  assert.equal(friendResponse.status, 200);
+  const sharedList = await friendResponse.json();
+  assert.equal(sharedList.items[0].movie.id, addedMovie.id);
+  assert.equal(sharedList.items[0].rankId, "s");
   assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: createdList.revision }), forId(createdList.id))).status, 409);
   assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: createdList.revision + 1 }), forId(createdList.id))).status, 200);
   assert.equal((await getTierList(authenticatedRequest("owner"), forId(createdList.id))).status, 404);
