@@ -6,7 +6,7 @@ import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { loginHref } from "@/lib/supabase/auth-return-path";
 import { requestTierLists } from "@/lib/api/tier-lists";
 import type { TierList } from "@/types/tier-list";
-import { TierListBoard } from "./topic-tier-lists";
+import { TierListBoard } from "./tier-list-board";
 import styles from "./topic-tier-lists.module.css";
 export function SharedTierList({
   id

@@ -5,9 +5,10 @@ import { authCallbackUrl, loginHref, safeAuthReturnPath } from "../src/lib/supab
 const origin = "https://scenelog.example";
 const listPath = "/lists/72b2cb82-e96c-44ee-a869-6717032326db";
 const tierListPath = "/tier-lists/72b2cb82-e96c-44ee-a869-6717032326db";
+const guestTierDraftPath = "/app?collection=tier&guestDraft=72b2cb82-e96c-44ee-a869-6717032326db#collection";
 
 test("로그인 페이지와 PKCE 콜백이 공유 리스트와 티어리스트 등의 복귀 주소를 보존한다", () => {
-  for (const destination of [listPath, tierListPath, `${tierListPath}?view=board#ranks`, "/app?movie=157336#discover", "/app?movie=grand-budapest#discover", "/app#diary"]) {
+  for (const destination of [listPath, tierListPath, `${tierListPath}?view=board#ranks`, guestTierDraftPath, "/app?movie=157336#discover", "/app?movie=grand-budapest#discover", "/app#diary"]) {
     const login = new URL(loginHref(destination), origin);
     assert.equal(safeAuthReturnPath(login.searchParams.get("next")), destination);
     const callback = new URL(authCallbackUrl(login));

@@ -29,6 +29,7 @@ import {
 import styles from "./film-lists.module.css";
 import type { FilmLog } from "@/lib/scene-model";
 import { sortWatchedMovies, type WatchedSort } from "@/lib/list-movie-picker";
+import { filterTierMovieCandidates, getTierMovieFilterOptions } from "@/lib/tier-movie-filters";
 
 type ListNotice = { kind: "copied" | "copy-failed" | "deleted" | "saved"; message: string };
 
@@ -617,6 +618,7 @@ export function FilmListMoviePicker({
   onToggle,
   showPopularWithoutQuery = false,
   standalone = false,
+  showFilters = false,
 }: {
   watchedMovies: ArchiveMovie[];
   watchedLogs: FilmLog[];
@@ -625,6 +627,7 @@ export function FilmListMoviePicker({
   onToggle: (movie: ArchiveMovie) => void;
   showPopularWithoutQuery?: boolean;
   standalone?: boolean;
+  showFilters?: boolean;
 }) {
   const [source, setSource] = useState<"search" | "watched">(
     watchedMovies.length ? "watched" : "search",
@@ -633,6 +636,8 @@ export function FilmListMoviePicker({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<WatchedSort>("watched-desc");
+  const [selectedYear, setSelectedYear] = useState("");
+  const [selectedGenre, setSelectedGenre] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearchQuery(searchInput.trim()), 300);
     return () => clearTimeout(timer);
@@ -652,7 +657,7 @@ export function FilmListMoviePicker({
     (!!searchInput.trim() || showPopularWithoutQuery) &&
     debouncedSearchQuery === searchInput.trim() &&
     result?.status === "success";
-  const matchingMovies = useMemo(() => {
+  const searchedMovies = useMemo(() => {
     if (source !== "watched") {
       return searchReady && result?.status === "success"
         ? result.data.data.map(normalizeMovie)
@@ -667,6 +672,18 @@ export function FilmListMoviePicker({
         )
       : sortedWatched;
   }, [source, sortedWatched, deferredQuery, result, searchReady]);
+  const candidateFilters = useMemo(
+    () => ({ year: selectedYear, genre: selectedGenre }),
+    [selectedYear, selectedGenre],
+  );
+  const filterOptions = useMemo(
+    () => showFilters ? getTierMovieFilterOptions(searchedMovies, candidateFilters) : { years: [], genres: [] },
+    [showFilters, searchedMovies, candidateFilters],
+  );
+  const matchingMovies = useMemo(
+    () => showFilters ? filterTierMovieCandidates(searchedMovies, candidateFilters) : searchedMovies,
+    [showFilters, searchedMovies, candidateFilters],
+  );
   const selectedIds = useMemo(() => new Set(selected), [selected]);
   const viewingLogsByMovieId = useMemo(
     () => new Map(watchedLogs.map((log) => [log.movieId, log])),
@@ -699,7 +716,7 @@ export function FilmListMoviePicker({
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
   return (
-    <section className={`${styles.picker} ${standalone ? styles.root : ""}`} aria-label="리스트에 영화 추가">
+    <section className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`} aria-label="리스트에 영화 추가">
       <div className={styles.pickerHeader}>
         <div className={styles.sourceTabs} role="group" aria-label="영화 찾기">
           <button
@@ -709,6 +726,8 @@ export function FilmListMoviePicker({
               setSource("watched");
               setSearchInput("");
               setPage(1);
+              setSelectedYear("");
+              setSelectedGenre("");
             }}
           >
             내가 본 영화
@@ -720,6 +739,8 @@ export function FilmListMoviePicker({
               setSource("search");
               setSearchInput("");
               setPage(1);
+              setSelectedYear("");
+              setSelectedGenre("");
             }}
           >
             전체 검색
@@ -802,6 +823,26 @@ export function FilmListMoviePicker({
           </button>
         </div>
       )}
+      {showFilters && (
+        <div className={styles.candidateFilterArea}>
+          <div className={styles.candidateFilters} role="group" aria-label="후보 영화 필터">
+            <select aria-label="개봉 연도" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
+              <option value="">모든 연도</option>
+              {filterOptions.years.map((year) => <option key={year} value={year}>{year}년</option>)}
+            </select>
+            <select aria-label="장르" value={selectedGenre} onChange={(event) => setSelectedGenre(event.target.value)}>
+              <option value="">모든 장르</option>
+              {filterOptions.genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+            </select>
+            {(selectedYear || selectedGenre) && (
+              <button type="button" className={styles.filterReset} onClick={() => { setSelectedYear(""); setSelectedGenre(""); }}>
+                초기화
+              </button>
+            )}
+          </div>
+          {source === "search" && <p>{standalone ? "현재 페이지 기준" : "연도와 장르는 현재 페이지의 영화에 적용됩니다."}</p>}
+        </div>
+      )}
       <div className={styles.resultMeta}>
         <span>{source === "search" && !searchInput.trim() && showPopularWithoutQuery ? "인기 영화 · " : ""}{matchingMovies.length}편</span>
         <button
@@ -813,7 +854,7 @@ export function FilmListMoviePicker({
           {source === "watched" ? "전체 담기" : "이 페이지 담기"}
         </button>
       </div>
-      <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
+      <div key={`${source}:${deferredQuery}:${sort}:${page}:${selectedYear}:${selectedGenre}`} className={styles.results}>
         {source === "search" && !searchInput.trim() && !showPopularWithoutQuery ? (
           <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
         ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
@@ -827,7 +868,9 @@ export function FilmListMoviePicker({
           </p>
         ) : !matchingMovies.length ? (
           <p className={styles.pickerMessage}>
-            영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요.
+            {showFilters && (selectedYear || selectedGenre)
+              ? source === "search" ? "이 페이지에 조건에 맞는 영화가 없어요." : "조건에 맞는 영화가 없어요."
+              : "영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요."}
           </p>
         ) : (
           <WindowedList
