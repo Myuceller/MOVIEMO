@@ -615,12 +615,16 @@ export function FilmListMoviePicker({
   selected,
   onAdd,
   onToggle,
+  showPopularWithoutQuery = false,
+  standalone = false,
 }: {
   watchedMovies: ArchiveMovie[];
   watchedLogs: FilmLog[];
   selected: string[];
   onAdd: (movies: ArchiveMovie[]) => void;
   onToggle: (movie: ArchiveMovie) => void;
+  showPopularWithoutQuery?: boolean;
+  standalone?: boolean;
 }) {
   const [source, setSource] = useState<"search" | "watched">(
     watchedMovies.length ? "watched" : "search",
@@ -636,7 +640,8 @@ export function FilmListMoviePicker({
   const { result, retry } = useMovies(
     debouncedSearchQuery,
     page,
-    source === "search" && !!debouncedSearchQuery,
+    source === "search" && (!!debouncedSearchQuery || showPopularWithoutQuery),
+    showPopularWithoutQuery ? "korea" : undefined,
   );
   const deferredQuery = useDeferredValue(searchInput);
   const sortedWatched = useMemo(
@@ -644,7 +649,7 @@ export function FilmListMoviePicker({
     [watchedMovies, watchedLogs, sort],
   );
   const searchReady =
-    !!searchInput.trim() &&
+    (!!searchInput.trim() || showPopularWithoutQuery) &&
     debouncedSearchQuery === searchInput.trim() &&
     result?.status === "success";
   const matchingMovies = useMemo(() => {
@@ -694,7 +699,7 @@ export function FilmListMoviePicker({
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
   return (
-    <section className={styles.picker} aria-label="리스트에 영화 추가">
+    <section className={`${styles.picker} ${standalone ? styles.root : ""}`} aria-label="리스트에 영화 추가">
       <div className={styles.pickerHeader}>
         <div className={styles.sourceTabs} role="group" aria-label="영화 찾기">
           <button
@@ -798,7 +803,7 @@ export function FilmListMoviePicker({
         </div>
       )}
       <div className={styles.resultMeta}>
-        <span>{matchingMovies.length}편</span>
+        <span>{source === "search" && !searchInput.trim() && showPopularWithoutQuery ? "인기 영화 · " : ""}{matchingMovies.length}편</span>
         <button
           type="button"
           className={styles.textAction}
@@ -809,7 +814,7 @@ export function FilmListMoviePicker({
         </button>
       </div>
       <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
-        {source === "search" && !searchInput.trim() ? (
+        {source === "search" && !searchInput.trim() && !showPopularWithoutQuery ? (
           <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
         ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
           <ContentSkeleton variant="rows" count={4} label="영화를 검색하는 중" />

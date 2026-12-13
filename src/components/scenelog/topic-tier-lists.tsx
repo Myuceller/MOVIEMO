@@ -6,6 +6,7 @@ import { Plus, ArrowLeft, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmLog } from "@/lib/scene-store";
 import { requestTierLists } from "@/lib/api/tier-lists";
+import { createDefaultTierListContent } from "@/lib/default-tier-list";
 import { listVisibilityLabels, type ListVisibility } from "@/types/film-list";
 import { defaultTierListRanks, type TierList, type TierListContent } from "@/types/tier-list";
 import { FilmListMoviePicker } from "./film-lists";
@@ -147,7 +148,10 @@ export function TopicTierLists({
   const [error, setError] = useState("");
   const [activeList, setActiveList] = useState<TierList | null>(null);
   const [draftList, setDraftList] = useState<TierListContent | null>(null);
+  const [selectedRankId, setSelectedRankId] = useState<string | null>(null);
   const [isExistingBoardVisible, setShowExisting] = useState(false);
+  const [isOpeningDefault, setOpeningDefault] = useState(false);
+  const openingDefaultRef = useRef(false);
   const [isSaving, setSaving] = useState(false);
   const [isCopied, setCopied] = useState(false);
   const [reload, setReload] = useState(0);
@@ -206,11 +210,12 @@ export function TopicTierLists({
   function addMovies(movies: ArchiveMovie[]) {
     if (!draftList) return;
     const existingIds = new Set(draftList.items.map(item => item.movie.id));
+    const targetRankId = draftList.ranks.some(rank => rank.id === selectedRankId) ? selectedRankId : null;
     setDraftList({
       ...draftList,
       items: [...draftList.items, ...movies.filter(movie => !existingIds.has(movie.id)).map(movie => ({
         movie,
-        rankId: null
+        rankId: targetRankId
       }))]
     });
   }
@@ -278,8 +283,52 @@ export function TopicTierLists({
       setError("아래 링크를 선택해서 직접 복사해 주세요.");
     }
   }
-  if (isExistingBoardVisible) return <div className={styles.root}><button className={styles.back} onClick={() => setShowExisting(false)}><ArrowLeft size={16} /> 티어리스트</button>{existingBoard}</div>;
-  if (!userId) return <div className={styles.root}><p>로그인하면 주제별 티어리스트를 만들 수 있어요.</p>{existingBoard}</div>;
+  const defaultList = lists.find((list) => list.isDefault);
+  async function openRatingTierList() {
+    if (!userId) {
+      setShowExisting(true);
+      return;
+    }
+    if (isLoading || openingDefaultRef.current) return;
+    openingDefaultRef.current = true;
+    setOpeningDefault(true);
+    setError("");
+    try {
+      const list = defaultList
+        ? await requestTierLists<TierList>(userId, `/${defaultList.id}`)
+        : await requestTierLists<TierList>(userId, "/default", {
+            method: "POST",
+            body: createDefaultTierListContent(watchedMovies, watchedLogs),
+          });
+      setLists((previous) => [list, ...previous.filter((item) => item.id !== list.id)]);
+      setActiveList(list);
+      setCopied(false);
+      setManualShareLink("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "기본 티어표를 불러오지 못했어요.");
+    } finally {
+      openingDefaultRef.current = false;
+      setOpeningDefault(false);
+    }
+  }
+  const ratedMovieCount = defaultList?.items.length ?? watchedLogs.filter((log) => log.rating !== null || log.tier).length;
+  const ratingTierCard = (
+    <button className={styles.card} type="button" disabled={!!userId && (isLoading || isOpeningDefault)} onClick={() => void openRatingTierList()}>
+      <strong>{defaultList?.title ?? "내 별점 티어표"}</strong>
+      <span>{isOpeningDefault ? "불러오는 중…" : `기본 티어표 · ${ratedMovieCount}편`}</span>
+      <div className={styles.preview} aria-hidden="true">
+        {(defaultList?.ranks ?? defaultTierListRanks).slice(0, 7).map((rank, index) => (
+          <i key={rank.id} style={{ backgroundColor: ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"][index] }}>{rank.name}</i>
+        ))}
+      </div>
+    </button>
+  );
+  if (isExistingBoardVisible) return <div className={styles.root}><button className={styles.back} onClick={() => setShowExisting(false)}><ArrowLeft size={16} /> 내 티어표</button>{existingBoard}</div>;
+  if (!userId) return <div className={styles.root}>
+    <div className={styles.heading}><div><h2>내 티어표</h2><p>주제별로 영화의 순위를 만들어 보세요.</p></div></div>
+    <div className={styles.cards}>{ratingTierCard}</div>
+    <p>로그인하면 나만의 티어표를 만들 수 있어요.</p>
+  </div>;
   return <div className={styles.root}>
     {activeList || draftList ? <button className={styles.back} disabled={isSaving} onClick={() => {
       if (draftList && !window.confirm("작성 중인 내용을 나갈까요?")) return;
@@ -288,7 +337,7 @@ export function TopicTierLists({
       setDraftList(null);
       setActiveList(null);
       setError("");
-    }}><ArrowLeft size={16} /> 내 티어리스트</button> : <div className={styles.heading}><div><h2>내 티어리스트</h2><p>주제를 정하고 영화들을 나만의 기준으로 나눠보세요.</p></div><button className={styles.primary} disabled={isLoading} onClick={() => {
+    }}><ArrowLeft size={16} /> 내 티어표</button> : <div className={styles.heading}><div><h2>내 티어표</h2><p>주제를 정하고 영화들을 나만의 기준으로 나눠보세요.</p></div><button className={styles.primary} disabled={isLoading} onClick={() => {
         setActiveList(null);
         setDraftList(emptyList());
         setError("");
@@ -307,7 +356,17 @@ export function TopicTierLists({
           ...draftList,
           visibility: event.target.value as ListVisibility
         })}>{Object.entries(listVisibilityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <div className={styles.sectionHeading}><div><h3>등급과 영화</h3><p>등급 이름을 바꾸고, 영화를 선택해 원하는 줄에 배치하세요.</p></div><button className={styles.secondary} disabled={draftList.ranks.length >= 20} onClick={() => setDraftList({
+      {activeList?.isDefault && <p className={styles.autoNotice}>새로 별점을 남긴 영화는 이 티어표에 자동으로 추가되며, 선택한 공개 범위에 따라 보입니다.</p>}
+      <div className={styles.sectionHeading}><div><h3>영화 추가 <span>{draftList.items.length}편</span></h3><p>담을 등급을 고른 뒤 영화를 누르세요. 다시 누르면 빠져요.</p></div></div>
+      <div className={styles.rankPicker} role="group" aria-label="영화를 담을 등급">
+        <button type="button" aria-pressed={!draftList.ranks.some(rank => rank.id === selectedRankId)} onClick={() => setSelectedRankId(null)}>미분류</button>
+        {draftList.ranks.map(rank => <button type="button" key={rank.id} aria-pressed={selectedRankId === rank.id} onClick={() => setSelectedRankId(rank.id)}>{rank.name || "이름 없는 등급"}</button>)}
+      </div>
+      <FilmListMoviePicker standalone showPopularWithoutQuery watchedMovies={watchedMovies} watchedLogs={watchedLogs} selected={draftList.items.map(item => item.movie.id)} onAdd={addMovies} onToggle={movie => draftList.items.some(item => item.movie.id === movie.id) ? setDraftList({
+        ...draftList,
+        items: draftList.items.filter(item => item.movie.id !== movie.id)
+      }) : addMovies([movie])} />
+      <div className={styles.sectionHeading}><div><h3>등급과 영화</h3><p>등급 이름과 순서를 바꾸거나 영화를 다른 줄로 옮겨보세요.</p></div><button className={styles.secondary} disabled={draftList.ranks.length >= 20} onClick={() => setDraftList({
           ...draftList,
           ranks: [...draftList.ranks, {
             id: nextRankId(draftList.ranks),
@@ -315,23 +374,18 @@ export function TopicTierLists({
           }]
         })}><Plus size={16} /> 등급 추가</button></div>
       <TierListBoard content={draftList} editable={!isSaving} onChange={setDraftList} />
-      <div className={styles.sectionHeading}><div><h3>영화 추가 <span>{draftList.items.length}편</span></h3><p>영화를 누르면 바로 담겨요. 다시 누르면 빠져요.</p></div></div>
-      <FilmListMoviePicker watchedMovies={watchedMovies} watchedLogs={watchedLogs} selected={draftList.items.map(item => item.movie.id)} onAdd={addMovies} onToggle={movie => draftList.items.some(item => item.movie.id === movie.id) ? setDraftList({
-        ...draftList,
-        items: draftList.items.filter(item => item.movie.id !== movie.id)
-      }) : addMovies([movie])} />
       <button className={styles.primary} disabled={isSaving} onClick={() => void save()}>{isSaving ? "저장 중…" : activeList ? "변경사항 저장" : "티어리스트 만들기"}</button>
     </fieldset> : activeList ? <><div className={styles.heading}><div><h2>{activeList.title}</h2><p>{listVisibilityLabels[activeList.visibility]} · {activeList.items.length}편</p></div><div className={styles.actions}><button className={styles.secondary} onClick={() => setDraftList({
             title: activeList.title,
             visibility: activeList.visibility,
             ranks: activeList.ranks,
             items: activeList.items
-          })}>편집</button>{activeList.visibility !== "private" && <button className={styles.secondary} onClick={() => void copyShareLink()}>{isCopied ? "복사됨" : "링크 복사"}</button>}<button className={styles.secondary} disabled={isSaving} onClick={() => void remove()}>삭제</button></div></div>{manualShareLink && <label className={styles.shareLink}>공유 링크<input readOnly value={manualShareLink} onFocus={event => event.currentTarget.select()} /></label>}<TierListBoard content={activeList} /></> : <><button className={styles.existing} onClick={() => setShowExisting(true)}>내 영화 티어 보기 →</button>{isLoading ? <p role="status">티어리스트를 불러오는 중이에요…</p> : !error && lists.length === 0 ? <div className={styles.empty}><p>아직 만든 티어리스트가 없어요.</p><button className={styles.primary} onClick={() => setDraftList(emptyList())}><Plus size={17} /> 새 티어리스트 만들기</button></div> : <div className={styles.cards}>{lists.map(list => <button className={styles.card} key={list.id} onClick={() => {
+          })}>편집</button>{activeList.visibility !== "private" && <button className={styles.secondary} onClick={() => void copyShareLink()}>{isCopied ? "복사됨" : "링크 복사"}</button>}{!activeList.isDefault && <button className={styles.secondary} disabled={isSaving} onClick={() => void remove()}>삭제</button>}</div></div>{manualShareLink && <label className={styles.shareLink}>공유 링크<input readOnly value={manualShareLink} onFocus={event => event.currentTarget.select()} /></label>}<TierListBoard content={activeList} /></> : <><div className={styles.cards}>{ratingTierCard}{lists.filter((list) => !list.isDefault).map(list => <button className={styles.card} key={list.id} onClick={() => {
           setActiveList(list);
           setCopied(false);
           setManualShareLink("");
-        }}><strong>{list.title}</strong><span>{listVisibilityLabels[list.visibility]} · {list.items.length}편</span><div className={styles.preview}>{list.ranks.slice(0, 5).map((rank, index) => <i key={rank.id} style={{
+        }}><strong>{list.title}</strong><span>{listVisibilityLabels[list.visibility]} · {list.items.length}편</span><div className={styles.preview}>{list.ranks.slice(0, 7).map((rank, index) => <i key={rank.id} style={{
               backgroundColor: ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea"][index % 5]
-            }}>{rank.name}</i>)}</div></button>)}</div>}</>}
+            }}>{rank.name}</i>)}</div></button>)}</div>{isLoading && <p role="status">티어표를 불러오는 중이에요…</p>}</>}
   </div>;
 }

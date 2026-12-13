@@ -607,3 +607,7 @@
 
 .guestNotice { margin:0; padding:16px 24px; background:#f0eee9; color:#4e493f; text-align:center; font-size:14px; line-height:1.8; }
 .guestNotice a { text-decoration:underline; margin-left:10px; }
+
+@media (max-width: 420px) {
+  .collectionToolbar .segmented > button:last-child svg { display: none; }
+}

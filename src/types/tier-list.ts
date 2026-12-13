@@ -13,7 +13,8 @@ export type TierList = TierListContent & {
   id: string;
   ownerId: string;
   ownerName: string;
+  isDefault: boolean;
   revision: number;
   updatedAt: string;
 };
-export const defaultTierListRanks: TierListRank[] = ["S", "A", "B", "C", "D"].map((name) => ({ id: name, name }));
+export const defaultTierListRanks: TierListRank[] = ["S", "A", "B", "C", "D", "E", "F"].map((name) => ({ id: name, name }));

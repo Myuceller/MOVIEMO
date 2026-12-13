@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { DELETE as deleteTierList, GET as getTierList, PUT as updateTierList } from "../src/app/api/tier-lists/[id]/route";
 import { GET as getMyTierLists, POST as createTierList } from "../src/app/api/tier-lists/route";
+import { POST as createDefaultTierList } from "../src/app/api/tier-lists/default/route";
 import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
 import { createTierListRepository } from "../src/server/tier-lists/repository";
@@ -47,6 +48,7 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   assert.equal((await getTierList(malformedAuthorization, forId(publicList.id))).status, 401);
   assert.equal((await getMyTierLists(request())).status, 401);
   assert.equal((await createTierList(new Request(request(), { method: "POST" }))).status, 401);
+  assert.equal((await createDefaultTierList(new Request(request(), { method: "POST" }))).status, 401);
   assert.equal((await updateTierList(new Request(request(), { method: "PUT" }), forId(publicList.id))).status, 401);
 
   // 인증 서버와 연결하지 않고 실제 API 인증 경로를 통과시킨다.
@@ -102,4 +104,12 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: createdList.revision }), forId(createdList.id))).status, 409);
   assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: createdList.revision + 1 }), forId(createdList.id))).status, 200);
   assert.equal((await getTierList(authenticatedRequest("owner"), forId(createdList.id))).status, 404);
+  const defaultResponse = await createDefaultTierList(authenticatedRequest("owner", "POST", { ...content, visibility: "private" }));
+  assert.equal(defaultResponse.status, 200);
+  const defaultList = await defaultResponse.json();
+  assert.equal(defaultList.isDefault, true);
+  const retryResponse = await createDefaultTierList(authenticatedRequest("owner", "POST", { ...content, title: "다른 초기 제목" }));
+  assert.equal((await retryResponse.json()).id, defaultList.id);
+  assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: defaultList.revision }), forId(defaultList.id))).status, 409);
+  assert.equal((await getTierList(authenticatedRequest("friend"), forId(defaultList.id))).status, 404);
 });
