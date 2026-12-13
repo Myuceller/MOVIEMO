@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { GET as getTierList, PUT as updateTierList } from "../src/app/api/tier-lists/[id]/route";
+import { DELETE as deleteTierList, GET as getTierList, PUT as updateTierList } from "../src/app/api/tier-lists/[id]/route";
 import { GET as getMyTierLists, POST as createTierList } from "../src/app/api/tier-lists/route";
 import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
@@ -10,7 +10,7 @@ import { createTierListRepository } from "../src/server/tier-lists/repository";
 
 const content = { title: "테스트 티어", visibility: "public" as const, ranks: [{ id: "s", name: "최고" }], items: [] };
 
-test("티어표 API는 전체 공개만 비로그인 조회를 허용하고 수정에는 인증을 요구한다", async (context) => {
+test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을 제한한다", async (context) => {
   const database = new PGlite();
   const pool: DatabasePool = {
     async connect() {
@@ -46,4 +46,53 @@ test("티어표 API는 전체 공개만 비로그인 조회를 허용하고 수�
   assert.equal((await getMyTierLists(request())).status, 401);
   assert.equal((await createTierList(new Request(request(), { method: "POST" }))).status, 401);
   assert.equal((await updateTierList(new Request(request(), { method: "PUT" }), forId(publicList.id))).status, 401);
+
+  // 인증 서버와 연결하지 않고 실제 API 인증 경로를 통과시킨다.
+  const originalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const originalKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://auth.example.test";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
+  context.after(() => {
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = originalUrl;
+    if (originalKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = originalKey;
+  });
+  context.mock.method(globalThis, "fetch", async (input: string | URL | Request, options?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    assert.equal(url, "https://auth.example.test/auth/v1/user");
+    const token = new Headers(options?.headers).get("authorization");
+    if (token !== "Bearer owner-token" && token !== "Bearer friend-token" && token !== "Bearer stranger-token") {
+      return Response.json({ code: "bad_jwt", message: "invalid token" }, { status: 401 });
+    }
+    const userId = token.slice("Bearer ".length).replace("-token", "");
+    return Response.json({ id: userId, aud: "authenticated", role: "authenticated" });
+  });
+  const authenticatedRequest = (userId: string, method = "GET", body?: unknown) => new Request("https://scenelog.example/api/tier-lists", {
+    method,
+    headers: { authorization: `Bearer ${userId}-token`, ...(body ? { "content-type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  await database.query("INSERT INTO scenelog.profiles(user_id, display_name) VALUES ('friend', '친구')");
+  await database.query("INSERT INTO scenelog.friendships(requester_id, recipient_id, status) VALUES ('friend', 'owner', 'pending')");
+  assert.equal((await getTierList(authenticatedRequest("friend"), forId(friendsList.id))).status, 404);
+  await database.query("UPDATE scenelog.friendships SET status = 'accepted'");
+  assert.equal((await getTierList(authenticatedRequest("friend"), forId(friendsList.id))).status, 200);
+  assert.equal((await getTierList(authenticatedRequest("stranger"), forId(friendsList.id))).status, 404);
+  assert.equal((await getTierList(authenticatedRequest("invalid"), forId(publicList.id))).status, 401);
+
+  const createResponse = await createTierList(authenticatedRequest("owner", "POST", { ...content, visibility: "private" }));
+  assert.equal(createResponse.status, 201);
+  const createdList = await createResponse.json();
+  const ownLists = await getMyTierLists(authenticatedRequest("owner"));
+  assert.equal((await ownLists.json()).some((list: { id: string }) => list.id === createdList.id), true);
+  assert.equal((await getTierList(authenticatedRequest("friend"), forId(createdList.id))).status, 404);
+  const updateBody = { content: { ...content, title: "변경한 티어", visibility: "friends" }, revision: createdList.revision };
+  assert.equal((await updateTierList(authenticatedRequest("friend", "PUT", updateBody), forId(createdList.id))).status, 409);
+  const updateResponse = await updateTierList(authenticatedRequest("owner", "PUT", updateBody), forId(createdList.id));
+  assert.equal(updateResponse.status, 200);
+  assert.equal((await getTierList(authenticatedRequest("friend"), forId(createdList.id))).status, 200);
+  assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: createdList.revision }), forId(createdList.id))).status, 409);
+  assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: createdList.revision + 1 }), forId(createdList.id))).status, 200);
+  assert.equal((await getTierList(authenticatedRequest("owner"), forId(createdList.id))).status, 404);
 });
