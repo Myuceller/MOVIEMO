@@ -42,6 +42,7 @@ import type { OwnProfile } from "@/types/social";
 const PrintRoom = dynamic(() => import("./print-room").then(module => module.PrintRoom), { loading: () => <LoadingIndicator /> });
 const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: () => <LoadingIndicator /> });
 const VhsArchive = dynamic(() => import("./collection-views").then(module => module.VhsArchive), { loading: () => <LoadingIndicator /> });
+const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: () => <LoadingIndicator /> });
 const TierBoard = dynamic(() => import("./tier-board").then(module => module.TierBoard), { loading: () => <LoadingIndicator /> });
 const FilmJournals = dynamic(() => import("./film-journal").then(module => module.FilmJournals), { loading: () => <LoadingIndicator /> });
 const FriendsTab = dynamic(() => import("@/components/social/friends-tab").then(module => module.FriendsTab), { loading: () => <LoadingIndicator /> });
@@ -465,8 +466,8 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
         {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={movies.filter(movie => myLogs.some(log => log.movieId === movie.id))} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
         {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
         {collectionView === "vhs" && <VhsArchive key={state.userId} movies={movies} logs={state.logs} user={state.userId} onOpen={openMovie} onRewatch={movie => openMovie(movie, undefined, true)} />}
-        {collectionView === "tier" && <TierBoard movies={movies} logs={myLogs} disabled={saving} onOpen={movie => openMovie(movie)} onMove={(logId, tier) => { const log = myLogs.find(item => item.id === logId); const movie = log && movies.find(item => item.id === log.movieId); if (log && movie) void saveRecord(movie, { ...log, tier }); }} />}
-        {myLogs.length === 0 && collectionView !== "diary" && collectionView !== "lists" && <Empty headingLevel={2} title="아직 비어 있는 컬렉션">첫 영화에 별점을 남겨보세요.</Empty>}
+        {collectionView === "tier" && <TopicTierLists key={state.userId} userId={state.userId} watchedMovies={movies.filter(movie => myLogs.some(log => log.movieId === movie.id))} watchedLogs={myLogs} existingBoard={<TierBoard movies={movies} logs={myLogs} disabled={saving} onOpen={movie => openMovie(movie)} onMove={(logId, tier) => { const log = myLogs.find(item => item.id === logId); const movie = log && movies.find(item => item.id === log.movieId); if (log && movie) void saveRecord(movie, { ...log, tier }); }} />} />}
+        {myLogs.length === 0 && collectionView !== "diary" && collectionView !== "lists" && collectionView !== "tier" && <Empty headingLevel={2} title="아직 비어 있는 컬렉션">첫 영화에 별점을 남겨보세요.</Empty>}
         <div className={styles.collectionPrint}><button className={styles.blackButton} onClick={() => navigate("print")}><Printer size={17} />프린트 만들기</button></div>
       </section>}
 

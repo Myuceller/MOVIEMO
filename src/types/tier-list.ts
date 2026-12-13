@@ -1,0 +1,19 @@
+import type { ArchiveMovie } from "@/lib/archive-movies";
+import type { ListVisibility } from "@/types/film-list";
+
+export type TierListRank = { id: string; name: string };
+export type TierListItem = { movie: ArchiveMovie; rankId: string | null };
+export type TierListContent = {
+  title: string;
+  visibility: ListVisibility;
+  ranks: TierListRank[];
+  items: TierListItem[];
+};
+export type TierList = TierListContent & {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  revision: number;
+  updatedAt: string;
+};
+export const defaultTierListRanks: TierListRank[] = ["S", "A", "B", "C", "D"].map((name) => ({ id: name, name }));

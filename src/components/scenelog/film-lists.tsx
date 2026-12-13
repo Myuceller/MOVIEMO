@@ -609,7 +609,7 @@ const PickerMovieRow = memo(function PickerMovieRow({
     </button>
   );
 });
-function FilmListMoviePicker({
+export function FilmListMoviePicker({
   watchedMovies,
   watchedLogs,
   selected,
