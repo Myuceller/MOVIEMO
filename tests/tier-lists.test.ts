@@ -9,6 +9,7 @@ import { createArchiveRepository } from "../src/server/archive/repository";
 import { tierListContentSchema } from "../src/server/tier-lists/schema";
 import { ApiError } from "../src/server/http/errors";
 import { normalizeMovie } from "../src/lib/archive-movies";
+import { moveTierMovie } from "../src/lib/tier-board-order";
 import { movies } from "../src/data/movies";
 import { defaultTierListRanks, type TierListContent } from "../src/types/tier-list";
 
@@ -60,6 +61,41 @@ test("tier lists persist independently and enforce sharing and revision permissi
   await repository.remove("owner", first.id, first.revision);
   await assert.rejects(repository.read(first.id, "owner"), denied);
   assert.equal((await repository.read(second.id, "owner")).id, second.id);
+});
+
+test("드래그한 순서와 다른 티어로 옮긴 위치는 저장 및 공유 조회 후에도 유지된다", async (context) => {
+  const database = new PGlite();
+  context.after(() => database.close());
+  const pool: DatabasePool = {
+    async connect() {
+      return {
+        async query<T>(sql: string, values?: unknown[]) {
+          if (values) return database.query<T>(sql, values);
+          const results = await database.exec(sql);
+          return { rows: (results.at(-1)?.rows ?? []) as T[] };
+        },
+        release() {},
+      };
+    },
+  };
+  await applyMigrations(pool, await loadMigrations(resolve("db/migrations")));
+  const repository = createTierListRepository(() => pool);
+  const movie = normalizeMovie(movies[0]);
+  const listContent: TierListContent = {
+    title: "공유할 티어표",
+    visibility: "public",
+    ranks: [{ id: "S", name: "인생 영화" }, { id: "A", name: "다시 볼 영화" }],
+    items: ["a", "b", "c", "d"].map((id) => ({ movie: { ...movie, id }, rankId: id === "d" ? "A" : "S" })),
+  };
+  const created = await repository.create("owner", listContent);
+  const reorderedItems = moveTierMovie(created.items, "a", "S", 2);
+  const movedItems = moveTierMovie(reorderedItems, "c", "A", 0);
+  await repository.update("owner", created.id, { ...listContent, items: movedItems }, created.revision);
+
+  const sharedList = await repository.read(created.id, null);
+  assert.deepEqual(sharedList.ranks.map((rank) => rank.name), ["인생 영화", "다시 볼 영화"]);
+  assert.deepEqual(sharedList.items.filter((item) => item.rankId === "S").map((item) => item.movie.id), ["b", "a"]);
+  assert.deepEqual(sharedList.items.filter((item) => item.rankId === "A").map((item) => item.movie.id), ["c", "d"]);
 });
 
 test("기본 티어표는 계정당 하나만 만들고 기존 편집 내용은 덮어쓰거나 삭제하지 않는다", async (context) => {
