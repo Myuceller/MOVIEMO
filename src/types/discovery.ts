@@ -1,11 +1,13 @@
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FigureCard } from "@/lib/figure-cards";
+import type { TasteCardDetail } from "@/lib/taste-card-details";
 import type { Tier } from "@/lib/scene-model";
 
 export const WATCHED_MOVIES_PER_PAGE = 15;
 
 export type DiscoveryHero = {
   cards: FigureCard[];
+  insights?: TasteCardDetail[];
   ratedCount: number;
   monthlyCount: number;
   monthPosters: { id: string; poster: string }[];

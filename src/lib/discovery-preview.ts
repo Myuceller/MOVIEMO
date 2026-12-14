@@ -29,6 +29,7 @@ export function buildDiscoveryFeatures(
   logs: FilmLog[],
   userId: string,
   today = getTodayInSeoul(),
+  latestLogs = getLatestLogsByMovie(logs, userId),
 ): DiscoveryFeatures {
   const moviesById = new Map(movies.map(movie => [movie.id, movie]));
   const end = new Date(`${today}T00:00:00Z`);
@@ -39,7 +40,7 @@ export function buildDiscoveryFeatures(
     const cover = getDayCover(logs, userId, date);
     return { date, day: day.getUTCDate(), poster: cover ? moviesById.get(cover.movieId)?.poster ?? null : null };
   });
-  const favourites = getLatestLogsByMovie(logs, userId)
+  const favourites = latestLogs
     .flatMap(log => {
       const movie = moviesById.get(log.movieId);
       return movie && log.rating !== null ? [{ movie, rating: log.rating }] : [];

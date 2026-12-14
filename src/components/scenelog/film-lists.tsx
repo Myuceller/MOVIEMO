@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   ArrowUp,
@@ -19,9 +19,11 @@ import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
-import { requestLists } from "@/lib/api/film-lists";
+import { FilmListRequestError, fetchFilmListDetail, fetchFilmListSummaries, requestLists } from "@/lib/api/film-lists";
 import {
+  FILM_LIST_COVER_SIZE,
   listVisibilityLabels,
+  type FilmListSummary,
   type FilmList,
   type FilmListContent,
   type FilmListItem,
@@ -47,6 +49,17 @@ const catalogGenreOptions = TMDB_MOVIE_GENRES.map((genre) => ({
   label: genre.name,
   value: String(genre.id),
 }));
+
+function summarizeFilmList(list: FilmList): FilmListSummary {
+  return {
+    id: list.id, title: list.title, description: list.description, visibility: list.visibility,
+    revision: list.revision, itemCount: list.items.length,
+    posters: list.items.slice(0, FILM_LIST_COVER_SIZE).map(({ movie }) => ({
+      id: movie.id, title: movie.title, poster: movie.poster,
+    })),
+  };
+}
+
 export function FilmLists({
   userId,
   watchedMovies,
@@ -58,10 +71,15 @@ export function FilmLists({
   watchedLogs: FilmLog[];
   onOpen: (movie: ArchiveMovie) => void;
 }) {
-  const [filmLists, setFilmLists] = useState<FilmList[] | null>(null);
-  const [error, setError] = useState("");
+  const [filmLists, setFilmLists] = useState<FilmListSummary[] | null>(null);
+  const [overviewError, setOverviewError] = useState("");
+  const [detailError, setDetailError] = useState("");
+  const overviewRequest = useRef<AbortController | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const [selectedList, setSelectedList] = useState<FilmList | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), []);
   const [listEditorState, setListEditorState] = useState<FilmList | "new" | null>(null);
   const [notice, setNotice] = useState<ListNotice | null>(null);
   const [isDeleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
@@ -71,26 +89,61 @@ export function FilmLists({
   const isRefreshingLists = settledKey !== requestKey;
   useEffect(() => {
     const controller = new AbortController();
-    requestLists<FilmList[]>(userId, "", undefined, controller.signal)
+    overviewRequest.current = controller;
+    fetchFilmListSummaries(userId, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) {
           setFilmLists(data);
-          setError("");
+          setOverviewError("");
         }
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setError(error.message);
+          setOverviewError(error.message);
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) {
+          overviewRequest.current = null;
           setSettledKey(requestKey);
         }
       });
     return () => controller.abort();
   }, [userId, requestKey]);
-  const selectedList = filmLists?.find((filmList) => filmList.id === selectedListId);
+  function cancelOverviewRequest() {
+    if (!overviewRequest.current) return;
+    overviewRequest.current.abort();
+    overviewRequest.current = null;
+    setSettledKey(requestKey);
+  }
+  function refreshOverview() {
+    setRefresh(value => value + 1);
+  }
+  async function openList(id: string) {
+    cancelOverviewRequest();
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    setSelectedListId(id);
+    setSelectedList(null);
+    setNotice(null);
+    setDetailError("");
+    setDeleteConfirmationOpen(false);
+    try {
+      const list = await fetchFilmListDetail(userId, id, controller.signal);
+      if (controller.signal.aborted) return;
+      setSelectedList(list);
+      setFilmLists(previous => previous?.map(summary =>
+        summary.id === id && summary.revision !== list.revision ? summarizeFilmList(list) : summary,
+      ) ?? null);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof FilmListRequestError && error.status === 404) {
+        setFilmLists(previous => previous?.filter(summary => summary.id !== id) ?? null);
+      }
+      setDetailError(error instanceof Error ? error.message : "리스트를 열지 못했어요.");
+    }
+  }
   async function copyListLink() {
     if (!selectedList) {
       return;
@@ -115,48 +168,58 @@ export function FilmLists({
         method: "DELETE",
         body: { revision: selectedList.revision },
       });
+      if (overviewRequest.current) {
+        cancelOverviewRequest();
+        refreshOverview();
+      }
       setFilmLists((prev) => prev?.filter((filmList) => filmList.id !== selectedList.id) ?? []);
       setSelectedListId(null);
+      setSelectedList(null);
       setDeleteConfirmationOpen(false);
       setNotice({ kind: "deleted", message: "리스트를 삭제했어요. 관람 기록은 유지됩니다." });
     } catch (error) {
-      setError(error instanceof Error ? error.message : "삭제하지 못했어요.");
+      setDetailError(error instanceof Error ? error.message : "삭제하지 못했어요.");
     } finally {
       setDeletingList(false);
     }
   }
   function returnToListOverview() {
+    detailRequest.current?.abort();
     setSelectedListId(null);
+    setSelectedList(null);
     setNotice(null);
-    setError("");
+    setDetailError("");
     setDeleteConfirmationOpen(false);
-    setRefresh((v) => v + 1);
   }
+  const visibleError = selectedListId ? detailError : overviewError;
+  const selectedHeader = selectedList ?? (selectedListId && filmLists?.find(list => list.id === selectedListId));
   return (
     <div className={styles.root}>
-      {error && (
+      {visibleError && (
         <div role="alert" className={styles.error}>
-          {error} <button onClick={() => setRefresh((v) => v + 1)}>다시 불러오기</button>
+          {visibleError} <button onClick={() => selectedListId ? void openList(selectedListId) : refreshOverview()}>다시 불러오기</button>
         </div>
       )}
-      {filmLists && isRefreshingLists && (
+      {!selectedListId && filmLists && isRefreshingLists && (
         <p role="status" className={styles.loadingStatus}>
           <span className={styles.loadingSpinner} aria-hidden="true" />
           리스트를 새로 불러오는 중…
         </p>
       )}
+      {selectedListId && (
+        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}>← 내 리스트</button>
+      )}
+      {selectedHeader && (
+        <>
+          <div className={styles.heading}>
+            <h2>{selectedHeader.title}</h2>
+            <span className={styles.badge}>{listVisibilityLabels[selectedHeader.visibility]}</span>
+          </div>
+          {selectedHeader.description && <p className={styles.description}>{selectedHeader.description}</p>}
+        </>
+      )}
       {selectedList ? (
         <>
-          <button className={styles.back} onClick={returnToListOverview}>
-            ← 내 리스트
-          </button>
-          <div className={styles.heading}>
-            <h2>{selectedList.title}</h2>
-            <span className={styles.badge}>{listVisibilityLabels[selectedList.visibility]}</span>
-          </div>
-          {selectedList.description && (
-            <p className={styles.description}>{selectedList.description}</p>
-          )}
           <p className={styles.muted}>
             {selectedList.items.length}편 · {selectedList.ownerName}
           </p>
@@ -208,6 +271,8 @@ export function FilmLists({
             </div>
           )}
         </>
+      ) : selectedListId ? (
+        !detailError && <ListLoading detail />
       ) : (
         <>
           <div className={styles.heading}>
@@ -241,11 +306,7 @@ export function FilmLists({
                   <h3>
                     <button
                       className={styles.listTitle}
-                      onClick={() => {
-                        setSelectedListId(filmList.id);
-                        setNotice(null);
-                        setError("");
-                      }}
+                      onClick={() => void openList(filmList.id)}
                     >
                       {filmList.title}
                     </button>
@@ -253,17 +314,13 @@ export function FilmLists({
                   <span className={styles.badge}>{listVisibilityLabels[filmList.visibility]}</span>
                 </div>
                 {filmList.description && <p className={styles.preview}>{filmList.description}</p>}
-                <ListCover items={filmList.items} title={filmList.title} />
+                <ListCover key={filmList.revision} list={filmList} userId={userId} onRefresh={refreshOverview} />
                 <div className={styles.cardFooter}>
-                  <span>{filmList.items.length}편</span>
+                  <span>{filmList.itemCount}편</span>
                   <button
                     className={styles.textAction}
                     aria-label={`${filmList.title} 리스트 전체 보기`}
-                    onClick={() => {
-                      setSelectedListId(filmList.id);
-                      setNotice(null);
-                      setError("");
-                    }}
+                    onClick={() => void openList(filmList.id)}
                   >
                     리스트 보기 →
                   </button>
@@ -283,13 +340,14 @@ export function FilmLists({
           watchedLogs={watchedLogs}
           onClose={() => setListEditorState(null)}
           onSaved={(saved) => {
-            setFilmLists((prev) => [
-              saved,
-              ...(prev ?? []).filter((filmList) => filmList.id !== saved.id),
-            ]);
+            cancelOverviewRequest();
+            if (!filmLists || isRefreshingLists) refreshOverview();
+            setOverviewError("");
+            setFilmLists(previous => [summarizeFilmList(saved), ...(previous ?? []).filter(list => list.id !== saved.id)]);
+            setSelectedList(saved);
             setSelectedListId(saved.id);
             setListEditorState(null);
-            setError("");
+            setDetailError("");
             setNotice({ kind: "saved", message: "리스트를 저장했어요." });
           }}
         />

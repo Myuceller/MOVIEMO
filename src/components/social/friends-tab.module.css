@@ -1,4 +1,6 @@
 .page { padding:36px 0 64px; }
+.pendingFeed { display:flex; flex-direction:column; box-sizing:border-box; }
+.pendingFeed > p { margin-top:auto; }
 .heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:28px; }
 .eyebrow { font-size:11px; color:var(--muted); letter-spacing:1.5px; }
 .heading h1 { margin:12px 0 0; font-size:clamp(28px,4vw,42px); letter-spacing:-1.6px; font-weight:650; }

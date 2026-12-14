@@ -7,11 +7,11 @@ import {
   applyGroupAction,
 } from "@/lib/api/groups";
 import { requestSocial } from "@/lib/api/social";
-import { requestLists } from "@/lib/api/film-lists";
+import { fetchFilmListChoices } from "@/lib/api/film-lists";
 import { GroupVoteQueue } from "@/lib/group-vote-queue";
 import { formatGroupLocation, navigateToHash, type GroupLocation, type GroupSection } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import type { FilmList } from "@/types/film-list";
+import type { FilmList, FilmListChoice } from "@/types/film-list";
 import type { SocialList, SocialProfile } from "@/types/social";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
 import { ListFilms } from "@/components/scenelog/film-list-gallery";
@@ -62,7 +62,7 @@ export function GroupsPanel({
   const [shareType, setShareType] = useState<"movie" | "list" | null>(null);
   const [composerNavigation, setComposerNavigation] = useState(0);
   const shareComposerRef = useRef<HTMLDivElement>(null);
-  const [lists, setLists] = useState<FilmList[] | null>(null);
+  const [lists, setLists] = useState<FilmListChoice[] | null>(null);
   const [listsFailed, setListsFailed] = useState(false);
   const [openedList, setOpenedList] = useState<FilmList | null>(null);
   const [isLoadingSharedList, setLoadingSharedList] = useState(false);
@@ -170,7 +170,7 @@ export function GroupsPanel({
       return;
     }
     const controller = new AbortController();
-    requestLists<FilmList[]>(userId, "", undefined, controller.signal)
+    fetchFilmListChoices(userId, controller.signal)
       .then(setLists)
       .catch((error) => {
         if (!controller.signal.aborted) {
@@ -519,7 +519,7 @@ export function GroupsPanel({
                           }
                         }}
                       >
-                        {filmList.title} · {filmList.items.length}편
+                        {filmList.title} · {filmList.itemCount}편
                       </button>
                     ))}
                     {lists === null && !listsFailed ? (

@@ -22,7 +22,19 @@ export function RecordCard({ record, onProfile, onMovie, profileHref, movieHref 
   </article>;
 }
 
-export function Pagination({ page, hasNext, onChange }: { page: number; hasNext: boolean; onChange: (page: number) => void }) {
-  if (page === 1 && !hasNext) return null;
-  return <nav className={styles.pagination} aria-label="친구 목록 페이지"><button type="button" aria-label="이전 페이지" disabled={page === 1} onClick={() => onChange(page - 1)}><ChevronLeft size={18} /></button><span aria-live="polite">{page} 페이지</span><button type="button" aria-label="다음 페이지" disabled={!hasNext} onClick={() => onChange(page + 1)}><ChevronRight size={18} /></button></nav>;
+type PaginationProps = {
+  page: number;
+  hasNext: boolean;
+  onChange: (page: number) => void;
+  ariaLabel?: string;
+  isLoading?: boolean;
+};
+
+export function Pagination({ page, hasNext, onChange, ariaLabel = "친구 목록 페이지", isLoading = false }: PaginationProps) {
+  if (page === 1 && !hasNext && !isLoading) return null;
+  return <nav className={styles.pagination} aria-label={ariaLabel}>
+    <button type="button" aria-label="이전 페이지" disabled={page === 1} onClick={() => onChange(page - 1)}><ChevronLeft size={18} /></button>
+    <span aria-live="polite">{page} 페이지</span>
+    <button type="button" aria-label="다음 페이지" disabled={!hasNext || isLoading} onClick={() => onChange(page + 1)}><ChevronRight size={18} /></button>
+  </nav>;
 }

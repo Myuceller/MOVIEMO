@@ -1,45 +1,42 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import type { ArchiveMovie } from "@/lib/archive-movies";
-import type { TasteInsight } from "@/lib/taste-insights";
+import type { TasteCardDetail, TasteCardFilmTitle } from "@/lib/taste-card-details";
 import styles from "./taste-detail.module.css";
 
 const percent = (value: number) => `${Math.max(0, Math.min(5, value)) / 5 * 100}%`;
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The opened analysis card: flies out of the figure's card, pages with arrows or swipes, closes with Esc or the backdrop. */
-export function TasteDetail({ insights, index, originOf, onChange, onClose, onOpenMovie }: {
-  insights: TasteInsight[]; index: number; originOf: (index: number) => DOMRect | null;
-  onChange: (index: number) => void; onClose: () => void; onOpenMovie: (movie: ArchiveMovie) => void;
+type LoadRemainingFilms = (signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
+
+/** The detail keeps its controls in place while the card content fades between pages. */
+export function TasteDetail({ insights, revision, index, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
+  insights: TasteCardDetail[];
+  revision?: number;
+  index: number;
+  onChange: (index: number) => void;
+  onClose: () => void;
+  onOpenMovie: (movieId: string) => void;
+  onLoadRemainingFilms: LoadRemainingFilms;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const page = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const count = insights.length;
   const active = insights[index];
-
-  // Fly out of the card that was tapped (first paint only; paging only fades the content).
-  useLayoutEffect(() => {
-    const element = page.current;
-    const origin = originOf(index);
-    if (!element || !origin || reducedMotion()) return;
-    const box = element.getBoundingClientRect();
-    const offsetX = origin.left + origin.width / 2 - (box.left + box.width / 2);
-    const offsetY = origin.top + origin.height / 2 - (box.top + box.height / 2);
-    const scale = Math.max(.18, origin.width / box.width);
-    const entrance = element.animate([
-      { transform: `translate(${offsetX}px,${offsetY}px) scale(${scale})`, opacity: 0 },
-      { transform: "none", opacity: 1 },
-    ], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
-    return () => entrance.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Keep the title list when paging between cards in the same archive revision.
+  const remainingFilmsCache = useRef<{ loader: LoadRemainingFilms; films: TasteCardFilmTitle[] } | null>(null);
+  const loadRemainingFilms = useCallback<LoadRemainingFilms>(async signal => {
+    const cached = remainingFilmsCache.current;
+    if (cached?.loader === onLoadRemainingFilms) return cached.films;
+    const films = await onLoadRemainingFilms(signal);
+    if (!signal.aborted) remainingFilmsCache.current = { loader: onLoadRemainingFilms, films };
+    return films;
+  }, [onLoadRemainingFilms]);
 
   const close = useCallback(() => {
     if (closing.current) return;
@@ -53,6 +50,13 @@ export function TasteDetail({ insights, index, originOf, onChange, onClose, onOp
       { transform: `${transform} translateY(8px) scale(.98)`, opacity: 0 },
     ], { duration: 150, easing: "ease-in", fill: "forwards" }).onfinish = onClose;
   }, [onClose]);
+
+  function openMovieRecord(movieId: string) {
+    if (closing.current) return;
+    closing.current = true;
+    onClose();
+    onOpenMovie(movieId);
+  }
 
   const step = useCallback((direction: number) => {
     onChange((index + direction + count) % count);
@@ -96,8 +100,8 @@ export function TasteDetail({ insights, index, originOf, onChange, onClose, onOp
           const dy = touch.clientY - start.y;
           if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
         }}>
-        <div key={active.id} ref={page} className={styles.page}>
-          <InsightCard insight={active} insights={insights} onOpenMovie={movie => { close(); onOpenMovie(movie); }} />
+        <div key={`${revision ?? "archive"}:${active.id}`} className={styles.page}>
+          <InsightCard insight={active} insights={insights} onLoadRemainingFilms={loadRemainingFilms} onOpenMovie={openMovieRecord} />
         </div>
       </div>
       <div className={styles.nav}>
@@ -115,17 +119,18 @@ const rankHeadings = {
   watched: "시청 편수로 본 내 장르 순위",
 };
 
-function InsightCard({ insight, insights, onOpenMovie }: {
-  insight: TasteInsight;
-  insights: TasteInsight[];
-  onOpenMovie: (movie: ArchiveMovie) => void;
+function InsightCard({ insight, insights, onOpenMovie, onLoadRemainingFilms }: {
+  insight: TasteCardDetail;
+  insights: TasteCardDetail[];
+  onOpenMovie: (movieId: string) => void;
+  onLoadRemainingFilms: LoadRemainingFilms;
 }) {
   const [rankMode, setRankMode] = useState<RankMode>("liked");
   const [showRemainingFilms, setShowRemainingFilms] = useState(false);
   const ranking = insight.rank;
   const isHighestRating = insight.id === "best";
-  const remainingFilmCount = isHighestRating ? Math.max(0, insight.films.length - 3) : 0;
-  const lead = insight.films[0]?.movie;
+  const remainingFilmCount = isHighestRating ? insight.totalFilmCount - insight.films.length : 0;
+  const lead = insight.films[0];
   const headerName = ranking?.[rankMode][0]?.name ?? insight.name;
   const heading = ranking ? rankHeadings[rankMode] : insight.sentence;
 
@@ -169,19 +174,17 @@ function InsightCard({ insight, insights, onOpenMovie }: {
         </p>
       </> : <>
         <div className={styles.more}>
-          {insight.films.slice(0, 3).map(({ movie, log }) => <button key={movie.id}
-            onClick={() => onOpenMovie(movie)} aria-label={isHighestRating ? `${movie.title} 기록 열기` : `${movie.title} ${log.rating?.toFixed(1)}점 기록 열기`}>
+          {insight.films.map((movie) => <button key={movie.id}
+            onClick={() => onOpenMovie(movie.id)} aria-label={isHighestRating ? `${movie.title} 기록 열기` : `${movie.title} ${movie.rating?.toFixed(1)}점 기록 열기`}>
             <Image src={movie.poster} width={120} height={180} sizes="120px" alt="" />
-            <small><span>{movie.title}</span>{!isHighestRating && <b>★{log.rating?.toFixed(1)}</b>}</small>
+            <small><span>{movie.title}</span>{!isHighestRating && <b>★{movie.rating?.toFixed(1)}</b>}</small>
           </button>)}
         </div>
         {remainingFilmCount > 0 && <div className={styles.remainingFilms}>
           <button type="button" aria-expanded={showRemainingFilms} onClick={() => setShowRemainingFilms(!showRemainingFilms)}>
             {showRemainingFilms ? "접기" : `나머지 ${remainingFilmCount}편 보기`}
           </button>
-          {showRemainingFilms && <ul>{insight.films.slice(3).map(({ movie }) => <li key={movie.id}>
-            <button type="button" onClick={() => onOpenMovie(movie)} aria-label={`${movie.title} 기록 열기`}>{movie.title}</button>
-          </li>)}</ul>}
+          {showRemainingFilms && <RemainingFilmTitles loadFilms={onLoadRemainingFilms} onOpenMovie={onOpenMovie} />}
         </div>}
         {insight.stats.length > 0 && <dl className={styles.stats}>
           {insight.stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -191,7 +194,47 @@ function InsightCard({ insight, insights, onOpenMovie }: {
   </article>;
 }
 
-function RatingChart({ insight }: { insight: TasteInsight }) {
+type RemainingFilmsResult =
+  | { loader: LoadRemainingFilms; films: TasteCardFilmTitle[] }
+  | { loader: LoadRemainingFilms; message: string };
+
+function RemainingFilmTitles({ loadFilms, onOpenMovie }: {
+  loadFilms: LoadRemainingFilms;
+  onOpenMovie: (movieId: string) => void;
+}) {
+  const [result, setResult] = useState<RemainingFilmsResult>();
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadFilms(controller.signal)
+      .then(films => {
+        if (!controller.signal.aborted) setResult({ loader: loadFilms, films });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const message = error instanceof Error ? error.message : "영화 목록을 불러오지 못했어요.";
+        setResult({ loader: loadFilms, message });
+      });
+    return () => controller.abort();
+  }, [loadFilms, attempt]);
+
+  function retry() {
+    setResult(undefined);
+    setAttempt(previous => previous + 1);
+  }
+
+  if (result?.loader !== loadFilms) return <p role="status">영화 목록을 불러오는 중…</p>;
+  if ("message" in result) return <>
+    <p role="alert">{result.message}</p>
+    <button type="button" onClick={retry}>다시 불러오기</button>
+  </>;
+  return <ul>{result.films.map(movie => <li key={movie.id}>
+    <button type="button" onClick={() => onOpenMovie(movie.id)} aria-label={`${movie.title} 기록 열기`}>{movie.title}</button>
+  </li>)}</ul>;
+}
+
+function RatingChart({ insight }: { insight: TasteCardDetail }) {
   if (insight.bars) return <div className={styles.mini}>
     {insight.bars.map(bar => <div key={bar.label}>
       <span>{bar.label}</span><i style={{ "--w": percent(bar.average) } as CSSProperties} /><b>{bar.average.toFixed(1)}</b>

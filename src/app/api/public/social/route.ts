@@ -1,7 +1,15 @@
 import { z } from "zod";
 import { readPublicSocial } from "@/server/social/public-repository";
 import { ApiError, errorResponse } from "@/server/http/errors";
-const schema = z.object({ profile: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(), q: z.string().trim().max(60).default(""), page: z.coerce.number().int().min(1).max(1000).default(1) }).strict();
+
+const MAX_PAGE_WITHOUT_CURSOR = 1000;
+const schema = z.object({
+  profile: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+  q: z.string().trim().max(60).refine(value => !value.includes("\0")).default(""),
+  page: z.coerce.number().int().min(1).optional(),
+  cursor: z.string().min(1).max(4096).optional(),
+}).strict().refine(({ page, cursor }) => cursor !== undefined || (page ?? 1) <= MAX_PAGE_WITHOUT_CURSOR);
+
 export async function GET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
