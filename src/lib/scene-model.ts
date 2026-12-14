@@ -20,7 +20,8 @@ export const accounts = [
 ] as const;
 export type AccountId = string;
 export type ThemeKey = "ost" | "visual" | "story";
-export type Tier = "S" | "A" | "B" | "C" | "D";
+export const personalTiers = ["S", "A", "B", "C", "D", "E", "F"] as const;
+export type Tier = (typeof personalTiers)[number];
 export const themes: { key: ThemeKey; label: string; english: string; color: string }[] = [
   { key: "ost", label: "OST", english: "SOUND & FEELING", color: "#e5c568" },
   { key: "visual", label: "미장센", english: "IN EVERY FRAME", color: "#bed7df" },

@@ -12,6 +12,7 @@ const { values: options } = parseArgs({ options: {
   base: { type: 'string' }, routes: { type: 'string' }, devices: { type: 'string', default: 'mobile,desktop' },
   runs: { type: 'string' }, out: { type: 'string' }, tools: { type: 'string' },
   'movie-id': { type: 'string' }, 'person-id': { type: 'string' }, 'list-id': { type: 'string' },
+  'tier-list-id': { type: 'string' },
   list: { type: 'boolean' }, check: { type: 'boolean' },
 } });
 
@@ -21,7 +22,12 @@ const budgets = {
 };
 const categories = ['performance', 'accessibility', 'best-practices', 'seo'];
 const metrics = { lcpMs: 'largest-contentful-paint', cls: 'cumulative-layout-shift', tbtMs: 'total-blocking-time', speedIndexMs: 'speed-index' };
-const routes = pageRoutes({ movieId: options['movie-id'], personId: options['person-id'], listId: options['list-id'] });
+const routes = pageRoutes({
+  movieId: options['movie-id'],
+  personId: options['person-id'],
+  listId: options['list-id'],
+  tierListId: options['tier-list-id'],
+});
 const templatePaths = new Set(routes.map(route => route.template ?? route.path));
 const missingTemplates = globSync('src/app/**/page.{js,jsx,ts,tsx}', { cwd: root })
   .map(file => '/' + relative('src/app', dirname(file)).replaceAll('\\', '/'))

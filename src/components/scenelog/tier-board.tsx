@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Hand, X } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import { ratingToTier, getTodayInSeoul, type FilmLog, type Tier } from "@/lib/scene-model";
+import { ratingToTier, getTodayInSeoul, personalTiers, type FilmLog, type Tier } from "@/lib/scene-model";
 import {
   inPeriod,
   periodLabel,
@@ -18,7 +18,6 @@ import { PeriodMenu, SortHelp, SortMenu } from "./tier-controls";
 import styles from "./tier-board.module.css";
 import strip from "./tool-strip.module.css";
 
-const tiers: Tier[] = ["S", "A", "B", "C", "D"];
 const HOLD_MS = 360;
 const MOVE_SLOP = 8;
 
@@ -103,7 +102,7 @@ export function TierBoard({
     ranked.filter((l) => inPeriod(l, period)),
     sort,
   );
-  const placed = tiers.map((tier) => ({
+  const placed = personalTiers.map((tier) => ({
     tier,
     items: shown
       .filter((l) => (l.tier ?? ratingToTier(l.rating)) === tier)

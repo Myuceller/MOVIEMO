@@ -1,5 +1,10 @@
 export type MovieGenre = string;
 
+export interface MovieSearchFilters {
+  year?: string;
+  genreId?: number;
+}
+
 export interface Movie {
   id: string;
   title: string;

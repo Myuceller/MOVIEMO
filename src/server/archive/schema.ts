@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { ApiError } from "@/server/http/errors";
+import { personalTiers } from "@/lib/scene-model";
 
 const id = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/);
 const score = z.number().min(0).max(5).refine((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-8);
@@ -15,7 +16,7 @@ export const movie = z.object({
 const log = z.object({
   id, movieId: id, rating: score.nullable(), watchedOn: z.union([z.literal(""), z.iso.date()]),
   review: z.string().max(5000), themes: z.object({ ost: score.optional(), visual: score.optional(), story: score.optional() }).strict(),
-  tier: z.enum(["S", "A", "B", "C", "D"]).optional(), spoiler: z.boolean(), createdAt: z.iso.datetime({ offset: true }),
+  tier: z.enum(personalTiers).optional(), spoiler: z.boolean(), createdAt: z.iso.datetime({ offset: true }),
 }).strict();
 export const archiveSchema = z.object({
   logs: z.array(log), watchlist: z.array(id), catalog: z.array(movie),

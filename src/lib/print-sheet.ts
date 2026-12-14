@@ -1,16 +1,15 @@
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
-import { ratingToTier, type FilmLog, type ThemeKey, type Tier } from "./scene-model";
+import { personalTiers, ratingToTier, type FilmLog, type ThemeKey, type Tier } from "./scene-model";
 import { loadUiFont, uiFontFamily } from "./ui-font";
 
 export interface PrintItem { movie: Movie; log: FilmLog; score: number | null; tier: Tier }
 export function getPrintItems(movies: Movie[], logs: FilmLog[], theme: ThemeKey | "overall", mode: "rating" | "tier"): PrintItem[] {
-  const tiers: Tier[] = ["S", "A", "B", "C", "D"];
   const items = logs.flatMap(log => {
     const movie = movies.find(m => m.id === log.movieId);
     const score = theme === "overall" ? log.rating : log.themes[theme];
     return movie && ((score !== null && score !== undefined) || (mode === "tier" && log.tier)) ? [{ movie, log, score: score ?? null, tier: log.tier ?? ratingToTier(log.rating) }] : [];
   });
-  return items.sort((a, b) => (mode === "tier" ? tiers.indexOf(a.tier) - tiers.indexOf(b.tier) : 0) || (b.score ?? -1) - (a.score ?? -1) || a.movie.title.localeCompare(b.movie.title));
+  return items.sort((a, b) => (mode === "tier" ? personalTiers.indexOf(a.tier) - personalTiers.indexOf(b.tier) : 0) || (b.score ?? -1) - (a.score ?? -1) || a.movie.title.localeCompare(b.movie.title));
 }
 export async function exportPrintSheet(items: PrintItem[], title: string, user: string, mode: "rating" | "tier") {
   await Promise.all([document.fonts.ready, loadUiFont(title + user.toUpperCase() + items.map(item => item.movie.title + (item.movie.director ?? item.movie.genres.join(" / "))).join(""))]);

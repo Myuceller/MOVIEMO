@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { normalizeMovie, mergeMovieCatalog } from "../src/lib/archive-movies";
-import { createSeedState, getLatestLogsByMovie, getAcceptedFriendIds, isValidSampleSceneState, type FilmLog } from "../src/lib/scene-model";
+import { createSeedState, getLatestLogsByMovie, getAcceptedFriendIds, isValidSampleSceneState, ratingToTier, type FilmLog } from "../src/lib/scene-model";
 import { getPrintItems } from "../src/lib/print-sheet";
 import { fetchMovieDetail } from "../src/lib/api/movies";
 import type { Movie, MovieDetail } from "../src/types/movie";
@@ -70,6 +70,21 @@ test("별점이 없어도 직접 지정한 티어로 출력하고 자동 분류�
   const items = getPrintItems(movies, [log({ tier: "S" }), log({ movieId: "other", rating: 5, tier: "B" })], "overall", "tier");
   assert.deepEqual(items.map(item => item.tier), ["S", "B"]);
   assert.equal(items[0].score, null);
+});
+
+test("수동 E·F 티어는 프린트에서 D 다음에 놓이고 별점 자동 기준은 그대로다", () => {
+  const films = [
+    normalizeMovie(detail),
+    normalizeMovie({ ...detail, id: "second" }),
+    normalizeMovie({ ...detail, id: "third" }),
+  ];
+  const logs = [
+    log({ tier: "F" }),
+    log({ movieId: "second", tier: "D" }),
+    log({ movieId: "third", tier: "E" }),
+  ];
+  assert.deepEqual(getPrintItems(films, logs, "overall", "tier").map((item) => item.tier), ["D", "E", "F"]);
+  assert.deepEqual([5, 4.5, 4, 3, 2, 1, 0, null].map(ratingToTier), ["S", "S", "A", "B", "C", "D", "D", "D"]);
 });
 
 test("기존 브라우저 기록과 새 TMDB 영화 캐시를 함께 불러올 수 있다", () => {
