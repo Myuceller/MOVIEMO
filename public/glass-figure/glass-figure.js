@@ -332,6 +332,7 @@
     var rect = { left: 0, top: 0, width: 1, height: 1 }, shift = 0, shift0 = 0, zoom = 1;
     var cardRadius = 300;
     var sceneNeedsDraw = true;
+    var hasDrawn = false;
     function resize() {
       rect = stage.getBoundingClientRect();
       var stageWidth = Math.max(rect.width, 1);
@@ -378,9 +379,11 @@
       var r = stage.getBoundingClientRect(), k = 2.2 * zoom / (3.4 - pz), half = r.height / 2;
       return { x: r.left + r.width / 2 + (px * k + shift) * half, y: r.top + half - (py + 0.42) * k * half, u: k * half };
     }
-    function onGlasses(cx, cy) {
+    function figurePartAt(cx, cy) {
       var g = glassesAt();
-      return Math.abs(cx - g.x) < 0.31 * g.u && Math.abs(cy - g.y) < 0.13 * g.u;
+      if (Math.abs(cx - g.x) < 0.31 * g.u && Math.abs(cy - g.y) < 0.13 * g.u) return 'glasses';
+      if (Math.hypot(cx - g.x, cy - (g.y - 0.12 * g.u)) < 0.5 * g.u) return 'head';
+      return null;
     }
     var TAPWIN = 4500;                                // taps closer together than this count as "in a row"
     function pushGlasses(now) {
@@ -494,7 +497,6 @@
       kick();
     }
     setCards(opts.cards || SAMPLE_CARDS);
-    function onHead(cx, cy) { var g = glassesAt(); return Math.hypot(cx - g.x, cy - (g.y - 0.12 * g.u)) < 0.5 * g.u; }
     function updateCards(elapsedSeconds) {
       if (!deck.open && deck.progress === 0 && deck.was === false) return;
       var count = deck.els.length;
@@ -561,7 +563,7 @@
       if (deck.open) return;
       if (!visible || document.hidden || e.pointerType === 'touch') return;
       aim(e.clientX, e.clientY);
-      stage.style.cursor = onGlasses(e.clientX, e.clientY) ? 'pointer' : '';
+      stage.style.cursor = figurePartAt(e.clientX, e.clientY) ? 'pointer' : '';
     }, { passive: true });
     var press = null;
     var pendingHeadTapTarget = null;
@@ -637,8 +639,9 @@
         return;
       }
       if (deck.open) return;
-      if (onGlasses(e.clientX, e.clientY)) { pushGlasses(performance.now()); return; }     // tap the glasses: the hand pushes them up
-      if (onHead(e.clientX, e.clientY)) {
+      var tappedPart = figurePartAt(e.clientX, e.clientY);
+      if (tappedPart === 'glasses') { pushGlasses(performance.now()); return; }
+      if (tappedPart === 'head') {
         if (opts.onHeadTap) pendingHeadTapTarget = e.target;
         else setDeckOpen(true);
       }
@@ -680,7 +683,11 @@
     }
     if (window.IntersectionObserver) { var io = new IntersectionObserver(function (en) { visible = en[0].isIntersecting; syncVisibility(); }); io.observe(stage); observers.push(io); }
     on(document, 'visibilitychange', syncVisibility);
-    on(canvas, 'webglcontextlost', function () { stop(); dead = true; });
+    on(canvas, 'webglcontextlost', function () {
+      stop();
+      dead = true;
+      if (opts.onContextLost) opts.onContextLost();
+    });
     function kick() { if (!dead && !running && visible && !document.hidden) { running = true; raf = requestAnimationFrame(frame); } }
 
     function adaptToFrameTime(now, elapsedMs, intervalMs) {
@@ -794,6 +801,10 @@
       gl.uniform1f(U.uPulse, fig.pulse + (reduce ? 0 : 0.12 + 0.12 * Math.sin(time * 1.6)));
       gl.uniform1f(U.uBreath, reduce ? 0 : Math.sin(time * 1.25) * 0.012);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!hasDrawn) {
+        hasDrawn = true;
+        if (opts.onFirstDraw) opts.onFirstDraw();
+      }
 
       sceneNeedsDraw = false;
       if (!hasPersonalCards) adaptToFrameTime(now, elapsedMs, intervalMs);
@@ -811,6 +822,7 @@
       close: function () { setDeckOpen(false); },
       isOpen: function () { return deck.open; },
       setCards: setCards,
+      tapGlasses: pushGlasses,
       pushGlasses: function (mode) { if (fig.gestureElapsedSeconds < 0) startGesture(mode === 'middle' ? 'mid' : 'side'); },
       nod: nod,
       pulse: pulse,
