@@ -15,6 +15,7 @@ import { Modal } from "./ui";
 import { WindowedList } from "./windowed-list";
 import { ListCover, ListFilms } from "./film-list-gallery";
 import { ListLoading } from "./list-loading";
+import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
@@ -30,11 +31,22 @@ import styles from "./film-lists.module.css";
 import type { FilmLog } from "@/lib/scene-model";
 import { sortWatchedMovies, type WatchedSort } from "@/lib/list-movie-picker";
 import { filterTierMovieCandidates, getTierMovieFilterOptions } from "@/lib/tier-movie-filters";
+import { TMDB_MOVIE_GENRES } from "@/lib/tmdb-genres";
 
 type ListNotice = { kind: "copied" | "copy-failed" | "deleted" | "saved"; message: string };
 
 const listItemKey = (item: FilmListItem) => item.movie.id;
 const movieKey = (movie: ArchiveMovie) => movie.id;
+const earliestCatalogYear = 1888;
+const latestCatalogYear = new Date().getFullYear() + 2;
+const catalogYearOptions = Array.from(
+  { length: latestCatalogYear - earliestCatalogYear + 1 },
+  (_, index) => String(latestCatalogYear - index),
+);
+const catalogGenreOptions = TMDB_MOVIE_GENRES.map((genre) => ({
+  label: genre.name,
+  value: String(genre.id),
+}));
 export function FilmLists({
   userId,
   watchedMovies,
@@ -616,18 +628,14 @@ export function FilmListMoviePicker({
   selected,
   onAdd,
   onToggle,
-  showPopularWithoutQuery = false,
   standalone = false,
-  showFilters = false,
 }: {
   watchedMovies: ArchiveMovie[];
   watchedLogs: FilmLog[];
   selected: string[];
   onAdd: (movies: ArchiveMovie[]) => void;
   onToggle: (movie: ArchiveMovie) => void;
-  showPopularWithoutQuery?: boolean;
   standalone?: boolean;
-  showFilters?: boolean;
 }) {
   const [source, setSource] = useState<"search" | "watched">(
     watchedMovies.length ? "watched" : "search",
@@ -645,8 +653,7 @@ export function FilmListMoviePicker({
   const { result, retry } = useMovies(
     debouncedSearchQuery,
     page,
-    source === "search" && (!!debouncedSearchQuery || showPopularWithoutQuery),
-    showPopularWithoutQuery ? "korea" : undefined,
+    !standalone && source === "search" && !!debouncedSearchQuery,
   );
   const deferredQuery = useDeferredValue(searchInput);
   const sortedWatched = useMemo(
@@ -654,7 +661,7 @@ export function FilmListMoviePicker({
     [watchedMovies, watchedLogs, sort],
   );
   const searchReady =
-    (!!searchInput.trim() || showPopularWithoutQuery) &&
+    !!searchInput.trim() &&
     debouncedSearchQuery === searchInput.trim() &&
     result?.status === "success";
   const searchedMovies = useMemo(() => {
@@ -676,14 +683,23 @@ export function FilmListMoviePicker({
     () => ({ year: selectedYear, genre: selectedGenre }),
     [selectedYear, selectedGenre],
   );
-  const filterOptions = useMemo(
-    () => showFilters ? getTierMovieFilterOptions(searchedMovies, candidateFilters) : { years: [], genres: [] },
-    [showFilters, searchedMovies, candidateFilters],
+  const watchedFilterOptions = useMemo(
+    () => standalone && source === "watched"
+      ? getTierMovieFilterOptions(sortedWatched, candidateFilters)
+      : null,
+    [standalone, source, sortedWatched, candidateFilters],
   );
   const matchingMovies = useMemo(
-    () => showFilters ? filterTierMovieCandidates(searchedMovies, candidateFilters) : searchedMovies,
-    [showFilters, searchedMovies, candidateFilters],
+    () => standalone && source === "watched"
+      ? filterTierMovieCandidates(searchedMovies, candidateFilters)
+      : searchedMovies,
+    [standalone, source, searchedMovies, candidateFilters],
   );
+  const isCatalog = source === "search";
+  const yearOptions = watchedFilterOptions?.years ?? catalogYearOptions;
+  const genreOptions = watchedFilterOptions
+    ? watchedFilterOptions.genres.map((name) => ({ label: name, value: name }))
+    : catalogGenreOptions;
   const selectedIds = useMemo(() => new Set(selected), [selected]);
   const viewingLogsByMovieId = useMemo(
     () => new Map(watchedLogs.map((log) => [log.movieId, log])),
@@ -716,7 +732,10 @@ export function FilmListMoviePicker({
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
   return (
-    <section className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`} aria-label="리스트에 영화 추가">
+    <section
+      className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`}
+      aria-label={standalone ? "티어표에 영화 추가" : "리스트에 영화 추가"}
+    >
       <div className={styles.pickerHeader}>
         <div className={styles.sourceTabs} role="group" aria-label="영화 찾기">
           <button
@@ -749,7 +768,7 @@ export function FilmListMoviePicker({
         <div className={styles.searchField}>
           <Search size={17} aria-hidden="true" />
           <input
-            aria-label="리스트에 추가할 영화 검색"
+            aria-label={standalone ? "티어표에 추가할 영화 검색" : "리스트에 추가할 영화 검색"}
             enterKeyHint="done"
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -823,16 +842,16 @@ export function FilmListMoviePicker({
           </button>
         </div>
       )}
-      {showFilters && (
+      {standalone && (
         <div className={styles.candidateFilterArea}>
           <div className={styles.candidateFilters} role="group" aria-label="후보 영화 필터">
             <select aria-label="개봉 연도" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
               <option value="">모든 연도</option>
-              {filterOptions.years.map((year) => <option key={year} value={year}>{year}년</option>)}
+              {yearOptions.map((year) => <option key={year} value={year}>{year}년</option>)}
             </select>
             <select aria-label="장르" value={selectedGenre} onChange={(event) => setSelectedGenre(event.target.value)}>
               <option value="">모든 장르</option>
-              {filterOptions.genres.map((genre) => <option key={genre} value={genre}>{genre}</option>)}
+              {genreOptions.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
             </select>
             {(selectedYear || selectedGenre) && (
               <button type="button" className={styles.filterReset} onClick={() => { setSelectedYear(""); setSelectedGenre(""); }}>
@@ -840,70 +859,92 @@ export function FilmListMoviePicker({
               </button>
             )}
           </div>
-          {source === "search" && <p>{standalone ? "현재 페이지 기준" : "연도와 장르는 현재 페이지의 영화에 적용됩니다."}</p>}
         </div>
       )}
-      <div className={styles.resultMeta}>
-        <span>{source === "search" && !searchInput.trim() && showPopularWithoutQuery ? "인기 영화 · " : ""}{matchingMovies.length}편</span>
-        <button
-          type="button"
-          className={styles.textAction}
-          disabled={!unselectedMovies.length}
-          onClick={() => onAdd(unselectedMovies)}
-        >
-          {source === "watched" ? "전체 담기" : "이 페이지 담기"}
-        </button>
-      </div>
-      <div key={`${source}:${deferredQuery}:${sort}:${page}:${selectedYear}:${selectedGenre}`} className={styles.results}>
-        {source === "search" && !searchInput.trim() && !showPopularWithoutQuery ? (
-          <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
-        ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
-          <ContentSkeleton variant="rows" count={4} label="영화를 검색하는 중" />
-        ) : source === "search" && result?.status === "error" ? (
-          <p className={styles.pickerMessage} role="alert">
-            {result.message}{" "}
-            <button type="button" onClick={retry}>
-              다시 검색
+      {standalone && isCatalog && (
+        <TierCatalogResults
+          key={JSON.stringify([debouncedSearchQuery, selectedYear, selectedGenre])}
+          query={debouncedSearchQuery}
+          year={selectedYear}
+          genreId={selectedGenre ? Number(selectedGenre) : undefined}
+          isSearchReady={debouncedSearchQuery === searchInput.trim()}
+          selectedIds={selectedIds}
+          onAdd={onAdd}
+          onToggle={onToggle}
+        />
+      )}
+      {standalone && !isCatalog && (
+        <TierWatchedResults
+          key={JSON.stringify([deferredQuery, sort, selectedYear, selectedGenre])}
+          movies={matchingMovies}
+          selectedIds={selectedIds}
+          onAdd={onAdd}
+          onToggle={onToggle}
+        />
+      )}
+      {!standalone && (
+        <>
+          <div className={styles.resultMeta}>
+            <span>{matchingMovies.length}편</span>
+            <button
+              type="button"
+              className={styles.textAction}
+              disabled={!unselectedMovies.length}
+              onClick={() => onAdd(unselectedMovies)}
+            >
+              {source === "watched" ? "전체 담기" : "이 페이지 담기"}
             </button>
-          </p>
-        ) : !matchingMovies.length ? (
-          <p className={styles.pickerMessage}>
-            {showFilters && (selectedYear || selectedGenre)
-              ? source === "search" ? "이 페이지에 조건에 맞는 영화가 없어요." : "조건에 맞는 영화가 없어요."
-              : "영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요."}
-          </p>
-        ) : (
-          <WindowedList
-            items={matchingMovies}
-            itemKey={movieKey}
-            estimate={76}
-            renderItem={renderResult}
-            label="누르면 바로 담기는 영화"
-          />
-        )}
-      </div>
-      {source === "search" && (
-        <div className={styles.pickerPagination}>
-          <button
-            type="button"
-            disabled={!searchReady || page === 1}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            이전
-          </button>
-          <span>{searchReady ? `${page} 페이지` : "—"}</span>
-          <button
-            type="button"
-            disabled={
-              !searchReady ||
-              result?.status !== "success" ||
-              page >= result.data.pagination.totalPages
-            }
-            onClick={() => setPage((p) => p + 1)}
-          >
-            다음
-          </button>
-        </div>
+          </div>
+          <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
+            {source === "search" && !searchInput.trim() ? (
+              <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
+            ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
+              <ContentSkeleton variant="rows" count={4} label="영화를 검색하는 중" />
+            ) : source === "search" && result?.status === "error" ? (
+              <p className={styles.pickerMessage} role="alert">
+                {result.message}{" "}
+                <button type="button" onClick={retry}>
+                  다시 검색
+                </button>
+              </p>
+            ) : !matchingMovies.length ? (
+              <p className={styles.pickerMessage}>
+                영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요.
+              </p>
+            ) : (
+              <WindowedList
+                items={matchingMovies}
+                itemKey={movieKey}
+                estimate={76}
+                renderItem={renderResult}
+                label="누르면 바로 담기는 영화"
+              />
+            )}
+          </div>
+          {source === "search" && (
+            <div className={styles.pickerPagination}>
+              <button
+                type="button"
+                disabled={!searchReady || page === 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                이전
+              </button>
+              <span>{searchReady ? `${page} 페이지` : "—"}</span>
+              <button
+                type="button"
+                disabled={
+                  !searchReady ||
+                  result?.status !== "success" ||
+                  page >= result.data.pagination.totalPages
+                }
+                onClick={() => setPage((p) => p + 1)}
+              >
+                다음
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

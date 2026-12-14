@@ -126,7 +126,20 @@ test("기본 티어표는 계정당 하나만 만들고 기존 편집 내용은 
 test("기본 표는 최신 유효 기록을 병합하고 수동 배치와 삭제를 보존한다", async (context) => {
   const engine = new PGlite();
   context.after(() => engine.close());
-  const pool: DatabasePool = { async connect() { return { async query<T>(sql: string, values?: unknown[]) { if (values) return engine.query<T>(sql, values); const results = await engine.exec(sql); return { rows: (results.at(-1)?.rows ?? []) as T[] }; }, release() {} }; } };
+  const queries: string[] = [];
+  const pool: DatabasePool = {
+    async connect() {
+      return {
+        async query<T>(sql: string, values?: unknown[]) {
+          queries.push(sql);
+          if (values) return engine.query<T>(sql, values);
+          const results = await engine.exec(sql);
+          return { rows: (results.at(-1)?.rows ?? []) as T[] };
+        },
+        release() {},
+      };
+    },
+  };
   await applyMigrations(pool, await loadMigrations(resolve("db/migrations")));
   const lists = createTierListRepository(() => pool);
   const archive = createArchiveRepository(() => pool);
@@ -147,6 +160,10 @@ test("기본 표는 최신 유효 기록을 병합하고 수동 배치와 삭제
   const initial = await lists.createDefault("owner", seed);
   assert.deepEqual(initial.items.map((item) => [item.movie.id, item.rankId]), [["first", "S"], ["removed", null]]);
   assert.equal(initial.revision, 1);
+  queries.length = 0;
+  assert.deepEqual(await lists.read(initial.id, "owner"), initial);
+  assert.equal(queries.length, 1, "an older rating with an unrated latest log must not start a sync");
+  assert.doesNotMatch(queries[0], /FOR UPDATE/i);
   const withManualMovie = await lists.update("owner", initial.id, {
     ...seed, items: [{ ...initial.items[0], rankId: "F" }, { movie: film("manual"), rankId: null }],
   }, initial.revision);
@@ -161,7 +178,9 @@ test("기본 표는 최신 유효 기록을 병합하고 수동 배치와 삭제
   const publicView = await lists.read(initial.id, null);
   assert.deepEqual(publicView.items.map((item) => [item.movie.id, item.rankId]), [["first", "F"], ["new-film", null]]);
   assert.equal(publicView.revision, edited.revision + 1);
-  assert.equal((await lists.read(initial.id, "owner")).revision, publicView.revision);
+  queries.length = 0;
+  assert.deepEqual(await lists.read(initial.id, "owner"), publicView);
+  assert.equal(queries.length, 1, "a later rating for a removed film must not start another sync");
   await assert.rejects(lists.update("owner", initial.id, seed, edited.revision), denied);
   assert.equal((await lists.mine("owner"))[0].revision, publicView.revision);
 });

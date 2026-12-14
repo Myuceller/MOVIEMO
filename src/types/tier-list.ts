@@ -17,4 +17,7 @@ export type TierList = TierListContent & {
   revision: number;
   updatedAt: string;
 };
+export type TierListSummary = Pick<TierList, "id" | "isDefault" | "title" | "visibility" | "ranks" | "revision"> & {
+  movieCount: number;
+};
 export const defaultTierListRanks: TierListRank[] = ["S", "A", "B", "C", "D", "E", "F"].map((name) => ({ id: name, name }));

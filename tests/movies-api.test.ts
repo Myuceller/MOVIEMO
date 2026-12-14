@@ -99,6 +99,67 @@ test("국내 목록에서 검색해도 국내 공개 여부로 검색 결과를 
   assert.equal(search.url.searchParams.has("region"), false);
 });
 
+test("연도와 장르를 적용한 인기 영화는 TMDB 전체 목록에서 먼저 거른다", async () => {
+  const calls = mockTmdb({
+    page: 1,
+    total_pages: 2,
+    total_results: 24,
+    results: [{ ...movie, release_date: "2026-08-14" }],
+  });
+  const response = await listMovies(request("?scope=korea&year=2026&genreId=878"));
+  assert.equal(response.status, 200);
+  const discover = calls.find(({ url }) => url.pathname.endsWith("/discover/movie"));
+  assert.ok(discover);
+  assert.equal(discover.url.searchParams.get("primary_release_year"), "2026");
+  assert.equal(discover.url.searchParams.get("with_genres"), "878");
+  assert.equal(discover.url.searchParams.get("sort_by"), "popularity.desc");
+  assert.equal(discover.url.searchParams.has("region"), false);
+  assert.equal(discover.url.searchParams.has("release_date.lte"), false);
+  const body: MovieListResponse = await response.json();
+  assert.equal(body.data[0].year, 2026);
+  assert.deepEqual(body.pagination, { page: 1, totalPages: 2, totalResults: 24 });
+});
+
+test("제목과 장르 검색 중 일치 항목이 없는 페이지에서도 뒤에 남은 페이지를 반환한다", async () => {
+  const calls = mockTmdb({ page: 1, total_pages: 3, total_results: 42, results: [movie] });
+  const response = await listMovies(request("?query=space&year=2014&genreId=28"));
+  assert.equal(response.status, 200);
+  const search = calls.find(({ url }) => url.pathname.endsWith("/search/movie"));
+  assert.ok(search);
+  assert.equal(search.url.searchParams.get("primary_release_year"), "2014");
+  assert.equal(search.url.searchParams.has("with_genres"), false);
+  assert.deepEqual(await response.json(), {
+    data: [],
+    pagination: { page: 1, totalPages: 3, totalResults: 42 },
+  });
+});
+
+test("제목과 장르 검색에서 선택한 장르의 영화만 돌려준다", async () => {
+  const unrelatedMovie = { ...movie, id: 2, genre_ids: [18] };
+  mockTmdb({ ...listing, results: [unrelatedMovie, movie] });
+  const response = await listMovies(request("?query=space&genreId=878"));
+  assert.equal(response.status, 200);
+  const body: MovieListResponse = await response.json();
+  assert.deepEqual(body.data.map((matchingMovie) => matchingMovie.id), [String(movie.id)]);
+});
+
+test("잘못된 연도와 장르 필터 값은 외부 호출 전에 거부", async () => {
+  const calls = mockTmdb();
+  const invalidFilterQueries = [
+    "?year=26",
+    "?year=2026&year=2027",
+    "?genreId=0",
+    "?genreId=28%7C12",
+    "?genreId=28&genreId=35",
+  ];
+  for (const query of invalidFilterQueries) {
+    const response = await listMovies(request(query));
+    assert.equal(response.status, 400, query);
+    assert.equal((await response.json()).error.code, "INVALID_QUERY");
+  }
+  assert.equal(calls.length, 0);
+});
+
 test("잘못된 페이지, 중복 파라미터, 긴 검색어는 외부 호출 전에 거부", async () => {
   const calls = mockTmdb();
   for (const query of ["?page=0", "?page=501", "?page=1.5", "?page=NaN", "?page=1e2", "?page=", "?page=1&page=2", "?query=a&query=b", "?scope=unknown", "?scope=korea&scope=korea", `?query=${"a".repeat(101)}`]) {

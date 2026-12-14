@@ -238,6 +238,11 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const savedMovies = state?.watchlist;
   const myLogs = useMemo(() => getLatestLogsByMovie(logs ?? [], accountId ?? ""), [logs, accountId]);
   const latestLogByMovieId = useMemo(() => new Map(myLogs.map(log => [log.movieId, log])), [myLogs]);
+  const isShowingLists = view === "collection" && (collectionView === "lists" || collectionView === "tier");
+  const watchedMoviesForLists = useMemo(() => {
+    if (!isShowingLists) return [];
+    return movies.filter((movie) => latestLogByMovieId.has(movie.id));
+  }, [isShowingLists, movies, latestLogByMovieId]);
   const watchedRatings = useMemo(() => new Map(overview?.watchedRatings ?? myLogs.map(log => [log.movieId, log.rating] as const)), [overview, myLogs]);
   const watchlistIds = useMemo(() => new Set(
     overview?.watchlistIds ?? savedMovies?.filter(saved => saved.userId === accountId).map(saved => saved.movieId),
@@ -485,10 +490,10 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
       {view === "diary" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>02 / DAYS IN FILM</p><h1>달력에 남은 <em>장면들.</em></h1><p>본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.</p></div><button className={styles.blackButton} onClick={() => chooseFilm()}><Plus size={17} />관람 기록</button></div><div className={styles.calendarHeading}><div className={styles.monthTitle}><strong>{monthNumber.toString().padStart(2, "0")}</strong><span>{year}<br />MY FILM DIARY</span></div><div className={styles.monthActions}><span>이번 달 {monthLogs.length}회 관람</span><button aria-label="이전 달" className={styles.iconButton} onClick={() => shiftMonth(-1)}><ChevronLeft size={20} /></button><button className={styles.outlineButton} onClick={() => setMonth(getTodayInSeoul().slice(0, 7))}>이번 달</button><button aria-label="다음 달" className={styles.iconButton} onClick={() => shiftMonth(1)}><ChevronRight size={20} /></button></div></div><FilmCalendar month={month} logs={state.logs} movies={movies} user={state.userId} covers={state.calendarCovers?.[state.userId]} onDay={setSelectedDay} /><p className={styles.helper}>날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.</p></section>}
 
       {view === "collection" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>03 / COLLECTED BY {accountName.toUpperCase()}</p><h1>나의 영화 <em>컬렉션.</em></h1><p>좋아하는 만큼, 나만의 순서로. {myLogs.length}편의 취향이 모였어요.</p></div></div><div className={styles.collectionToolbar}><Segmented label="컬렉션 보기" items={[{ id: "vhs", label: "기록", icon: List }, { id: "lists", label: "내 리스트", icon: LibraryBig }, { id: "diary", label: "다이어리", icon: BookOpen }, { id: "tier", label: "티어표 만들기", icon: SlidersHorizontal }]} value={collectionView} onChange={setCollectionView} /></div>
-        {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={movies.filter(movie => myLogs.some(log => log.movieId === movie.id))} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
+        {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
         {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
         {collectionView === "vhs" && <VhsArchive key={state.userId} movies={movies} logs={state.logs} user={state.userId} onOpen={openMovie} onRewatch={movie => openMovie(movie, undefined, true)} />}
-        {collectionView === "tier" && <TopicTierLists key={state.userId} userId={state.userId} watchedMovies={movies.filter(movie => myLogs.some(log => log.movieId === movie.id))} watchedLogs={myLogs} registerGuestLoginHandler={registerGuestTierLoginHandler} />}
+        {collectionView === "tier" && <TopicTierLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} registerGuestLoginHandler={registerGuestTierLoginHandler} />}
         {myLogs.length === 0 && collectionView !== "diary" && collectionView !== "lists" && collectionView !== "tier" && <Empty headingLevel={2} title="아직 비어 있는 컬렉션">첫 영화에 별점을 남겨보세요.</Empty>}
         <div className={styles.collectionPrint}><button className={styles.blackButton} onClick={() => navigate("print")}><Printer size={17} />프린트 만들기</button></div>
       </section>}

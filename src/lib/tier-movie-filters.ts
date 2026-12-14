@@ -2,7 +2,7 @@ import type { ArchiveMovie } from "./archive-movies";
 
 export type TierMovieFilters = { year: string; genre: string };
 
-/** Keep active choices available when the next search-results page contains no match. */
+/** Keep active choices available when filtering an empty movie collection. */
 export function getTierMovieFilterOptions(movies: ArchiveMovie[], filters: TierMovieFilters) {
   const years = new Set<string>();
   const genres = new Set<string>();

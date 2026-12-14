@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { moveTierMovie } from "@/lib/tier-board-order";
 import type { TierListContent, TierListItem } from "@/types/tier-list";
 import styles from "./tier-list-board.module.css";
@@ -32,7 +32,6 @@ export function TierListBoard({ content, editable = false, onChange }: {
   onChange?: (content: TierListContent) => void;
 }) {
   const [drag, setDrag] = useState<DragState | null>(null);
-  const [openRankMenuId, setOpenRankMenuId] = useState<string | null>(null);
   const [selectedMovieId, setSelectedMovieId] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const dragPreviewRef = useRef<HTMLDivElement>(null);
@@ -54,16 +53,6 @@ export function TierListBoard({ content, editable = false, onChange }: {
 
   useEffect(() => () => stopGestureRef.current?.(), []);
   useEffect(() => {
-    if (!openRankMenuId) return;
-    function closeMenuOutsideRank(event: PointerEvent) {
-      const target = event.target;
-      const rank = target instanceof Element ? target.closest("[data-tier-rank]") : null;
-      if (rank?.getAttribute("data-tier-rank") !== openRankMenuId) setOpenRankMenuId(null);
-    }
-    document.addEventListener("pointerdown", closeMenuOutsideRank);
-    return () => document.removeEventListener("pointerdown", closeMenuOutsideRank);
-  }, [openRankMenuId]);
-  useEffect(() => {
     if (!selectedMovieId) return;
     dialogRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
     return () => { if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus(); };
@@ -79,25 +68,22 @@ export function TierListBoard({ content, editable = false, onChange }: {
       const current = element.getBoundingClientRect();
       const deltaX = previous.left - current.left;
       const deltaY = previous.top - current.top;
-      if (deltaX || deltaY) element.animate([{ transform: `translate(${deltaX}px, ${deltaY}px)` }, { transform: "translate(0, 0)" }], { duration: 180, easing: "ease-out" });
+      if (deltaX || deltaY) {
+        element.firstElementChild?.animate(
+          [{ transform: `translate(${deltaX}px, ${deltaY}px)` }, { transform: "translate(0, 0)" }],
+          { duration: 180, easing: "ease-out" },
+        );
+      }
     });
   }, [drag?.target.rankId, drag?.target.index]);
 
   function captureMoviePositions() {
     const positions = new Map<string, DOMRect>();
-    const railRects = new Map<HTMLElement, DOMRect>();
     boardRef.current?.querySelectorAll<HTMLElement>("[data-tier-movie]").forEach((element) => {
-      const rail = element.parentElement;
-      if (!rail || !element.dataset.tierMovie) return;
-      let railRect = railRects.get(rail);
-      if (!railRect) {
-        railRect = rail.getBoundingClientRect();
-        railRects.set(rail, railRect);
-      }
-      if (railRect.bottom < 0 || railRect.top > window.innerHeight) return;
-      const leftInRail = element.offsetLeft - rail.offsetLeft;
-      if (leftInRail + element.offsetWidth < rail.scrollLeft - 120 || leftInRail > rail.scrollLeft + rail.clientWidth + 120) return;
-      positions.set(element.dataset.tierMovie, element.getBoundingClientRect());
+      const movieId = element.dataset.tierMovie;
+      const rect = element.firstElementChild?.getBoundingClientRect();
+      if (!movieId || !rect || rect.bottom < -rect.height || rect.top > window.innerHeight + rect.height) return;
+      positions.set(movieId, rect);
     });
     rectsBeforeMoveRef.current = positions;
   }
@@ -105,20 +91,37 @@ export function TierListBoard({ content, editable = false, onChange }: {
   function findDropPosition(x: number, y: number, movieId: string): DropPosition | null {
     const row = document.elementsFromPoint(x, y)
       .map((element) => element.closest<HTMLElement>("[data-tier-row]"))
-      .find((element) => element && boardRef.current?.contains(element));
+      .find((element) => {
+        if (!element || !boardRef.current?.contains(element)) return false;
+        const rect = element.getBoundingClientRect();
+        return y >= rect.top && y < rect.bottom && x >= rect.left && x < rect.right;
+      });
     if (!row) return null;
     const rankIndex = Number(row.dataset.tierRow);
     if (!Number.isInteger(rankIndex) || rankIndex < 0 || rankIndex > content.ranks.length) return null;
     const rankId = rankIndex === content.ranks.length ? null : content.ranks[rankIndex].id;
-    const otherMovies = [...row.querySelectorAll<HTMLElement>("[data-tier-movie]")]
+    const filmGrid = row.querySelector<HTMLElement>("[data-tier-films]");
+    if (!filmGrid) return null;
+    const gridRect = filmGrid.getBoundingClientRect();
+    const pointerX = x - gridRect.left;
+    const pointerY = y - gridRect.top;
+    const halfRowGap = Number.parseFloat(getComputedStyle(filmGrid).rowGap) / 2;
+    const otherMovies = [...filmGrid.querySelectorAll<HTMLElement>("[data-tier-movie]")]
       .filter((element) => element.dataset.tierMovie !== movieId);
     let lower = 0;
     let upper = otherMovies.length;
+    // Each line has a fixed tile height. Compare by visual line, then by column.
     while (lower < upper) {
       const middle = Math.floor((lower + upper) / 2);
-      const rect = otherMovies[middle].getBoundingClientRect();
-      if (x < rect.left + rect.width / 2) upper = middle;
-      else lower = middle + 1;
+      const tile = otherMovies[middle];
+      const isAboveLine = pointerY < tile.offsetTop - halfRowGap;
+      const isWithinLine = pointerY < tile.offsetTop + tile.offsetHeight + halfRowGap;
+      const isBeforeTile = pointerX < tile.offsetLeft + tile.offsetWidth / 2;
+      if (isAboveLine || (isWithinLine && isBeforeTile)) {
+        upper = middle;
+      } else {
+        lower = middle + 1;
+      }
     }
     return { rankId, index: lower };
   }
@@ -137,7 +140,6 @@ export function TierListBoard({ content, editable = false, onChange }: {
     function activateDrag() {
       if (gestureRef.current !== gesture || gesture.active) return;
       gesture.active = true;
-      suppressClickUntilRef.current = Date.now() + 700;
       captureMoviePositions();
       setDrag({ movieId: gesture.movieId, x: gesture.x, y: gesture.y, target: gesture.target, isOverBoard: gesture.isOverBoard });
       animationFrame = requestAnimationFrame(scrollWhileDragging);
@@ -162,22 +164,10 @@ export function TierListBoard({ content, editable = false, onChange }: {
     }
     function scrollWhileDragging() {
       if (!gesture.active || gestureRef.current !== gesture) return;
-      const row = document.elementsFromPoint(gesture.x, gesture.y)
-        .map((element) => element.closest<HTMLElement>("[data-tier-row]"))
-        .find((element) => element && boardRef.current?.contains(element));
-      const rail = row?.querySelector<HTMLElement>("[data-tier-rail]");
-      let didScroll = false;
-      if (rail) {
-        const rect = rail.getBoundingClientRect();
-        const previousScrollLeft = rail.scrollLeft;
-        if (gesture.x > rect.right - 35) rail.scrollLeft += 12;
-        else if (gesture.x < rect.left + 35) rail.scrollLeft -= 12;
-        didScroll = rail.scrollLeft !== previousScrollLeft;
-      }
       const previousScrollY = window.scrollY;
       if (gesture.y < 55) window.scrollBy(0, -12);
       else if (gesture.y > window.innerHeight - 55) window.scrollBy(0, 12);
-      if (didScroll || window.scrollY !== previousScrollY) updateDropTarget();
+      if (window.scrollY !== previousScrollY) updateDropTarget();
       animationFrame = requestAnimationFrame(scrollWhileDragging);
     }
     function updateGesture(x: number, y: number, preventDefault: () => void) {
@@ -223,7 +213,7 @@ export function TierListBoard({ content, editable = false, onChange }: {
       window.removeEventListener("touchend", handleTouchEnd);
       window.removeEventListener("touchcancel", handleTouchCancel);
       window.removeEventListener("blur", handleBlur);
-      if (gesture.active) suppressClickUntilRef.current = Date.now() + 400;
+      if (gesture.active) suppressClickUntilRef.current = performance.now() + 400;
       if (gesture.active && commit && gesture.isOverBoard) {
         onChange?.({ ...content, items: moveTierMovie(content.items, gesture.movieId, gesture.target.rankId, gesture.target.index) });
       }
@@ -261,62 +251,120 @@ export function TierListBoard({ content, editable = false, onChange }: {
     const ranks = [...content.ranks];
     [ranks[currentIndex], ranks[targetIndex]] = [ranks[targetIndex], ranks[currentIndex]];
     onChange?.({ ...content, ranks });
-    setOpenRankMenuId(null);
   }
   function removeRank(rankId: string) {
     onChange?.({ ...content, ranks: content.ranks.filter((rank) => rank.id !== rankId), items: content.items.map((item) => item.rankId === rankId ? { ...item, rankId: null } : item) });
-    setOpenRankMenuId(null);
   }
   function moveSelectedMovie(rankId: string | null, position: number) {
     if (!selectedItem) return;
     onChange?.({ ...content, items: moveTierMovie(content.items, selectedItem.movie.id, rankId, position) });
     setSelectedMovieId(null);
   }
+  function handlePosterClick(event: ReactMouseEvent<HTMLButtonElement>, movieId: string) {
+    if (gestureRef.current?.active || (event.detail > 0 && event.timeStamp < suppressClickUntilRef.current)) {
+      event.preventDefault();
+      return;
+    }
+    returnFocusRef.current = event.currentTarget;
+    setSelectedMovieId(movieId);
+  }
+
   const selectedTierItems = selectedItem ? content.items.filter((item) => item.rankId === selectedItem.rankId) : [];
   const selectedIndex = selectedTierItems.findIndex((item) => item.movie.id === selectedMovieId);
 
   return <>
-    {editable && <p className={styles.hint}>포스터를 끌어 순서와 티어를 바꿔보세요. 터치 화면에서는 잠시 누른 뒤 움직여 주세요.</p>}
+    {editable && <div className={styles.boardToolbar}>
+      <p className={styles.hint}>
+        <span className={styles.pointerHint}>포스터를 끌어 옮겨보세요</span>
+        <span className={styles.touchHint}>포스터를 길게 눌러 옮겨보세요</span>
+      </p>
+      <details className={styles.rankManager}>
+        <summary>티어 순서 · 삭제</summary>
+        <div className={styles.rankManagerList}>
+          {content.ranks.map((rank, index) => <div className={styles.rankManagerRow} key={rank.id}>
+            <span>{rank.name || "이름 없는 티어"}</span>
+            <div>
+              <button type="button" disabled={index === 0} onClick={() => moveRank(rank.id, -1)} aria-label={`${rank.name} 위로 이동`}>↑</button>
+              <button type="button" disabled={index === content.ranks.length - 1} onClick={() => moveRank(rank.id, 1)} aria-label={`${rank.name} 아래로 이동`}>↓</button>
+              <button type="button" disabled={content.ranks.length === 1} onClick={() => removeRank(rank.id)} aria-label={`${rank.name} 삭제`}>삭제</button>
+            </div>
+          </div>)}
+        </div>
+      </details>
+    </div>}
     <div ref={boardRef} className={styles.board}>
       {[...content.ranks, { id: "", name: "미분류" }].map((rank, index) => {
         const rankId = rank.id || null;
         const items = displayedItems.filter((item) => item.rankId === rankId);
-        return <section key={rank.id || "unranked"} className={styles.row} data-tier-row={index} data-drop-active={!!drag?.isOverBoard && drag.target.rankId === rankId || undefined}>
-          <div className={styles.rank} data-tier-rank={rankId ?? undefined} style={{ backgroundColor: rankId ? rankColors[index % rankColors.length] : "#f1f1f3" }} onBlur={(event) => {
-            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenRankMenuId(null);
-          }} onKeyDown={(event) => { if (event.key === "Escape") setOpenRankMenuId(null); }}>
-            {editable && rankId ? <>
-              <div className={styles.rankNameEditor}>
-                <textarea aria-label={`${rank.name || "이름 없는"} 등급 이름`} value={rank.name} maxLength={30} rows={Math.min(6, Math.max(1, Math.ceil(Array.from(rank.name).length / 5)))} spellCheck={false} onChange={(event) => onChange?.({ ...content, ranks: content.ranks.map((entry) => entry.id === rankId ? { ...entry, name: event.target.value } : entry) })} />
-              </div>
-              <div className={styles.rankActions}>
-                <span className={styles.rankEditHint} aria-hidden="true"><Pencil size={12} /><span className={styles.rankHintEditing}>수정 중</span></span>
-                <button type="button" className={styles.rankMenuButton} aria-label={`${rank.name || "이름 없는"} 등급 메뉴`} aria-expanded={openRankMenuId === rankId} aria-haspopup="menu" onClick={() => setOpenRankMenuId(openRankMenuId === rankId ? null : rankId)}><MoreHorizontal size={18} /></button>
-              </div>
-              {openRankMenuId === rankId && <div className={styles.rankMenu} role="menu">
-                <button type="button" role="menuitem" disabled={index === 0} onClick={() => moveRank(rankId, -1)}><ArrowUp size={15} /> 위로 이동</button>
-                <button type="button" role="menuitem" disabled={index === content.ranks.length - 1} onClick={() => moveRank(rankId, 1)}><ArrowDown size={15} /> 아래로 이동</button>
-                <button type="button" role="menuitem" disabled={content.ranks.length === 1} onClick={() => removeRank(rankId)}><Trash2 size={15} /> 등급 삭제</button>
-              </div>}
-            </> : <strong>{rank.name}</strong>}
+        const hasMovies = items.length > 0;
+        const movesBetweenTiers = draggingItem && draggingItem.rankId !== targetRankId;
+        const keepsDragSource = movesBetweenTiers && draggingItem.rankId === rankId;
+        // Touch events keep their original target even after the preview enters another tier.
+        if (keepsDragSource) items.push(draggingItem);
+        return <section
+          key={rank.id || "unranked"}
+          className={styles.row}
+          data-tier-row={index}
+          data-drop-active={(drag?.isOverBoard && targetRankId === rankId) || undefined}
+        >
+          <div className={styles.rank} style={{ backgroundColor: rankId ? rankColors[index % rankColors.length] : "#f1f1f3" }}>
+            <div className={styles.rankLabel}>
+              {editable && rankId
+                ? <textarea
+                    aria-label={`${rank.name || "이름 없는"} 등급 이름`}
+                    value={rank.name}
+                    maxLength={30}
+                    rows={Math.min(6, Math.max(1, Math.ceil(Array.from(rank.name).length / 5)))}
+                    spellCheck={false}
+                    onChange={(event) => onChange?.({
+                      ...content,
+                      ranks: content.ranks.map((entry) => entry.id === rankId ? { ...entry, name: event.target.value } : entry),
+                    })}
+                  />
+                : <strong>{rank.name}</strong>}
+            </div>
           </div>
-          <div className={styles.films} data-tier-rail>
+          <div className={styles.films} data-tier-films>
             {items.map((item) => {
-              const isPlaceholder = drag?.movieId === item.movie.id;
-              return <div key={item.movie.id} className={styles.tile} data-tier-movie={item.movie.id} data-placeholder={isPlaceholder || undefined}>
-                {editable ? <button type="button" className={styles.posterButton} aria-label={`${item.movie.title} 순서 또는 티어 이동`} onPointerDown={(event) => handlePosterPointerDown(event, item)} onTouchStart={(event) => handlePosterTouchStart(event, item)} onContextMenu={(event) => event.preventDefault()} onClick={(event) => {
-                  if (Date.now() < suppressClickUntilRef.current) { event.preventDefault(); return; }
-                  returnFocusRef.current = event.currentTarget;
-                  setSelectedMovieId(item.movie.id);
-                }}><Image src={item.movie.poster} alt="" width={120} height={180} sizes="100px" draggable={false} /><span>{item.movie.title}</span></button> : <div className={styles.posterStatic}><Image src={item.movie.poster} alt="" width={120} height={180} sizes="100px" /><span>{item.movie.title}</span></div>}
+              const isDraggedMovie = draggedMovieId === item.movie.id;
+              const isDragSource = isDraggedMovie && keepsDragSource;
+              const isPlaceholder = isDraggedMovie && !isDragSource;
+              const isCrossTierPlaceholder = isPlaceholder && movesBetweenTiers;
+              const posterContent = <>
+                <Image src={item.movie.poster} alt="" width={120} height={180} sizes="84px" draggable={false} />
+                <span className={styles.movieCaption}>
+                  <span className={styles.movieTitle}>{item.movie.title}</span>
+                </span>
+              </>;
+              return <div
+                key={item.movie.id}
+                className={styles.tile}
+                data-tier-movie={isDragSource ? undefined : item.movie.id}
+                data-drag-source={isDragSource || undefined}
+                data-placeholder={isPlaceholder || undefined}
+                aria-hidden={(isDragSource || isCrossTierPlaceholder) || undefined}
+                title={item.movie.title}
+              >
+                {editable && !isCrossTierPlaceholder
+                  ? <button
+                      type="button"
+                      className={styles.posterButton}
+                      aria-label={`${item.movie.title} 순서 또는 티어 이동`}
+                      tabIndex={isDragSource ? -1 : undefined}
+                      onPointerDown={(event) => handlePosterPointerDown(event, item)}
+                      onTouchStart={(event) => handlePosterTouchStart(event, item)}
+                      onContextMenu={(event) => event.preventDefault()}
+                      onClick={(event) => handlePosterClick(event, item.movie.id)}
+                    >{posterContent}</button>
+                  : <div className={styles.posterStatic}>{posterContent}</div>}
               </div>;
             })}
-            {!items.length && <span className={styles.emptyRow}>{drag ? "여기에 놓기" : "아직 영화가 없어요"}</span>}
+            {!hasMovies && <span className={styles.emptyRow}>{drag ? "여기에 놓기" : "아직 영화가 없어요"}</span>}
           </div>
         </section>;
       })}
     </div>
-    {drag && draggingItem && <div ref={dragPreviewRef} className={styles.dragPreview} style={{ left: drag.x, top: drag.y }} aria-hidden="true"><Image src={draggingItem.movie.poster} alt="" width={120} height={180} sizes="100px" /></div>}
+    {drag && draggingItem && <div ref={dragPreviewRef} className={styles.dragPreview} style={{ left: drag.x, top: drag.y }} aria-hidden="true"><Image src={draggingItem.movie.poster} alt="" width={120} height={180} sizes="84px" /></div>}
     {selectedItem && <div className={styles.dialogBackdrop} onClick={() => setSelectedMovieId(null)}>
       <div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-label={`${selectedItem.movie.title} 이동`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => {
         if (event.key === "Escape") { setSelectedMovieId(null); return; }

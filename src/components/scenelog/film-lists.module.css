@@ -97,7 +97,6 @@
 .candidateFilters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .root .candidateFilters select { width:auto; min-width:112px; min-height:40px; padding:8px 32px 8px 12px; border:1px solid #e5e5ea; border-radius:10px; background-color:#fff; color:#44444e; font:inherit; font-size:13px; }
 .root .candidateFilters .filterReset { min-height:40px; padding:8px; border:0; background:transparent; color:#737380; font-size:13px; }
-.candidateFilterArea p { margin:6px 0 0; color:#85858f; font-size:12px; line-height:1.4; }
 .resultMeta { display:flex; align-items:center; justify-content:space-between; margin:8px 0 0; color:#777781; font-size:13px; }
 .root .textAction { border:0; background:transparent; color:#696974; padding:8px; font-size:13px; min-height:44px; }
 .results { margin:0 0 10px; max-height:360px; scrollbar-width:thin; scrollbar-color:#dcdce3 transparent; }
@@ -167,14 +166,36 @@
 .tierPicker .candidateFilters { gap:6px; }
 .root.tierPicker .candidateFilters select { width:auto; min-width:0; min-height:36px; margin:0; padding:7px 28px 7px 10px; border-color:#eeeef1; border-radius:9px; background-color:#f8f8fa; color:#4d4d57; font-size:12px; }
 .root.tierPicker .candidateFilters .filterReset { min-height:36px; padding:6px; font-size:12px; }
-.tierPicker .candidateFilterArea p { margin:0; color:#90909a; font-size:11px; }
 .tierPicker .resultMeta { height:42px; margin-top:8px; padding:0 2px; color:#777780; font-size:12px; }
 .root.tierPicker .textAction { min-height:40px; padding:7px 4px; color:#4b4b55; font-size:12px; font-weight:600; }
-.tierPicker .results { border:1px solid #f0f0f3; border-radius:11px; margin:0; }
-.root.tierPicker .result { padding:10px 12px; }
-.root.tierPicker .result[aria-pressed=true] { background:#ffebe2; }
-.tierPicker .pickerPagination { min-height:44px; padding-top:8px; gap:14px; }
-.root.tierPicker .pickerPagination button { min-height:36px; padding:6px 12px; border-color:#eeeef1; font-size:12px; }
+.tierPicker .candidateResults {
+  height:clamp(270px, 52svh, 450px);
+  margin:0;
+  padding:4px;
+  border:1px solid #f0f0f3;
+  border-radius:11px;
+}
+.candidateLoadMarker { height:1px; }
+.candidateFeedback {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:4px 8px;
+  min-height:44px;
+  margin:0;
+  color:#777780;
+  font-size:13px;
+}
+.root.tierPicker .candidateFeedback button {
+  min-height:44px;
+  padding:8px 16px;
+  border:0;
+  background:transparent;
+  color:#4b4b55;
+  font-size:13px;
+  font-weight:600;
+}
 @media(max-width:600px) {
   .root.tierPicker { padding:12px; }
   .tierPicker .pickerHeader { gap:10px; }

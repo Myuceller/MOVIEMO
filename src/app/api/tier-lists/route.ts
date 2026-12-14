@@ -8,7 +8,12 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 export async function GET(request: Request) {
   try {
     const user = await authenticate(request);
-    return Response.json(await createTierListRepository().mine(user.id), { headers });
+    const repository = createTierListRepository();
+    const wantsSummary = new URL(request.url).searchParams.get("summary") === "1";
+    const lists = wantsSummary
+      ? await repository.listOwnSummaries(user.id)
+      : await repository.mine(user.id);
+    return Response.json(lists, { headers });
   } catch (error) {
     return errorResponse(error);
   }

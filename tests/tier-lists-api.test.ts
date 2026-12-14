@@ -7,6 +7,7 @@ import { GET as getMyTierLists, POST as createTierList } from "../src/app/api/ti
 import { POST as createDefaultTierList } from "../src/app/api/tier-lists/default/route";
 import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
+import { createArchiveRepository } from "../src/server/archive/repository";
 import { createTierListRepository } from "../src/server/tier-lists/repository";
 import { normalizeMovie } from "../src/lib/archive-movies";
 import { movies } from "../src/data/movies";
@@ -37,6 +38,10 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   context.after(async () => { globalDatabase.scenelogPool = previousPool; await database.close(); });
   const request = () => new Request("https://scenelog.example/api/tier-lists");
   const forId = (id: string) => ({ params: Promise.resolve({ id }) });
+  const summaryRequest = (headers?: HeadersInit) => new Request(
+    "https://scenelog.example/api/tier-lists?summary=1",
+    { headers },
+  );
 
   const publicResponse = await getTierList(request(), forId(publicList.id));
   assert.equal(publicResponse.status, 200);
@@ -47,6 +52,7 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   const malformedAuthorization = new Request(request(), { headers: { authorization: "Bearer" } });
   assert.equal((await getTierList(malformedAuthorization, forId(publicList.id))).status, 401);
   assert.equal((await getMyTierLists(request())).status, 401);
+  assert.equal((await getMyTierLists(summaryRequest())).status, 401);
   assert.equal((await createTierList(new Request(request(), { method: "POST" }))).status, 401);
   assert.equal((await createDefaultTierList(new Request(request(), { method: "POST" }))).status, 401);
   assert.equal((await updateTierList(new Request(request(), { method: "PUT" }), forId(publicList.id))).status, 401);
@@ -112,4 +118,46 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   assert.equal((await retryResponse.json()).id, defaultList.id);
   assert.equal((await deleteTierList(authenticatedRequest("owner", "DELETE", { revision: defaultList.revision }), forId(defaultList.id))).status, 409);
   assert.equal((await getTierList(authenticatedRequest("friend"), forId(defaultList.id))).status, 404);
+
+  const archive = createArchiveRepository(() => pool);
+  await archive.writeLog("owner", {
+    movie: addedMovie,
+    log: {
+      id: "newly-rated",
+      movieId: addedMovie.id,
+      rating: 5,
+      watchedOn: "",
+      review: "",
+      themes: {},
+      spoiler: false,
+      createdAt: "2026-01-01T00:00:00Z",
+    },
+    revision: 0,
+  });
+  const ownerSummaryRequest = summaryRequest(authenticatedRequest("owner").headers);
+  const summaryResponse = await getMyTierLists(ownerSummaryRequest);
+  assert.equal(summaryResponse.status, 200);
+  assert.equal(summaryResponse.headers.get("cache-control"), "private, no-store");
+  const summaries = await summaryResponse.json();
+  assert.deepEqual(new Set(summaries.map((list: { id: string }) => list.id)), new Set([
+    publicList.id, friendsList.id, defaultList.id,
+  ]));
+  assert.deepEqual(summaries.find((list: { id: string }) => list.id === defaultList.id), {
+    id: defaultList.id,
+    isDefault: true,
+    title: defaultList.title,
+    visibility: "private",
+    ranks: defaultList.ranks,
+    revision: defaultList.revision,
+    movieCount: 0,
+  });
+  assert.ok(summaries.every((list: object) => !("items" in list)));
+  const friendSummaries = await getMyTierLists(summaryRequest(authenticatedRequest("friend").headers));
+  assert.deepEqual(await friendSummaries.json(), []);
+
+  const openedDefault = await getTierList(authenticatedRequest("owner"), forId(defaultList.id));
+  assert.equal(openedDefault.status, 200);
+  assert.equal((await openedDefault.json()).items[0].movie.id, addedMovie.id);
+  const refreshedSummaries = await (await getMyTierLists(ownerSummaryRequest)).json();
+  assert.equal(refreshedSummaries.find((list: { id: string }) => list.id === defaultList.id).movieCount, 1);
 });
