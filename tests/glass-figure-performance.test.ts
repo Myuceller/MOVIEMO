@@ -318,6 +318,27 @@ test("reading the preview stops rendering, and closing it allows the next gestur
   figure.handle!.destroy();
 });
 
+test("카드가 3D 장면을 가리면 화면 교차 알림 없이도 렌더링을 쉰다", () => {
+  const figure = renderer();
+  figure.visible(true);
+  figure.tick(0);
+  figure.handle!.pushGlasses("side");
+  figure.tick(40);
+  const drawsBeforeCover = figure.stats().draws;
+  figure.stage.hidden = true;
+  figure.window.emit("resize");
+  figure.tick(80);
+  assert.equal(figure.stats().draws, drawsBeforeCover);
+  assert.equal(figure.stats().pending, 0);
+
+  figure.stage.hidden = false;
+  figure.moveOverFigure();
+  figure.window.emit("resize");
+  figure.tick(120);
+  assert.equal(figure.stats().draws, drawsBeforeCover + 1);
+  figure.handle!.destroy();
+});
+
 test("reduced motion caps pointer tracking at 30 fps and stops when the figure settles", () => {
   const figure = renderer({ reducedMotion: true });
   figure.visible(true);

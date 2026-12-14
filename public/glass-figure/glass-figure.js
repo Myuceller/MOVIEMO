@@ -334,6 +334,7 @@
     var sceneNeedsDraw = true;
     var hasDrawn = false;
     function resize() {
+      if (stage.hidden) return;
       rect = stage.getBoundingClientRect();
       var stageWidth = Math.max(rect.width, 1);
       var stageHeight = Math.max(rect.height, 1);
@@ -677,8 +678,11 @@
       lastDrawMs = null;
       scheduledFps = 0;
     }
+    function canRender() {
+      return !dead && visible && !document.hidden && !stage.hidden;
+    }
     function syncVisibility() {
-      if (!visible || document.hidden) { cancelPress(); stop(); }
+      if (!canRender()) { cancelPress(); stop(); }
       else kick();
     }
     if (window.IntersectionObserver) { var io = new IntersectionObserver(function (en) { visible = en[0].isIntersecting; syncVisibility(); }); io.observe(stage); observers.push(io); }
@@ -688,7 +692,7 @@
       dead = true;
       if (opts.onContextLost) opts.onContextLost();
     });
-    function kick() { if (!dead && !running && visible && !document.hidden) { running = true; raf = requestAnimationFrame(frame); } }
+    function kick() { if (!running && canRender()) { running = true; raf = requestAnimationFrame(frame); } }
 
     function adaptToFrameTime(now, elapsedMs, intervalMs) {
       // One stalled browser callback should not lower quality for a whole scene.
@@ -713,7 +717,7 @@
     }
 
     function frame(now) {
-      if (dead || !visible || document.hidden) { stop(); return; }
+      if (!canRender()) { stop(); return; }
       var hasPersonalCards = deck.els.length > 0 && (deck.open || deck.progress > 0);
       var targetFps = hasPersonalCards && !reduce ? 60 : supportedFps;
       var intervalMs = 1000 / targetFps;
