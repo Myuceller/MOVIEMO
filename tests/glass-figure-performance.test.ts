@@ -119,6 +119,33 @@ test("tapping the 3D head opens the app's cards once or the standalone demo deck
   demo.handle!.destroy();
 });
 
+test("캐릭터의 배경과 몸통은 카드를 열지 않고, 안경을 누르면 손으로 올린다", () => {
+  let openedCards = 0;
+  const figure = renderer({}, () => { openedCards += 1; });
+  figure.visible(true);
+  figure.tick(0);
+  function tap(x: number, y: number) {
+    const event = {
+      target: figure.canvas, isPrimary: true, pointerId: 1, pointerType: "touch",
+      button: 0, clientX: x, clientY: y,
+    };
+    figure.window.emit("pointerdown", { ...event, buttons: 1 });
+    figure.window.emit("pointerup", { ...event, buttons: 0 });
+    figure.stage.emit("click", event);
+  }
+
+  tap(80, 100);
+  tap(640, 450);
+  figure.tick(20);
+  assert.equal(figure.shaderValues.get("uHand"), 0);
+  tap(640, 229);
+  for (let timeMs = 40; timeMs <= 600; timeMs += 20) figure.tick(timeMs);
+  assert.equal(figure.shaderValues.get("uHand"), 1);
+  assert.ok(figure.shaderValues.get("uSlide")! < 0.5);
+  assert.equal(openedCards, 0);
+  figure.handle!.destroy();
+});
+
 const resolutionCases = [
   { name: "large desktop", options: {}, expected: [1060, 530] },
   { name: "small Retina desktop canvas", options: { stageWidth: 400, stageHeight: 320 }, expected: [500, 400] },
@@ -288,6 +315,27 @@ test("reading the preview stops rendering, and closing it allows the next gestur
   figure.handle!.pushGlasses("side");
   figure.tick(1250);
   assert.ok(figure.shaderValues.get("uHand")! > 0);
+  figure.handle!.destroy();
+});
+
+test("카드가 3D 장면을 가리면 화면 교차 알림 없이도 렌더링을 쉰다", () => {
+  const figure = renderer();
+  figure.visible(true);
+  figure.tick(0);
+  figure.handle!.pushGlasses("side");
+  figure.tick(40);
+  const drawsBeforeCover = figure.stats().draws;
+  figure.stage.hidden = true;
+  figure.window.emit("resize");
+  figure.tick(80);
+  assert.equal(figure.stats().draws, drawsBeforeCover);
+  assert.equal(figure.stats().pending, 0);
+
+  figure.stage.hidden = false;
+  figure.moveOverFigure();
+  figure.window.emit("resize");
+  figure.tick(120);
+  assert.equal(figure.stats().draws, drawsBeforeCover + 1);
   figure.handle!.destroy();
 });
 

@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Box, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
+import { getFigurePosterHit } from "@/lib/figure-poster-hit";
 import { TasteCardRail } from "./taste-card-rail";
 import styles from "./glass-figure.module.css";
 
-interface FigureHandle { destroy: () => void }
+interface FigureHandle {
+  destroy: () => void;
+  tapGlasses: (timeMs: number) => void;
+}
 interface FigureOptions {
   accent: string;
   cards: FigureCard[];
   hint: boolean;
   onHeadTap: () => void;
+  onFirstDraw: () => void;
+  onContextLost: () => void;
 }
 declare global { interface Window { mountGlassFigure?: (stage: HTMLElement, options: FigureOptions) => FigureHandle | null } }
 
@@ -35,9 +41,11 @@ function loadFigureScript() {
 
 export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard[]; onCardClick: (index: number) => void; preview: ReactNode }) {
   const [cardsOpen, setCardsOpen] = useState(false);
-  const [sceneState, setSceneState] = useState<"still" | "loading" | "live" | "failed">("still");
+  const [sceneState, setSceneState] = useState<"poster" | "live" | "failed">("poster");
   const stage = useRef<HTMLDivElement>(null);
   const figure = useRef<FigureHandle | null>(null);
+  const queuedGlassesTaps = useRef<number[]>([]);
+  const posterPress = useRef<{ x: number; y: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -52,38 +60,82 @@ export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard
 
   useEffect(() => {
     const element = stage.current;
-    if (sceneState !== "loading" || cardsOpen || !element) return;
-    let cancelled = false;
-    void loadFigureScript().then(() => {
-      if (cancelled) return;
-      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-      figure.current = window.mountGlassFigure?.(element, {
-        accent, cards: [], hint: false, onHeadTap: () => setCardsOpen(true),
-      }) ?? null;
-      if (!figure.current) element.replaceChildren();
-      setSceneState(figure.current ? "live" : "failed");
-    }).catch(() => {
-      if (!cancelled) setSceneState("failed");
-    });
-    return () => { cancelled = true; };
-  }, [sceneState, cardsOpen]);
+    if (!element || cardsOpen || sceneState !== "poster" || figure.current) return;
+    let disposed = false;
+    let visible = typeof IntersectionObserver === "undefined";
+    let observer: IntersectionObserver | undefined;
+
+    function showFallback() {
+      observer?.disconnect();
+      figure.current?.destroy();
+      figure.current = null;
+      queuedGlassesTaps.current = [];
+      setSceneState("failed");
+    }
+
+    const mountVisibleFigure = async () => {
+      if (!visible || document.hidden || disposed || figure.current) return;
+      try {
+        await loadFigureScript();
+        if (disposed || !visible || document.hidden || element.hidden || figure.current) return;
+        const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+        const handle = window.mountGlassFigure?.(element, {
+          accent, cards: [], hint: false,
+          onHeadTap: () => setCardsOpen(true),
+          onFirstDraw: () => setSceneState("live"),
+          onContextLost: showFallback,
+        });
+        if (!handle) {
+          element.replaceChildren();
+          showFallback();
+          return;
+        }
+        figure.current = handle;
+        observer?.disconnect();
+        for (const timeMs of queuedGlassesTaps.current) handle.tapGlasses(timeMs);
+        queuedGlassesTaps.current = [];
+      } catch {
+        if (!disposed) showFallback();
+      }
+    };
+
+    if (typeof IntersectionObserver === "undefined") {
+      void mountVisibleFigure();
+    } else {
+      observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) void mountVisibleFigure();
+      });
+      observer.observe(element);
+    }
+    document.addEventListener("visibilitychange", mountVisibleFigure);
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", mountVisibleFigure);
+      observer?.disconnect();
+    };
+  }, [cardsOpen, sceneState]);
 
   useEffect(() => () => {
     figure.current?.destroy();
     figure.current = null;
   }, []);
 
-  function toggleScene() {
-    if (sceneState !== "live") {
-      setSceneState("loading");
-      return;
+  function handlePosterClick(event: MouseEvent<HTMLDivElement>) {
+    const start = posterPress.current;
+    posterPress.current = null;
+    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const hit = getFigurePosterHit(bounds, event.clientX - bounds.left, event.clientY - bounds.top);
+    if (hit === "head") {
+      setCardsOpen(true);
+    } else if (hit === "glasses" && sceneState !== "failed") {
+      const timeMs = performance.now();
+      if (figure.current) figure.current.tapGlasses(timeMs);
+      else queuedGlassesTaps.current = [...queuedGlassesTaps.current.slice(-2), timeMs];
     }
-    figure.current?.destroy();
-    figure.current = null;
-    setSceneState("still");
   }
 
-  const sceneLabels = { still: "3D 켜기", loading: "3D 준비 중", live: "3D 끄기", failed: "3D 다시 시도" };
   return <div className={styles.wrap} onKeyDown={event => {
     if (cardsOpen && event.key === "Escape") {
       event.stopPropagation();
@@ -91,15 +143,22 @@ export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard
     }
   }}>
     <div className={styles.stage} data-cards-open={cardsOpen || undefined}>
-      <div className={styles.poster} aria-hidden="true" />
-      <div ref={stage} className={styles.scene} hidden={cardsOpen || sceneState === "still" || sceneState === "failed"} />
-      {!cardsOpen && sceneState !== "live" && <button type="button" className={styles.head}
-        tabIndex={-1} aria-label="그림을 눌러 취향 카드 열기" onClick={() => setCardsOpen(true)} />}
-      {!cardsOpen && <button type="button" className={styles.sceneToggle} onClick={toggleScene}
-        disabled={sceneState === "loading"} aria-pressed={sceneState === "live"}>
-        <Box size={16} aria-hidden="true" />
-        {sceneLabels[sceneState]}
-      </button>}
+      <div className={styles.poster} aria-hidden="true"
+        onPointerDown={event => {
+          if (!event.isPrimary || event.button !== 0) return;
+          posterPress.current = { x: event.clientX, y: event.clientY };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={event => {
+          const start = posterPress.current;
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) {
+            posterPress.current = null;
+          }
+        }}
+        onPointerCancel={() => { posterPress.current = null; }}
+        onClick={handlePosterClick}
+      />
+      <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
         {cardsOpen && <>
           <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>
