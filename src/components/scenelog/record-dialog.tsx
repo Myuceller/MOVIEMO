@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
+import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getAcceptedFriendIds, type AccountId, type SceneState } from "@/lib/scene-store";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -111,6 +112,7 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
           )}
         </div>
       </div>
+      {movie.source === "tmdb" && <MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} />}
       {readOnly ? (
         <div className={styles.guestNotice}>
           <p>이 영화에 대한 별점과 감상을 남겨보세요.</p>
