@@ -178,6 +178,24 @@ test("단건 API는 새 계정·새 영화·재관람을 추가하고 응답에�
   assert.deepEqual(await repository.read("victim"), { archive: emptyArchive(), revision: 0 });
 });
 
+test("별점은 유지하면서 수동 E·F 티어를 저장하고 다시 읽는다", async (t) => {
+  const { db, engine } = await memoryDb(t);
+  const repository = createArchiveRepository(() => db);
+  const handler = createRecordHandler({ authenticate: async () => ({ id: "owner" }), repository });
+  const original = recordBody();
+  const first = { ...original, log: { ...original.log, rating: 4.5, tier: "E" as const } };
+  assert.equal((await handler(request(first))).status, 200);
+  assert.equal((await repository.read("owner")).archive.logs[0].tier, "E");
+
+  const second = { ...first, revision: 1, log: { ...first.log, tier: "F" as const } };
+  assert.equal((await handler(request(second))).status, 200);
+  const savedLog = (await repository.read("owner")).archive.logs[0];
+  assert.equal(savedLog.tier, "F");
+  assert.equal(savedLog.rating, 4.5);
+  assert.equal((await handler(request({ ...second, revision: 2, log: { ...second.log, tier: "G" } }))).status, 400);
+  await assert.rejects(engine.query("UPDATE scenelog.viewing_logs SET tier = 'G' WHERE user_id = 'owner'"));
+});
+
 test("단건과 전체 저장은 같은 revision으로 충돌 검사하며 오래된 요청은 변경하지 않음", async (t) => {
   const { db } = await memoryDb(t);
   const repository = createArchiveRepository(() => db);

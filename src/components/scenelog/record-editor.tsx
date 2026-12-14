@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, X } from "lucide-react";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
-import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, type FilmLog, type SceneState, type ThemeKey, type Tier } from "@/lib/scene-store";
+import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, personalTiers, type FilmLog, type SceneState, type ThemeKey, type Tier } from "@/lib/scene-store";
 import { createRecordDraft, hasRecordDraftChanges, type RecordDraft } from "@/lib/record-draft";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { Discussion } from "./ui";
@@ -56,7 +56,7 @@ function TierMenu({ value, onChange }: { value: Tier | ""; onChange: (value: Tie
     <button type="button" className={design.control} aria-haspopup="menu" aria-expanded={open} aria-label={`나의 티어 ${value || "자동 분류"}`} onClick={() => setOpen(current => !current)}><span>{value || "자동 분류"}</span><ChevronDown size={18} aria-hidden="true" /></button>
     {open && <div className={design.dateMenu} data-align="end" role="menu">
       <button type="button" role="menuitemradio" aria-checked={value === ""} data-current={value === "" || undefined} onClick={() => pick("")}>별점에 따라 자동 분류</button>
-      {(["S", "A", "B", "C", "D"] as const).map(tier => <button type="button" role="menuitemradio" aria-checked={value === tier} data-current={value === tier || undefined} key={tier} onClick={() => pick(tier)}>{tier}</button>)}
+      {personalTiers.map(tier => <button type="button" role="menuitemradio" aria-checked={value === tier} data-current={value === tier || undefined} key={tier} onClick={() => pick(tier)}>{tier}</button>)}
     </div>}
   </div>;
 }

@@ -25,6 +25,7 @@ jobs:
       AUDIT_ORIGIN: https://scenelog-nine.vercel.app
       PUBLIC_PERSON_ID: ${{ vars.QUALITY_PUBLIC_PERSON_ID }}
       PUBLIC_LIST_ID: ${{ vars.QUALITY_PUBLIC_LIST_ID }}
+      PUBLIC_TIER_LIST_ID: ${{ vars.QUALITY_PUBLIC_TIER_LIST_ID }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -48,6 +49,7 @@ jobs:
           fixtures=()
           if [[ -n "$PUBLIC_PERSON_ID" ]]; then fixtures+=(--person-id="$PUBLIC_PERSON_ID"); fi
           if [[ -n "$PUBLIC_LIST_ID" ]]; then fixtures+=(--list-id="$PUBLIC_LIST_ID"); fi
+          if [[ -n "$PUBLIC_TIER_LIST_ID" ]]; then fixtures+=(--tier-list-id="$PUBLIC_TIER_LIST_ID"); fi
           npm run quality:pages -- --base="$AUDIT_ORIGIN" --out=quality-results --runs=3 --check "${fixtures[@]}"
       - name: Save page scores and coverage
         if: ${{ !cancelled() && hashFiles('quality-results/summary.json') != '' }}

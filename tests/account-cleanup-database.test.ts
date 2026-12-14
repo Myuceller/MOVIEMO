@@ -59,6 +59,11 @@ test("탈퇴 계정은 공개 링크와 사진을 정리하고 다른 회원의 
     INSERT INTO scenelog.watchlist(user_id, movie_id, position)
     SELECT user_id,'1',0 FROM scenelog.archive_owners;`);
   await db.query("INSERT INTO scenelog.film_lists(id, owner_id, title, visibility) VALUES($1,$2,'내 영화','public')", [publicListId, departedId]);
+  await db.query(`INSERT INTO scenelog.tier_lists(id, owner_id, title, ranks, is_default)
+    VALUES (gen_random_uuid(), $1, '내 기본 티어', '[]', true),
+           (gen_random_uuid(), $1, '내 주제 티어', '[]', false),
+           (gen_random_uuid(), $2, '남길 기본 티어', '[]', true),
+           (gen_random_uuid(), $2, '남길 주제 티어', '[]', false)`, [departedId, successorId]);
   await db.query("INSERT INTO scenelog.friendships(requester_id, recipient_id, status) VALUES ($1,$2,'accepted')", [successorId, departedId]);
   await db.query("INSERT INTO scenelog.follows(follower_id, following_id) VALUES ($1,$2)", [departedId, successorId]);
   await db.query(`INSERT INTO scenelog.friend_groups(id,name,owner_id,default_photo)
@@ -80,7 +85,7 @@ test("탈퇴 계정은 공개 링크와 사진을 정리하고 다른 회원의 
     [secondMemberId, departedId]);
 
   const expectedPlan = {
-    hasProfile: true, hasArchive: true, viewingLogCount: 1, filmListCount: 1,
+    hasProfile: true, hasArchive: true, viewingLogCount: 1, filmListCount: 1, tierListCount: 2,
     ownedGroups: [{ groupId: transferredGroupId, successorId }, { groupId: closedGroupId, successorId: null }],
   };
   assert.deepEqual(await previewAccountDataCleanup(pool, departedId), expectedPlan);
@@ -100,6 +105,10 @@ test("탈퇴 계정은 공개 링크와 사진을 정리하고 다른 회원의 
   const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
   await assert.rejects(readDepartedProfile(), isNotFound);
   await assert.rejects(readPublicList(), isNotFound);
+  assert.deepEqual((await db.query("SELECT owner_id, title FROM scenelog.tier_lists ORDER BY is_default DESC")).rows, [
+    { owner_id: successorId, title: "남길 기본 티어" },
+    { owner_id: successorId, title: "남길 주제 티어" },
+  ]);
   assert.deepEqual((await publicReader({ q: "", page: 1 })).records.map((record) => record.userId), [successorId]);
   assert.deepEqual((await db.query("SELECT user_id FROM scenelog.watchlist")).rows, [{ user_id: successorId }]);
   assert.deepEqual((await db.query("SELECT id, owner_id, convert_from(default_photo, 'UTF8') AS photo FROM scenelog.friend_groups ORDER BY id")).rows, [
@@ -119,7 +128,7 @@ test("탈퇴 계정은 공개 링크와 사진을 정리하고 다른 회원의 
     (SELECT count(*)::int FROM scenelog.follows) AS follows`, [departedId])).rows,
     [{ memberships: 0, titles: 0, friends: 0, follows: 0 }]);
   assert.deepEqual(await deleteAccountData(pool, departedId), {
-    hasProfile: false, hasArchive: false, viewingLogCount: 0, filmListCount: 0, ownedGroups: [],
+    hasProfile: false, hasArchive: false, viewingLogCount: 0, filmListCount: 0, tierListCount: 0, ownedGroups: [],
   });
 });
 
@@ -141,7 +150,7 @@ test("대상 DB의 활성 Auth 계정은 보호하고, 소프트 삭제된 계�
   await assert.rejects(deleteAccountData(pool, departedId), isRowSecurityError);
   await db.exec("RESET ROLE");
   assert.deepEqual(await deleteAccountData(pool, departedId), {
-    hasProfile: false, hasArchive: true, viewingLogCount: 0, filmListCount: 0, ownedGroups: [],
+    hasProfile: false, hasArchive: true, viewingLogCount: 0, filmListCount: 0, tierListCount: 0, ownedGroups: [],
   });
   assert.equal((await db.query("SELECT user_id FROM scenelog.archive_owners")).rows.length, 0);
 });

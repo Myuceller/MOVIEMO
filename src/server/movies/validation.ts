@@ -1,12 +1,14 @@
 import "server-only";
 import { z } from "zod";
 import { ApiError } from "@/server/http/errors";
+import type { MovieSearchFilters } from "@/types/movie";
 
 const pageSchema = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().min(1).max(500));
 const idSchema = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(2_147_483_647));
 const querySchema = z.string().trim().max(100);
+const yearSchema = z.string().regex(/^[1-9]\d{3}$/);
 
-export interface MovieListParams {
+export interface MovieListParams extends MovieSearchFilters {
   page: number;
   query: string;
   scope?: "korea";
@@ -16,10 +18,23 @@ export function parseMovieListParams(params: URLSearchParams): MovieListParams {
   const page = pageSchema.safeParse(params.get("page") ?? "1");
   const query = querySchema.safeParse(params.get("query") ?? "");
   const scope = z.literal("korea").optional().safeParse(params.get("scope") ?? undefined);
-  if (params.getAll("page").length > 1 || params.getAll("query").length > 1 || params.getAll("scope").length > 1 || !page.success || !query.success || !scope.success) {
+  const hasDuplicateListParam = ["page", "query", "scope"].some((parameter) =>
+    params.getAll(parameter).length > 1,
+  );
+  if (hasDuplicateListParam || !page.success || !query.success || !scope.success) {
     throw new ApiError(400, "INVALID_QUERY", "페이지는 1~500, 검색어는 100자 이내로 입력해 주세요.");
   }
-  return { page: page.data, query: query.data, scope: scope.data };
+
+  const year = yearSchema.optional().safeParse(params.get("year") ?? undefined);
+  const genreId = idSchema.optional().safeParse(params.get("genreId") ?? undefined);
+  const hasDuplicateFilter = ["year", "genreId"].some((parameter) =>
+    params.getAll(parameter).length > 1,
+  );
+  if (hasDuplicateFilter || !year.success || !genreId.success) {
+    throw new ApiError(400, "INVALID_QUERY", "올바른 개봉 연도와 장르를 선택해 주세요.");
+  }
+
+  return { page: page.data, query: query.data, scope: scope.data, year: year.data, genreId: genreId.data };
 }
 
 export function parseMovieId(value: string): number {

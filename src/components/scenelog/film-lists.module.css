@@ -93,6 +93,10 @@
 .root .sortBar>button { min-width:0; min-height:40px; border:0; border-radius:7px; padding:8px 4px; background:transparent; color:#90909b; font-size:13px; white-space:nowrap; gap:3px; }
 .root .sortBar>button[aria-pressed=true] { color:#3f3f48; background:#ededf2; font-weight:600; }
 .sortBar svg { flex:none; }
+.candidateFilterArea { margin-top:12px; }
+.candidateFilters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.root .candidateFilters select { width:auto; min-width:112px; min-height:40px; padding:8px 32px 8px 12px; border:1px solid #e5e5ea; border-radius:10px; background-color:#fff; color:#44444e; font:inherit; font-size:13px; }
+.root .candidateFilters .filterReset { min-height:40px; padding:8px; border:0; background:transparent; color:#737380; font-size:13px; }
 .resultMeta { display:flex; align-items:center; justify-content:space-between; margin:8px 0 0; color:#777781; font-size:13px; }
 .root .textAction { border:0; background:transparent; color:#696974; padding:8px; font-size:13px; min-height:44px; }
 .results { margin:0 0 10px; max-height:360px; scrollbar-width:thin; scrollbar-color:#dcdce3 transparent; }
@@ -146,3 +150,54 @@
 @keyframes listShimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
 @media(min-width:700px) { .loadingFilmGrid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 @media(prefers-reduced-motion:reduce) { .skeleton,.loadingSpinner { animation:none; } }
+
+/* Tier-board picker: group discovery controls and results into one quiet surface. */
+.root.tierPicker { min-width:0; margin:0; padding:16px; border:1px solid #e8e8ed; border-radius:16px; background:#fff; }
+.tierPicker .pickerHeader { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:0; }
+.tierPicker .sourceTabs { width:100%; padding:4px; gap:2px; border-radius:11px; background:#f5f5f7; }
+.root.tierPicker .sourceTabs>button { flex:1; min-width:0; min-height:38px; padding:7px 10px; border-radius:8px; color:#777780; font-size:13px; }
+.root.tierPicker .sourceTabs>button[aria-pressed=true] { color:#26262c; background:#fff; box-shadow:0 1px 4px #0000000d; }
+.tierPicker .searchField { width:100%; min-height:44px; border:1px solid transparent; background:#f7f7f9; transition:border-color .15s, background .15s; }
+.tierPicker .searchField:focus-within { border-color:#a8a8b5; background:#fff; }
+.root.tierPicker .searchField input { font-size:14px; padding:10px 0; outline:none; }
+.root.tierPicker .clearSearch { width:32px; min-height:40px; }
+.tierPicker .sortBar { margin-top:12px; }
+.tierPicker .candidateFilterArea { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; margin-top:12px; }
+.tierPicker .candidateFilters { gap:6px; }
+.root.tierPicker .candidateFilters select { width:auto; min-width:0; min-height:36px; margin:0; padding:7px 28px 7px 10px; border-color:#eeeef1; border-radius:9px; background-color:#f8f8fa; color:#4d4d57; font-size:12px; }
+.root.tierPicker .candidateFilters .filterReset { min-height:36px; padding:6px; font-size:12px; }
+.tierPicker .resultMeta { height:42px; margin-top:8px; padding:0 2px; color:#777780; font-size:12px; }
+.root.tierPicker .textAction { min-height:40px; padding:7px 4px; color:#4b4b55; font-size:12px; font-weight:600; }
+.tierPicker .candidateResults {
+  height:clamp(270px, 52svh, 450px);
+  margin:0;
+  padding:4px;
+  border:1px solid #f0f0f3;
+  border-radius:11px;
+}
+.candidateLoadMarker { height:1px; }
+.candidateFeedback {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:4px 8px;
+  min-height:44px;
+  margin:0;
+  color:#777780;
+  font-size:13px;
+}
+.root.tierPicker .candidateFeedback button {
+  min-height:44px;
+  padding:8px 16px;
+  border:0;
+  background:transparent;
+  color:#4b4b55;
+  font-size:13px;
+  font-weight:600;
+}
+@media(max-width:600px) {
+  .root.tierPicker { padding:12px; }
+  .tierPicker .pickerHeader { gap:10px; }
+  .tierPicker .candidateFilterArea { align-items:flex-start; flex-direction:column; }
+}

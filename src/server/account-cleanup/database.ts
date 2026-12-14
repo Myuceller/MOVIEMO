@@ -9,6 +9,7 @@ export interface AccountDataCleanupSummary {
   hasArchive: boolean;
   viewingLogCount: number;
   filmListCount: number;
+  tierListCount: number;
   ownedGroups: OwnedGroupCleanup[];
 }
 
@@ -29,7 +30,8 @@ async function readAccountDataCleanupSummary(client: DatabaseClient, userId: str
     SELECT EXISTS (SELECT 1 FROM scenelog.profiles WHERE user_id = $1) AS "hasProfile",
            EXISTS (SELECT 1 FROM scenelog.archive_owners WHERE user_id = $1) AS "hasArchive",
            (SELECT count(*)::int FROM scenelog.viewing_logs WHERE user_id = $1) AS "viewingLogCount",
-           (SELECT count(*)::int FROM scenelog.film_lists WHERE owner_id = $1) AS "filmListCount"`,
+           (SELECT count(*)::int FROM scenelog.film_lists WHERE owner_id = $1) AS "filmListCount",
+           (SELECT count(*)::int FROM scenelog.tier_lists WHERE owner_id = $1) AS "tierListCount"`,
     [userId],
   );
   const ownedGroups = await client.query<OwnedGroupCleanup>(`
