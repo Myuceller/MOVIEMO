@@ -37,7 +37,8 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests }: { userId: 
   const [selected, setSelected] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const listTop = useRef<HTMLDivElement>(null);
-  const list = useSocialResource<SocialList>(userId, showGroups ? null : new URLSearchParams({ tab, q: query, page: String(page) }).toString(), JSON.stringify([revision, incomingRequests]));
+  const listRevision = JSON.stringify([revision, tab === "incoming" ? incomingRequests : 0]);
+  const list = useSocialResource<SocialList>(userId, showGroups ? null : new URLSearchParams({ tab, q: query, page: String(page) }).toString(), listRevision);
 
   function switchTab(next: SocialTab) { if (showGroups) navigateToHash("#friends"); setTab(next); setPage(1); setQuery(""); setDraft(""); }
   function search(event: FormEvent) {

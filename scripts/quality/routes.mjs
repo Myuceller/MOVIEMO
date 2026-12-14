@@ -1,5 +1,5 @@
 // One representative URL per App Router template, plus the distinct views served at /app.
-export function pageRoutes({ movieId = '157336', personId, listId } = {}) {
+export function pageRoutes({ movieId = '157336', personId, listId, tierListId } = {}) {
   const loginForm = 'main input[autocomplete="current-password"]';
   const filmResults = 'main article a[href^="/movies/"]';
   const publicRecords = '.public-community:not(:has([role="alert"], [role="status"])) #public-records-title';
@@ -20,6 +20,14 @@ export function pageRoutes({ movieId = '157336', personId, listId } = {}) {
     { id: 'community', path: '/community', selector: publicRecords },
     { id: 'person', template: '/people/[id]', path: personId && '/people/' + encodeURIComponent(personId), fixture: '--person-id', selector: publicRecords, heading: '의 장면' },
     { id: 'shared-list', template: '/lists/[id]', path: listId && '/lists/' + encodeURIComponent(listId), fixture: '--list-id', selector: 'main h1', noindex: true },
+    {
+      id: 'shared-tier-list',
+      template: '/tier-lists/[id]',
+      path: tierListId ? '/tier-lists/' + encodeURIComponent(tierListId) : '/tier-lists/invalid-link',
+      selector: tierListId ? 'main h1' : 'main [role="alert"]',
+      noindex: true,
+      diagnostic: !tierListId,
+    },
     { id: 'login', path: '/login', selector: loginForm, noindex: true },
     { id: 'settings-guest', path: '/settings', selector: loginForm, noindex: true },
     { id: 'app', path: '/app', selector: guestCatalog, noindex: true },

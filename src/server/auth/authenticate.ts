@@ -17,7 +17,9 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
         }
         throw error;
       }
-      if (!data.user?.id) throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
+      if (!data.user?.id || data.user.deleted_at) {
+        throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
+      }
       return data.user;
     } catch (error) {
       if (error instanceof ApiError) throw error;

@@ -15,7 +15,7 @@ class EventTargetStub {
   emit(type: string, event: Record<string, unknown> = {}) { this.listeners.get(type)?.forEach(handler => handler(event)); }
 }
 
-function renderer({ coarse = false, reducedMotion = false, failShader = false, stageWidth = 1280, stageHeight = 640, devicePixelRatio = 2 } = {}) {
+function renderer({ coarse = false, reducedMotion = false, failShader = false, stageWidth = 1280, stageHeight = 640, devicePixelRatio = 2 } = {}, onHeadTap?: () => void) {
   let now = 0, sequence = 0, draws = 0, released = 0, deletedBuffers = 0, deletedPrograms = 0, deletedShaders = 0;
   const frames = new Map<number, (time: number) => void>();
   const shaderValues = new Map<string, number>();
@@ -87,7 +87,7 @@ function renderer({ coarse = false, reducedMotion = false, failShader = false, s
     open(): void; close(): void; destroy(): void; isOpen(): boolean; pushGlasses(mode: "side" | "middle"): void;
   } | null;
   const toggles: boolean[] = [];
-  const handle = mount(stage, { cards: [], onToggle: (open: boolean) => toggles.push(open) });
+  const handle = mount(stage, { cards: [], onHeadTap, onToggle: (open: boolean) => toggles.push(open) });
   const canvas = stage.children[0];
   return {
     handle, stage, canvas, cardRow: stage.children[1], document, window, observers, toggles, shaderValues, handPoseUploads,
@@ -97,6 +97,27 @@ function renderer({ coarse = false, reducedMotion = false, failShader = false, s
     stats: () => ({ draws, pending: frames.size, released, deletedBuffers, deletedPrograms, deletedShaders }),
   };
 }
+
+test("tapping the 3D head opens the app's cards once or the standalone demo deck", () => {
+  let openedCards = 0;
+  const app = renderer({}, () => { openedCards += 1; });
+  const demo = renderer();
+  for (const figure of [app, demo]) {
+    figure.visible(true);
+    figure.tick(0);
+    const tap = { target: figure.canvas, isPrimary: true, pointerId: 1, pointerType: "touch", button: 0, clientX: 640, clientY: 165 };
+    figure.window.emit("pointerdown", { ...tap, buttons: 1 });
+    figure.window.emit("pointerup", { ...tap, buttons: 0 });
+  }
+  assert.equal(openedCards, 0, "the pending native click must not land on the newly opened deck");
+  app.stage.emit("click", { target: app.canvas });
+  app.stage.emit("click", { target: app.canvas });
+  assert.equal(openedCards, 1);
+  assert.equal(app.handle!.isOpen(), false);
+  assert.equal(demo.handle!.isOpen(), true);
+  app.handle!.destroy();
+  demo.handle!.destroy();
+});
 
 const resolutionCases = [
   { name: "large desktop", options: {}, expected: [1060, 530] },

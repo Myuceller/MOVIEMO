@@ -2,11 +2,17 @@ const defaultReturnPath = "/app";
 const returnPages = new Set(["/app", "/films", "/community", "/settings"]);
 const moviePath = /^\/movies\/[1-9]\d*$/;
 const sharedListPath = /^\/lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const sharedTierListPath = /^\/tier-lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 export function safeAuthReturnPath(candidate: string | null) {
   if (!candidate || /[\s\\]/u.test(candidate)) return defaultReturnPath;
   const pathname = candidate.split(/[?#]/, 1)[0];
-  if (returnPages.has(pathname) || moviePath.test(pathname) || sharedListPath.test(pathname)) return candidate;
+  if (
+    returnPages.has(pathname) ||
+    moviePath.test(pathname) ||
+    sharedListPath.test(pathname) ||
+    sharedTierListPath.test(pathname)
+  ) return candidate;
   return defaultReturnPath;
 }
 

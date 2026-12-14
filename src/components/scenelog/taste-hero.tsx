@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { buildFigureCards } from "@/lib/figure-cards";
+import { TASTE_CARD_POSTER_COUNT, toTasteCardDetails, type TasteCardFilmTitle } from "@/lib/taste-card-details";
 import { buildTasteInsights, MIN_RATED } from "@/lib/taste-insights";
 import { getTodayInSeoul, type AccountId, type FilmLog } from "@/lib/scene-model";
 import { buildMonthlyPreview } from "@/lib/discovery-preview";
@@ -14,28 +15,62 @@ import { GlassFigure } from "./glass-figure";
 import { TasteDetail } from "./taste-detail";
 import styles from "./taste-hero.module.css";
 
-export function TasteHero({ movies, logs, user, isGuest, preview, loadDetails, archiveError, onRecord, onOpenMovie, onDiary }: {
+export function TasteHero({ movies, logs, user, isGuest, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, onRecord, onOpenMovie, onDiary }: {
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId; isGuest: boolean;
-  preview?: DiscoveryHero; loadDetails?: () => Promise<unknown>; archiveError?: string | null;
-  onRecord: () => void; onOpenMovie: (movie: ArchiveMovie) => void; onDiary: () => void;
+  preview?: DiscoveryHero;
+  revision?: number;
+  loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
+  loadFullArchive?: () => Promise<unknown>;
+  archiveError?: string | null;
+  onRecord: () => void; onOpenMovie: (movieId: string) => void; onDiary: () => void;
 }) {
   const month = getTodayInSeoul().slice(0, 7);
-  const [opened, setOpened] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
   const analysis = useMemo(() => preview ? null : buildTasteInsights(movies, logs, user), [preview, movies, logs, user]);
   const cards = useMemo(() => preview?.cards ?? buildFigureCards(analysis?.insights ?? []), [preview, analysis]);
+  const details = useMemo(
+    () => preview?.insights ?? (analysis ? toTasteCardDetails(analysis.insights) : undefined),
+    [preview, analysis],
+  );
+  const selectedIndex = selection?.id
+    ? details?.findIndex(insight => insight.id === selection.id) ?? -1
+    : Math.min(selection?.index ?? -1, (details?.length ?? 0) - 1);
+  const loadRemainingFilms = useCallback(async (signal: AbortSignal) => {
+    if (analysis) {
+      const best = analysis.insights.find(insight => insight.id === "best");
+      return best?.films.slice(TASTE_CARD_POSTER_COUNT).map(({ movie }) => ({ id: movie.id, title: movie.title })) ?? [];
+    }
+    if (!loadRemainingTopFilms || revision === undefined) throw new Error("영화 목록을 불러올 수 없어요.");
+    return loadRemainingTopFilms(revision, signal);
+  }, [analysis, loadRemainingTopFilms, revision]);
   const ratedCount = preview?.ratedCount ?? analysis?.ratedCount ?? 0;
-  const originOf = useCallback((index: number) => document.querySelectorAll(".gf-card")[index]?.getBoundingClientRect() ?? null, []);
+  const hero = useRef<HTMLElement>(null);
+  const openedFrom = useRef<HTMLButtonElement | null>(null);
   const { monthlyCount, monthPosters } = useMemo(
     () => preview ?? buildMonthlyPreview(movies, logs, user),
     [preview, movies, logs, user],
   );
   function openCard(index: number) {
-    setOpened(index);
-    if (preview) void loadDetails?.();
+    openedFrom.current = hero.current?.querySelector<HTMLButtonElement>(`[data-taste-card="${index}"]`) ?? null;
+    setSelection({ id: details?.[index]?.id, index });
+    if (preview && !details) void loadFullArchive?.();
   }
+  function closeDetail() {
+    setSelection(null);
+  }
+  useLayoutEffect(() => {
+    const opener = openedFrom.current;
+    if (selection || !opener) return;
+    openedFrom.current = null;
+    if (document.querySelector("dialog[open]")) return;
+    const target = opener.isConnected ? opener : hero.current?.querySelector<HTMLButtonElement>("[data-taste-deck-close]");
+    target?.focus({ preventScroll: true });
+  }, [selection]);
+  // A refresh can remove the selected insight when another device changes the ratings.
+  if (selection && details && selectedIndex < 0) setSelection(null);
   const remaining = Math.max(0, MIN_RATED - ratedCount);
 
-  return <section className={styles.hero} aria-label="나의 영화 취향 분석">
+  return <section ref={hero} className={styles.hero} aria-label="나의 영화 취향 분석">
     <div className={styles.title}>
       {cards.length
         ? <><p className={styles.eyebrow}>{ratedCount}편의 별점으로 분석했어요</p><h1>내가 몰랐던 내 취향<br /><em>{cards.length}가지</em>를 찾았어요</h1></>
@@ -57,10 +92,12 @@ export function TasteHero({ movies, logs, user, isGuest, preview, loadDetails, a
         </button>
       </article>
     } />
-    {opened !== null && preview && <Modal title="취향 카드" onClose={() => setOpened(null)}>
-      {archiveError ? <><p role="alert">{archiveError}</p><button onClick={() => void loadDetails?.()}>다시 불러오기</button></> : <p role="status">카드의 영화 기록을 불러오고 있어요…</p>}
+    {selection && preview && !details && <Modal title="취향 카드" onClose={closeDetail}>
+      {archiveError ? <><p role="alert">{archiveError}</p><button onClick={() => void loadFullArchive?.()}>다시 불러오기</button></> : <p role="status">카드의 영화 기록을 불러오고 있어요…</p>}
     </Modal>}
-    {opened !== null && analysis && analysis.insights.length > 0 && <TasteDetail insights={analysis.insights} index={Math.min(opened, analysis.insights.length - 1)} originOf={originOf} onChange={setOpened} onClose={() => setOpened(null)} onOpenMovie={onOpenMovie} />}
+    {details && selectedIndex >= 0 && <TasteDetail revision={revision} insights={details} index={selectedIndex}
+      onChange={index => setSelection({ id: details[index].id, index })}
+      onClose={closeDetail} onOpenMovie={onOpenMovie} onLoadRemainingFilms={loadRemainingFilms} />}
     <div className={styles.actions}>
       <button className={styles.primary} onClick={onRecord}><Plus size={20} />영화 기록하기</button>
       <button className={styles.monthLink} onClick={onDiary}><span>{Number(month.slice(5))}월의 장면 <strong>{monthlyCount}회</strong></span><span className={styles.miniShelf}>{monthPosters.map(movie => <Image key={movie.id} src={movie.poster} width={40} height={60} sizes="24px" alt="" />)}</span><ArrowRight size={17} /></button>

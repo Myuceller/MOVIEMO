@@ -12,6 +12,7 @@ npm run quality:pages -- --base=http://127.0.0.1:3046 --routes=landing,films,mov
 ```
 
 배포판을 판정할 때는 공개된 테스트용 프로필과 리스트 ID를 지정한다. 영화 ID 기본값은 157336이며 `--movie-id`로 바꿀 수 있다.
+공개 티어표는 `--tier-list-id`로 지정한다. 생략하면 잘못된 공유 링크의 안내 화면을 확인한다.
 
 ```sh
 npm run quality:pages -- --base=https://scenelog-nine.vercel.app \
@@ -23,6 +24,7 @@ npm run quality:pages -- --base=https://scenelog-nine.vercel.app \
 ## CI에서 실행
 
 PR의 기존 CI는 `--list`로 새 페이지의 검사 누락을 확인한다. 별도 페이지 품질 워크플로는 수동으로 실행하거나 `main` 배포가 성공한 뒤 실행한다. 두 기기 유형에서 3회씩 Lighthouse 검사와 UX 흐름을 수행하고, 예산 미달이나 대표 데이터 누락이 있으면 실패한다. 저장소 변수 `QUALITY_PUBLIC_PERSON_ID`, `QUALITY_PUBLIC_LIST_ID`에는 공개 테스트 데이터의 ID를 지정한다. 실행 요약은 GitHub Actions 아티팩트로 14일간 보관한다.
+공개 티어표까지 Lighthouse로 측정하려면 `QUALITY_PUBLIC_TIER_LIST_ID`에 공개 테스트용 티어표 ID를 지정한다.
 
 ## 사용자 흐름
 

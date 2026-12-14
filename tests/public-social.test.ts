@@ -8,10 +8,12 @@ import { ApiError } from "../src/server/http/errors";
 test("anonymous reads expose only public records and never create an account", async t => {
   const engine = new PGlite(); t.after(() => engine.close());
   await engine.exec(`CREATE SCHEMA scenelog;
+    CREATE TABLE scenelog.archive_owners(user_id text PRIMARY KEY, revision bigint NOT NULL, updated_at timestamptz NOT NULL);
     CREATE TABLE scenelog.profiles(user_id text PRIMARY KEY, display_name text, collection_visibility text, avatar_path text, equipped_title text);
     CREATE TABLE scenelog.viewing_logs(user_id text, id text, movie_id text, position int, rating_tenths int, review text, spoiler bool, created_at timestamptz);
     CREATE TABLE scenelog.archive_movies(user_id text, movie_id text, metadata jsonb);
     INSERT INTO scenelog.profiles VALUES ('public','공개 계정','public',NULL,''),('private','비공개 계정','private',NULL,''),('friends','친구 계정','friends',NULL,'');
+    INSERT INTO scenelog.archive_owners SELECT user_id, 1, now() FROM scenelog.profiles;
     INSERT INTO scenelog.viewing_logs SELECT user_id,'log','1',0,40,'감상-' || user_id,false,'2026-12-08T00:00:00Z' FROM scenelog.profiles;
     INSERT INTO scenelog.archive_movies SELECT user_id,'1','{"id":"1","title":"영화"}'::jsonb FROM scenelog.profiles;`);
   const statements: string[] = [];

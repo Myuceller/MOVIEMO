@@ -4,9 +4,11 @@ import { authCallbackUrl, loginHref, safeAuthReturnPath } from "../src/lib/supab
 
 const origin = "https://scenelog.example";
 const listPath = "/lists/72b2cb82-e96c-44ee-a869-6717032326db";
+const tierListPath = "/tier-lists/72b2cb82-e96c-44ee-a869-6717032326db";
+const guestTierDraftPath = "/app?collection=tier&guestDraft=72b2cb82-e96c-44ee-a869-6717032326db#collection";
 
-test("로그인 페이지와 PKCE 콜백이 영화 기록, 공유 리스트, 기존 앱 탭의 복귀 주소를 보존한다", () => {
-  for (const destination of [listPath, "/app?movie=157336#discover", "/app?movie=grand-budapest#discover", "/app#diary"]) {
+test("로그인 페이지와 PKCE 콜백이 공유 리스트와 티어리스트 등의 복귀 주소를 보존한다", () => {
+  for (const destination of [listPath, tierListPath, `${tierListPath}?view=board#ranks`, guestTierDraftPath, "/app?movie=157336#discover", "/app?movie=grand-budapest#discover", "/app#diary"]) {
     const login = new URL(loginHref(destination), origin);
     assert.equal(safeAuthReturnPath(login.searchParams.get("next")), destination);
     const callback = new URL(authCallbackUrl(login));
@@ -29,7 +31,9 @@ test("앱의 읽기 화면만 복귀 주소로 받아들이고 외부 주소·�
     assert.equal(safeAuthReturnPath(accepted), accepted);
   }
   for (const invalid of ["https://example.org/", "//example.org", "/\\example.org", "/app/../outside",
-    "/%2Fexample.org", "/login?next=/app", "/auth/callback", "/lists/not-a-uuid", "/movies/00", "/ap\np"]) {
+    "/%2Fexample.org", "/login?next=/app", "/auth/callback", "/lists/not-a-uuid", "/tier-lists/not-a-uuid",
+    `${tierListPath}/../../outside`, `${tierListPath}\\@example.org`, `//example.org${tierListPath}`,
+    "/movies/00", "/ap\np"]) {
     assert.equal(safeAuthReturnPath(invalid), "/app");
     assert.equal(authCallbackUrl(new URL("/login?" + new URLSearchParams({ next: invalid }), origin)), origin + "/auth/callback");
   }

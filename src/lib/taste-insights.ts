@@ -232,8 +232,12 @@ export const ANALYSES: InsightBuilder[] = [
 
 /** Every card is derived from the user's own records; a card is skipped, never faked, when the evidence is thin. */
 export function buildTasteInsights(movies: ArchiveMovie[], logs: FilmLog[], user: AccountId, analyses: InsightBuilder[] = ANALYSES) {
+  return buildTasteInsightsFromLatestLogs(movies, getLatestLogsByMovie(logs, user), analyses);
+}
+
+export function buildTasteInsightsFromLatestLogs(movies: ArchiveMovie[], latestLogs: FilmLog[], analyses: InsightBuilder[] = ANALYSES) {
   const catalog = new Map(movies.map(movie => [movie.id, movie]));
-  const rated: TasteFilm[] = getLatestLogsByMovie(logs, user).flatMap(log => {
+  const rated: TasteFilm[] = latestLogs.flatMap(log => {
     const movie = catalog.get(log.movieId);
     return movie && log.rating !== null ? [{ movie, log }] : [];
   });

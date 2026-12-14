@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   ArrowUp,
@@ -15,12 +15,15 @@ import { Modal } from "./ui";
 import { WindowedList } from "./windowed-list";
 import { ListCover, ListFilms } from "./film-list-gallery";
 import { ListLoading } from "./list-loading";
+import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
-import { requestLists } from "@/lib/api/film-lists";
+import { FilmListRequestError, fetchFilmListDetail, fetchFilmListSummaries, requestLists } from "@/lib/api/film-lists";
 import {
+  FILM_LIST_COVER_SIZE,
   listVisibilityLabels,
+  type FilmListSummary,
   type FilmList,
   type FilmListContent,
   type FilmListItem,
@@ -29,11 +32,34 @@ import {
 import styles from "./film-lists.module.css";
 import type { FilmLog } from "@/lib/scene-model";
 import { sortWatchedMovies, type WatchedSort } from "@/lib/list-movie-picker";
+import { filterTierMovieCandidates, getTierMovieFilterOptions } from "@/lib/tier-movie-filters";
+import { TMDB_MOVIE_GENRES } from "@/lib/tmdb-genres";
 
 type ListNotice = { kind: "copied" | "copy-failed" | "deleted" | "saved"; message: string };
 
 const listItemKey = (item: FilmListItem) => item.movie.id;
 const movieKey = (movie: ArchiveMovie) => movie.id;
+const earliestCatalogYear = 1888;
+const latestCatalogYear = new Date().getFullYear() + 2;
+const catalogYearOptions = Array.from(
+  { length: latestCatalogYear - earliestCatalogYear + 1 },
+  (_, index) => String(latestCatalogYear - index),
+);
+const catalogGenreOptions = TMDB_MOVIE_GENRES.map((genre) => ({
+  label: genre.name,
+  value: String(genre.id),
+}));
+
+function summarizeFilmList(list: FilmList): FilmListSummary {
+  return {
+    id: list.id, title: list.title, description: list.description, visibility: list.visibility,
+    revision: list.revision, itemCount: list.items.length,
+    posters: list.items.slice(0, FILM_LIST_COVER_SIZE).map(({ movie }) => ({
+      id: movie.id, title: movie.title, poster: movie.poster,
+    })),
+  };
+}
+
 export function FilmLists({
   userId,
   watchedMovies,
@@ -45,10 +71,15 @@ export function FilmLists({
   watchedLogs: FilmLog[];
   onOpen: (movie: ArchiveMovie) => void;
 }) {
-  const [filmLists, setFilmLists] = useState<FilmList[] | null>(null);
-  const [error, setError] = useState("");
+  const [filmLists, setFilmLists] = useState<FilmListSummary[] | null>(null);
+  const [overviewError, setOverviewError] = useState("");
+  const [detailError, setDetailError] = useState("");
+  const overviewRequest = useRef<AbortController | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const [selectedList, setSelectedList] = useState<FilmList | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), []);
   const [listEditorState, setListEditorState] = useState<FilmList | "new" | null>(null);
   const [notice, setNotice] = useState<ListNotice | null>(null);
   const [isDeleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
@@ -58,26 +89,61 @@ export function FilmLists({
   const isRefreshingLists = settledKey !== requestKey;
   useEffect(() => {
     const controller = new AbortController();
-    requestLists<FilmList[]>(userId, "", undefined, controller.signal)
+    overviewRequest.current = controller;
+    fetchFilmListSummaries(userId, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) {
           setFilmLists(data);
-          setError("");
+          setOverviewError("");
         }
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setError(error.message);
+          setOverviewError(error.message);
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) {
+          overviewRequest.current = null;
           setSettledKey(requestKey);
         }
       });
     return () => controller.abort();
   }, [userId, requestKey]);
-  const selectedList = filmLists?.find((filmList) => filmList.id === selectedListId);
+  function cancelOverviewRequest() {
+    if (!overviewRequest.current) return;
+    overviewRequest.current.abort();
+    overviewRequest.current = null;
+    setSettledKey(requestKey);
+  }
+  function refreshOverview() {
+    setRefresh(value => value + 1);
+  }
+  async function openList(id: string) {
+    cancelOverviewRequest();
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    setSelectedListId(id);
+    setSelectedList(null);
+    setNotice(null);
+    setDetailError("");
+    setDeleteConfirmationOpen(false);
+    try {
+      const list = await fetchFilmListDetail(userId, id, controller.signal);
+      if (controller.signal.aborted) return;
+      setSelectedList(list);
+      setFilmLists(previous => previous?.map(summary =>
+        summary.id === id && summary.revision !== list.revision ? summarizeFilmList(list) : summary,
+      ) ?? null);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof FilmListRequestError && error.status === 404) {
+        setFilmLists(previous => previous?.filter(summary => summary.id !== id) ?? null);
+      }
+      setDetailError(error instanceof Error ? error.message : "리스트를 열지 못했어요.");
+    }
+  }
   async function copyListLink() {
     if (!selectedList) {
       return;
@@ -102,48 +168,58 @@ export function FilmLists({
         method: "DELETE",
         body: { revision: selectedList.revision },
       });
+      if (overviewRequest.current) {
+        cancelOverviewRequest();
+        refreshOverview();
+      }
       setFilmLists((prev) => prev?.filter((filmList) => filmList.id !== selectedList.id) ?? []);
       setSelectedListId(null);
+      setSelectedList(null);
       setDeleteConfirmationOpen(false);
       setNotice({ kind: "deleted", message: "리스트를 삭제했어요. 관람 기록은 유지됩니다." });
     } catch (error) {
-      setError(error instanceof Error ? error.message : "삭제하지 못했어요.");
+      setDetailError(error instanceof Error ? error.message : "삭제하지 못했어요.");
     } finally {
       setDeletingList(false);
     }
   }
   function returnToListOverview() {
+    detailRequest.current?.abort();
     setSelectedListId(null);
+    setSelectedList(null);
     setNotice(null);
-    setError("");
+    setDetailError("");
     setDeleteConfirmationOpen(false);
-    setRefresh((v) => v + 1);
   }
+  const visibleError = selectedListId ? detailError : overviewError;
+  const selectedHeader = selectedList ?? (selectedListId && filmLists?.find(list => list.id === selectedListId));
   return (
     <div className={styles.root}>
-      {error && (
+      {visibleError && (
         <div role="alert" className={styles.error}>
-          {error} <button onClick={() => setRefresh((v) => v + 1)}>다시 불러오기</button>
+          {visibleError} <button onClick={() => selectedListId ? void openList(selectedListId) : refreshOverview()}>다시 불러오기</button>
         </div>
       )}
-      {filmLists && isRefreshingLists && (
+      {!selectedListId && filmLists && isRefreshingLists && (
         <p role="status" className={styles.loadingStatus}>
           <span className={styles.loadingSpinner} aria-hidden="true" />
           리스트를 새로 불러오는 중…
         </p>
       )}
+      {selectedListId && (
+        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}>← 내 리스트</button>
+      )}
+      {selectedHeader && (
+        <>
+          <div className={styles.heading}>
+            <h2>{selectedHeader.title}</h2>
+            <span className={styles.badge}>{listVisibilityLabels[selectedHeader.visibility]}</span>
+          </div>
+          {selectedHeader.description && <p className={styles.description}>{selectedHeader.description}</p>}
+        </>
+      )}
       {selectedList ? (
         <>
-          <button className={styles.back} onClick={returnToListOverview}>
-            ← 내 리스트
-          </button>
-          <div className={styles.heading}>
-            <h2>{selectedList.title}</h2>
-            <span className={styles.badge}>{listVisibilityLabels[selectedList.visibility]}</span>
-          </div>
-          {selectedList.description && (
-            <p className={styles.description}>{selectedList.description}</p>
-          )}
           <p className={styles.muted}>
             {selectedList.items.length}편 · {selectedList.ownerName}
           </p>
@@ -195,6 +271,8 @@ export function FilmLists({
             </div>
           )}
         </>
+      ) : selectedListId ? (
+        !detailError && <ListLoading detail />
       ) : (
         <>
           <div className={styles.heading}>
@@ -228,11 +306,7 @@ export function FilmLists({
                   <h3>
                     <button
                       className={styles.listTitle}
-                      onClick={() => {
-                        setSelectedListId(filmList.id);
-                        setNotice(null);
-                        setError("");
-                      }}
+                      onClick={() => void openList(filmList.id)}
                     >
                       {filmList.title}
                     </button>
@@ -240,17 +314,13 @@ export function FilmLists({
                   <span className={styles.badge}>{listVisibilityLabels[filmList.visibility]}</span>
                 </div>
                 {filmList.description && <p className={styles.preview}>{filmList.description}</p>}
-                <ListCover items={filmList.items} title={filmList.title} />
+                <ListCover key={filmList.revision} list={filmList} userId={userId} onRefresh={refreshOverview} />
                 <div className={styles.cardFooter}>
-                  <span>{filmList.items.length}편</span>
+                  <span>{filmList.itemCount}편</span>
                   <button
                     className={styles.textAction}
                     aria-label={`${filmList.title} 리스트 전체 보기`}
-                    onClick={() => {
-                      setSelectedListId(filmList.id);
-                      setNotice(null);
-                      setError("");
-                    }}
+                    onClick={() => void openList(filmList.id)}
                   >
                     리스트 보기 →
                   </button>
@@ -270,13 +340,14 @@ export function FilmLists({
           watchedLogs={watchedLogs}
           onClose={() => setListEditorState(null)}
           onSaved={(saved) => {
-            setFilmLists((prev) => [
-              saved,
-              ...(prev ?? []).filter((filmList) => filmList.id !== saved.id),
-            ]);
+            cancelOverviewRequest();
+            if (!filmLists || isRefreshingLists) refreshOverview();
+            setOverviewError("");
+            setFilmLists(previous => [summarizeFilmList(saved), ...(previous ?? []).filter(list => list.id !== saved.id)]);
+            setSelectedList(saved);
             setSelectedListId(saved.id);
             setListEditorState(null);
-            setError("");
+            setDetailError("");
             setNotice({ kind: "saved", message: "리스트를 저장했어요." });
           }}
         />
@@ -609,18 +680,20 @@ const PickerMovieRow = memo(function PickerMovieRow({
     </button>
   );
 });
-function FilmListMoviePicker({
+export function FilmListMoviePicker({
   watchedMovies,
   watchedLogs,
   selected,
   onAdd,
   onToggle,
+  standalone = false,
 }: {
   watchedMovies: ArchiveMovie[];
   watchedLogs: FilmLog[];
   selected: string[];
   onAdd: (movies: ArchiveMovie[]) => void;
   onToggle: (movie: ArchiveMovie) => void;
+  standalone?: boolean;
 }) {
   const [source, setSource] = useState<"search" | "watched">(
     watchedMovies.length ? "watched" : "search",
@@ -629,6 +702,8 @@ function FilmListMoviePicker({
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<WatchedSort>("watched-desc");
+  const [selectedYear, setSelectedYear] = useState("");
+  const [selectedGenre, setSelectedGenre] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearchQuery(searchInput.trim()), 300);
     return () => clearTimeout(timer);
@@ -636,7 +711,7 @@ function FilmListMoviePicker({
   const { result, retry } = useMovies(
     debouncedSearchQuery,
     page,
-    source === "search" && !!debouncedSearchQuery,
+    !standalone && source === "search" && !!debouncedSearchQuery,
   );
   const deferredQuery = useDeferredValue(searchInput);
   const sortedWatched = useMemo(
@@ -647,7 +722,7 @@ function FilmListMoviePicker({
     !!searchInput.trim() &&
     debouncedSearchQuery === searchInput.trim() &&
     result?.status === "success";
-  const matchingMovies = useMemo(() => {
+  const searchedMovies = useMemo(() => {
     if (source !== "watched") {
       return searchReady && result?.status === "success"
         ? result.data.data.map(normalizeMovie)
@@ -662,6 +737,27 @@ function FilmListMoviePicker({
         )
       : sortedWatched;
   }, [source, sortedWatched, deferredQuery, result, searchReady]);
+  const candidateFilters = useMemo(
+    () => ({ year: selectedYear, genre: selectedGenre }),
+    [selectedYear, selectedGenre],
+  );
+  const watchedFilterOptions = useMemo(
+    () => standalone && source === "watched"
+      ? getTierMovieFilterOptions(sortedWatched, candidateFilters)
+      : null,
+    [standalone, source, sortedWatched, candidateFilters],
+  );
+  const matchingMovies = useMemo(
+    () => standalone && source === "watched"
+      ? filterTierMovieCandidates(searchedMovies, candidateFilters)
+      : searchedMovies,
+    [standalone, source, searchedMovies, candidateFilters],
+  );
+  const isCatalog = source === "search";
+  const yearOptions = watchedFilterOptions?.years ?? catalogYearOptions;
+  const genreOptions = watchedFilterOptions
+    ? watchedFilterOptions.genres.map((name) => ({ label: name, value: name }))
+    : catalogGenreOptions;
   const selectedIds = useMemo(() => new Set(selected), [selected]);
   const viewingLogsByMovieId = useMemo(
     () => new Map(watchedLogs.map((log) => [log.movieId, log])),
@@ -694,7 +790,10 @@ function FilmListMoviePicker({
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
   return (
-    <section className={styles.picker} aria-label="리스트에 영화 추가">
+    <section
+      className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`}
+      aria-label={standalone ? "티어표에 영화 추가" : "리스트에 영화 추가"}
+    >
       <div className={styles.pickerHeader}>
         <div className={styles.sourceTabs} role="group" aria-label="영화 찾기">
           <button
@@ -704,6 +803,8 @@ function FilmListMoviePicker({
               setSource("watched");
               setSearchInput("");
               setPage(1);
+              setSelectedYear("");
+              setSelectedGenre("");
             }}
           >
             내가 본 영화
@@ -715,6 +816,8 @@ function FilmListMoviePicker({
               setSource("search");
               setSearchInput("");
               setPage(1);
+              setSelectedYear("");
+              setSelectedGenre("");
             }}
           >
             전체 검색
@@ -723,7 +826,7 @@ function FilmListMoviePicker({
         <div className={styles.searchField}>
           <Search size={17} aria-hidden="true" />
           <input
-            aria-label="리스트에 추가할 영화 검색"
+            aria-label={standalone ? "티어표에 추가할 영화 검색" : "리스트에 추가할 영화 검색"}
             enterKeyHint="done"
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -797,65 +900,109 @@ function FilmListMoviePicker({
           </button>
         </div>
       )}
-      <div className={styles.resultMeta}>
-        <span>{matchingMovies.length}편</span>
-        <button
-          type="button"
-          className={styles.textAction}
-          disabled={!unselectedMovies.length}
-          onClick={() => onAdd(unselectedMovies)}
-        >
-          {source === "watched" ? "전체 담기" : "이 페이지 담기"}
-        </button>
-      </div>
-      <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
-        {source === "search" && !searchInput.trim() ? (
-          <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
-        ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
-          <ContentSkeleton variant="rows" count={4} label="영화를 검색하는 중" />
-        ) : source === "search" && result?.status === "error" ? (
-          <p className={styles.pickerMessage} role="alert">
-            {result.message}{" "}
-            <button type="button" onClick={retry}>
-              다시 검색
-            </button>
-          </p>
-        ) : !matchingMovies.length ? (
-          <p className={styles.pickerMessage}>
-            영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요.
-          </p>
-        ) : (
-          <WindowedList
-            items={matchingMovies}
-            itemKey={movieKey}
-            estimate={76}
-            renderItem={renderResult}
-            label="누르면 바로 담기는 영화"
-          />
-        )}
-      </div>
-      {source === "search" && (
-        <div className={styles.pickerPagination}>
-          <button
-            type="button"
-            disabled={!searchReady || page === 1}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            이전
-          </button>
-          <span>{searchReady ? `${page} 페이지` : "—"}</span>
-          <button
-            type="button"
-            disabled={
-              !searchReady ||
-              result?.status !== "success" ||
-              page >= result.data.pagination.totalPages
-            }
-            onClick={() => setPage((p) => p + 1)}
-          >
-            다음
-          </button>
+      {standalone && (
+        <div className={styles.candidateFilterArea}>
+          <div className={styles.candidateFilters} role="group" aria-label="후보 영화 필터">
+            <select aria-label="개봉 연도" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
+              <option value="">모든 연도</option>
+              {yearOptions.map((year) => <option key={year} value={year}>{year}년</option>)}
+            </select>
+            <select aria-label="장르" value={selectedGenre} onChange={(event) => setSelectedGenre(event.target.value)}>
+              <option value="">모든 장르</option>
+              {genreOptions.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            {(selectedYear || selectedGenre) && (
+              <button type="button" className={styles.filterReset} onClick={() => { setSelectedYear(""); setSelectedGenre(""); }}>
+                초기화
+              </button>
+            )}
+          </div>
         </div>
+      )}
+      {standalone && isCatalog && (
+        <TierCatalogResults
+          key={JSON.stringify([debouncedSearchQuery, selectedYear, selectedGenre])}
+          query={debouncedSearchQuery}
+          year={selectedYear}
+          genreId={selectedGenre ? Number(selectedGenre) : undefined}
+          isSearchReady={debouncedSearchQuery === searchInput.trim()}
+          selectedIds={selectedIds}
+          onAdd={onAdd}
+          onToggle={onToggle}
+        />
+      )}
+      {standalone && !isCatalog && (
+        <TierWatchedResults
+          key={JSON.stringify([deferredQuery, sort, selectedYear, selectedGenre])}
+          movies={matchingMovies}
+          selectedIds={selectedIds}
+          onAdd={onAdd}
+          onToggle={onToggle}
+        />
+      )}
+      {!standalone && (
+        <>
+          <div className={styles.resultMeta}>
+            <span>{matchingMovies.length}편</span>
+            <button
+              type="button"
+              className={styles.textAction}
+              disabled={!unselectedMovies.length}
+              onClick={() => onAdd(unselectedMovies)}
+            >
+              {source === "watched" ? "전체 담기" : "이 페이지 담기"}
+            </button>
+          </div>
+          <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
+            {source === "search" && !searchInput.trim() ? (
+              <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
+            ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
+              <ContentSkeleton variant="rows" count={4} label="영화를 검색하는 중" />
+            ) : source === "search" && result?.status === "error" ? (
+              <p className={styles.pickerMessage} role="alert">
+                {result.message}{" "}
+                <button type="button" onClick={retry}>
+                  다시 검색
+                </button>
+              </p>
+            ) : !matchingMovies.length ? (
+              <p className={styles.pickerMessage}>
+                영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요.
+              </p>
+            ) : (
+              <WindowedList
+                items={matchingMovies}
+                itemKey={movieKey}
+                estimate={76}
+                renderItem={renderResult}
+                label="누르면 바로 담기는 영화"
+              />
+            )}
+          </div>
+          {source === "search" && (
+            <div className={styles.pickerPagination}>
+              <button
+                type="button"
+                disabled={!searchReady || page === 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                이전
+              </button>
+              <span>{searchReady ? `${page} 페이지` : "—"}</span>
+              <button
+                type="button"
+                disabled={
+                  !searchReady ||
+                  result?.status !== "success" ||
+                  page >= result.data.pagination.totalPages
+                }
+                onClick={() => setPage((p) => p + 1)}
+              >
+                다음
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

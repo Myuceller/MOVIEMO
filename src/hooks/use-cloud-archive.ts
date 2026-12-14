@@ -4,12 +4,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { FilmLog, SceneState } from "@/lib/scene-model";
 import { applyRecord, fromPersonalArchive, toPersonalArchive } from "@/lib/personal-archive";
-import { requestArchive, requestArchiveResource, requestRecord, requestWatchlist } from "@/lib/api/archive";
+import { ArchiveRequestError, requestArchive, requestArchiveResource, requestRecord, requestWatchlist } from "@/lib/api/archive";
 import { mergeMovieCatalog, type ArchiveMovie } from "@/lib/archive-movies";
+import { subscribeToLocation } from "@/lib/group-navigation";
+import { getWorkspaceArchiveMode } from "@/lib/workspace-archive";
 
+import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { DiscoveryOverview } from "@/types/discovery";
 
-type ArchiveSession = { key: string; controller: AbortController; fullRequest?: Promise<SceneState | null> };
+type ArchiveSession = {
+  key: string;
+  controller: AbortController;
+  discoveryRequested?: boolean;
+  fullRequest?: Promise<SceneState | null>;
+};
 type Snapshot = { state: SceneState; revision: number; key: string };
 export function useCloudArchive(user: User) {
   const [attempt, setAttempt] = useState(0);
@@ -52,30 +60,66 @@ export function useCloudArchive(user: User) {
     return session.fullRequest;
   }, [userId, key]);
 
+  const refreshDiscovery = useCallback(async (signal: AbortSignal) => {
+    const overview = await requestArchiveResource<DiscoveryOverview>("/api/archive/discovery", userId, signal);
+    if (signal.aborted || sessionRef.current?.key !== key || currentSnapshotRef.current?.key === key) return;
+    setDiscovery(previous => previous?.key === key && previous.overview.revision > overview.revision
+      ? previous
+      : { key, overview });
+    // 늦게 도착한 요약이 컬렉션 등에서 시작한 전체 조회의 오류를 덮지 않게 한다.
+    if (!needsFullArchive.current) setFailure(null);
+  }, [userId, key]);
+
+  const loadDiscoveryOverview = useCallback(() => {
+    const session = sessionRef.current;
+    if (!session || session.key !== key || session.discoveryRequested || session.controller.signal.aborted) return;
+    if (currentSnapshotRef.current?.key === key || session.fullRequest) return;
+    session.discoveryRequested = true;
+    const { signal } = session.controller;
+    void refreshDiscovery(signal).catch((error: unknown) => {
+      session.discoveryRequested = false;
+      if (!signal.aborted && !needsFullArchive.current) {
+        setFailure({ key, message: error instanceof Error ? error.message : "개인 기록 요약을 불러오지 못했습니다." });
+      }
+    });
+  }, [key, refreshDiscovery]);
+
+  const loadRemainingTopFilms = useCallback(async (revision: number, signal: AbortSignal) => {
+    try {
+      const result = await requestArchiveResource<{ films: TasteCardFilmTitle[] }>(
+        `/api/archive/discovery/top-films?revision=${revision}`, userId, signal,
+      );
+      return result.films;
+    } catch (error) {
+      // Another session changed the ratings. Replace the whole summary before showing more titles.
+      if (!signal.aborted && error instanceof ArchiveRequestError && error.status === 409) {
+        await refreshDiscovery(signal);
+      }
+      throw error;
+    }
+  }, [userId, refreshDiscovery]);
+
   useEffect(() => {
     const controller = new AbortController();
     sessionRef.current = { key, controller };
-    const url = new URL(window.location.href);
-    const isDiscoveryEntry = (!url.hash || url.hash === "#discover") && !url.searchParams.has("movie");
-    if (isDiscoveryEntry && !needsFullArchive.current) {
-      requestArchiveResource<DiscoveryOverview>("/api/archive/discovery", userId, controller.signal)
-        .then(overview => {
-          if (controller.signal.aborted || currentSnapshotRef.current?.key === key) return;
-          setDiscovery({ key, overview });
-          setFailure(null);
-        })
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) setFailure({ key, message: error instanceof Error ? error.message : "개인 기록 요약을 불러오지 못했습니다." });
-        });
-    } else {
-      void loadFullArchive();
+    function loadForLocation(isRetry = false) {
+      const mode = getWorkspaceArchiveMode(new URL(window.location.href));
+      if (mode === "none" && !isRetry) return;
+      if (mode === "full" || needsFullArchive.current) {
+        void loadFullArchive();
+      } else {
+        loadDiscoveryOverview();
+      }
     }
+    loadForLocation(attempt > 0);
+    const unsubscribe = subscribeToLocation(() => loadForLocation());
     const pending = pendingRequestControllersRef.current;
     return () => {
+      unsubscribe();
       controller.abort();
       pending.forEach(request => request.abort());
     };
-  }, [userId, key, loadFullArchive]);
+  }, [key, attempt, loadFullArchive, loadDiscoveryOverview]);
 
   async function applyArchiveChange(
     write: (previous: Snapshot, signal: AbortSignal) => Promise<Snapshot>,
@@ -203,7 +247,9 @@ export function useCloudArchive(user: User) {
   return {
     state: snapshot?.key === key ? snapshot.state : null,
     overview: discovery?.key === key && snapshot?.key !== key ? discovery.overview : undefined,
+    loadDiscoveryOverview,
     loadFullArchive,
+    loadRemainingTopFilms,
     update,
     saveRecord,
     saveWatchlist,

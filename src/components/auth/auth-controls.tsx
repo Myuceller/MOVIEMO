@@ -17,11 +17,12 @@ import styles from "./auth.module.css";
 
 const AchievementsPanel = dynamic(() => import("@/components/profile/achievements-panel").then(module => module.AchievementsPanel), { loading: () => <LoadingIndicator label="도전과제를 준비하고 있어요…" /> });
 
-export function AuthControls({ user, disabled = false, loading = false, stats, onOpenCollection, profile }: {
+export function AuthControls({ user, disabled = false, loading = false, stats, onRequestStats, onOpenCollection, profile }: {
   user: User | null;
   disabled?: boolean;
   loading?: boolean;
   stats?: { ratedMovies: number; reviews: number };
+  onRequestStats?: () => void;
   onOpenCollection: () => void;
   profile?: OwnProfile;
 }) {
@@ -30,6 +31,12 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const name = profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
+  function openProfile() {
+    if (!stats) onRequestStats?.();
+    setError("");
+    setProfileTab("profile");
+    setOpen("profile");
+  }
   function openCollection() {
     setOpen(null);
     onOpenCollection();
@@ -41,7 +48,7 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
     finally { setBusy(false); }
   }
   return <>
-    {loading ? <LoadingIndicator compact /> : user ? <button type="button" className={styles.profileTrigger} aria-label="내 프로필 열기" aria-haspopup="dialog" aria-expanded={open === "profile"} onClick={() => { setError(""); setProfileTab("profile"); setOpen("profile"); }}>
+    {loading ? <LoadingIndicator compact /> : user ? <button type="button" className={styles.profileTrigger} aria-label="내 프로필 열기" aria-haspopup="dialog" aria-expanded={open === "profile"} onClick={openProfile}>
       <UserAvatar userId={user.id} name={name} imageUrl={profile?.avatarUrl} titleId={profile?.equippedTitle} key={profile?.equippedTitle} animate />
     </button> : <div className={styles.controls}><button onClick={() => setOpen("login")}>로그인 / 가입</button></div>}
     {!loading && open === "profile" && user && <Modal title="내 프로필" wide={profileTab === "achievements"} onClose={() => setOpen(null)}>

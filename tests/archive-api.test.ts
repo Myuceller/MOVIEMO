@@ -12,6 +12,9 @@ import { createArchiveRepository } from "../src/server/archive/repository";
 import { MAX_ARCHIVE_BYTES, MAX_RECORD_BYTES, writeSchema } from "../src/server/archive/schema";
 import { ApiError } from "../src/server/http/errors";
 import { buildDiscoveryOverview, createDiscoveryHandler, readDiscoveryOverview } from "../src/server/archive/discovery";
+import { createTopFilmsHandler, readRemainingTopFilms } from "../src/server/archive/top-films";
+import { GET as getTopFilms } from "../src/app/api/archive/discovery/top-films/route";
+import { buildTasteInsights } from "../src/lib/taste-insights";
 import { ServerTiming } from "../src/server/http/server-timing";
 import { emptyArchive, type ArchiveWrite, type RecordWrite } from "../src/types/archive";
 import { applyRecord, fromPersonalArchive, toPersonalArchive } from "../src/lib/personal-archive";
@@ -173,6 +176,24 @@ test("단건 API는 새 계정·새 영화·재관람을 추가하고 응답에�
   assert.deepEqual(result.archive.logs, [recordBody().log, rewatch.log, next.log]);
   assert.deepEqual(result.archive.catalog, [recordBody().movie, newMovie]);
   assert.deepEqual(await repository.read("victim"), { archive: emptyArchive(), revision: 0 });
+});
+
+test("별점은 유지하면서 수동 E·F 티어를 저장하고 다시 읽는다", async (t) => {
+  const { db, engine } = await memoryDb(t);
+  const repository = createArchiveRepository(() => db);
+  const handler = createRecordHandler({ authenticate: async () => ({ id: "owner" }), repository });
+  const original = recordBody();
+  const first = { ...original, log: { ...original.log, rating: 4.5, tier: "E" as const } };
+  assert.equal((await handler(request(first))).status, 200);
+  assert.equal((await repository.read("owner")).archive.logs[0].tier, "E");
+
+  const second = { ...first, revision: 1, log: { ...first.log, tier: "F" as const } };
+  assert.equal((await handler(request(second))).status, 200);
+  const savedLog = (await repository.read("owner")).archive.logs[0];
+  assert.equal(savedLog.tier, "F");
+  assert.equal(savedLog.rating, 4.5);
+  assert.equal((await handler(request({ ...second, revision: 2, log: { ...second.log, tier: "G" } }))).status, 400);
+  await assert.rejects(engine.query("UPDATE scenelog.viewing_logs SET tier = 'G' WHERE user_id = 'owner'"));
 });
 
 test("단건과 전체 저장은 같은 revision으로 충돌 검사하며 오래된 요청은 변경하지 않음", async (t) => {
@@ -511,4 +532,69 @@ test("발견 요약은 전체 회차를 집계하고 영화별 최신 별점과 
   assert.deepEqual(empty.firstWatchedMovies, []);
   assert.deepEqual(empty.watchedRatings, []);
   assert.equal(empty.hero.cards.length, 0);
+});
+
+test("top film titles match the full card across 1,000 ties, rewatches and matching timestamps", async t => {
+  const { db } = await memoryDb(t);
+  const archive = createArchiveRepository(() => db);
+  const owner = "tie-owner";
+  const base = body().archive;
+  const catalog = Array.from({ length: 1002 }, (_, index) => ({
+    ...base.catalog[0],
+    id: `shared-${index}`,
+    title: `내 영화 ${index}`,
+    description: "상세 줄거리 원문",
+  }));
+  const logs = catalog.map((movie, index) => ({
+    ...base.logs[0], id: `view-${index}`, movieId: movie.id, rating: 5 as number | null, review: "감상문 원문",
+    createdAt: index >= 2 && index <= 7
+      ? `2026-01-0${9 - index}T00:00:00.000Z` : "2026-05-01T00:00:00.000Z",
+  }));
+  // The last rewatch wins. Equal highest-rating timestamps keep the order of first viewing.
+  for (let index = 0; index <= 7; index++) {
+    let rating: number | null = 5;
+    if (index === 0) rating = null;
+    if (index === 1) rating = 0;
+    logs.push({ ...logs[index], id: `rewatch-${index}`, rating, createdAt: "2026-12-01T00:00:00.000Z" });
+  }
+  const snapshot = await archive.write(owner, { revision: 0, archive: { catalog, logs, watchlist: [] } });
+  await archive.write("separate-user", {
+    revision: 0, archive: { catalog: catalog.slice(0, 4).map(movie => ({ ...movie, title: "다른 사용자의 제목" })), logs: logs.slice(0, 4), watchlist: [] },
+  });
+  const full = buildTasteInsights(catalog, logs.map(log => ({ ...log, userId: owner })), owner);
+  const expectedFilms = full.insights.find(card => card.id === "best")!.films.map(({ movie }) => ({ id: movie.id, title: movie.title }));
+  const overview = await readDiscoveryOverview(owner, new ServerTiming(), db);
+  const details = overview.hero.insights!;
+  const best = details.find(card => card.id === "best")!;
+  assert.equal(expectedFilms.length, 1000);
+  assert.equal(best.totalFilmCount, expectedFilms.length);
+  assert.deepEqual(best.films.map(({ id }) => id), ["shared-7", "shared-6", "shared-5"]);
+  assert.ok(details.every(card => card.films.length <= 3));
+  assert.deepEqual(details.find(card => card.id === "rank")!.films, []);
+  assert.deepEqual(Object.keys(best.films[0]).sort(), ["id", "poster", "rating", "title"]);
+  assert.doesNotMatch(JSON.stringify(details), /감상문 원문|상세 줄거리 원문/);
+  const read = (userId: string, revision: number, timing: ServerTiming) => readRemainingTopFilms(userId, revision, timing, db);
+  const handler = createTopFilmsHandler({ authenticate: async () => ({ id: owner }), read });
+  const url = "http://localhost/api/archive/discovery/top-films";
+  const request = new Request(`${url}?userId=separate-user&revision=${snapshot.revision}`);
+  const response = await handler(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(response.headers.get("Vary"), "Authorization");
+  assert.deepEqual(await response.json(), { films: expectedFilms.slice(3) });
+  assert.deepEqual(await read("new-user", 0, new ServerTiming()), []);
+  await archive.writeWatchlist(owner, { revision: snapshot.revision, saved: true, movie: catalog[0] });
+  assert.equal((await handler(request)).status, 409);
+});
+
+test("top film expansion requires a session and a valid archive revision", async () => {
+  const url = "http://localhost/api/archive/discovery/top-films";
+  assert.equal((await getTopFilms(new Request(`${url}?revision=0`))).status, 401);
+  const handler = createTopFilmsHandler({
+    authenticate: async () => ({ id: "owner" }),
+    read: async () => { throw new Error("invalid revisions must not reach the database"); },
+  });
+  for (const query of ["", "?revision=", "?revision=-1", "?revision=1.5", "?revision=9007199254740991"]) {
+    assert.equal((await handler(new Request(url + query))).status, 400);
+  }
 });

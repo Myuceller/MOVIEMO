@@ -6,6 +6,10 @@ export type GroupLocation = { groupId: string | null; section: GroupSection };
 const groupSections: GroupSection[] = ["recommendation", "watchlist", "watched", "lists"];
 const groupIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function isFriendsLocation(hash: string) {
+  return hash === "#friends" || hash === "#friends/groups" || hash.startsWith("#friends/groups/");
+}
+
 export function parseGroupLocation(hash: string): GroupLocation | null {
   const parts = hash.replace(/^#/, "").split("/");
   if (parts[0] !== "friends" || parts[1] !== "groups") return null;
