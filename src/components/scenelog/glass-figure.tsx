@@ -1,128 +1,117 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Box, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
+import { TasteCardRail } from "./taste-card-rail";
 import styles from "./glass-figure.module.css";
 
-interface FigureHandle { open: () => void; setCards: (cards: FigureCard[]) => void; close: () => void; destroy: () => void }
+interface FigureHandle { destroy: () => void }
 interface FigureOptions {
-  accent: string; cards: FigureCard[]; hint: boolean; cardWidth: number;
-  onCardClick: (index: number) => void; onToggle: (open: boolean) => void;
+  accent: string;
+  cards: FigureCard[];
+  hint: boolean;
+  onHeadTap: () => void;
 }
 declare global { interface Window { mountGlassFigure?: (stage: HTMLElement, options: FigureOptions) => FigureHandle | null } }
 
-const SCRIPT = "/glass-figure/glass-figure.js";
-let loading: Promise<void> | null = null;
-/** The figure ships as a plain browser script; load it once and share it between mounts. */
+let figureScript: Promise<void> | undefined;
 function loadFigureScript() {
   if (window.mountGlassFigure) return Promise.resolve();
-  loading ??= new Promise<void>((resolve, reject) => {
+  figureScript ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = SCRIPT; script.async = true;
+    script.src = "/glass-figure/glass-figure.js";
+    script.async = true;
     script.onload = () => resolve();
-    script.onerror = () => { loading = null; script.remove(); reject(new Error("glass-figure failed to load")); };
+    script.onerror = () => {
+      figureScript = undefined;
+      script.remove();
+      reject(new Error("3D 그림을 불러오지 못했어요."));
+    };
     document.head.appendChild(script);
   });
-  return loading;
+  return figureScript;
 }
 
 export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard[]; onCardClick: (index: number) => void; preview: ReactNode }) {
+  const [cardsOpen, setCardsOpen] = useState(false);
+  const [sceneState, setSceneState] = useState<"still" | "loading" | "live" | "failed">("still");
   const stage = useRef<HTMLDivElement>(null);
   const figure = useRef<FigureHandle | null>(null);
-  // The figure is mounted once; it reads the latest cards and handler through these refs.
-  const latest = useRef({ cards, onCardClick });
-  const [open, setOpen] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  const [ready, setReady] = useState(false);
-
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
-  const showingPreview = open && cards.length === 0;
-  const canOpenCards = ready || (unavailable && cards.length === 0);
+  const deckId = useId();
+  const openLabel = cards.length ? "내 취향 카드 보기" : "취향 카드 예시 보기";
 
   useEffect(() => {
-    if (open) closeButton.current?.focus({ preventScroll: true });
+    if (cardsOpen) closeButton.current?.focus({ preventScroll: true });
     else if (wasOpen.current) trigger.current?.focus({ preventScroll: true });
-    wasOpen.current = open;
-  }, [open]);
-
-  function toggleCards() {
-    if (unavailable) setOpen(!open);
-    else if (open) figure.current?.close();
-    else figure.current?.open();
-  }
-
-  useEffect(() => { latest.current = { cards, onCardClick }; figure.current?.setCards(cards); }, [cards, onCardClick]);
+    wasOpen.current = cardsOpen;
+  }, [cardsOpen]);
 
   useEffect(() => {
     const element = stage.current;
-    if (!element) return;
+    if (sceneState !== "loading" || cardsOpen || !element) return;
     let cancelled = false;
-    let started = false;
-    let visible = !window.IntersectionObserver;
-    let frame = 0;
-    let idle: number | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    function mount() {
-      if (cancelled || document.hidden) { started = false; return; }
-      void loadFigureScript().then(() => {
-        if (cancelled) return;
-        if (!visible || document.hidden) { started = false; return; }
-        if (!window.mountGlassFigure) { setUnavailable(true); return; }
-        const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#ff4b21";
-        const mounted = window.mountGlassFigure(element!, {
-          accent, cards: latest.current.cards, hint: false, cardWidth: 0.54,
-          onCardClick: index => latest.current.onCardClick(index), onToggle: setOpen,
-        });
-        if (!mounted) { setUnavailable(true); return; }
-        figure.current = mounted;
-        setReady(true);
-      }).catch(() => { if (!cancelled) setUnavailable(true); });
-    }
-    function schedule() {
-      if (cancelled || started || !visible || document.hidden) return;
-      started = true;
-      // Let the archive paint before compiling the decorative WebGL scene.
-      frame = requestAnimationFrame(() => {
-        if (window.requestIdleCallback) idle = window.requestIdleCallback(mount, { timeout: 1000 });
-        else timer = setTimeout(mount, 0);
-      });
-    }
-    const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      schedule();
-    }) : null;
-    observer?.observe(element);
-    document.addEventListener("visibilitychange", schedule);
-    schedule();
-    return () => {
-      cancelled = true;
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", schedule);
-      cancelAnimationFrame(frame);
-      if (idle !== undefined) window.cancelIdleCallback(idle);
-      clearTimeout(timer);
-      figure.current?.destroy(); figure.current = null;
-    };
+    void loadFigureScript().then(() => {
+      if (cancelled) return;
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      figure.current = window.mountGlassFigure?.(element, {
+        accent, cards: [], hint: false, onHeadTap: () => setCardsOpen(true),
+      }) ?? null;
+      if (!figure.current) element.replaceChildren();
+      setSceneState(figure.current ? "live" : "failed");
+    }).catch(() => {
+      if (!cancelled) setSceneState("failed");
+    });
+    return () => { cancelled = true; };
+  }, [sceneState, cardsOpen]);
+
+  useEffect(() => () => {
+    figure.current?.destroy();
+    figure.current = null;
   }, []);
 
+  function toggleScene() {
+    if (sceneState !== "live") {
+      setSceneState("loading");
+      return;
+    }
+    figure.current?.destroy();
+    figure.current = null;
+    setSceneState("still");
+  }
+
+  const sceneLabels = { still: "3D 켜기", loading: "3D 준비 중", live: "3D 끄기", failed: "3D 다시 시도" };
   return <div className={styles.wrap} onKeyDown={event => {
-    if (unavailable && event.key === "Escape") setOpen(false);
+    if (cardsOpen && event.key === "Escape") {
+      event.stopPropagation();
+      setCardsOpen(false);
+    }
   }}>
-    <div className={styles.frame}>
-      <div ref={stage} className={styles.stage} data-unavailable={unavailable || undefined}
-        data-preview={showingPreview || undefined} aria-busy={!ready && !unavailable} />
-      {open && <button ref={closeButton} type="button" className={styles.close} onClick={toggleCards}><X size={18} />닫기</button>}
-      {showingPreview && <div className={styles.preview}>{preview}</div>}
+    <div className={styles.stage} data-cards-open={cardsOpen || undefined}>
+      <div className={styles.poster} aria-hidden="true" />
+      <div ref={stage} className={styles.scene} hidden={cardsOpen || sceneState === "still" || sceneState === "failed"} />
+      {!cardsOpen && sceneState !== "live" && <button type="button" className={styles.head}
+        tabIndex={-1} aria-label="그림을 눌러 취향 카드 열기" onClick={() => setCardsOpen(true)} />}
+      {!cardsOpen && <button type="button" className={styles.sceneToggle} onClick={toggleScene}
+        disabled={sceneState === "loading"} aria-pressed={sceneState === "live"}>
+        <Box size={16} aria-hidden="true" />
+        {sceneLabels[sceneState]}
+      </button>}
+      <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
+        {cardsOpen && <>
+          <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>
+            <X size={18} />닫기
+          </button>
+          {cards.length ? <TasteCardRail cards={cards} onCardClick={onCardClick} onClose={() => setCardsOpen(false)} /> : <div className={styles.preview}>{preview}</div>}
+        </>}
+      </div>
     </div>
-    {!open && canOpenCards && <button ref={trigger} type="button" className={styles.trigger} onClick={toggleCards}>
-      {cards.length ? "내 취향 카드 보기" : "취향 카드 예시 보기"}
-    </button>}
-    {!open && !canOpenCards && <p className={styles.hint} role="status">
-      {unavailable ? "이 기기에서는 3D 화면을 표시할 수 없어요." : "취향 화면을 준비하고 있어요"}
-    </p>}
-    {open && cards.length > 0 && <p className={styles.hint}>카드를 누르면 자세히 볼 수 있어요</p>}
+    {!cardsOpen && <button ref={trigger} type="button" className={styles.trigger}
+      aria-controls={deckId} aria-expanded={false} onClick={() => setCardsOpen(true)}>{openLabel}</button>}
+    {cardsOpen && cards.length > 0 && <p className={styles.hint}>카드를 누르면 자세히 볼 수 있어요</p>}
+    {!cardsOpen && sceneState === "failed" && <p role="status" className={styles.hint}>3D 그림을 표시할 수 없어요.</p>}
   </div>;
 }

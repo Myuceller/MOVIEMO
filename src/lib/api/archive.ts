@@ -3,6 +3,10 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import type { ArchiveResponse, ArchiveWrite, RecordResponse, RecordWrite, WatchlistWrite, WatchlistResponse } from "@/types/archive";
 
+export class ArchiveRequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 export async function requestArchive(userId: string, signal: AbortSignal, body?: ArchiveWrite): Promise<ArchiveResponse> {
   return requestArchiveResource<ArchiveResponse>("/api/archive", userId, signal, body);
 }
@@ -27,7 +31,7 @@ export async function requestArchiveResource<T>(path: string, userId: string, si
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new Error(payload?.error?.message ?? "기록 저장소에 연결하지 못했습니다.");
+    throw new ArchiveRequestError(response.status, payload?.error?.message ?? "기록 저장소에 연결하지 못했습니다.");
   }
   const result = await response.json();
   if (body) invalidateAchievements(userId);

@@ -1,6 +1,6 @@
 # Supabase 연결
 
-SceneLog는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 DB에 직접 접근하지 않습니다. 서비스 계정 JSON, Supabase secret/service_role 키는 필요하지 않습니다.
+SceneLog는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
@@ -10,6 +10,7 @@ SceneLog는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트의 API 설정 / Connect에서 Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | API Keys의 `sb_publishable_...` 키 |
+| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
 | `DATABASE_URL` | Connect → Session pooler → PostgreSQL URI |
 | `DATABASE_MIGRATION_URL` | 별도 연결을 쓸 때만 설정. 기본은 비워 두기 |
 

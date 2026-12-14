@@ -564,18 +564,21 @@
       stage.style.cursor = onGlasses(e.clientX, e.clientY) ? 'pointer' : '';
     }, { passive: true });
     var press = null;
+    var pendingHeadTapTarget = null;
     function clearPress() {
       var previous = press;
       press = null;
       if (previous && stage.hasPointerCapture(previous.pointerId)) stage.releasePointerCapture(previous.pointerId);
     }
     function cancelPress() {
+      pendingHeadTapTarget = null;
       clearPress();
       deck.angularVelocity = 0;
       if (deck.pull) kick();
     }
     on(window, 'pointerdown', function (e) {
       if (!e.isPrimary || e.button !== 0 || (press && press.pointerId !== e.pointerId)) return;
+      pendingHeadTapTarget = null;
       if (!stage.contains(e.target) || e.target.closest('button, a, input, textarea, select')) return;
       press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, axis: null, vy: 0, t: performance.now() };
       if (deck.open) deck.angularVelocity = 0;
@@ -635,9 +638,18 @@
       }
       if (deck.open) return;
       if (onGlasses(e.clientX, e.clientY)) { pushGlasses(performance.now()); return; }     // tap the glasses: the hand pushes them up
-      if (onHead(e.clientX, e.clientY)) setDeckOpen(true);
+      if (onHead(e.clientX, e.clientY)) {
+        if (opts.onHeadTap) pendingHeadTapTarget = e.target;
+        else setDeckOpen(true);
+      }
       pulse();
     }, { passive: true });
+    if (opts.onHeadTap) on(stage, 'click', function (event) {
+      // Wait for the native click so it cannot land on a newly opened card.
+      var tappedHead = pendingHeadTapTarget === event.target;
+      pendingHeadTapTarget = null;
+      if (tappedHead) opts.onHeadTap();
+    });
     function cancelMatchingPress(e) {
       if (press && e.pointerId === press.pointerId) cancelPress();
     }

@@ -19,3 +19,10 @@ export const filmListWriteSchema = z
 export const filmListDeleteSchema = z
   .object({ revision: z.number().int().min(0).max(2147483646) })
   .strict();
+
+const nonnegativeIntegerParam = z.string().regex(/^\d+$/).transform(Number).pipe(z.int().nonnegative());
+
+export const filmListPosterPageSchema = z.object({
+  offset: nonnegativeIntegerParam,
+  revision: nonnegativeIntegerParam.pipe(z.number().max(2147483647)),
+});
