@@ -4,10 +4,10 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { FigureHeadArea } from "@/lib/figure-poster-hit";
 import styles from "./figure-bubbles.module.css";
 
-/** 말하는 말풍선을 보여주는 시간. 그 뒤 생각 말풍선으로 바뀐다. */
-const SPEECH_DURATION_MS = 9_000;
-/** 생각 말풍선을 보여주는 시간. */
-const THOUGHT_DURATION_MS = 7_000;
+/** 화면에 들어온 뒤 생각 말풍선이 뜨기까지의 시간. */
+const THOUGHT_DELAY_MS = 8_000;
+/** 생각 말풍선을 보여주는 시간. 그 뒤에는 원래 말풍선으로 돌아간다. */
+const THOUGHT_DURATION_MS = 10_000;
 const BUBBLE_MAX_WIDTH_PX = 188;
 const STAGE_PADDING_PX = 12;
 /** 머리 옆에 이만큼의 폭이 남으면 입 옆에, 좁으면 어깨 아래에 둔다. */
@@ -30,14 +30,13 @@ export function placeBubble(head: FigureHeadArea, stageWidth: number, stageHeigh
   return { placement: "below" as const, left, top, width };
 }
 
-type BubbleKind = "speech" | "thought";
 export type FigureSpeech = { label: string; text: string; action: string };
 
 /**
  * 아바타 머리 옆에 뜨는 말풍선. 평소에는 취향 카드를 여는 말풍선을 보여주고,
- * 추천할 수 있을 때는 가끔 "오늘은 뭐 보지?" 생각 말풍선으로 바뀐다.
+ * 차례가 된 방문에서는 "오늘은 뭐 보지?" 생각 말풍선을 한 번 보여준다.
  */
-export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, speech, speechSeen, canRecommend, onOpenTasteCards, onOpenRecommendations }: {
+export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, speech, speechSeen, thoughtDue, onThoughtShown, onOpenTasteCards, onOpenRecommendations }: {
   head: FigureHeadArea;
   stageWidth: number;
   stageHeight: number;
@@ -46,22 +45,24 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
   speech?: FigureSpeech;
   /** 이미 눌러 본 말풍선은 숨긴다. */
   speechSeen: boolean;
-  canRecommend: boolean;
+  /** 이번 방문에 생각 말풍선을 보여줄 차례인지. */
+  thoughtDue: boolean;
+  onThoughtShown: () => void;
   onOpenTasteCards: () => void;
   onOpenRecommendations: () => void;
 }) {
-  const [bubbleKind, setBubbleKind] = useState<BubbleKind>("speech");
+  const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [isPaused, setIsPaused] = useState(false);
-  const visibleKind: BubbleKind = canRecommend ? bubbleKind : "speech";
 
   useEffect(() => {
-    if (!canRecommend || isPaused) return;
-    const durationMs = bubbleKind === "speech" ? SPEECH_DURATION_MS : THOUGHT_DURATION_MS;
+    if (isPaused || thought === "done" || (thought === "waiting" && !thoughtDue)) return;
     const timer = window.setTimeout(() => {
-      setBubbleKind(kind => kind === "speech" ? "thought" : "speech");
-    }, durationMs);
+      if (thought === "showing") { setThought("done"); return; }
+      setThought("showing");
+      onThoughtShown();
+    }, thought === "showing" ? THOUGHT_DURATION_MS : THOUGHT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [bubbleKind, canRecommend, isPaused]);
+  }, [thought, thoughtDue, isPaused, onThoughtShown]);
 
   const spot = placeBubble(head, stageWidth, stageHeight);
   const { placement } = spot;
@@ -78,15 +79,15 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
     onBlur: () => setIsPaused(false),
   };
 
-  if (visibleKind === "speech" && speechSeen) return null;
-  if (visibleKind === "thought") {
+  if (thought === "showing") {
     return <button key="thought" type="button" className={`${styles.bubble} ${styles.thought}`} style={bubblePosition} data-placement={placement}
-      aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={onOpenRecommendations} {...pauseHandlers}>
+      aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={() => { setThought("done"); setIsPaused(false); onOpenRecommendations(); }} {...pauseHandlers}>
       <span className={styles.thoughtText}>오늘은 뭐 보지…?</span>
       <span className={styles.action}>눌러서 추천받기</span>
       <span className={styles.thoughtTrail} aria-hidden="true"><i /><i /></span>
     </button>;
   }
+  if (speechSeen) return null;
   return <button key="speech" type="button" className={`${styles.bubble} ${styles.speech}`} style={bubblePosition} data-placement={placement}
     aria-label={words.label} onClick={onOpenTasteCards} {...pauseHandlers}>
     <span>{words.text}</span>

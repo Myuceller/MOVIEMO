@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ArrowRight, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
 import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
 import { FigureBubbles, type FigureSpeech } from "./figure-bubbles";
-import { getTodayInSeoul } from "@/lib/scene-model";
+import { formatThoughtSeen, isThoughtDue, markThought, parseThoughtSeen, thoughtSlot } from "@/lib/thought-bubble";
 import { TasteCardRail } from "./taste-card-rail";
 import styles from "./glass-figure.module.css";
 
@@ -23,7 +23,7 @@ interface FigureOptions {
 }
 declare global { interface Window { mountGlassFigure?: (stage: HTMLElement, options: FigureOptions) => FigureHandle | null } }
 
-// 눌러서 본 말풍선은 다시 띄우지 않는다. 취향 말풍선은 내용이 바뀌면, 추천 말풍선은 다음 날 다시 뜬다.
+// 눌러서 본 취향 말풍선은 내용이 바뀔 때까지 다시 띄우지 않는다. 추천 말풍선의 차례는 thought-bubble.ts가 정한다.
 const SEEN_SPEECH_KEY = "scenelog.figure-speech-seen";
 const SEEN_THOUGHT_KEY = "scenelog.figure-thought-seen";
 function readSeen(key: string) { try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; } }
@@ -60,8 +60,14 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
   const [cardsOpen, setCardsOpen] = useState(false);
   const speechKey = `${cards.length}:${speech?.text ?? ""}`;
   const [seenSpeech, setSeenSpeech] = useState(() => readSeen(SEEN_SPEECH_KEY));
-  const [today] = useState(() => getTodayInSeoul());
-  const [seenThoughtDay, setSeenThoughtDay] = useState(() => readSeen(SEEN_THOUGHT_KEY));
+  const [slot] = useState(() => thoughtSlot(new Date()));
+  const [seenThought, setSeenThought] = useState(() => parseThoughtSeen(readSeen(SEEN_THOUGHT_KEY)));
+  const hasRecommendations = canRecommend && Boolean(onOpenRecommendations);
+  const markThoughtShown = useCallback(() => {
+    const next = markThought(slot, parseThoughtSeen(readSeen(SEEN_THOUGHT_KEY)));
+    writeSeen(SEEN_THOUGHT_KEY, formatThoughtSeen(next));
+    setSeenThought(next);
+  }, [slot]);
   // 말풍선, 머리, 아래 글자 중 어느 쪽으로 열었든 본 것으로 친다.
   if (cardsOpen && seenSpeech !== speechKey) setSeenSpeech(speechKey);
   useEffect(() => { if (seenSpeech) writeSeen(SEEN_SPEECH_KEY, seenSpeech); }, [seenSpeech]);
@@ -197,8 +203,8 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
       <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
       {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width} stageHeight={stageSize.height}
         hasTasteCards={cards.length > 0} speech={speech} speechSeen={seenSpeech === speechKey}
-        canRecommend={canRecommend && Boolean(onOpenRecommendations) && seenThoughtDay !== today}
-        onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => { setSeenThoughtDay(today); writeSeen(SEEN_THOUGHT_KEY, today); onOpenRecommendations?.(); }} />}
+        thoughtDue={hasRecommendations && isThoughtDue(slot, seenThought)} onThoughtShown={markThoughtShown}
+        onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
         {cardsOpen && <>
           <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>
@@ -210,6 +216,7 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
     </div>
     {!cardsOpen && <button ref={trigger} type="button" className={styles.trigger}
       aria-controls={deckId} aria-expanded={false} onClick={() => setCardsOpen(true)}>머리를 콕 눌러도 돼요. 안 아파요</button>}
+    {!cardsOpen && hasRecommendations && <button type="button" className={styles.recommend} onClick={() => onOpenRecommendations?.()}>오늘 뭐 볼지 골라줄까요?<ArrowRight size={16} aria-hidden="true" /></button>}
     {cardsOpen && cards.length > 0 && <p className={styles.hint}>카드를 누르면 자세히 볼 수 있어요</p>}
     {!cardsOpen && sceneState === "failed" && <p role="status" className={styles.hint}>3D 그림을 표시할 수 없어요.</p>}
   </div>;
