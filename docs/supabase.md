@@ -22,7 +22,7 @@ Session pooler는 IPv4에서도 연결할 수 있어 로컬 개발 기본값으�
 
 ## 2. 로그인 설정
 
-Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태를 지원하며, 가입 후 확인 메일 안내가 표시됩니다. 개발용 기본 메일 발송은 대상/빈도 제한이 있으므로 팀 외 계정으로 가입하려면 Custom SMTP 설정을 확인하세요.
+Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태에서 가입자는 확인 메일을 받습니다. 가입 화면이나 인증을 완료하지 않은 계정으로 로그인했을 때 메일을 다시 요청할 수 있습니다. 가장 최근 메일의 확인 링크를 요청한 브라우저에서 열어 주세요.
 
 Authentication → URL Configuration:
 
@@ -32,7 +32,19 @@ Authentication → URL Configuration:
 
 다른 포트나 배포 도메인을 쓰면 같은 두 경로를 등록하고 운영 Site URL도 맞춥니다. 인증 링크는 가입·재설정을 요청한 브라우저에서 엽니다(PKCE의 브라우저별 검증값 사용).
 
-Google 로그인은 별도 설정입니다. Supabase의 Google 제공자에 Google OAuth Client ID/Secret을 입력하고, Google Cloud의 승인된 리디렉션 URI에 **Supabase가 표시하는 callback URL**을 등록합니다. OAuth Secret은 Supabase 콘솔에만 넣습니다. Firebase에서 켰던 Google 로그인이 자동 이전되지는 않습니다.
+### 가입 확인 메일 발송
+
+로컬 SceneLog가 원격 Supabase에 연결된 경우 가입 확인과 비밀번호 재설정 메일은 해당 프로젝트의 SMTP 설정으로 발송됩니다. 로컬과 운영 서버에는 각각 정확한 인증 복귀 주소를 등록합니다.
+
+- Supabase **Authentication → Emails → SMTP Settings**에서 발송 서비스를 확인합니다. 개발용 기본 발송은 프로젝트 팀 주소와 발송 빈도에 제한이 있습니다. Gmail SMTP를 쓰는 경우 동일한 Gmail 발신 주소를 유지하고, 받는 쪽의 Gmail **원본 보기**에서 SPF·DKIM·DMARC 결과와 실제 받은편지함 도착 여부를 확인합니다. [Supabase 발송 설정](https://supabase.com/docs/guides/auth/auth-smtp) · [Gmail 원본 보기](https://support.google.com/mail/answer/29436)
+- 발송 서비스를 바꿀 때는 DNS를 관리할 수 있는 발신 도메인의 SPF·DKIM을 설정하고 DMARC 정렬을 확인합니다. 인증 링크의 주소가 바뀌지 않도록 발송 서비스의 클릭 추적을 끕니다. [Gmail 발신자 가이드](https://support.google.com/mail/answer/81126) · [Supabase 이메일 템플릿](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+### Google과 카카오 로그인
+
+1. **Google**은 Google Cloud에서 웹 애플리케이션용 OAuth 클라이언트를 만들고, 승인된 리디렉션 URI에 Supabase가 Google 제공자 화면에서 표시하는 콜백 URL을 등록합니다. Supabase **Authentication → Sign In / Providers → Google**에 Client ID와 Client Secret을 입력합니다. [Supabase Google 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+2. **카카오**는 Kakao Developers에서 카카오 로그인을 켜고, REST API 키의 리디렉션 URI에 Supabase가 Kakao 제공자 화면에서 표시하는 콜백 URL을 등록합니다. 카카오 로그인 Client Secret을 발급·활성화한 뒤 Supabase **Authentication → Sign In / Providers → Kakao**에 REST API 키와 Client Secret을 입력합니다. SceneLog는 닉네임과 프로필 사진만 동의 항목으로 요청합니다. 카카오 개발자 콘솔에 두 항목을 설정하고, Supabase Kakao 설정에서 **Allow users without an email**을 켭니다. [Supabase 카카오 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao)
+3. Supabase **Authentication → URL Configuration**에 위의 SceneLog `/auth/callback` 주소를 등록합니다. 제공자 콘솔에는 **Supabase 콜백**, Supabase의 Redirect URLs에는 **SceneLog 콜백**을 넣습니다. [Supabase 리디렉션 URL 설정](https://supabase.com/docs/guides/auth/redirect-urls)
+4. 제공자 설정을 마치면 로컬의 `.env.local` 또는 배포 환경에서 `NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED=true`, `NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED=true` 중 해당하는 값을 설정합니다. 로컬 서버를 다시 시작하거나 새로 배포하면 로그인·회원가입 화면에 버튼이 표시됩니다. OAuth Client Secret은 Supabase 콘솔에 입력합니다.
 
 ## 3. 테이블 생성과 실행
 

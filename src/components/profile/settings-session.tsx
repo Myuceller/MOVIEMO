@@ -10,8 +10,8 @@ const AccountSettings = dynamic(
   { loading: () => <main id="main"><LoadingIndicator label="설정을 불러오는 중…" /></main> },
 );
 
-export function SettingsSession({ sessionStorageKey }: { sessionStorageKey?: string }) {
+export function SettingsSession() {
   const { user, loading, error } = useSupabaseUser();
-  if (!user) return <LoginScreen checkingSession={loading} sessionStorageKey={sessionStorageKey} error={error} />;
+  if (!user) return <LoginScreen checkingSession={loading} error={error} />;
   return <AccountSettings key={user.id} user={user} />;
 }
