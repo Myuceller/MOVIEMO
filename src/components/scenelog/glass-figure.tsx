@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
 import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
 import { FigureBubbles, type FigureSpeech } from "./figure-bubbles";
+import { getTodayInSeoul } from "@/lib/scene-model";
 import { TasteCardRail } from "./taste-card-rail";
 import styles from "./glass-figure.module.css";
 
@@ -21,6 +22,12 @@ interface FigureOptions {
   onContextLost: () => void;
 }
 declare global { interface Window { mountGlassFigure?: (stage: HTMLElement, options: FigureOptions) => FigureHandle | null } }
+
+// 눌러서 본 말풍선은 다시 띄우지 않는다. 취향 말풍선은 내용이 바뀌면, 추천 말풍선은 다음 날 다시 뜬다.
+const SEEN_SPEECH_KEY = "scenelog.figure-speech-seen";
+const SEEN_THOUGHT_KEY = "scenelog.figure-thought-seen";
+function readSeen(key: string) { try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; } }
+function writeSeen(key: string, value: string) { try { window.localStorage.setItem(key, value); } catch { /* 저장할 수 없으면 다음에 한 번 더 뜬다. */ } }
 
 let figureScript: Promise<void> | undefined;
 function loadFigureScript() {
@@ -51,6 +58,13 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
   speech?: FigureSpeech;
 }) {
   const [cardsOpen, setCardsOpen] = useState(false);
+  const speechKey = `${cards.length}:${speech?.text ?? ""}`;
+  const [seenSpeech, setSeenSpeech] = useState(() => readSeen(SEEN_SPEECH_KEY));
+  const [today] = useState(() => getTodayInSeoul());
+  const [seenThoughtDay, setSeenThoughtDay] = useState(() => readSeen(SEEN_THOUGHT_KEY));
+  // 말풍선, 머리, 아래 글자 중 어느 쪽으로 열었든 본 것으로 친다.
+  if (cardsOpen && seenSpeech !== speechKey) setSeenSpeech(speechKey);
+  useEffect(() => { if (seenSpeech) writeSeen(SEEN_SPEECH_KEY, seenSpeech); }, [seenSpeech]);
   const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
   const [sceneState, setSceneState] = useState<"poster" | "live" | "failed">("poster");
   const stage = useRef<HTMLDivElement>(null);
@@ -182,8 +196,9 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
       />
       <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
       {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width} stageHeight={stageSize.height}
-        hasTasteCards={cards.length > 0} speech={speech} canRecommend={canRecommend && Boolean(onOpenRecommendations)}
-        onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
+        hasTasteCards={cards.length > 0} speech={speech} speechSeen={seenSpeech === speechKey}
+        canRecommend={canRecommend && Boolean(onOpenRecommendations) && seenThoughtDay !== today}
+        onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => { setSeenThoughtDay(today); writeSeen(SEEN_THOUGHT_KEY, today); onOpenRecommendations?.(); }} />}
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
         {cardsOpen && <>
           <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>

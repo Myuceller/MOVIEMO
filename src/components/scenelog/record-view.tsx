@@ -30,9 +30,9 @@ export function RecordView({ movie, entry, history, onSelect, onEdit, onRewatch 
           <div className={styles.about}>
             <h3>{movie.title}</h3>
             <p>{[movie.year, ...movie.genres.slice(0, 2)].filter(Boolean).join(" · ")}{movie.director && <><br />{movie.director}</>}</p>
-            {movie.source === "tmdb" && <div className={styles.watch}><MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} /></div>}
           </div>
         </div>
+        {movie.source === "tmdb" && <div className={styles.watch}><MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} /></div>}
         <dl className={styles.stats}>
           <div><dt>별점</dt><dd className={styles.rating}>{entry.rating === null ? "나중에" : `★ ${entry.rating.toFixed(1)}`}</dd></div>
           <div><dt>본 날</dt><dd>{entry.watchedOn ? <>{dotted(entry.watchedOn.slice(5))}<small>{entry.watchedOn.slice(0, 4)}</small></> : "미정"}</dd></div>

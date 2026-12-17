@@ -37,13 +37,15 @@ export type FigureSpeech = { label: string; text: string; action: string };
  * 아바타 머리 옆에 뜨는 말풍선. 평소에는 취향 카드를 여는 말풍선을 보여주고,
  * 추천할 수 있을 때는 가끔 "오늘은 뭐 보지?" 생각 말풍선으로 바뀐다.
  */
-export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, speech, canRecommend, onOpenTasteCards, onOpenRecommendations }: {
+export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, speech, speechSeen, canRecommend, onOpenTasteCards, onOpenRecommendations }: {
   head: FigureHeadArea;
   stageWidth: number;
   stageHeight: number;
   hasTasteCards: boolean;
   /** 카드가 아직 없는 기록자에게 보여줄 말. 없으면 기본 문구를 쓴다. */
   speech?: FigureSpeech;
+  /** 이미 눌러 본 말풍선은 숨긴다. */
+  speechSeen: boolean;
   canRecommend: boolean;
   onOpenTasteCards: () => void;
   onOpenRecommendations: () => void;
@@ -76,6 +78,7 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
     onBlur: () => setIsPaused(false),
   };
 
+  if (visibleKind === "speech" && speechSeen) return null;
   if (visibleKind === "thought") {
     return <button key="thought" type="button" className={`${styles.bubble} ${styles.thought}`} style={bubblePosition} data-placement={placement}
       aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={onOpenRecommendations} {...pauseHandlers}>
