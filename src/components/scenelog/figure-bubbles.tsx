@@ -82,6 +82,8 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
   if (thought === "showing") {
     return <button key="thought" type="button" className={`${styles.bubble} ${styles.thought}`} style={bubblePosition} data-placement={placement}
       aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={() => { setThought("done"); setIsPaused(false); onOpenRecommendations(); }} {...pauseHandlers}>
+      {/* 겹친 동그라미들이 구름 모양을 만든다. */}
+      <span className={styles.puffs} aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
       <span className={styles.thoughtText}>오늘은 뭐 보지…?</span>
       <span className={styles.action}>눌러서 추천받기</span>
       <span className={styles.thoughtTrail} aria-hidden="true"><i /><i /></span>
