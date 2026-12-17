@@ -10,13 +10,15 @@ const SPEECH_DURATION_MS = 9_000;
 const THOUGHT_DURATION_MS = 7_000;
 const BUBBLE_MAX_WIDTH_PX = 188;
 const STAGE_PADDING_PX = 12;
-/** 머리 옆에 이만큼의 폭이 남으면 입 옆에, 좁으면 턱 아래 어깨 쪽에 둔다. */
+/** 머리 옆에 이만큼의 폭이 남으면 입 옆에, 좁으면 어깨 아래에 둔다. */
 const MIN_SIDE_WIDTH_PX = 150;
 /** 얼굴과 말풍선 사이를 띄우는 꼬리 자리. */
 const TAIL_GAP_PX = 28;
+/** 좁은 화면에서 말풍선이 무대 밖으로 나가지 않게 남기는 아래 공간. */
+const BUBBLE_ROOM_PX = 124;
 
 /** 아바타가 말하는 것처럼 보이도록 입 높이를 기준으로 말풍선 자리를 정한다. */
-export function placeBubble(head: FigureHeadArea, stageWidth: number) {
+export function placeBubble(head: FigureHeadArea, stageWidth: number, stageHeight: number) {
   const sideLeft = head.centerX + head.diameter * 0.5 + TAIL_GAP_PX;
   const sideWidth = stageWidth - sideLeft - STAGE_PADDING_PX;
   if (sideWidth >= MIN_SIDE_WIDTH_PX) {
@@ -24,7 +26,8 @@ export function placeBubble(head: FigureHeadArea, stageWidth: number) {
   }
   const width = Math.min(BUBBLE_MAX_WIDTH_PX, stageWidth * 0.58);
   const left = Math.max(STAGE_PADDING_PX, Math.min(head.centerX + head.diameter * 0.16, stageWidth - width - STAGE_PADDING_PX));
-  return { placement: "below" as const, left, top: head.centerY + head.diameter * 0.52 + TAIL_GAP_PX, width };
+  const top = Math.min(head.centerY + head.diameter * 1.05, stageHeight - BUBBLE_ROOM_PX);
+  return { placement: "below" as const, left, top, width };
 }
 
 type BubbleKind = "speech" | "thought";
@@ -34,9 +37,10 @@ export type FigureSpeech = { label: string; text: string; action: string };
  * 아바타 머리 옆에 뜨는 말풍선. 평소에는 취향 카드를 여는 말풍선을 보여주고,
  * 추천할 수 있을 때는 가끔 "오늘은 뭐 보지?" 생각 말풍선으로 바뀐다.
  */
-export function FigureBubbles({ head, stageWidth, hasTasteCards, speech, canRecommend, onOpenTasteCards, onOpenRecommendations }: {
+export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, speech, canRecommend, onOpenTasteCards, onOpenRecommendations }: {
   head: FigureHeadArea;
   stageWidth: number;
+  stageHeight: number;
   hasTasteCards: boolean;
   /** 카드가 아직 없는 기록자에게 보여줄 말. 없으면 기본 문구를 쓴다. */
   speech?: FigureSpeech;
@@ -57,7 +61,7 @@ export function FigureBubbles({ head, stageWidth, hasTasteCards, speech, canReco
     return () => window.clearTimeout(timer);
   }, [bubbleKind, canRecommend, isPaused]);
 
-  const spot = placeBubble(head, stageWidth);
+  const spot = placeBubble(head, stageWidth, stageHeight);
   const { placement } = spot;
   const bubblePosition = { "--bubble-left": `${spot.left}px`, "--bubble-top": `${spot.top}px`, "--bubble-width": `${spot.width}px` } as CSSProperties;
   const words = speech ?? (hasTasteCards

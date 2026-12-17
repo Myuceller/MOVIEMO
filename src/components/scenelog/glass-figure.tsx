@@ -62,7 +62,6 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
   const closeButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const deckId = useId();
-  const openLabel = speech?.label ?? (cards.length ? "내 취향 카드 보기" : "취향 카드 예시 보기");
 
   useEffect(() => {
     if (cardsOpen) closeButton.current?.focus({ preventScroll: true });
@@ -182,7 +181,7 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
         onClick={handlePosterClick}
       />
       <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
-      {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width}
+      {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width} stageHeight={stageSize.height}
         hasTasteCards={cards.length > 0} speech={speech} canRecommend={canRecommend && Boolean(onOpenRecommendations)}
         onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
@@ -195,7 +194,7 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
       </div>
     </div>
     {!cardsOpen && <button ref={trigger} type="button" className={styles.trigger}
-      aria-controls={deckId} aria-expanded={false} onClick={() => setCardsOpen(true)}>{openLabel}</button>}
+      aria-controls={deckId} aria-expanded={false} onClick={() => setCardsOpen(true)}>머리를 콕 눌러도 돼요. 안 아파요</button>}
     {cardsOpen && cards.length > 0 && <p className={styles.hint}>카드를 누르면 자세히 볼 수 있어요</p>}
     {!cardsOpen && sceneState === "failed" && <p role="status" className={styles.hint}>3D 그림을 표시할 수 없어요.</p>}
   </div>;
