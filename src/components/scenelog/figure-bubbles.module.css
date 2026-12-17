@@ -35,28 +35,19 @@
 /* 턱 아래: 왼쪽 위 꼬리 */
 .speech[data-placement="below"]::after { bottom:calc(100% - 2px); left:16px; width:26px; height:30px; clip-path:polygon(0 0, 100% 100%, 25% 100%); }
 
-/* 생각 말풍선: 가운데 면 둘레에 동그라미를 겹쳐 뭉게구름을 만들고, 작은 구슬 두 개가 머리 쪽으로 이어진다.
-   그림자는 .bubble의 drop-shadow가 겹친 모양 전체의 바깥선을 따라 그린다. */
-.thought { padding:12px 20px; justify-items:center; background:none; text-align:center; }
+/* 생각 말풍선: 선으로 그린 뭉게구름과, 머리 쪽으로 이어지는 작은 동그라미 두 개. */
+.thought { width:min(200px, calc(var(--bubble-width) + 12px)); max-width:none; aspect-ratio:190 / 124; align-content:center; justify-items:center; padding:10px 14px; background:none; text-align:center; }
 .thoughtText { font-weight:700; }
-.puffs { position:absolute; inset:0; z-index:-1; border-radius:36px; background:#fff; pointer-events:none; }
-.puffs i { position:absolute; aspect-ratio:1; border-radius:50%; background:#fff; }
-.puffs i:nth-child(1) { width:30%; left:6%; top:-20%; }
-.puffs i:nth-child(2) { width:42%; left:28%; top:-38%; }
-.puffs i:nth-child(3) { width:32%; right:8%; top:-24%; }
-.puffs i:nth-child(4) { width:28%; right:-9%; top:16%; }
-.puffs i:nth-child(5) { width:30%; right:9%; bottom:-22%; }
-.puffs i:nth-child(6) { width:36%; left:34%; bottom:-30%; }
-.puffs i:nth-child(7) { width:30%; left:9%; bottom:-21%; }
-.puffs i:nth-child(8) { width:28%; left:-9%; top:18%; }
+.cloud { position:absolute; inset:0; z-index:-1; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.cloud path { fill:#fff; stroke:#0d0f2e; stroke-width:2px; stroke-linejoin:round; }
 .thoughtTrail { position:absolute; pointer-events:none; }
-.thoughtTrail i { position:absolute; border-radius:50%; background:#fff; }
-.thought[data-placement="side"] .thoughtTrail { right:calc(100% + 14px); top:22px; width:30px; height:26px; }
-.thought[data-placement="side"] .thoughtTrail i:first-child { right:0; top:6px; width:15px; height:15px; }
-.thought[data-placement="side"] .thoughtTrail i:last-child { right:21px; top:0; width:9px; height:9px; }
-.thought[data-placement="below"] .thoughtTrail { left:10px; bottom:calc(100% + 20px); width:30px; height:30px; }
-.thought[data-placement="below"] .thoughtTrail i:first-child { left:11px; bottom:0; width:15px; height:15px; }
-.thought[data-placement="below"] .thoughtTrail i:last-child { left:0; bottom:21px; width:9px; height:9px; }
+.thoughtTrail i { position:absolute; border:2px solid #0d0f2e; border-radius:50%; background:#fff; }
+.thought[data-placement="side"] .thoughtTrail { right:calc(100% - 22px); top:calc(100% - 20px); width:36px; height:32px; }
+.thought[data-placement="side"] .thoughtTrail i:first-child { right:0; top:0; width:18px; height:18px; }
+.thought[data-placement="side"] .thoughtTrail i:last-child { left:0; top:20px; width:11px; height:11px; }
+.thought[data-placement="below"] .thoughtTrail { left:6px; bottom:calc(100% - 14px); width:36px; height:32px; }
+.thought[data-placement="below"] .thoughtTrail i:first-child { right:0; bottom:0; width:18px; height:18px; }
+.thought[data-placement="below"] .thoughtTrail i:last-child { left:0; bottom:21px; width:11px; height:11px; }
 
 @media (prefers-reduced-motion:no-preference) {
   .speech { animation:bubblePop .32s cubic-bezier(.2,1.4,.4,1) both, bubbleFloat 4.8s ease-in-out .32s infinite; }
