@@ -86,7 +86,6 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
       <span className={styles.puffs} aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
       <span className={styles.thoughtText}>오늘은 뭐 보지…?</span>
       <span className={styles.action}>눌러서 추천받기</span>
-      <span className={styles.thoughtTrail} aria-hidden="true"><i /><i /></span>
     </button>;
   }
   if (speechSeen) return null;
