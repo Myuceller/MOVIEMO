@@ -1,0 +1,59 @@
+"use client";
+
+import { Pencil } from "lucide-react";
+import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
+import { ratingToTier, themes, type FilmLog } from "@/lib/scene-model";
+import styles from "./record-view.module.css";
+
+const dotted = (day: string) => day.replaceAll("-", ".");
+
+/** A saved record laid out for reading: the facts at a glance, then the whole review. Editing is a separate step. */
+export function RecordView({ movie, entry, history, onSelect, onEdit, onRewatch }: {
+  movie: Movie; entry: FilmLog; history: FilmLog[];
+  onSelect: (id: string) => void; onEdit: () => void; onRewatch: () => void;
+}) {
+  const scored = themes.flatMap(theme => {
+    const score = entry.themes[theme.key];
+    return score === undefined ? [] : [{ ...theme, score }];
+  });
+  const tier = entry.tier ?? (entry.rating === null ? null : ratingToTier(entry.rating));
+  const others = [...history].sort((a, b) => (b.watchedOn || b.createdAt).localeCompare(a.watchedOn || a.createdAt));
+
+  return <div className={styles.view}>
+    <div className={styles.columns}>
+      <div className={styles.summary}>
+        <div className={styles.film}>
+          {/* The original poster URL is also used by the Canvas PNG exporter. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={movie.poster} alt="" />
+          <div>
+            <h3>{movie.title}</h3>
+            <p>{[movie.year, ...movie.genres.slice(0, 2)].filter(Boolean).join(" · ")}{movie.director && <><br />{movie.director}</>}</p>
+          </div>
+        </div>
+        <dl className={styles.stats}>
+          <div><dt>별점</dt><dd className={styles.rating}>{entry.rating === null ? "나중에" : `★ ${entry.rating.toFixed(1)}`}</dd></div>
+          <div><dt>본 날</dt><dd>{entry.watchedOn ? <>{dotted(entry.watchedOn.slice(5))}<small>{entry.watchedOn.slice(0, 4)}</small></> : "미정"}</dd></div>
+          <div><dt>티어</dt><dd>{tier ?? "—"}</dd></div>
+        </dl>
+        {scored.length > 0 && <ul className={styles.themes}>
+          {scored.map(theme => <li key={theme.key}><span>{theme.label}</span><i aria-hidden="true"><s style={{ width: `${theme.score * 20}%` }} /></i><b>{theme.score.toFixed(1)}</b></li>)}
+        </ul>}
+      </div>
+      <div className={styles.writing}>
+        {entry.spoiler && <p className={styles.spoiler}>스포일러가 있는 리뷰</p>}
+        {entry.review.trim() ? <p className={styles.review}>{entry.review}</p> : <p className={styles.empty}>남긴 감상이 없어요.</p>}
+        {others.length > 1 && <div className={styles.history}>
+          <p>이 영화와의 기록 {others.length}회</p>
+          {others.map(log => <button type="button" key={log.id} aria-current={log.id === entry.id || undefined} onClick={() => onSelect(log.id)}>
+            <span>{log.watchedOn ? dotted(log.watchedOn) : "관람일 미정"}</span><b>{log.rating === null ? "미평가" : `★ ${log.rating.toFixed(1)}`}</b>
+          </button>)}
+        </div>}
+      </div>
+    </div>
+    <div className={styles.actions}>
+      <button type="button" className={styles.rewatch} onClick={onRewatch}>재관람 기록</button>
+      <button type="button" className={styles.edit} onClick={onEdit}><Pencil size={17} aria-hidden="true" />수정하기</button>
+    </div>
+  </div>;
+}

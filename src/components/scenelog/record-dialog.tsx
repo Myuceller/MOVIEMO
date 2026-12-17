@@ -9,6 +9,7 @@ import { getAcceptedFriendIds, type AccountId, type SceneState } from "@/lib/sce
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { RecordEditorProps } from "./record-editor";
 import { Modal } from "./ui";
+import { RecordView } from "./record-view";
 import styles from "./scenelog.module.css";
 
 const RecordEditor = dynamic(() => import("./record-editor").then(module => module.RecordEditor), {
@@ -66,6 +67,12 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
   const dirtyRef = useRef(false);
   const [pendingAction, setPendingAction] = useState<LeaveAction | null>(null);
   const keepWritingButton = useRef<HTMLButtonElement>(null);
+  // A saved record opens for reading first; the form only appears after choosing to edit.
+  const [isEditing, setIsEditing] = useState(false);
+  const [viewedId, setViewedId] = useState(editorProps.entry?.id);
+  const history = editorProps.state.logs.filter(log => log.userId === editorProps.state.userId && log.movieId === movie.id);
+  const entry = history.find(log => log.id === viewedId) ?? editorProps.entry;
+  const viewed = !readOnly && personal && !isEditing ? entry : undefined;
 
   function canLeaveRecord(action: LeaveAction) {
     if (editorProps.saving || pendingAction) return false;
@@ -91,7 +98,9 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
   }
 
   return <>
-    <Modal title={movie.title} onClose={onClose} beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false} wide>
+    <Modal title={viewed ? "나의 기록" : movie.title} onClose={onClose} beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false} wide>
+      {viewed ? <RecordView movie={movie} entry={viewed} history={history} onSelect={setViewedId} onRewatch={editorProps.onRewatch}
+        onEdit={() => { document.querySelector("dialog[open]")?.scrollTo(0, 0); setIsEditing(true); }} /> : <>
       <div className={styles.filmIntro}>
         {/* The original poster URL is also used by the Canvas PNG exporter. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -119,8 +128,9 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
           <button className={styles.blackButton} onClick={onLogin}>로그인하고 기록하기</button>
         </div>
       ) : (
-        <RecordEditor {...editorProps} dirtyRef={dirtyRef} onRewatch={() => { if (canLeaveRecord("rewatch")) editorProps.onRewatch(); }} />
+        <RecordEditor {...editorProps} entry={entry} dirtyRef={dirtyRef} onRewatch={() => { if (canLeaveRecord("rewatch")) editorProps.onRewatch(); }} />
       )}
+      </>}
     </Modal>
     {pendingAction && <Modal title="작성 중인 변경을 버릴까요?" onClose={() => setPendingAction(null)} initialFocusRef={keepWritingButton}>
       <div className={styles.buttonRow}>
