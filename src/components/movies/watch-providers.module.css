@@ -1,5 +1,4 @@
-.availability,
-.filter {
+.availability {
   margin-block: 16px;
   padding: 14px 16px;
   border: 1px solid var(--line, #e6e6ea);
@@ -14,22 +13,17 @@
   letter-spacing: -.2px;
 }
 
-.availability p,
-.filter p {
+.availability p {
   margin: 6px 0;
   font-size: 13px;
   line-height: 1.5;
 }
 
-.titleRow,
-.controls {
+.titleRow {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.titleRow {
   justify-content: space-between;
 }
 
@@ -115,8 +109,7 @@ a.provider:hover {
   background: #f1f1f4;
 }
 
-.providerLogo img,
-.service img {
+.providerLogo img {
   display: block;
   object-fit: contain;
   border-radius: 5px;
@@ -143,14 +136,6 @@ a.provider:hover {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 11px;
 }
 
 .attributions {
@@ -192,81 +177,7 @@ a.provider:hover {
   opacity: .55;
 }
 
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid #dedee3;
-  border-radius: 9px;
-  background: #f7f7f9;
-  color: #25252a;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 620;
-}
-
-.button:disabled {
-  cursor: default;
-  opacity: .55;
-}
-
-.button[aria-pressed="true"],
-.primary {
-  border-color: #28282d;
-  background: #28282d;
-  color: white;
-}
-
-.editor {
-  margin-block: 12px 0;
-  padding: 10px 0 0;
-  border: 0;
-  border-top: 1px solid #e8e8ed;
-}
-
-.editor legend {
-  padding-right: 6px;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.services {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
-  gap: 6px;
-  max-height: 220px;
-  overflow: auto;
-  margin: 8px 0 12px;
-  padding: 3px;
-}
-
-.service {
-  display: flex;
-  min-height: 42px;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  overflow-wrap: anywhere;
-  border: 1px solid #eeeef2;
-  border-radius: 7px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.service input {
-  margin: 0 3px 0 0;
-  accent-color: #303037;
-}
-
-.error {
-  color: #a2261a;
-}
-
-.availability :is(a, button):focus-visible,
-.filter :is(a, button, input):focus-visible {
+.availability :is(a, button):focus-visible {
   outline: 2px solid #e84b29;
   outline-offset: 3px;
 }

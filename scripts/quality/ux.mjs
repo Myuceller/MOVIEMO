@@ -74,6 +74,90 @@ async function checkMenuAndSkipLink(page) {
   await page.waitForSelector(nav + ' a[href="#collection"][aria-current="page"]');
 }
 
+async function checkCatalogPagingFromTop(page, device) {
+  const list = 'section[aria-label="영화 목록"]';
+  const pager = 'nav[aria-label="영화 목록 페이지"]';
+  let pendingPage;
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', async request => {
+    const url = new URL(request.url());
+    if (url.pathname !== '/api/movies') return request.continue();
+    const pageNumber = Number(url.searchParams.get('page'));
+    if (pendingPage) await pendingPage.promise;
+    const data = Array.from({ length: pageNumber === 1 ? 20 : 2 }, (_, index) => ({
+      id: String(pageNumber * 100 + index), title: `검사 영화 ${pageNumber}-${index + 1}`,
+      originalTitle: '', genres: [], rating: null, poster: null, description: '', source: 'tmdb', year: 2025,
+    }));
+    await request.respond({ contentType: 'application/json', body: JSON.stringify({
+      data, pagination: { page: pageNumber, totalPages: 2, totalResults: 22 },
+    }) });
+  });
+
+  async function startPageChange(button) {
+    await page.$eval(button, element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    pendingPage = Promise.withResolvers();
+    await activate(page, button, device);
+    const skeleton = list + '[aria-busy="true"] [data-skeleton="visible"]';
+    await page.waitForSelector(skeleton, { visible: true });
+    const layout = await page.$eval('section[aria-labelledby="discover-title"]', section => {
+      const title = section.querySelector('#discover-title');
+      const filters = section.querySelectorAll('button[aria-pressed]');
+      const controls = [
+        title.previousElementSibling, title, section.querySelector('input[aria-label="영화 검색"]'),
+        ...filters,
+      ];
+      const poster = section.querySelector('[data-skeleton="visible"] > :first-child > :first-child');
+      const posterBounds = poster.getBoundingClientRect();
+      return {
+        sectionTop: section.getBoundingClientRect().top,
+        firstPosterTop: posterBounds.top,
+        firstPosterInView: posterBounds.bottom <= innerHeight && posterBounds.height > 0,
+        eyebrowText: title.previousElementSibling.textContent.trim(),
+        controlsInView: filters.length > 0 && controls.every(control => {
+          const { top, bottom, height } = control.getBoundingClientRect();
+          return top >= 0 && bottom <= innerHeight && height > 0;
+        }),
+      };
+    });
+    assert.ok(Math.abs(layout.sectionTop) <= 1, `Discovery section opened at ${layout.sectionTop}px after activating ${button}`);
+    assert.equal(layout.eyebrowText, '01 / FIND YOUR NEXT SCENE');
+    assert.ok(layout.controlsInView && layout.firstPosterInView, 'Heading, search, filters and first poster are visible together');
+    assert.ok(await page.$eval(list, region => region === document.activeElement), 'Focus moves to the movie list');
+    return layout.firstPosterTop;
+  }
+  async function showPage(pageNumber) {
+    pendingPage.resolve();
+    const firstPoster = list + ' button[aria-label="검사 영화 ' + pageNumber + '-1 기록 열기"]';
+    await page.waitForSelector(firstPoster, { visible: true });
+    return page.$eval(firstPoster, poster => poster.getBoundingClientRect().top);
+  }
+  try {
+    await openView(page, 'discover');
+    await page.waitForSelector(pager);
+    const loadingTop = await startPageChange(pager + ' button:last-child');
+    const posterTop = await showPage(2);
+    assert.ok(Math.abs(posterTop - loadingTop) <= 1, 'The first poster replaces the skeleton in place');
+    if (device === 'desktop') {
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '검사 영화 2-1 기록 열기');
+    }
+    const lastPosterBottom = await page.$eval(list + ' article:last-child', card => card.getBoundingClientRect().bottom);
+    const pagerTop = await page.$eval(pager, navigation => navigation.getBoundingClientRect().top);
+    assert.ok(pagerTop >= lastPosterBottom && pagerTop - lastPosterBottom < 100, 'The pager follows the short final row');
+
+    await startPageChange(pager + ' button:first-child');
+    const readerPosition = await page.evaluate(() => {
+      window.scrollBy({ top: 140, behavior: 'instant' });
+      return window.scrollY;
+    });
+    await showPage(1);
+    assert.ok(Math.abs(await page.evaluate(() => window.scrollY) - readerPosition) <= 1, 'The response preserves scrolling during loading');
+  } finally {
+    pendingPage?.resolve();
+  }
+}
+
 async function measureMovieOpen(page, device, poster, movieTitle) {
   const inputType = device === 'mobile' ? 'pointerdown' : 'keydown';
   await page.$eval(poster, (button, { inputType, movieTitle }) => {
@@ -131,6 +215,7 @@ try {
   for (const device of devices) {
     const context = await browser.createBrowserContext();
     for (const [name, check] of [
+      ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back and Forward through workspace tabs', checkNavigation],
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],

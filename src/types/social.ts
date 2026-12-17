@@ -33,4 +33,7 @@ export interface SocialRecord {
 export type SocialTab = "feed" | "discover" | "friends" | "incoming" | "outgoing";
 export interface SocialList { users: SocialProfile[]; records: SocialRecord[]; page: number; hasNext: boolean }
 export interface SocialCollection { profile: SocialProfile; records: SocialRecord[]; page: number; hasNext: boolean }
-export interface SocialSummary { incomingRequests: number }
+export interface SocialSummary {
+  incomingRequests: number;
+  incomingGroupInvitations: number;
+}

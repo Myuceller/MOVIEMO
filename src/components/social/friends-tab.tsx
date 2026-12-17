@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
-import { Search, Settings } from "lucide-react";
+import { ArrowRight, Mail, Search, Settings } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { useSocialResource } from "@/hooks/use-social-resource";
 import type { SocialList, SocialTab } from "@/types/social";
@@ -25,7 +25,14 @@ const emptyMessages: Record<SocialTab, string> = {
   outgoing: "보낸 친구 요청이 없어요.", feed: "아직 볼 수 있는 친구들의 기록이 없어요.", discover: "검색 결과가 없어요.",
 };
 
-export function FriendsTab({ userId, onOpenMovie, incomingRequests }: { userId: string; incomingRequests: number; onOpenMovie: (movie: ArchiveMovie) => void }) {
+const groupListHash = formatGroupLocation({ groupId: null, section: "recommendation" });
+
+export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGroupInvitations }: {
+  userId: string;
+  incomingRequests: number;
+  incomingGroupInvitations: number;
+  onOpenMovie: (movie: ArchiveMovie) => void;
+}) {
   const [tab, setTab] = useState<SocialTab>("friends");
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
@@ -49,7 +56,15 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests }: { userId: 
 
   return <section className={styles.page} aria-labelledby="friends-heading">
     <div className={styles.heading}><div><span className={styles.eyebrow}>05 / FRIENDS & FILMS</span><h1 id="friends-heading">친구들의 <em>장면.</em></h1></div><Link href="/settings" className={styles.settings}><Settings size={17} aria-hidden="true" />프로필 설정</Link></div>
-    <div className={styles.navigation}><div className={styles.tabs} role="group" aria-label="친구와 그룹 메뉴">{tabs.map(item => <button type="button" key={item.id} aria-label={item.id === "incoming" && incomingRequests > 0 ? `받은 요청 ${incomingRequests}개` : item.label} aria-pressed={!showGroups && tab === item.id} onClick={() => switchTab(item.id)}>{item.label}{item.id === "incoming" && <RequestBadge count={incomingRequests} />}</button>)}<button type="button" aria-pressed={showGroups} onClick={() => navigateToHash(formatGroupLocation({ groupId: null, section: "recommendation" }))}>내 그룹</button></div></div>
+    <div className={styles.navigation}><div className={styles.tabs} role="group" aria-label="친구와 그룹 메뉴">{tabs.map(item => <button type="button" key={item.id} aria-label={item.id === "incoming" && incomingRequests > 0 ? `받은 요청 ${incomingRequests}개` : item.label} aria-pressed={!showGroups && tab === item.id} onClick={() => switchTab(item.id)}>{item.label}{item.id === "incoming" && <RequestBadge count={incomingRequests} />}</button>)}<button type="button" aria-pressed={showGroups} onClick={() => navigateToHash(groupListHash)}>내 그룹</button></div></div>
+    <div aria-live="polite" aria-atomic="true">
+      {incomingGroupInvitations > 0 && (!showGroups || groupLocation.groupId) && (
+        <a className={styles.invitationNotice} href={groupListHash}>
+          <span><Mail size={18} aria-hidden="true" />받은 그룹 초대 {incomingGroupInvitations}개</span>
+          <span>초대 확인 <ArrowRight size={15} aria-hidden="true" /></span>
+        </a>
+      )}
+    </div>
     {groupLocation?<GroupsPanel key={groupLocation.groupId ?? "group-list"} userId={userId} onMovie={onOpenMovie} groupLocation={groupLocation}/>:<>
     <div className={styles.toolbar}>
       <form className={styles.search} role="search" onSubmit={search}><Search size={18} aria-hidden="true" /><input ref={input} aria-label="공개 닉네임 검색" placeholder="닉네임으로 친구 찾기" maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} /><button type="submit">검색</button></form>

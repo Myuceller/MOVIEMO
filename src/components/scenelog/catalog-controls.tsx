@@ -32,7 +32,10 @@ export function CatalogPagination({ totalPages, page, onChange, label = "영화 
   if (totalPages <= 1) return null;
   return <nav className={styles.catalogPagination} aria-label={label}>
     <button type="button" className={styles.outlineButton} disabled={page <= 1} onClick={() => onChange(page - 1)}>이전 페이지</button>
-    <span aria-live="polite" aria-atomic="true">{page} / {totalPages}</span>
+    <span className={styles.pageCounter} aria-live="polite" aria-atomic="true">
+      <span aria-hidden="true">{totalPages} / {totalPages}</span>
+      <span>{page} / {totalPages}</span>
+    </span>
     <button type="button" className={styles.outlineButton} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>다음 페이지</button>
   </nav>;
 }

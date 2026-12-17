@@ -98,13 +98,6 @@ function clearGuestDraftFromUrl(draftId: string) {
   window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
-function nextRankId(ranks: TierListContent["ranks"]) {
-  const existingIds = new Set(ranks.map(rank => rank.id));
-  let number = 1;
-  while (existingIds.has(`rank-${number}`)) number += 1;
-  return `rank-${number}`;
-}
-
 function toTierListSummary(list: TierList): TierListSummary {
   return {
     id: list.id,
@@ -583,13 +576,6 @@ export function TopicTierLists({
       {activeList?.isDefault && <p className={styles.autoNotice}>새로 별점을 남긴 영화는 이 티어표에 자동으로 추가되며, 선택한 공개 범위에 따라 보입니다.</p>}
       {!userId && <p className={styles.autoNotice}>로그인하면 이 브라우저에서 작성한 티어표를 이어서 저장할 수 있어요.</p>}
       {!!userId && guestDraftId && <p className={styles.autoNotice} role="status">로그인 전에 작성한 티어표를 불러왔어요. {defaultList ? "기존 기본 티어표는 그대로 두고 새 티어표로 저장합니다." : "저장하면 내 별점 티어표로 사용할 수 있어요."}</p>}
-      <div className={`${styles.sectionHeading} ${styles.tierHeading}`}><div><h3>티어</h3></div><button className={styles.secondary} disabled={draftList.ranks.length >= 20} onClick={() => setDraftList({
-          ...draftList,
-          ranks: [...draftList.ranks, {
-            id: nextRankId(draftList.ranks),
-            name: `등급 ${draftList.ranks.length + 1}`
-          }]
-        })}><Plus size={16} /> 티어 추가</button></div>
       <TierListBoard content={draftList} editable={!isSaving} onChange={setDraftList} />
       <div className={styles.sectionHeading}>
         <div>

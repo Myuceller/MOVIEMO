@@ -181,8 +181,11 @@ export async function saveFriendship(actor: SocialActor, target: string, action:
 
 export function readSocialSummary(actor: SocialActor): Promise<SocialSummary> {
   return withSocial(actor, async client => {
-    const { rows: [summary] } = await client.query<SocialSummary>(`SELECT count(*)::int AS "incomingRequests"
-      FROM scenelog.friendships WHERE recipient_id = $1 AND status = 'pending'`, [actorId(actor)]);
+    const { rows: [summary] } = await client.query<SocialSummary>(`SELECT
+      (SELECT count(*)::int FROM scenelog.friendships
+       WHERE recipient_id = $1 AND status = 'pending') AS "incomingRequests",
+      (SELECT count(*)::int FROM scenelog.group_members
+       WHERE user_id = $1 AND status = 'invited') AS "incomingGroupInvitations"`, [actorId(actor)]);
     return summary;
   });
 }
