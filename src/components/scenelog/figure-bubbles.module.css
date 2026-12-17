@@ -1,17 +1,15 @@
 .bubble {
   position:absolute;
   left:var(--bubble-left);
-  bottom:calc(100% - var(--bubble-bottom));
+  top:var(--bubble-top);
   z-index:1;
   display:grid;
   gap:3px;
-  max-width:min(var(--bubble-max-width), 56cqi);
-  padding:12px 16px 13px;
+  width:max-content;
+  max-width:var(--bubble-width);
+  padding:13px 16px 14px;
   border:0;
-  background:#ffffffe6;
-  box-shadow:inset 0 0 0 1px #fff, 0 14px 30px -18px #282c8299;
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
+  background:#fff;
   color:#0d0f2e;
   font:inherit;
   font-size:var(--fs-15);
@@ -20,54 +18,34 @@
   text-align:left;
   word-break:keep-all;
   cursor:pointer;
-  transform-origin:0 100%;
+  /* drop-shadow follows the tail too, which box-shadow cannot. */
+  filter:drop-shadow(0 8px 16px #282c8240) drop-shadow(0 1px 2px #282c8226);
+  transform-origin:0 30px;
 }
-/* 머리 위 공간이 좁은 세로 화면에서는 목 옆에 두고, 꼬리를 위로 향하게 한다. */
-.bubble[data-placement="below"] { top:var(--bubble-top); bottom:auto; transform-origin:0 0; }
+.bubble[data-placement="below"] { transform-origin:0 0; }
 .bubble:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .bubble:active { transform:scale(.96); }
 .action { font-size:var(--fs-13); font-weight:650; color:var(--accent); }
 
-/* 말하는 말풍선: 왼쪽 아래 꼬리가 머리를 가리킨다. */
-.speech { border-radius:20px 20px 20px 6px; }
-.speech::after {
-  content:"";
-  position:absolute;
-  left:10px;
-  bottom:-9px;
-  width:18px;
-  height:12px;
-  background:inherit;
-  clip-path:polygon(0 0, 100% 0, 0 100%);
-}
+/* 말하는 말풍선: 긴 꼬리가 아바타의 입을 가리킨다. */
+.speech { border-radius:22px; }
+.speech::after { content:""; position:absolute; background:#fff; }
+/* 머리 옆: 왼쪽 꼬리 */
+.speech[data-placement="side"]::after { right:calc(100% - 2px); top:17px; width:28px; height:22px; clip-path:polygon(100% 0, 100% 100%, 0 30%); }
+/* 턱 아래: 왼쪽 위 꼬리 */
+.speech[data-placement="below"]::after { bottom:calc(100% - 2px); left:16px; width:26px; height:30px; clip-path:polygon(0 0, 100% 100%, 25% 100%); }
 
-.speech[data-placement="below"] { border-radius:6px 20px 20px 20px; }
-.speech[data-placement="below"]::after { top:-9px; bottom:auto; clip-path:polygon(0 100%, 100% 100%, 0 0); }
-
-/* 생각 말풍선: 뭉게구름 모양에 작은 구슬 두 개가 머리 쪽으로 이어진다. */
-.thought {
-  border-radius:999px;
-  padding:14px 22px 15px;
-  background:#ffffffeb;
-  box-shadow:
-    inset 0 0 0 1px #fff,
-    -10px -6px 0 -2px #ffffffd9,
-    12px -7px 0 -3px #ffffffd9,
-    0 14px 30px -18px #282c8299;
-}
+/* 생각 말풍선: 뭉게구름 모양에 구슬 두 개가 머리 쪽으로 이어진다. */
+.thought { border-radius:999px; padding:14px 22px 15px; box-shadow:-10px -6px 0 -2px #fff, 12px -7px 0 -3px #fff; }
 .thoughtText { font-weight:700; }
-.thoughtTrail { position:absolute; left:6px; top:100%; width:28px; height:30px; pointer-events:none; }
-.thoughtTrail i {
-  position:absolute;
-  border-radius:50%;
-  background:#ffffffe6;
-  box-shadow:inset 0 0 0 1px #fff, 0 6px 12px -8px #282c8299;
-}
-.thoughtTrail i:first-child { left:8px; top:4px; width:13px; height:13px; }
-.thoughtTrail i:last-child { left:0; top:20px; width:8px; height:8px; }
-.thought[data-placement="below"] .thoughtTrail { top:auto; bottom:100%; }
-.thought[data-placement="below"] .thoughtTrail i:first-child { top:13px; }
-.thought[data-placement="below"] .thoughtTrail i:last-child { top:0; }
+.thoughtTrail { position:absolute; pointer-events:none; }
+.thoughtTrail i { position:absolute; border-radius:50%; background:#fff; }
+.thought[data-placement="side"] .thoughtTrail { right:100%; top:14px; width:32px; height:28px; }
+.thought[data-placement="side"] .thoughtTrail i:first-child { right:3px; top:8px; width:15px; height:15px; }
+.thought[data-placement="side"] .thoughtTrail i:last-child { right:23px; top:0; width:9px; height:9px; }
+.thought[data-placement="below"] .thoughtTrail { left:16px; bottom:100%; width:30px; height:32px; }
+.thought[data-placement="below"] .thoughtTrail i:first-child { left:9px; bottom:3px; width:15px; height:15px; }
+.thought[data-placement="below"] .thoughtTrail i:last-child { left:0; bottom:23px; width:9px; height:9px; }
 
 @media (prefers-reduced-motion:no-preference) {
   .speech { animation:bubblePop .32s cubic-bezier(.2,1.4,.4,1) both, bubbleFloat 4.8s ease-in-out .32s infinite; }

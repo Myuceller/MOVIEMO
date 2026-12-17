@@ -3,6 +3,7 @@ import { movies as sampleCatalog } from "@/data/movies";
 import { mergeMovieCatalog, normalizeMovie } from "@/lib/archive-movies";
 import { buildDiscoveryFeatures, buildMonthlyPreview } from "@/lib/discovery-preview";
 import { buildFigureCards } from "@/lib/figure-cards";
+import { buildEarlyRatings } from "@/lib/early-ratings";
 import { getLatestLogsByMovie, getTodayInSeoul } from "@/lib/scene-model";
 import { toTasteCardDetails } from "@/lib/taste-card-details";
 import { buildTasteInsightsFromLatestLogs } from "@/lib/taste-insights";
@@ -32,13 +33,16 @@ export function buildDiscoveryOverview(
     .slice(0, WATCHED_MOVIES_PER_PAGE)
     .map(movie => ({ ...movie, description: "", detailLoaded: false }));
 
+  const cards = buildFigureCards(insights);
+
   return {
     revision,
     watchedRatings: latestLogs.map(log => [log.movieId, log.rating]),
     watchlistIds: archive.watchlist,
     reviewCount: snapshot.reviewCount ?? logs.filter(log => log.review.trim().length > 0).length,
     hero: {
-      cards: buildFigureCards(insights),
+      cards,
+      ...(cards.length ? {} : { ratedFilms: buildEarlyRatings(movies, latestLogs) }),
       insights: toTasteCardDetails(insights),
       ratedCount,
       ...buildMonthlyPreview(movies, logs, userId, today),

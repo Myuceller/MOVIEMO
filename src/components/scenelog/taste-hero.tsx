@@ -5,9 +5,10 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { buildFigureCards } from "@/lib/figure-cards";
+import { buildEarlyRatings } from "@/lib/early-ratings";
 import { TASTE_CARD_POSTER_COUNT, toTasteCardDetails, type TasteCardFilmTitle } from "@/lib/taste-card-details";
 import { buildTasteInsights, MIN_RATED } from "@/lib/taste-insights";
-import { getTodayInSeoul, type AccountId, type FilmLog } from "@/lib/scene-model";
+import { getLatestLogsByMovie, getTodayInSeoul, type AccountId, type FilmLog } from "@/lib/scene-model";
 import { findRecommendationGenres } from "@/lib/taste-recommendation";
 import type { Movie } from "@/types/movie";
 import { buildMonthlyPreview } from "@/lib/discovery-preview";
@@ -77,6 +78,12 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
   // A refresh can remove the selected insight when another device changes the ratings.
   if (selection && details && selectedIndex < 0) setSelection(null);
   const remaining = Math.max(0, MIN_RATED - ratedCount);
+  // 기록은 있지만 카드가 아직 없으면, 예시 대신 본인 기록을 보여준다.
+  const ratedFilms = cards.length || isGuest ? [] : preview ? preview.ratedFilms ?? [] : buildEarlyRatings(movies, getLatestLogsByMovie(logs, user));
+  const nextStep = remaining > 0 ? `영화 ${remaining}편만 더 평가하면 내 취향을 분석해요.` : "더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.";
+  const speech = ratedFilms.length
+    ? { label: "내 기록 보기", text: remaining > 0 ? `${remaining}편만 더 알려주면 취향을 읽어볼게요` : "조금 더 알려주면 취향을 읽어볼게요", action: "눌러서 내 기록 보기" }
+    : undefined;
 
   return <section ref={hero} className={styles.hero} aria-label="나의 영화 취향 분석">
     <div className={styles.title}>
@@ -84,22 +91,29 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
         ? <><p className={styles.eyebrow}>{ratedCount}편의 별점으로 분석했어요</p><h1>내가 몰랐던 내 취향<br /><em>{cards.length}가지</em>를 찾았어요</h1></>
         : <><p className={styles.eyebrow}>나의 취향 분석</p><h1>기록이 쌓이면,<br /><em>내 취향</em>이 보여요</h1></>}
     </div>
-    <GlassFigure cards={cards} onCardClick={openCard}
-      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={() => setIsRecommendationOpen(true)} preview={cards.length === 0 &&
-      <article className={styles.sampleCard} aria-label="취향 카드 예시">
-        <p className={styles.sampleLabel}>취향 카드 예시</p>
-        <h2>SF 영화에 별점을<br />더 후하게 줬어요</h2>
-        <dl className={styles.sampleRatings}>
-          <div><dt>SF 평균</dt><dd>★ 4.7</dd></div>
-          <div><dt>전체 평균</dt><dd>★ 4.1</dd></div>
-        </dl>
-        <p className={styles.sampleHint}>{remaining > 0
-          ? `영화 ${remaining}편${ratedCount ? "만 더 평가하면" : "에 별점을 남기면"} 내 취향을 분석해요.`
-          : "더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요."}</p>
-        <button type="button" className={styles.primary} onClick={onRecord}>
-          {isGuest ? "로그인하고 별점 남기기" : "영화에 별점 남기기"}<ArrowRight size={16} />
-        </button>
-      </article>
+    <GlassFigure cards={cards} onCardClick={openCard} speech={speech}
+      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={() => setIsRecommendationOpen(true)} preview={cards.length === 0 && (ratedFilms.length
+        ? <article className={styles.sampleCard} aria-label="내 기록">
+          <p className={styles.sampleLabel}>내 기록</p>
+          <h2>지금까지<br />{ratedCount}편을 평가했어요</h2>
+          <ul className={styles.ratedFilms}>
+            {ratedFilms.map(film => <li key={film.id}><span>{film.title}<small>{film.genres.join(" · ")}</small></span><b>★ {film.rating.toFixed(1)}</b></li>)}
+          </ul>
+          <p className={styles.sampleHint}>{nextStep}</p>
+          <button type="button" className={styles.primary} onClick={onRecord}>영화에 별점 남기기<ArrowRight size={16} /></button>
+        </article>
+        : <article className={styles.sampleCard} aria-label="취향 카드 예시">
+          <p className={styles.sampleLabel}>취향 카드 예시</p>
+          <h2>SF 영화에 별점을<br />더 후하게 줬어요</h2>
+          <dl className={styles.sampleRatings}>
+            <div><dt>SF 평균</dt><dd>★ 4.7</dd></div>
+            <div><dt>전체 평균</dt><dd>★ 4.1</dd></div>
+          </dl>
+          <p className={styles.sampleHint}>{remaining > 0 && !ratedCount ? `영화 ${remaining}편에 별점을 남기면 내 취향을 분석해요.` : nextStep}</p>
+          <button type="button" className={styles.primary} onClick={onRecord}>
+            {isGuest ? "로그인하고 별점 남기기" : "영화에 별점 남기기"}<ArrowRight size={16} />
+          </button>
+        </article>)
     } />
     {selection && preview && !details && <Modal title="취향 카드" onClose={closeDetail}>
       {archiveError ? <><p role="alert">{archiveError}</p><button onClick={() => void loadFullArchive?.()}>다시 불러오기</button></> : <p role="status">카드의 영화 기록을 불러오고 있어요…</p>}

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import { X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
 import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
-import { FigureBubbles } from "./figure-bubbles";
+import { FigureBubbles, type FigureSpeech } from "./figure-bubbles";
 import { TasteCardRail } from "./taste-card-rail";
 import styles from "./glass-figure.module.css";
 
@@ -40,13 +40,15 @@ function loadFigureScript() {
   return figureScript;
 }
 
-export function GlassFigure({ cards, onCardClick, preview, canRecommend = false, onOpenRecommendations }: {
+export function GlassFigure({ cards, onCardClick, preview, canRecommend = false, onOpenRecommendations, speech }: {
   cards: FigureCard[];
   onCardClick: (index: number) => void;
   preview: ReactNode;
   /** 취향을 바탕으로 영화를 추천할 수 있으면 가끔 생각 말풍선을 띄운다. */
   canRecommend?: boolean;
   onOpenRecommendations?: () => void;
+  /** 카드가 없는 기록자에게 말풍선과 버튼이 할 말. */
+  speech?: FigureSpeech;
 }) {
   const [cardsOpen, setCardsOpen] = useState(false);
   const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
@@ -60,7 +62,7 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
   const closeButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const deckId = useId();
-  const openLabel = cards.length ? "내 취향 카드 보기" : "취향 카드 예시 보기";
+  const openLabel = speech?.label ?? (cards.length ? "내 취향 카드 보기" : "취향 카드 예시 보기");
 
   useEffect(() => {
     if (cardsOpen) closeButton.current?.focus({ preventScroll: true });
@@ -181,7 +183,7 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
       />
       <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
       {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width}
-        hasTasteCards={cards.length > 0} canRecommend={canRecommend && Boolean(onOpenRecommendations)}
+        hasTasteCards={cards.length > 0} speech={speech} canRecommend={canRecommend && Boolean(onOpenRecommendations)}
         onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
         {cardsOpen && <>
