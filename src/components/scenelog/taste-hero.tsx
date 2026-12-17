@@ -8,21 +8,27 @@ import { buildFigureCards } from "@/lib/figure-cards";
 import { TASTE_CARD_POSTER_COUNT, toTasteCardDetails, type TasteCardFilmTitle } from "@/lib/taste-card-details";
 import { buildTasteInsights, MIN_RATED } from "@/lib/taste-insights";
 import { getTodayInSeoul, type AccountId, type FilmLog } from "@/lib/scene-model";
+import { findRecommendationGenres } from "@/lib/taste-recommendation";
+import type { Movie } from "@/types/movie";
 import { buildMonthlyPreview } from "@/lib/discovery-preview";
 import type { DiscoveryHero } from "@/types/discovery";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
 import { TasteDetail } from "./taste-detail";
+import { TasteRecommendations } from "./taste-recommendations";
 import styles from "./taste-hero.module.css";
 
-export function TasteHero({ movies, logs, user, isGuest, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, onRecord, onOpenMovie, onDiary }: {
+export function TasteHero({ movies, logs, user, isGuest, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchedMovieIds, onRecord, onOpenMovie, onOpenRecommendedMovie, onDiary }: {
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId; isGuest: boolean;
   preview?: DiscoveryHero;
   revision?: number;
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
   loadFullArchive?: () => Promise<unknown>;
   archiveError?: string | null;
+  /** 추천에서 뺄 이미 기록한 영화. */
+  watchedMovieIds: ReadonlySet<string>;
   onRecord: () => void; onOpenMovie: (movieId: string) => void; onDiary: () => void;
+  onOpenRecommendedMovie: (movie: Movie) => void;
 }) {
   const month = getTodayInSeoul().slice(0, 7);
   const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
@@ -32,6 +38,8 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
     () => preview?.insights ?? (analysis ? toTasteCardDetails(analysis.insights) : undefined),
     [preview, analysis],
   );
+  const recommendationGenres = useMemo(() => isGuest ? [] : findRecommendationGenres(details), [isGuest, details]);
+  const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
   const selectedIndex = selection?.id
     ? details?.findIndex(insight => insight.id === selection.id) ?? -1
     : Math.min(selection?.index ?? -1, (details?.length ?? 0) - 1);
@@ -76,7 +84,8 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
         ? <><p className={styles.eyebrow}>{ratedCount}편의 별점으로 분석했어요</p><h1>내가 몰랐던 내 취향<br /><em>{cards.length}가지</em>를 찾았어요</h1></>
         : <><p className={styles.eyebrow}>나의 취향 분석</p><h1>기록이 쌓이면,<br /><em>내 취향</em>이 보여요</h1></>}
     </div>
-    <GlassFigure cards={cards} onCardClick={openCard} preview={cards.length === 0 &&
+    <GlassFigure cards={cards} onCardClick={openCard}
+      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={() => setIsRecommendationOpen(true)} preview={cards.length === 0 &&
       <article className={styles.sampleCard} aria-label="취향 카드 예시">
         <p className={styles.sampleLabel}>취향 카드 예시</p>
         <h2>SF 영화에 별점을<br />더 후하게 줬어요</h2>
@@ -95,6 +104,12 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
     {selection && preview && !details && <Modal title="취향 카드" onClose={closeDetail}>
       {archiveError ? <><p role="alert">{archiveError}</p><button onClick={() => void loadFullArchive?.()}>다시 불러오기</button></> : <p role="status">카드의 영화 기록을 불러오고 있어요…</p>}
     </Modal>}
+    {isRecommendationOpen && <TasteRecommendations genres={recommendationGenres} watchedMovieIds={watchedMovieIds}
+      onOpenMovie={movie => {
+        setIsRecommendationOpen(false);
+        onOpenRecommendedMovie(movie);
+      }}
+      onClose={() => setIsRecommendationOpen(false)} />}
     {details && selectedIndex >= 0 && <TasteDetail revision={revision} insights={details} index={selectedIndex}
       onChange={index => setSelection({ id: details[index].id, index })}
       onClose={closeDetail} onOpenMovie={onOpenMovie} onLoadRemainingFilms={loadRemainingFilms} />}

@@ -256,6 +256,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     return movies.filter((movie) => latestLogByMovieId.has(movie.id));
   }, [isShowingLists, movies, latestLogByMovieId]);
   const watchedRatings = useMemo(() => new Map(overview?.watchedRatings ?? myLogs.map(log => [log.movieId, log.rating] as const)), [overview, myLogs]);
+  const watchedMovieIds = useMemo(() => new Set(watchedRatings.keys()), [watchedRatings]);
   const watchlistIds = useMemo(() => new Set(
     overview?.watchlistIds ?? savedMovies?.filter(saved => saved.userId === accountId).map(saved => saved.movieId),
   ), [overview, savedMovies, accountId]);
@@ -463,7 +464,9 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     <main id="main" className={styles.main}>
       <div className={styles.viewPane} data-dir={pane.dir} key={view}>
       {view === "discover" && <>
-        <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)} onDiary={() => navigate("diary")} />
+        <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId}
+          watchedMovieIds={watchedMovieIds} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
+          onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))} onDiary={() => navigate("diary")} />
         <div className={styles.archiveStrip}><span className={styles.stripTitle}><span className={styles.liveDot} />{accountName}’s ARCHIVE</span><span><strong>{watchedRatings.size.toString().padStart(2, "0")}</strong>기록한 영화</span><span><strong>{averageRating}</strong>나의 평균 별점</span><span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span><button onClick={() => navigate("friends")}><Users size={19} strokeWidth={1.9} aria-hidden="true" />친구의 추천 <b>{myRecommendations.length}</b><ArrowRight size={17} /></button></div>
         <section className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>

@@ -1,0 +1,81 @@
+.bubble {
+  position:absolute;
+  left:var(--bubble-left);
+  bottom:calc(100% - var(--bubble-bottom));
+  z-index:1;
+  display:grid;
+  gap:3px;
+  max-width:min(var(--bubble-max-width), 56cqi);
+  padding:12px 16px 13px;
+  border:0;
+  background:#ffffffe6;
+  box-shadow:inset 0 0 0 1px #fff, 0 14px 30px -18px #282c8299;
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+  color:#0d0f2e;
+  font:inherit;
+  font-size:var(--fs-15);
+  font-weight:700;
+  line-height:1.3;
+  text-align:left;
+  word-break:keep-all;
+  cursor:pointer;
+  transform-origin:0 100%;
+}
+/* 머리 위 공간이 좁은 세로 화면에서는 목 옆에 두고, 꼬리를 위로 향하게 한다. */
+.bubble[data-placement="below"] { top:var(--bubble-top); bottom:auto; transform-origin:0 0; }
+.bubble:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.bubble:active { transform:scale(.96); }
+.action { font-size:var(--fs-13); font-weight:650; color:var(--accent); }
+
+/* 말하는 말풍선: 왼쪽 아래 꼬리가 머리를 가리킨다. */
+.speech { border-radius:20px 20px 20px 6px; }
+.speech::after {
+  content:"";
+  position:absolute;
+  left:10px;
+  bottom:-9px;
+  width:18px;
+  height:12px;
+  background:inherit;
+  clip-path:polygon(0 0, 100% 0, 0 100%);
+}
+
+.speech[data-placement="below"] { border-radius:6px 20px 20px 20px; }
+.speech[data-placement="below"]::after { top:-9px; bottom:auto; clip-path:polygon(0 100%, 100% 100%, 0 0); }
+
+/* 생각 말풍선: 뭉게구름 모양에 작은 구슬 두 개가 머리 쪽으로 이어진다. */
+.thought {
+  border-radius:999px;
+  padding:14px 22px 15px;
+  background:#ffffffeb;
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    -10px -6px 0 -2px #ffffffd9,
+    12px -7px 0 -3px #ffffffd9,
+    0 14px 30px -18px #282c8299;
+}
+.thoughtText { font-weight:700; }
+.thoughtTrail { position:absolute; left:6px; top:100%; width:28px; height:30px; pointer-events:none; }
+.thoughtTrail i {
+  position:absolute;
+  border-radius:50%;
+  background:#ffffffe6;
+  box-shadow:inset 0 0 0 1px #fff, 0 6px 12px -8px #282c8299;
+}
+.thoughtTrail i:first-child { left:8px; top:4px; width:13px; height:13px; }
+.thoughtTrail i:last-child { left:0; top:20px; width:8px; height:8px; }
+.thought[data-placement="below"] .thoughtTrail { top:auto; bottom:100%; }
+.thought[data-placement="below"] .thoughtTrail i:first-child { top:13px; }
+.thought[data-placement="below"] .thoughtTrail i:last-child { top:0; }
+
+@media (prefers-reduced-motion:no-preference) {
+  .speech { animation:bubblePop .32s cubic-bezier(.2,1.4,.4,1) both, bubbleFloat 4.8s ease-in-out .32s infinite; }
+  .thought { animation:bubblePop .4s cubic-bezier(.2,1.4,.4,1) both, bubbleFloat 5.6s ease-in-out .4s infinite; }
+  .thoughtTrail i { animation:trailPop .3s ease-out both; }
+  .thoughtTrail i:first-child { animation-delay:.08s; }
+  .thoughtTrail i:last-child { animation-delay:.16s; }
+}
+@keyframes bubblePop { from { opacity:0; scale:.6; } to { opacity:1; scale:1; } }
+@keyframes bubbleFloat { 50% { translate:0 -4px; } }
+@keyframes trailPop { from { opacity:0; scale:.4; } to { opacity:1; scale:1; } }

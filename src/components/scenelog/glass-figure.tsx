@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
-import { getFigurePosterHit } from "@/lib/figure-poster-hit";
+import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
+import { FigureBubbles } from "./figure-bubbles";
 import { TasteCardRail } from "./taste-card-rail";
 import styles from "./glass-figure.module.css";
 
@@ -39,10 +40,19 @@ function loadFigureScript() {
   return figureScript;
 }
 
-export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard[]; onCardClick: (index: number) => void; preview: ReactNode }) {
+export function GlassFigure({ cards, onCardClick, preview, canRecommend = false, onOpenRecommendations }: {
+  cards: FigureCard[];
+  onCardClick: (index: number) => void;
+  preview: ReactNode;
+  /** 취향을 바탕으로 영화를 추천할 수 있으면 가끔 생각 말풍선을 띄운다. */
+  canRecommend?: boolean;
+  onOpenRecommendations?: () => void;
+}) {
   const [cardsOpen, setCardsOpen] = useState(false);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
   const [sceneState, setSceneState] = useState<"poster" | "live" | "failed">("poster");
   const stage = useRef<HTMLDivElement>(null);
+  const stageFrame = useRef<HTMLDivElement>(null);
   const figure = useRef<FigureHandle | null>(null);
   const queuedGlassesTaps = useRef<number[]>([]);
   const posterPress = useRef<{ x: number; y: number } | null>(null);
@@ -116,6 +126,17 @@ export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard
     };
   }, [cardsOpen, sceneState]);
 
+  useEffect(() => {
+    const element = stageFrame.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setStageSize(size => size?.width === width && size.height === height ? size : { width, height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => () => {
     figure.current?.destroy();
     figure.current = null;
@@ -142,7 +163,7 @@ export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard
       setCardsOpen(false);
     }
   }}>
-    <div className={styles.stage} data-cards-open={cardsOpen || undefined}>
+    <div ref={stageFrame} className={styles.stage} data-cards-open={cardsOpen || undefined}>
       <div className={styles.poster} aria-hidden="true"
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return;
@@ -159,6 +180,9 @@ export function GlassFigure({ cards, onCardClick, preview }: { cards: FigureCard
         onClick={handlePosterClick}
       />
       <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
+      {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width}
+        hasTasteCards={cards.length > 0} canRecommend={canRecommend && Boolean(onOpenRecommendations)}
+        onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
         {cardsOpen && <>
           <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>
