@@ -1,6 +1,7 @@
 "use client";
 
 import { Pencil } from "lucide-react";
+import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { ratingToTier, themes, type FilmLog } from "@/lib/scene-model";
 import styles from "./record-view.module.css";
@@ -26,9 +27,10 @@ export function RecordView({ movie, entry, history, onSelect, onEdit, onRewatch 
           {/* The original poster URL is also used by the Canvas PNG exporter. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={movie.poster} alt="" />
-          <div>
+          <div className={styles.about}>
             <h3>{movie.title}</h3>
             <p>{[movie.year, ...movie.genres.slice(0, 2)].filter(Boolean).join(" · ")}{movie.director && <><br />{movie.director}</>}</p>
+            {movie.source === "tmdb" && <div className={styles.watch}><MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} /></div>}
           </div>
         </div>
         <dl className={styles.stats}>
