@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import posthog from "posthog-js";
+import { trackFeature } from "@/lib/analytics/events";
 import {
   fetchGroupOverview,
   fetchGroupDetail,
@@ -189,7 +189,7 @@ export function GroupsPanel({
       setError("");
       try {
         await applyGroupAction({ userId, action });
-        posthog.capture("group_action_submitted", { group_action: action.action });
+        trackFeature("group_action_submitted");
         if (action.action === "accept" || action.action === "decline") publishSocialUpdate(userId);
         setRevision((v) => v + 1);
         return true;

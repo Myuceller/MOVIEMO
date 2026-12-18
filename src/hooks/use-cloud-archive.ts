@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import posthog from "posthog-js";
 import type { FilmLog, SceneState } from "@/lib/scene-model";
 import { applyRecord, fromPersonalArchive, toPersonalArchive } from "@/lib/personal-archive";
 import { ArchiveRequestError, requestArchive, requestArchiveResource, requestRecord, requestWatchlist } from "@/lib/api/archive";
@@ -185,7 +184,7 @@ export function useCloudArchive(user: User) {
     });
   }
   async function saveRecord(movie: ArchiveMovie, entry: FilmLog): Promise<boolean> {
-    const saved = await applyArchiveChange(async (previous, signal) => {
+    return applyArchiveChange(async (previous, signal) => {
       if (entry.userId !== userId) {
         throw new Error("로그인한 계정은 변경할 수 없습니다.");
       }
@@ -201,20 +200,9 @@ export function useCloudArchive(user: User) {
       });
       return { state: applyRecord(previous.state, result), revision: result.revision, key };
     });
-    if (saved) {
-      posthog.capture("film_logged", {
-        movie_id: movie.id,
-        rating: entry.rating,
-        has_review: entry.review.trim().length > 0,
-        spoiler: entry.spoiler,
-        tier: entry.tier ?? null,
-        theme_count: Object.keys(entry.themes).length,
-      });
-    }
-    return saved;
   }
   async function saveWatchlist(movie: ArchiveMovie, saved: boolean): Promise<boolean> {
-    const succeeded = await applyArchiveChange(async (previous, signal) => {
+    return applyArchiveChange(async (previous, signal) => {
       const mergedMovie = mergeMovieCatalog(previous.state.catalog ?? [], [movie]).find(
         (item) => item.id === movie.id,
       )!;
@@ -255,8 +243,6 @@ export function useCloudArchive(user: User) {
         },
       };
     });
-    if (succeeded) posthog.capture("watchlist_updated", { movie_id: movie.id, saved });
-    return succeeded;
   }
   return {
     state: snapshot?.key === key ? snapshot.state : null,

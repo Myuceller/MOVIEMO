@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import styles from "./public.module.css";
 
 export function PublicHeader() {
@@ -9,6 +10,13 @@ export function PublicHeader() {
   </header>;
 }
 export function PublicFooter() {
-  return <footer className={styles.footer}><strong>SceneLog®</strong><p>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></footer>;
+  return (
+    <footer className={styles.footer}>
+      <strong>SceneLog®</strong>
+      <p>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p>
+      <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
+      <AnalyticsPreferences />
+    </footer>
+  );
 }
 export function PublicLayout({ children }: { children: ReactNode }) { return <><PublicHeader />{children}<PublicFooter /></>; }

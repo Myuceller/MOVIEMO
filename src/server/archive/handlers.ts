@@ -1,7 +1,6 @@
 import "server-only";
 import { errorResponse } from "@/server/http/errors";
 import { ServerTiming } from "@/server/http/server-timing";
-import { emitPostHogLog } from "@/server/observability/posthog-logs";
 import { readArchiveBody, readRecordBody, readWatchlistBody } from "./schema";
 import type { ArchiveResponse, ArchiveWrite, RecordResponse, RecordWrite, WatchlistWrite, WatchlistResponse } from "@/types/archive";
 
@@ -18,9 +17,7 @@ export function createRecordHandler({ authenticate, repository }: {
     try {
       const user = await authenticate(request);
       const body = await readRecordBody(request);
-      const record = await repository.writeLog(user.id, body);
-      emitPostHogLog("info", "film record saved", { route: "/api/archive/log", method: "PUT" });
-      return Response.json(record, {
+      return Response.json(await repository.writeLog(user.id, body), {
         headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
       });
     } catch (error) { return errorResponse(error); }

@@ -25,4 +25,3 @@ serviceAccount*.json
 
 # Local PostgreSQL cluster, credentials and logs
 /.local/
-.env.local

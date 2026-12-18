@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
+import { trackFeature } from "@/lib/analytics/events";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-screen";
 import { PublicCommunity } from "@/components/public/public-community";
@@ -241,7 +243,25 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     }).catch(() => { if (!controller.signal.aborted) setToast("영화 상세를 불러오지 못했어요. 다시 검색해 주세요."); });
     return () => controller.abort();
   }, [checkingSession, isGuest]);
+  const isRecordVisible = !!selectedRecord && (!user || !!fullState) && loginPrompt !== "record-link";
+  const isDetailReady = isRecordVisible && (
+    selectedRecord.movie.source !== "tmdb" || !!selectedRecord.movie.detailLoaded
+  );
+  useEffect(() => {
+    if (isDetailReady) trackFeature("movie_detail_opened");
+  }, [isDetailReady]);
+
   const catalog = useMovies(apiQuery, page, libraryMode === "tmdb" && view === "discover" && filter === "all", "korea");
+  const lastTrackedQuery = useRef("");
+  useEffect(() => {
+    if (!apiQuery) lastTrackedQuery.current = "";
+    if (view !== "discover" || filter !== "all" || page !== 1 || libraryMode !== "tmdb") return;
+    if (catalog.result?.status !== "success" || query.trim() !== apiQuery) return;
+    if (lastTrackedQuery.current === apiQuery) return;
+    lastTrackedQuery.current = apiQuery;
+    trackFeature("movie_search_completed");
+  }, [apiQuery, catalog.result, filter, libraryMode, page, query, view]);
+
   const pickerCatalog = useMovies(pickerApiQuery, pickerPage, libraryMode === "tmdb" && picker);
   useEffect(() => {
     const timer = setTimeout(() => { setApiQuery(query.trim()); setPickerApiQuery(pickerQuery.trim()); }, 300);
@@ -461,6 +481,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     setPendingBookmark({ movieId: movie.id, saved: shouldSave });
     try {
       const success = await saveWatchlist(movie, shouldSave);
+      if (success) trackFeature(shouldSave ? "watchlist_added" : "watchlist_removed");
       if (success) notify(shouldSave ? "보고 싶은 영화에 담았어요." : `‘${movie.title}’ 북마크를 해제했어요.`);
     } finally {
       setPendingBookmark(null);
@@ -473,6 +494,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     if (!movie) return;
     const success = await saveRecord(movie, log);
     if (!success) return;
+    trackFeature("record_saved");
     closeRecord(); notify("기록을 저장했어요.");
   }
   async function downloadBackup() {
@@ -617,10 +639,10 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
       </div>
     </main>
-    <footer className={styles.footer}><div><strong>SceneLog<span>®</span></strong><p>COLLECT SCENES.<span className={styles.sentenceGap} /> KEEP YOUR POINT OF VIEW.</p></div><div><span>YOUR PERSONAL FILM ARCHIVE</span><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></div><button className={styles.textButton} onClick={downloadBackup}>기록 백업 ↗</button></footer>
+    <footer className={styles.footer}><div><strong>SceneLog<span>®</span></strong><p>COLLECT SCENES.<span className={styles.sentenceGap} /> KEEP YOUR POINT OF VIEW.</p></div><div><span>YOUR PERSONAL FILM ARCHIVE</span><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small><AnalyticsPreferences /></div><button className={styles.textButton} onClick={downloadBackup}>기록 백업 ↗</button></footer>
     {toast && <div className={styles.toast} role="status"><Check size={17} />{toast}</div>}
     {picker && <Modal title="어떤 영화를 봤나요?" onClose={() => setPicker(false)}>{libraryMode === "sample" && <CatalogMode mode={libraryMode} onChange={changeLibrary} />}<label className={styles.search}><Search size={18} /><input autoFocus aria-label="기록할 영화 검색" placeholder={libraryMode === "tmdb" ? "영화 제목 검색" : "예시 영화 제목 또는 감독"} maxLength={100} value={pickerQuery} onChange={e => { setPickerQuery(e.target.value); setPickerPage(1); }} /></label>{libraryMode === "tmdb" && <CatalogFeedback result={pickerCatalog.result} onRetry={pickerCatalog.retry} onDemo={() => changeLibrary("sample")} />}<div className={styles.pickerList}>{pickerFilms.map(m => <button key={m.id} onClick={() => { setPicker(false); openMovie(m, undefined, true, pickerDate); }}><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={m.poster} alt="" /><span><strong>{m.title}</strong><small>{m.year ?? "개봉일 미정"} · {m.director}</small></span><Plus size={19} /></button>)}</div>{libraryMode === "tmdb" && <CatalogPagination totalPages={pickerCatalog.result?.status === "success" ? pickerCatalog.result.data.pagination.totalPages : 0} page={pickerPage} onChange={setPickerPage} />}{pickerFilms.length === 0 && (libraryMode === "sample" || pickerCatalog.result?.status === "success") && <p className={styles.helper}>찾는 영화가 없어요. 다른 제목을 입력해 주세요.</p>}</Modal>}
-    {selectedRecord && (!user || fullState) && loginPrompt !== "record-link" && (
+    {isRecordVisible && (
       <RecordDialog
         key={`${selectedRecord.movie.id}-${selectedRecord.entry?.id ?? "new"}`}
         readOnly={!user}

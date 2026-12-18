@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import posthog from "posthog-js";
 import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
+import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -46,7 +46,6 @@ export function AccountSettings({ user }: { user: User }) {
         redirectTo: `${window.location.origin}/auth/reset-password`,
       });
       if (error) throw error;
-      posthog.capture("password_reset_requested", { source: "account_settings" });
       setSent(true);
     } catch (error) { setError(authMessage(error)); }
     finally { pending.current = false; setBusy(false); }
@@ -72,6 +71,7 @@ export function AccountSettings({ user }: { user: User }) {
       </SocialSettings>
     </section>
     <div className={styles.accountActions}>
+    <AnalyticsPreferences variant="settings" />
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">
       <h2 id="security-heading">보안</h2>
       <div className={styles.security}><div><strong>비밀번호</strong><p>가입한 이메일로 재설정 링크를 받아요.</p></div>

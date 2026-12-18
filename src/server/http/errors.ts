@@ -21,7 +21,7 @@ export function errorResponse(error: unknown): Response {
 
   // 예기치 못한 오류만 기록합니다. 메시지, 스택, 사용자 정보는 포함하지 않습니다.
   if (!(error instanceof ApiError)) {
-    emitPostHogLog("error", "unhandled api error", { code: safeError.code, error_name: error instanceof Error ? error.name : typeof error });
+    emitPostHogLog("unexpected_api_error");
   }
 
   return Response.json(
