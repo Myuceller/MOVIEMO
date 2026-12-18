@@ -135,8 +135,8 @@
 
 /* LOGIN PAGE · poster wall above, the whole form fits one screen */
 .page { min-height: 100svh; display: flex; flex-direction: column; background: #fff; color: var(--ink); }
-.collage { position: relative; flex: 0 1 min(34svh, 240px); min-height: 72px; overflow: hidden; display: flex; gap: 10px; padding-left: 14px; }
-.collage::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(#fff0, #fff); }
+.collage { position: relative; flex: 0 1 min(30svh, 210px); min-height: 72px; overflow: hidden; display: flex; gap: 10px; padding-left: 14px; }
+.collage::after { content: ""; position: absolute; inset: auto 0 0; height: 130px; background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, .8) 45%, #fff 80%); }
 .collageColumn { flex: none; width: 112px; display: grid; gap: 10px; align-content: start; }
 .collageColumn:nth-child(even) { margin-top: -38px; }
 .collageColumn:nth-child(3) { margin-top: -14px; }
