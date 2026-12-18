@@ -135,16 +135,19 @@
 
 /* LOGIN PAGE · poster wall above, the whole form fits one screen */
 .page { min-height: 100svh; display: flex; flex-direction: column; background: #fff; color: var(--ink); }
-.collage { position: relative; flex: 1 1 0; min-height: 72px; max-height: 58svh; overflow: hidden; display: flex; gap: 10px; padding-left: 14px; }
+.collage { position: relative; flex: 0 1 min(34svh, 240px); min-height: 72px; overflow: hidden; display: flex; gap: 10px; padding-left: 14px; }
 .collage::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(#fff0, #fff); }
 .collageColumn { flex: none; width: 112px; display: grid; gap: 10px; align-content: start; }
 .collageColumn:nth-child(even) { margin-top: -38px; }
 .collageColumn:nth-child(3) { margin-top: -14px; }
 .collageColumn img { display: block; width: 112px; height: 168px; object-fit: cover; border-radius: 4px; background: #e4e4ea; }
+.collage[data-live] img { animation: posterIn .6s ease both; }
+@keyframes posterIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .collage[data-live] img { animation: none; } }
 .brand { position: absolute; left: 18px; top: max(14px, env(safe-area-inset-top)); z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; background: #fffe; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: inherit; text-decoration: none; font-size: 20px; font-weight: 800; letter-spacing: -.8px; }
 .mark { width: 26px; height: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 5px; border-radius: 7px; background: var(--accent); }
 .mark i { border-radius: 50%; background: #fff; }
-.panel { position: relative; z-index: 1; flex: none; margin-top: -22px; padding: 0 24px max(18px, env(safe-area-inset-bottom)); }
+.panel { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; margin-top: -22px; padding: 0 24px max(18px, env(safe-area-inset-bottom)); }
 .panelInner { width: 100%; max-width: 440px; margin: 0 auto; }
 .title { margin: 0; font-size: clamp(26px, 7.4vw, 32px); font-weight: 800; letter-spacing: -1.3px; line-height: 1.2; }
 .description { margin: 8px 0 0; font-size: 14px; line-height: 1.55; word-break: keep-all; }
@@ -160,11 +163,17 @@
 .passwordInput input { padding-right: 44px; }
 .form .visibilityButton { top: 0; bottom: 0; right: 0; min-height: 0; }
 .form .primary { min-height: 54px; margin-top: 12px; }
+.links { align-items: center; }
 .links button { min-height: 40px; }
-.socialSignIn { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+/* Kakao: container #FEE500, 12px corners, symbol + label. Google: white, 1px #747775 border, G 12px from the edge and 10px before the text. */
+.socialSignIn { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .socialSignIn .error { grid-column: 1 / -1; }
-.form .socialButton { min-height: 46px; padding: 6px 8px; font-size: 14px; font-weight: 700; }
-.socialDivider { margin: 8px 0 0; }
+.form .socialButton { min-height: 46px; padding: 0 12px; gap: 10px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.form .socialButton[data-provider="kakao"] { border-radius: 12px; font-weight: 600; color: rgba(0, 0, 0, .85); }
+.socialDivider { margin: 10px 0 0; }
+.switchMode { display: inline-flex; align-items: baseline; gap: 10px; }
+.switchMode span { font-weight: 500; color: #8a8a92; }
+.switchMode strong { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Desktop: posters on the left, the form centred on the right. */
 @media (min-width: 900px) {
