@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { runInNewContext } from "node:vm";
+import { createContext, runInContext } from "node:vm";
 
 const source = readFileSync(new URL("../public/glass-figure/glass-figure.js", import.meta.url), "utf8");
+const rendererSource = readFileSync(new URL("../public/glass-figure/glass-figure-renderer.js", import.meta.url), "utf8");
+const workerSource = readFileSync(new URL("../public/glass-figure/glass-figure-worker.js", import.meta.url), "utf8");
 type Handler = (event: Record<string, unknown>) => void;
 class EventTargetStub {
   listeners = new Map<string, Set<Handler>>();
@@ -15,9 +17,20 @@ class EventTargetStub {
   emit(type: string, event: Record<string, unknown> = {}) { this.listeners.get(type)?.forEach(handler => handler(event)); }
 }
 
-function renderer({ coarse = false, reducedMotion = false, failShader = false, stageWidth = 1280, stageHeight = 640, devicePixelRatio = 2 } = {}, onHeadTap?: () => void) {
+type RenderMessage = {
+  type: string;
+  canvas?: object;
+  frame?: { width: number; height: number; time: number; hand: number; slide: number };
+};
+
+function renderer({
+  coarse = false, reducedMotion = false, failShader = false, stageWidth = 1280, stageHeight = 640,
+  devicePixelRatio = 2, renderInWorker = false, workerAvailable = true,
+} = {}, onHeadTap?: () => void) {
   let now = 0, sequence = 0, draws = 0, released = 0, deletedBuffers = 0, deletedPrograms = 0, deletedShaders = 0;
+  let contextRequests = 0, canvasTransfers = 0, firstDraws = 0, contextLosses = 0, finishes = 0;
   const frames = new Map<number, (time: number) => void>();
+  const timers = new Map<number, { callback: () => void; due: number }>();
   const shaderValues = new Map<string, number>();
   const handPoseUploads: number[][] = [];
   const gl = new Proxy({
@@ -34,7 +47,31 @@ function renderer({ coarse = false, reducedMotion = false, failShader = false, s
     deleteBuffer: () => { deletedBuffers++; },
     deleteProgram: () => { deletedPrograms++; },
     deleteShader: () => { deletedShaders++; },
+    finish: () => { finishes++; },
   }, { get: (target, property) => Reflect.get(target, property) ?? (() => undefined) });
+  class WorkerStub extends EventTargetStub {
+    sent: RenderMessage[] = [];
+    transferred: (object[] | undefined)[] = [];
+    onmessage: Handler | null = null;
+    onerror: Handler | null = null;
+    onmessageerror: Handler | null = null;
+    terminated = false;
+    constructor(public url: string | URL) {
+      super();
+      workers.push(this);
+    }
+    postMessage(message: RenderMessage, transfer?: object[]) {
+      this.sent.push(structuredClone(message));
+      this.transferred.push(transfer);
+    }
+    receive(message: Record<string, unknown>) {
+      const event = { data: message };
+      this.emit("message", event);
+      this.onmessage?.(event);
+    }
+    terminate() { this.terminated = true; }
+  }
+  const workers: WorkerStub[] = [];
   class ElementStub extends EventTargetStub {
     children: ElementStub[] = [];
     width = 0; height = 0; hidden = false; className = "";
@@ -51,13 +88,19 @@ function renderer({ coarse = false, reducedMotion = false, failShader = false, s
     set innerHTML(_value: string) { this.children = [new ElementStub()]; }
     set textContent(_value: string) { this.children = []; }
     setAttribute() {}
-    getContext() { return gl; }
+    getContext() { contextRequests++; return gl; }
+    transferControlToOffscreen() {
+      canvasTransfers++;
+      return { width: this.width, height: this.height };
+    }
     getBoundingClientRect() { return { left: 0, top: 0, width: stageWidth, height: stageHeight }; }
     contains(target: ElementStub): boolean { return target === this || this.children.some(child => child.contains(target)); }
   }
   const stage = new ElementStub();
   const document = Object.assign(new EventTargetStub(), {
     hidden: false, head: new ElementStub(), createElement: () => new ElementStub(), getElementById: () => null, querySelector: () => null,
+    currentScript: { src: "https://example.test/glass-figure/glass-figure.js" },
+    baseURI: "https://example.test/app",
   });
   const observers: { callback: (entries: { isIntersecting: boolean }[]) => void; disconnected: boolean }[] = [];
   class IntersectionObserverStub {
@@ -73,28 +116,58 @@ function renderer({ coarse = false, reducedMotion = false, failShader = false, s
       return { matches: query === (coarse ? "(pointer: coarse)" : "(pointer: fine)") };
     },
     IntersectionObserver: IntersectionObserverStub,
+    Worker: workerAvailable ? WorkerStub : undefined,
+    location: { href: document.baseURI },
   });
   const testModule = { exports: {} as unknown };
-  runInNewContext(source, {
+  const context = createContext({
     window, document, module: testModule, IntersectionObserver: IntersectionObserverStub,
+    Worker: window.Worker, URL,
     matchMedia: window.matchMedia, performance: { now: () => now },
     requestAnimationFrame: (callback: (time: number) => void) => { frames.set(++sequence, callback); return sequence; },
     cancelAnimationFrame: (id: number) => frames.delete(id),
+    setTimeout: (callback: () => void, delayMs: number) => {
+      const id = ++sequence;
+      timers.set(id, { callback, due: now + delayMs });
+      return id;
+    },
+    clearTimeout: (id: number) => timers.delete(id),
     console: { error() {} },
   });
+  runInContext(rendererSource, context);
+  runInContext(source, context);
   const mount = testModule.exports as (stage: ElementStub, options: object) => {
     setCards(cards: { label: string; title: string; lines: string[] }[]): void;
     open(): void; close(): void; destroy(): void; isOpen(): boolean; pushGlasses(mode: "side" | "middle"): void;
   } | null;
   const toggles: boolean[] = [];
-  const handle = mount(stage, { cards: [], onHeadTap, onToggle: (open: boolean) => toggles.push(open) });
+  const handle = mount(stage, {
+    ...(renderInWorker ? {} : { renderInWorker: false }),
+    cards: [], onHeadTap, onToggle: (open: boolean) => toggles.push(open),
+    onFirstDraw: () => { firstDraws++; },
+    onContextLost: () => { contextLosses++; },
+  });
   const canvas = stage.children[0];
   return {
     handle, stage, canvas, cardRow: stage.children[1], document, window, observers, toggles, shaderValues, handPoseUploads,
     moveOverFigure() { stage.emit("pointermove", { pointerType: "mouse", clientX: 660, clientY: 240 }); },
     visible(value: boolean) { observers[0].callback([{ isIntersecting: value }]); },
-    tick(time: number) { now = time; const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback(time)); },
+    workers,
+    tick(time: number) {
+      now = time;
+      for (const [id, timer] of timers) {
+        if (timer.due <= now) {
+          timers.delete(id);
+          timer.callback();
+        }
+      }
+      const pending = [...frames.values()];
+      frames.clear();
+      pending.forEach(callback => callback(time));
+    },
     stats: () => ({ draws, pending: frames.size, released, deletedBuffers, deletedPrograms, deletedShaders }),
+    initialization: () => ({ contextRequests, canvasTransfers, firstDraws, contextLosses, finishes, timers: timers.size }),
+    workerDraws: () => workers.flatMap(worker => worker.sent.filter(message => message.type === "draw")),
   };
 }
 
@@ -453,4 +526,201 @@ test("failed shaders release the failed context and context loss stops the loop"
   r.document.emit("visibilitychange");
   assert.equal(r.stats().pending, 0);
   r.handle!.destroy();
+});
+
+test("Worker가 준비되고 첫 프레임을 완료할 때만 실시간 장면을 표시한다", () => {
+  const figure = renderer({ renderInWorker: true });
+  const worker = figure.workers[0];
+  assert.ok(figure.handle);
+  assert.ok(worker);
+  assert.deepEqual(worker.sent.map(message => message.type), ["init"]);
+  assert.match(String(worker.url), /glass-figure-worker\.js$/);
+  assert.equal(worker.transferred[0]?.length, 1);
+  assert.equal(figure.initialization().canvasTransfers, 1);
+  assert.equal(figure.initialization().contextRequests, 0);
+  assert.equal(figure.initialization().firstDraws, 0);
+
+  figure.visible(true);
+  figure.tick(0);
+  assert.equal(figure.workerDraws().length, 0);
+  worker.receive({ type: "ready" });
+  figure.tick(20);
+  assert.equal(figure.workerDraws().length, 1);
+  assert.equal(figure.initialization().firstDraws, 0);
+
+  // GPU의 이전 프레임이 아직 끝나지 않았다면 마우스 움직임을 추가로 보내지 않습니다.
+  for (let time = 40; time <= 100; time += 20) {
+    figure.moveOverFigure();
+    figure.tick(time);
+  }
+  assert.equal(figure.workerDraws().length, 1);
+  worker.receive({ type: "drawn", durationMs: 20 });
+  assert.equal(figure.initialization().firstDraws, 1);
+  figure.moveOverFigure();
+  figure.tick(150);
+  assert.equal(figure.workerDraws().length, 2);
+  worker.receive({ type: "drawn", durationMs: 20 });
+  assert.equal(figure.initialization().firstDraws, 1);
+  assert.equal(figure.stats().draws, 0);
+  figure.handle.destroy();
+  assert.ok(worker.terminated);
+  assert.equal(figure.initialization().timers, 0);
+  worker.receive({ type: "drawn", durationMs: 20 });
+  worker.receive({ type: "error" });
+  assert.equal(figure.initialization().contextLosses, 0);
+  assert.equal(figure.stats().pending, 0);
+});
+
+test("Worker가 프레임을 그리는 중에 카드를 열어도 다시 화면이 보일 때까지 그리지 않는다", () => {
+  const figure = renderer({ renderInWorker: true });
+  const worker = figure.workers[0];
+  figure.visible(true);
+  worker.receive({ type: "ready" });
+  figure.tick(0);
+  assert.equal(figure.workerDraws().length, 1);
+
+  figure.stage.hidden = true;
+  figure.document.emit("visibilitychange");
+  worker.receive({ type: "drawn", durationMs: 20 });
+  figure.tick(100);
+  assert.equal(figure.initialization().firstDraws, 0);
+  assert.equal(figure.workerDraws().length, 1);
+  assert.equal(figure.stats().pending, 0);
+
+  figure.stage.hidden = false;
+  figure.moveOverFigure();
+  figure.window.emit("resize");
+  figure.tick(200);
+  assert.equal(figure.workerDraws().length, 2);
+  worker.receive({ type: "drawn", durationMs: 20 });
+  assert.equal(figure.initialization().firstDraws, 1);
+  figure.handle!.destroy();
+});
+
+test("Worker GPU 처리 시간을 기준으로 품질을 조절하고 프레임을 한 개씩 전송한다", () => {
+  const figure = renderer({ renderInWorker: true });
+  const worker = figure.workers[0];
+  figure.visible(true);
+  worker.receive({ type: "ready" });
+  let now = 0;
+  function advanceFrames(frameCount: number, completionDurationMs: number) {
+    const areas: number[] = [];
+    for (let frame = 0; frame < frameCount; frame++) {
+      const priorDrawCount = figure.workerDraws().length;
+      // Display frames and GPU acknowledgements are independent. Advance the display
+      // while the last GPU completion is pending, rather than making it synchronous.
+      for (let tick = 0; tick < 100 && figure.workerDraws().length === priorDrawCount; tick++) {
+        now += 1000 / 60;
+        figure.moveOverFigure();
+        figure.tick(now);
+      }
+      const submitted = figure.workerDraws();
+      assert.equal(submitted.length, priorDrawCount + 1);
+      const frameSize = submitted.at(-1)!.frame!;
+      areas.push(frameSize.width * frameSize.height);
+      const completeAt = now + completionDurationMs;
+      while (now + 1000 / 60 < completeAt) {
+        now += 1000 / 60;
+        figure.moveOverFigure();
+        figure.tick(now);
+      }
+      now = completeAt;
+      figure.tick(now);
+      assert.equal(figure.workerDraws().length, submitted.length);
+      worker.receive({ type: "drawn", durationMs: completionDurationMs });
+    }
+    return areas;
+  }
+  const fastAreas = advanceFrames(90, 5);
+  assert.ok(fastAreas[0] < 200_000, "start with a conservative pixel budget");
+  assert.ok(Math.max(...fastAreas) > fastAreas[0], "increase detail after confirming fast rendering");
+  assert.ok(Math.max(...fastAreas) <= 562_500, "respect the original desktop resolution budget");
+  const slowAreas = advanceFrames(90, 160);
+  assert.ok(slowAreas.at(-1)! < Math.max(...fastAreas), "reduce detail when drawing persistently misses its target");
+  assert.equal(figure.initialization().contextRequests, 0);
+  figure.handle!.destroy();
+});
+
+test("Worker 응답이 빨라도 다음 화면 갱신이 밀리면 해상도를 높이지 않는다", () => {
+  const figure = renderer({ renderInWorker: true });
+  const worker = figure.workers[0];
+  figure.visible(true);
+  worker.receive({ type: "ready" });
+  figure.tick(0);
+  const initialFrame = figure.workerDraws()[0].frame!;
+  figure.tick(5);
+  worker.receive({ type: "drawn", durationMs: 1 });
+  figure.tick(205);
+  const nextFrame = figure.workerDraws().at(-1)!.frame!;
+  assert.ok(nextFrame.width * nextFrame.height < initialFrame.width * initialFrame.height);
+  figure.handle!.destroy();
+});
+
+test("Worker 실패나 응답 지연은 Worker를 종료시키고 3D 대체 화면으로 넘어간다", () => {
+  for (const failure of ["error", "init timeout", "draw timeout"]) {
+    const figure = renderer({ renderInWorker: true });
+    const worker = figure.workers[0];
+    figure.visible(true);
+    const expectedDraws = failure === "draw timeout" ? 1 : 0;
+    if (failure === "draw timeout") {
+      worker.receive({ type: "ready" });
+      figure.tick(0);
+      assert.equal(figure.workerDraws().length, expectedDraws);
+    }
+    if (failure === "error") worker.receive({ type: "error" });
+    else figure.tick(30_000);
+    assert.equal(figure.initialization().contextLosses, 1);
+    assert.equal(figure.initialization().contextRequests, 0);
+    assert.equal(figure.initialization().firstDraws, 0);
+    assert.equal(figure.initialization().timers, 0);
+    assert.ok(worker.terminated);
+    worker.receive({ type: "ready" });
+    worker.receive({ type: "drawn", durationMs: 20 });
+    worker.receive({ type: "error" });
+    figure.tick(30_100);
+    assert.equal(figure.initialization().firstDraws, 0);
+    assert.equal(figure.initialization().contextLosses, 1);
+    assert.equal(figure.workerDraws().length, expectedDraws);
+    assert.equal(figure.stats().pending, 0);
+  }
+  const unavailable = renderer({ renderInWorker: true, workerAvailable: false });
+  assert.equal(unavailable.handle, null);
+  assert.equal(unavailable.initialization().contextRequests, 0);
+  assert.equal(unavailable.workers.length, 0);
+});
+
+test("Worker는 실제 GPU 작업이 끝난 뒤 완료를 보내고 종료된 렌더러를 다시 사용하지 않는다", () => {
+  const calls: string[] = [];
+  const acknowledgements: RenderMessage[] = [];
+  let now = 0;
+  const canvas = new EventTargetStub();
+  const self = Object.assign(new EventTargetStub(), {
+    importScripts(path: string) { assert.equal(path, "./glass-figure-renderer.js"); },
+    createGlassFigureRenderer(receivedCanvas: EventTargetStub, accent: number[], refuseSlowContext: boolean) {
+      assert.equal(receivedCanvas, canvas);
+      assert.deepEqual(accent, [1, 0.5, 0]);
+      assert.equal(refuseSlowContext, true);
+      return {
+        draw() { calls.push("draw"); now += 3; },
+        finish() { calls.push("finish"); now += 7; },
+        destroy() { calls.push("destroy"); },
+      };
+    },
+    postMessage(message: RenderMessage) {
+      calls.push(message.type);
+      acknowledgements.push(structuredClone(message));
+    },
+  });
+  const context = createContext({ self, performance: { now: () => now } });
+  runInContext(workerSource, context);
+  self.emit("message", { data: { type: "init", canvas, accent: [1, 0.5, 0] } });
+  self.emit("message", { data: { type: "draw", frame: {} } });
+  assert.deepEqual(calls, ["ready", "draw", "finish", "drawn"]);
+  assert.deepEqual(acknowledgements[1], { type: "drawn", durationMs: 10 });
+
+  canvas.emit("webglcontextlost");
+  self.emit("message", { data: { type: "draw", frame: {} } });
+  self.emit("message", { data: { type: "destroy" } });
+  assert.deepEqual(calls, ["ready", "draw", "finish", "drawn", "destroy", "error"]);
+  assert.equal(canvas.listeners.get("webglcontextlost")?.size, 0);
 });

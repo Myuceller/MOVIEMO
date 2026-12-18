@@ -10,11 +10,12 @@
 </style>
 </head>
 <body>
-<!-- Everything the figure needs is in glass-figure.js. Give the container a size and mount it. -->
 <div id="figure"></div>
+<script src="glass-figure-renderer.js"></script>
 <script src="glass-figure.js"></script>
 <script>
   var figure = mountGlassFigure(document.getElementById('figure'), {
+    renderInWorker: location.protocol !== 'file:',
     accent: '#ff8a1f',
     // Replace with the app's real records. `lines[0]` is drawn in the accent colour.
     cards: [
