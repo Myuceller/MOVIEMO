@@ -1,5 +1,7 @@
 "use client";
 
+import { trackFeature } from "@/lib/analytics/events";
+
 import Image from "next/image";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
@@ -62,6 +64,7 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
     [preview, movies, logs, user],
   );
   function openCard(index: number) {
+    trackFeature("taste_card_selected");
     openedFrom.current = hero.current?.querySelector<HTMLButtonElement>(`[data-taste-card="${index}"]`) ?? null;
     setSelection({ id: details?.[index]?.id, index });
     if (preview && !details) void loadFullArchive?.();

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ArrowLeft } from "lucide-react";
+import { trackFeature } from "@/lib/analytics/events";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -305,6 +306,7 @@ export function TopicTierLists({
       if (shouldCreateDefault && !defaultListContainsGuestDraft(list, draftList)) {
         throw new Error("다른 기기에서 기본 티어표가 만들어졌어요. 작성한 내용은 새 티어표로 저장해 주세요.");
       }
+      trackFeature(activeList ? "tier_list_updated" : "tier_list_created");
       recentlyOpenedListRef.current = { list, watchedLogs };
       clearCurrentDraft();
       setActiveList(list);
@@ -328,6 +330,7 @@ export function TopicTierLists({
           revision: activeList.revision
         }
       });
+      trackFeature("tier_list_deleted");
       if (recentlyOpenedListRef.current?.list.id === activeList.id) recentlyOpenedListRef.current = null;
       setLists(previous => previous.filter(list => list.id !== activeList.id));
       setActiveList(null);
@@ -343,6 +346,7 @@ export function TopicTierLists({
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(shareLink);
+      trackFeature("tier_list_link_copied");
       setManualShareLink("");
       setCopied(true);
     } catch {
