@@ -48,7 +48,7 @@ function loadFigureScript() {
   return figureScript;
 }
 
-export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend = false, onOpenRecommendations, speech }: {
+export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend = false, onOpenRecommendations, speech, isSessionChecking }: {
   userId: string | null;
   cards: FigureCard[];
   onCardClick: (index: number) => void;
@@ -58,6 +58,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   onOpenRecommendations?: () => void;
   /** 카드가 없는 기록자에게 말풍선과 버튼이 할 말. */
   speech?: FigureSpeech;
+  isSessionChecking: boolean;
 }) {
   const [cardsOpen, setCardsOpen] = useState(false);
   const { speech: speechStorageKey, thought: thoughtStorageKey } = getFigureBubbleStorageKeys(userId);
@@ -82,6 +83,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   const stage = useRef<HTMLDivElement>(null);
   const stageFrame = useRef<HTMLDivElement>(null);
   const figure = useRef<FigureHandle | null>(null);
+  const mountGeneration = useRef(0);
   const queuedGlassesTaps = useRef<number[]>([]);
   const posterPress = useRef<{ x: number; y: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -97,15 +99,17 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
 
   useEffect(() => {
     const element = stage.current;
-    if (!element || cardsOpen || sceneState !== "poster" || figure.current) return;
+    if (!element || isSessionChecking || cardsOpen || sceneState !== "poster" || figure.current) return;
     let disposed = false;
     let visible = typeof IntersectionObserver === "undefined";
     let observer: IntersectionObserver | undefined;
 
     function showFallback() {
+      mountGeneration.current += 1;
       observer?.disconnect();
       figure.current?.destroy();
       figure.current = null;
+      element?.replaceChildren();
       queuedGlassesTaps.current = [];
       setSceneState("failed");
     }
@@ -116,14 +120,19 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
         await loadFigureScript();
         if (disposed || !visible || document.hidden || element.hidden || figure.current) return;
         const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+        const generation = ++mountGeneration.current;
+        const isCurrentMount = () => mountGeneration.current === generation;
         const handle = window.mountGlassFigure?.(element, {
           accent, cards: [], hint: false,
-          onHeadTap: () => setCardsOpen(true),
-          onFirstDraw: () => setSceneState("live"),
-          onContextLost: showFallback,
+          onHeadTap: () => { if (isCurrentMount()) setCardsOpen(true); },
+          onFirstDraw: () => { if (isCurrentMount()) setSceneState("live"); },
+          onContextLost: () => { if (isCurrentMount()) showFallback(); },
         });
+        if (!isCurrentMount()) {
+          handle?.destroy();
+          return;
+        }
         if (!handle) {
-          element.replaceChildren();
           showFallback();
           return;
         }
@@ -151,7 +160,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
       document.removeEventListener("visibilitychange", mountVisibleFigure);
       observer?.disconnect();
     };
-  }, [cardsOpen, sceneState]);
+  }, [cardsOpen, sceneState, isSessionChecking]);
 
   useEffect(() => {
     const element = stageFrame.current;
@@ -165,6 +174,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   }, []);
 
   useEffect(() => () => {
+    mountGeneration.current += 1;
     figure.current?.destroy();
     figure.current = null;
   }, []);

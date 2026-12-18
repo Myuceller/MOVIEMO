@@ -19,8 +19,9 @@ import { TasteDetail } from "./taste-detail";
 import { TasteRecommendations } from "./taste-recommendations";
 import styles from "./taste-hero.module.css";
 
-export function TasteHero({ movies, logs, user, isGuest, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchedMovieIds, onRecord, onOpenMovie, onOpenRecommendedMovie, onDiary }: {
+export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchedMovieIds, onRecord, onOpenMovie, onOpenRecommendedMovie, onDiary }: {
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId; isGuest: boolean;
+  isSessionChecking: boolean;
   preview?: DiscoveryHero;
   revision?: number;
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
@@ -92,7 +93,7 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
         : <><p className={styles.eyebrow}>나의 취향 분석</p><h1>기록이 쌓이면,<br /><em>내 취향</em>이 보여요</h1></>}
     </div>
     <GlassFigure key={isGuest ? "guest" : `account:${user}`} userId={isGuest ? null : user}
-      cards={cards} onCardClick={openCard} speech={speech}
+      cards={cards} onCardClick={openCard} speech={speech} isSessionChecking={isSessionChecking}
       canRecommend={recommendationGenres.length > 0} onOpenRecommendations={() => setIsRecommendationOpen(true)} preview={cards.length === 0 && (ratedFilms.length
         ? <article className={styles.sampleCard} aria-label="내 기록">
           <p className={styles.sampleLabel}>내 기록</p>
