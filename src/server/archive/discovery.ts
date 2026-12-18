@@ -1,7 +1,7 @@
 import "server-only";
 import { movies as sampleCatalog } from "@/data/movies";
 import { mergeMovieCatalog, normalizeMovie } from "@/lib/archive-movies";
-import { buildDiscoveryFeatures, buildMonthlyPreview } from "@/lib/discovery-preview";
+import { buildMonthlyPreview } from "@/lib/discovery-preview";
 import { buildFigureCards } from "@/lib/figure-cards";
 import { buildEarlyRatings } from "@/lib/early-ratings";
 import { getLatestLogsByMovie, getTodayInSeoul } from "@/lib/scene-model";
@@ -47,7 +47,6 @@ export function buildDiscoveryOverview(
       ratedCount,
       ...buildMonthlyPreview(movies, logs, userId, today),
     },
-    features: buildDiscoveryFeatures(movies, logs, userId, today, latestLogs),
     firstWatchedMovies,
   };
 }
