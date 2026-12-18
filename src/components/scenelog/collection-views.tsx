@@ -91,7 +91,7 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
               {entries.map(entry => <div className={styles.historyRow} key={entry.id}>
                 <time>{entry.watchedOn ? entry.watchedOn.replaceAll("-", ".") : "관람일 미정"}</time><span>{entry.rating === null ? "미평가" : `★ ${entry.rating.toFixed(1)}`}</span>
                 {entries.length > 1 && entry.review && <p className={entry.spoiler ? styles.spoiler : ""} title={entry.spoiler ? "가리려면 마우스를 올리세요." : undefined}>{entry.review}</p>}
-                <button type="button" onClick={() => onOpen(movie, entry)}>수정</button>
+                <button type="button" onClick={() => onOpen(movie, entry)}>보기</button>
               </div>)}
               <button type="button" className={styles.rewatch} onClick={() => onRewatch(movie)}><Plus size={16} aria-hidden="true" />재관람 기록</button>
             </div>}

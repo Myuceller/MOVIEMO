@@ -40,7 +40,8 @@
 .openRecord:focus-visible::after { outline:2px solid var(--accent); outline-offset:4px; border-radius:6px; }
 .ratingLine { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px; }
 .ratingLine b { white-space:nowrap; font-size:22px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; line-height:1.2; }
-.review { margin:10px 0 0; font-size:var(--fs-13); line-height:1.6; color:#6d6d78; overflow-wrap:anywhere; }
+/* Three lines keep every film box the same size; tapping the record shows the whole text. */
+.review { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; margin:10px 0 0; font-size:var(--fs-13); line-height:1.6; color:#6d6d78; overflow-wrap:anywhere; }
 .coverChoice { position:relative; z-index:1; display:inline-flex; align-items:center; padding:5px 9px; border-radius:8px; background:#f2f2f5; font-size:var(--fs-11); font-weight:700; white-space:nowrap; color:#8a8a92; cursor:pointer; transition:background .2s,color .2s; }
 .coverChoice input { position:absolute; opacity:0; width:1px; height:1px; }
 .coverChoice:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
