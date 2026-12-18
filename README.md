@@ -14,7 +14,7 @@ npm workspaces로 웹과 모바일을 함께 관리합니다. 의존성 설치�
 | 경로 | 역할 |
 | --- | --- |
 | `apps/web` | Next.js 웹, API, 서버 전용 코드와 DB 도구 |
-| `apps/mobile` | React Native와 Expo로 만든 iOS·Android 앱. 현재 영화 제목 검색과 첫 페이지 결과 표시를 지원합니다. |
+| `apps/mobile` | React Native와 Expo로 만든 iOS·Android 앱. 랜딩, 영화 탐색·상세, 국내 OTT와 3D 피규어를 네이티브로 구현합니다. |
 | `packages/types` | 영화와 API 오류 응답 타입 |
 | `packages/api-client` | 영화 목록·상세 요청. 웹은 같은 출처, 모바일은 설정한 서버 주소를 사용합니다. |
 | `packages/domain` | 개인 별점의 티어 계산과 수동 티어 목록 |
@@ -105,16 +105,22 @@ npm run dev
 
 ### 모바일
 
-웹 서버를 실행한 상태에서 다른 터미널로 저장소 루트에서 실행합니다.
+같은 브랜치에서 `npm run dev:web`을 실행한 뒤 다른 터미널에서 Expo를 시작합니다. 웹의 환경 변수는 `apps/web/.env.local`에만 둡니다.
 
 ```sh
-cp -n apps/mobile/.env.example apps/mobile/.env.local
 npm run dev:mobile
 ```
 
-`apps/mobile/.env.local`의 `EXPO_PUBLIC_API_URL`에는 웹 서버 주소만 지정합니다. `/api`는 클라이언트가 붙입니다. iOS 시뮬레이터는 `http://localhost:3000`, Android 에뮬레이터는 `http://10.0.2.2:3000`을 사용합니다. 실기기에서는 같은 네트워크에서 접근할 수 있는 개발 PC의 IP 주소 또는 HTTPS 웹 서버 주소를 사용하세요. 포트를 바꾼 경우 실제 웹 포트와 맞춥니다. 모바일에 웹 환경 파일을 복사하지 마세요. `EXPO_PUBLIC_*` 값은 앱에 포함됩니다.
+터미널에서 `i` 또는 `a`를 누르거나 호환되는 Expo Go로 QR 코드를 스캔합니다. 개발 중에는 기본적으로 Expo를 실행한 컴퓨터의 3000번 포트에 접속합니다. 실기기는 같은 네트워크에서 웹 서버에 접근할 수 있어야 합니다.
 
-터미널에서 `i` 또는 `a`를 누르거나, 호환되는 Expo Go로 QR 코드를 스캔합니다. 영화 제목을 입력하고 검색하면 기존 웹 API의 첫 페이지를 보여줍니다. 설정 변경 후에는 앱을 다시 로드합니다. 로그인과 관람 기록 편집은 아직 웹에서만 지원합니다.
+주소를 바꾸려면 `apps/mobile/.env.example`을 `apps/mobile/.env.local`로 복사하고 `EXPO_PUBLIC_API_URL`에 웹 주소를 입력한 후 앱을 다시 로드합니다. iOS 시뮬레이터에서는 `http://localhost:3000`, Android 에뮬레이터에서는 `http://10.0.2.2:3000`을 쓸 수 있습니다. 배포용 빌드에서 주소를 생략하면 `https://scenelog-nine.vercel.app`을 사용합니다. `/api`는 클라이언트가 붙입니다. `EXPO_PUBLIC_*` 값은 앱에 포함되므로 비밀 키를 넣지 마세요.
+
+#### 모바일 화면 확인
+
+- 홈에서 영화 목록을 열고 제목 검색, 페이지 이동, 상세 정보와 국내 시청처를 확인합니다. 상세에서 목록으로 돌아가면 검색 조건이 유지됩니다.
+- 로그인 없이 둘러보기에서 피규어를 가로로 드래그하거나 안경과 머리를 누릅니다. 앱은 웹과 같은 셰이더를 Expo GL로 실행하며 유리 내부의 굴절 계산을 단순화합니다. 준비 중이거나 스크롤하는 동안에는 포스터를 표시합니다.
+- 로그인, 공개 기록, 관람 기록과 개인 보관함은 앱 안의 WebView에서 웹 화면과 세션을 사용합니다. 이메일 로그인은 앱 안에서 진행합니다. 소셜 로그인은 외부 브라우저에서 진행하며 해당 세션은 앱으로 돌아오지 않습니다.
+- 모바일에서는 컬렉션의 다이어리 편집기를 제외합니다. 관람일지 달력과 일반 웹 브라우저의 편집기는 유지합니다. WebView 동작을 확인할 때는 이 브랜치의 웹 서버에 연결하세요.
 
 ## 명령어
 
@@ -128,7 +134,7 @@ npm run dev:mobile
 | `npm start` | 빌드된 앱 실행 |
 | `npm run typecheck` | 공통 패키지·모바일·웹 타입 검사와 Next.js 타입 생성 |
 | `npm run lint` | ESLint 검사 |
-| `npm test` | 공통 모듈, 인증·저장 API, PostgreSQL SQL 및 아카이브 회귀 테스트 |
+| `npm test` | 공통 모듈, 모바일 화면 이동·피규어 동작, 웹 API와 아카이브 회귀 테스트 |
 | `npm run db:setup` | 연결된 DB에 마이그레이션 적용 및 연결 확인 |
 | `npm run db:local:setup` | 선택 사항: macOS 로컬 DB 최초 생성 (DATABASE_URL을 로컬로 변경함) |
 | `npm run db:start` | 프로젝트 로컬 DB 시작 |
@@ -201,7 +207,7 @@ next.config.ts                # TMDB 포스터 이미지 호스트 허용
 
 ```text
 웹 → useMovies → lib/api/movies ─┐
-모바일 → MovieSearch ────────────┴→ @scenelog/api-client
+모바일 → FilmsPage·MovieDetailPage ┴→ @scenelog/api-client
                                       ↓ HTTP
 app/api/movies → server/movies → server/tmdb → TMDB
                     ↓                ↓

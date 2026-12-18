@@ -4,7 +4,10 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Eye, EyeOff, MailCheck } from "lucide-react";
+import { getSceneLogBridge } from "@/lib/native-webview";
 import { validateAuthForm, validateEmail, type AuthField, type AuthMode } from "@/lib/supabase/auth-form";
+import { fetchMovies } from "@/lib/api/movies";
+import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
@@ -17,22 +20,62 @@ type AuthFormError = { action: AuthAction; message: string };
 
 const socialSignInOptions = [
   {
-    provider: "google",
-    enabled: process.env.NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED === "true",
-    label: "Google로 계속하기",
-    pendingLabel: "Google에 연결 중…",
-    mark: "/images/google-sign-in-mark.png",
-  },
-  {
     provider: "kakao",
-    enabled: process.env.NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED === "true",
     label: "카카오 로그인",
     pendingLabel: "카카오에 연결 중…",
     mark: "/images/kakao-login-mark.png",
   },
+  {
+    provider: "google",
+    label: "Google로 로그인",
+    pendingLabel: "Google에 연결 중…",
+    mark: "/images/google-sign-in-mark.png",
+  },
 ] as const;
 
-const enabledSocialOptions = socialSignInOptions.filter(option => option.enabled);
+/** 포스터를 불러오기 전과, 불러오지 못했을 때 보여주는 기본 포스터. */
+const samplePosters = ["past-lives", "whiplash", "perfect-days", "grand-budapest", "interstellar", "lalaland-backdrop"]
+  .map(name => `/images/${name}.jpg`);
+const posterColumnCount = 4;
+const postersPerColumn = 5;
+/** 이 수보다 적게 불러오면 벽이 허전해서 기본 포스터를 그대로 둔다. */
+const minimumLivePosters = 8;
+
+/** 포스터를 열마다 다른 자리부터 이어 붙여, 같은 줄이 나란히 보이지 않게 나눈다. */
+function splitIntoColumns(posters: string[]): string[][] {
+  return Array.from({ length: posterColumnCount }, (_, column) =>
+    Array.from({ length: postersPerColumn }, (_, row) => posters[(column * postersPerColumn + row) % posters.length]));
+}
+
+function shuffle<Item>(items: Item[]): Item[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+/** 올해(가끔 작년) 인기 영화 중 무작위 페이지에서 포스터를 가져온다. 실패하면 기본 포스터를 쓴다. */
+function usePosterWall() {
+  const [wall, setWall] = useState(() => ({ columns: splitIntoColumns(samplePosters), isLive: false }));
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const releaseYear = new Date().getFullYear() - (Math.random() < 0.3 ? 1 : 0);
+    const catalogPage = 1 + Math.floor(Math.random() * 3);
+    fetchMovies("", catalogPage, controller.signal, undefined, { year: String(releaseYear) })
+      .then(({ data }) => {
+        const posters = data.flatMap(movie => movie.poster ? [movie.poster] : []);
+        if (posters.length >= minimumLivePosters) setWall({ columns: splitIntoColumns(shuffle(posters)), isLive: true });
+      })
+      .catch(() => { /* 불러오지 못해도 기본 포스터로 충분하다. */ });
+    return () => controller.abort();
+  }, []);
+
+  return wall;
+}
+
 const kakaoProfileScope = "profile_nickname,profile_image";
 const confirmationResendDelayMs = 60_000;
 
@@ -40,6 +83,8 @@ export function LoginScreen({ error, checkingSession = false }: {
   error: string | null;
   checkingSession?: boolean;
 }) {
+  const posterWall = usePosterWall();
+  const [mode, setMode] = useState<AuthMode>("login");
   if (checkingSession) {
     return (
       <main id="main" className={styles.sessionLoading}>
@@ -49,21 +94,29 @@ export function LoginScreen({ error, checkingSession = false }: {
   }
 
   return (
-    <main id="main">
-      <div className={styles.welcome}>
-        <Link href="/" prefetch={false} className={styles.brand}>SceneLog<span>®</span></Link>
-        <section className={styles.loginCard} aria-label="로그인">
-          <span className={styles.eyebrow}>YOUR PERSONAL FILM ARCHIVE</span>
-          {error && <p role="alert" className={styles.error}>{error}</p>}
-          <LoginForm />
-        </section>
-        <p className={styles.tagline}>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p>
+    <main id="main" className={styles.page} data-mode={mode}>
+      {mode === "signup" && <p className={styles.signupLabel}>회원가입</p>}
+      <div className={styles.collage} data-live={posterWall.isLive || undefined} aria-hidden="true">
+        {posterWall.columns.map((column, columnIndex) => (
+          <div className={styles.collageColumn} key={columnIndex}>
+            {column.map((poster, rowIndex) => <Image key={`${rowIndex}-${poster}`} src={poster} width={160} height={240} sizes="160px" alt="" />)}
+          </div>
+        ))}
       </div>
+      <Link href="/" prefetch={false} className={styles.brand} aria-label="SceneLog 홈">
+        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>SceneLog
+      </Link>
+      <section className={styles.panel} aria-label="로그인">
+        <div className={styles.panelInner}>
+          {error && <p role="alert" className={styles.error}>{error}</p>}
+          <LoginForm onModeChange={setMode} />
+        </div>
+      </section>
     </main>
   );
 }
 
-export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
+export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void; onModeChange?: (mode: AuthMode) => void }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
@@ -86,6 +139,12 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
   const busy = activeAction !== null;
   const socialError = error?.action === "google" || error?.action === "kakao";
   const errors = validateAuthForm(mode, { email, nickname, password, passwordConfirm });
+  // 닉네임 중복 확인: 입력이 멈추면 자동으로 묻고, 확인하지 못했을 때는 가입을 막지 않는다.
+  const [nicknameCheck, setNicknameCheck] = useState<{ name: string; result: "available" | "taken" | "unknown" } | null>(null);
+  const trimmedNickname = nickname.trim();
+  const nicknameStatus = !signup || errors.nickname || !trimmedNickname
+    ? "idle"
+    : nicknameCheck?.name === trimmedNickname ? nicknameCheck.result : "checking";
   const isConfirmationResendCoolingDown =
     confirmationResendCooldown !== null &&
     confirmationResendCooldown.email === confirmationEmail?.toLowerCase();
@@ -102,6 +161,20 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     window.addEventListener("pageshow", restoreSocialButtons);
     return () => window.removeEventListener("pageshow", restoreSocialButtons);
   }, []);
+
+  useEffect(() => {
+    if (!signup || errors.nickname || !trimmedNickname || nicknameCheck?.name === trimmedNickname) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const available = await fetchNicknameAvailable(trimmedNickname, controller.signal);
+        setNicknameCheck({ name: trimmedNickname, result: available ? "available" : "taken" });
+      } catch {
+        if (!controller.signal.aborted) setNicknameCheck({ name: trimmedNickname, result: "unknown" });
+      }
+    }, 500);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [signup, errors.nickname, trimmedNickname, nicknameCheck]);
 
   useEffect(() => {
     if (!confirmationResendCooldown) return;
@@ -146,6 +219,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
 
   function changeMode(next: AuthMode) {
     setMode(next);
+    onModeChange?.(next);
     clearPasswordFields();
     setError(null);
     setNotice("");
@@ -174,6 +248,17 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     }
     beginAction("email");
     try {
+      if (signup) {
+        // 입력 직후 바로 가입을 눌러도, 가입 직전에 한 번 더 확인한다.
+        const available = nicknameStatus === "available" ? true
+          : nicknameStatus === "taken" ? false
+          : await fetchNicknameAvailable(trimmedNickname).catch(() => true);
+        if (!available) {
+          setNicknameCheck({ name: trimmedNickname, result: "taken" });
+          (formRef.current?.elements.namedItem("nickname") as HTMLInputElement | null)?.focus();
+          return;
+        }
+      }
       const auth = getSupabaseClient().auth;
       const emailAddress = email.trim();
       const { data, error } = signup
@@ -232,6 +317,12 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
 
   async function startSocialSignIn(provider: SocialProvider) {
     if (pendingAction.current) return;
+    // PKCE 검증 키와 콜백이 같은 브라우저에 있도록 앱에서는 외부 브라우저에서 시작한다.
+    const bridge = getSceneLogBridge();
+    if (bridge) {
+      bridge.postMessage("social-login");
+      return;
+    }
     beginAction(provider);
 
     try {
@@ -310,36 +401,50 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     );
   }
 
+  const modeLinks = (
+    <div className={styles.links}>
+      <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? "이미 계정이 있나요?" : "처음이신가요?"}</span><strong>{signup ? "로그인" : "회원가입"}</strong></button>
+      {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
+        {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
+      </button>}
+    </div>
+  );
+
+  const socialSignIn = (
+    <>
+      <div className={styles.socialDivider}>SNS 계정으로 간편 {signup ? "가입" : "로그인"}</div>
+      <div className={styles.socialSignIn}>
+        {socialSignInOptions.map(({ provider, label, pendingLabel, mark }) => (
+          <button
+            key={provider}
+            type="button"
+            className={styles.socialButton}
+            data-provider={provider}
+            data-connecting={activeAction === provider}
+            aria-label={label}
+            title={label}
+            onClick={() => startSocialSignIn(provider)}
+            disabled={busy}
+          >
+            {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
+          </button>
+        ))}
+        {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
+      </div>
+    </>
+  );
+
   return <>
-    <h1 className={styles.title}>{signup ? "나만의 아카이브 시작하기" : "나의 장면을 이어서."}</h1>
-    <p className={styles.description}>{signup ? "좋아한 영화와 나의 별점을 한곳에 모아보세요." : "로그인하면 내 영화 기록과 보고 싶은 영화를 다른 기기에서도 볼 수 있어요."}</p>
+    <h1 className={styles.title}>나만의 <em>영화 아카이브</em><br />시작해볼까요?</h1>
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
-      {enabledSocialOptions.length > 0 && <>
-        <div className={styles.socialSignIn}>
-          {enabledSocialOptions.map(({ provider, label, pendingLabel, mark }) => (
-            <button
-              key={provider}
-              type="button"
-              className={styles.socialButton}
-              data-provider={provider}
-              data-connecting={activeAction === provider}
-              onClick={() => startSocialSignIn(provider)}
-              disabled={busy}
-            >
-              {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <>
-                <Image src={mark} width={18} height={18} alt="" unoptimized />
-                {label}
-              </>}
-            </button>
-          ))}
-          {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
-        </div>
-        <div className={styles.socialDivider}>또는 이메일로 계속하기</div>
-      </>}
       {signup && <div className={styles.field}>
         <label htmlFor={`${id}-nickname`}>닉네임</label>
-        <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder="사용할 닉네임" required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname")} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : undefined} />
-        {fieldError("nickname") && <p id={`${id}-nickname-error`} className={styles.fieldError}>{fieldError("nickname")}</p>}
+        <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder="사용할 닉네임" required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname") || nicknameStatus === "taken"} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : nicknameStatus === "idle" || nicknameStatus === "unknown" ? undefined : `${id}-nickname-status`} />
+        {fieldError("nickname")
+          ? <p id={`${id}-nickname-error`} className={styles.fieldError}>{fieldError("nickname")}</p>
+          : nicknameStatus !== "idle" && nicknameStatus !== "unknown" && <p id={`${id}-nickname-status`} aria-live="polite" className={nicknameStatus === "taken" ? styles.fieldError : nicknameStatus === "available" ? styles.success : styles.hint}>
+            {nicknameStatus === "taken" ? "이미 사용 중인 닉네임이에요." : nicknameStatus === "available" ? "사용할 수 있는 닉네임이에요." : "닉네임을 확인하는 중…"}
+          </p>}
       </div>}
       <div className={styles.field}>
         <label htmlFor={`${id}-email`}>이메일</label>
@@ -351,13 +456,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
       {error && !socialError && <p role="alert" className={styles.error}>{error.message}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
-      {signup && <p className={styles.hint}>가입 후 이메일 인증을 완료하면 나의 기록을 시작할 수 있어요.</p>}
-      <div className={styles.links}>
-        <button type="button" disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}>{signup ? "이미 계정이 있나요? 로그인" : "처음이신가요? 회원가입"}</button>
-        {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
-          {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
-        </button>}
-      </div>
+      {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
     </form>
   </>;
 }

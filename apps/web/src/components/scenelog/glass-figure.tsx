@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
+import { getSceneLogBridge } from "@/lib/native-webview";
 import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
 import {
   getFigureBubbleStorageKeys,
@@ -33,6 +34,19 @@ declare global { interface Window { mountGlassFigure?: (stage: HTMLElement, opti
 let figureScript: Promise<void> | undefined;
 function loadFigureScript() {
   if (window.mountGlassFigure) return Promise.resolve();
+  // Android에서는 웹의 첫 렌더가 앱 스크립트 주입보다 먼저 끝나기도 한다.
+  // 이때 브라우저용 WebGL을 함께 시작하지 않고, 연결이 실패하면 포스터를 유지한다.
+  if (getSceneLogBridge()) {
+    return new Promise<void>((resolve) => {
+      function finish() {
+        window.clearTimeout(timeout);
+        window.removeEventListener("scenelog-bridge-ready", finish);
+        resolve();
+      }
+      const timeout = window.setTimeout(finish, 4000);
+      window.addEventListener("scenelog-bridge-ready", finish);
+    });
+  }
   figureScript ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "/glass-figure/glass-figure.js";

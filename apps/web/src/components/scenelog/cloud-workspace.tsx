@@ -14,6 +14,7 @@ import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, type FilmLog, type ThemeKey, type SceneState } from "@/lib/scene-store";
 import { readAccountJournals } from "@/lib/account-journals";
 import { isFriendsLocation } from "@/lib/group-navigation";
+import { getSceneLogBridge } from "@/lib/native-webview";
 import { getPrintItems } from "@/lib/print-sheet";
 import { Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
@@ -54,6 +55,14 @@ const UserProfileDialog = dynamic(() => import("@/components/social/user-profile
 
 const sampleMovies = sampleCatalog.map(normalizeMovie);
 const WATCHLIST_MOVIES_PER_PAGE = 20;
+const collectionViews = [
+  { id: "vhs", label: "기록", icon: List },
+  { id: "lists", label: "내 리스트", icon: LibraryBig },
+  { id: "diary", label: "다이어리", icon: BookOpen },
+  { id: "tier", label: "티어표 만들기", icon: SlidersHorizontal },
+];
+const nativeCollectionViews = collectionViews.filter((item) => item.id !== "diary");
+
 const discoveryFilters = [
   { id: "all", label: "전체 영화" },
   { id: "watched", label: "내가 본 영화" },
@@ -177,7 +186,11 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const [pickerDate, setPickerDate] = useState<string | undefined>();
   const [month, setMonth] = useState(() => getTodayInSeoul().slice(0, 7));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [collectionView, setCollectionView] = useState("vhs");
+  const [selectedCollectionView, setSelectedCollectionView] = useState("vhs");
+  const isNativeCollection = view === "collection" && getSceneLogBridge() !== null;
+  const collectionView = isNativeCollection && selectedCollectionView === "diary"
+    ? "vhs"
+    : selectedCollectionView;
   const guestTierLoginHandler = useRef<((sameTab: boolean) => string | null) | null>(null);
   const registerGuestTierLoginHandler = useCallback((handler: ((sameTab: boolean) => string | null) | null) => {
     guestTierLoginHandler.current = handler;
@@ -188,7 +201,11 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     if (currentUrl.hash !== "#collection" || currentUrl.searchParams.get("collection") !== "tier") return;
     // Apply the return destination after hydration, without changing the normal default tab.
     let isMounted = true;
-    queueMicrotask(() => { if (isMounted) setCollectionView("tier"); });
+    queueMicrotask(() => {
+      if (isMounted) {
+        setSelectedCollectionView("tier");
+      }
+    });
     return () => { isMounted = false; };
   }, []);
   const [theme, setTheme] = useState<ThemeKey>("ost");
@@ -600,7 +617,22 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
 
       {view === "diary" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>02 / DAYS IN FILM</p><h1>달력에 남은 <em>장면들.</em></h1><p>본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.</p></div><button className={styles.blackButton} onClick={() => chooseFilm()}><Plus size={17} />관람 기록</button></div><div className={styles.calendarHeading}><div className={styles.monthTitle}><strong>{monthNumber.toString().padStart(2, "0")}</strong><span>{year}<br />MY FILM DIARY</span></div><div className={styles.monthActions}><span>이번 달 {monthLogs.length}회 관람</span><button aria-label="이전 달" className={styles.iconButton} onClick={() => shiftMonth(-1)}><ChevronLeft size={20} /></button><button className={styles.outlineButton} onClick={() => setMonth(getTodayInSeoul().slice(0, 7))}>이번 달</button><button aria-label="다음 달" className={styles.iconButton} onClick={() => shiftMonth(1)}><ChevronRight size={20} /></button></div></div><FilmCalendar month={month} logs={state.logs} movies={movies} user={state.userId} covers={state.calendarCovers?.[state.userId]} onDay={setSelectedDay} /><p className={styles.helper}>날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.</p></section>}
 
-      {view === "collection" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>03 / COLLECTED BY {accountName.toUpperCase()}</p><h1>나의 영화 <em>컬렉션.</em></h1><p>좋아하는 만큼, 나만의 순서로. {myLogs.length}편의 취향이 모였어요.</p></div></div><div className={styles.collectionToolbar}><Segmented label="컬렉션 보기" items={[{ id: "vhs", label: "기록", icon: List }, { id: "lists", label: "내 리스트", icon: LibraryBig }, { id: "diary", label: "다이어리", icon: BookOpen }, { id: "tier", label: "티어표 만들기", icon: SlidersHorizontal }]} value={collectionView} onChange={setCollectionView} /></div>
+      {view === "collection" && <section className={styles.pageSection}>
+        <div className={styles.pageHeading}>
+          <div>
+            <p className={styles.eyebrow}>03 / COLLECTED BY {accountName.toUpperCase()}</p>
+            <h1>나의 영화 <em>컬렉션.</em></h1>
+            <p>좋아하는 만큼, 나만의 순서로. {myLogs.length}편의 취향이 모였어요.</p>
+          </div>
+        </div>
+        <div className={styles.collectionToolbar}>
+          <Segmented
+            label="컬렉션 보기"
+            items={isNativeCollection ? nativeCollectionViews : collectionViews}
+            value={collectionView}
+            onChange={setSelectedCollectionView}
+          />
+        </div>
         {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
         {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
         {collectionView === "vhs" && <VhsArchive key={state.userId} movies={movies} logs={state.logs} user={state.userId} onOpen={openMovie} onRewatch={movie => openMovie(movie, undefined, true)} />}

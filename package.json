@@ -15,7 +15,7 @@
     "start": "npm run start --workspace @scenelog/web --",
     "lint": "eslint apps/mobile packages scripts && npm run lint --workspace @scenelog/web",
     "typecheck": "tsc -p packages/tsconfig.json && npm run typecheck --workspaces --if-present",
-    "test": "npm run test:shared && npm test --workspace @scenelog/web",
+    "test": "npm run test:shared && npm test --workspaces --if-present",
     "test:shared": "node --import tsx --test packages/*/tests/*.test.ts",
     "db:check": "npm run db:check --workspace @scenelog/web --",
     "db:migrate": "npm run db:migrate --workspace @scenelog/web --",

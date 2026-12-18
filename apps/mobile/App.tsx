@@ -1,42 +1,103 @@
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
+import Constants from "expo-constants";
+import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { MovieSearch } from "./src/movie-search";
+import { LandingPage } from "./src/landing/landing-page";
+import { MovieDetailPage } from "./src/movie-detail/movie-detail-page";
+import { FilmsPage } from "./src/movie-search";
+import { publicPath, readServerOrigin, resolveLink } from "./src/navigation";
+import { PublicFooter, PublicHeader } from "./src/public-layout";
+import { Workspace } from "./src/workspace";
 
-const apiBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+const localHost = Platform.OS === "android" ? "10.0.2.2" : "localhost";
+const developmentHost = __DEV__ ? Constants.expoConfig?.hostUri || localHost : undefined;
+const serverOrigin = readServerOrigin(process.env.EXPO_PUBLIC_API_URL, developmentHost);
+type Pages = { Page: { path: string } };
+const Stack = createNativeStackNavigator<Pages>();
+
+function Page({ route, navigation }: NativeStackScreenProps<Pages, "Page">) {
+  const { path } = route.params;
+  const movieId = path.match(/^\/movies\/(\d+)/)?.[1];
+  const isFilms = path.split("?")[0] === "/films";
+
+  function navigate(destination: string) {
+    if (destination === "/") {
+      navigation.popToTop();
+    } else if (destination !== path) {
+      navigation.push("Page", { path: destination });
+    }
+  }
+
+  function returnToFilms() {
+    const { routes, index } = navigation.getState();
+    if (routes[index - 1]?.params?.path.split("?")[0] === "/films") {
+      navigation.goBack();
+    } else {
+      navigation.replace("Page", { path: "/films" });
+    }
+  }
+
+  if (!serverOrigin) {
+    return <Text style={styles.error}>EXPO_PUBLIC_API_URL에 올바른 웹 서버 주소를 입력해 주세요.</Text>;
+  }
+  const destination = resolveLink(path, serverOrigin);
+  if (destination.type !== "internal") {
+    return <Text style={styles.error}>이 주소를 열 수 없어요.</Text>;
+  }
+
+  if (!publicPath(destination.url)) {
+    return (
+      <Workspace
+        url={destination.url.href}
+        origin={serverOrigin}
+        onExit={navigation.goBack}
+        onNavigate={navigate}
+      />
+    );
+  }
+
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <PublicHeader onNavigate={navigate} />
+      {path === "/" && <LandingPage onNavigate={navigate} />}
+      {isFilms && <FilmsPage baseUrl={serverOrigin} path={path} onNavigate={navigate} />}
+      {movieId && (
+        <MovieDetailPage
+          baseUrl={serverOrigin}
+          movieId={movieId}
+          onNavigate={navigate}
+          onBackToFilms={returnToFilms}
+        />
+      )}
+      <PublicFooter />
+    </ScrollView>
+  );
+}
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    /* eslint-disable @typescript-eslint/no-require-imports -- Metro 정적 글꼴 자산 */
+    "SceneLog-Regular": require("./assets/fonts/SceneLog-Regular.ttf"),
+    "SceneLog-Bold": require("./assets/fonts/SceneLog-Bold.ttf"),
+    "SceneLog-ExtraBold": require("./assets/fonts/SceneLog-ExtraBold.ttf"),
+    /* eslint-enable @typescript-eslint/no-require-imports */
+  });
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <SafeAreaView style={styles.screen}>
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-        >
-          <View style={styles.brand}>
-            <View style={styles.logo}>
-              <View style={styles.dot} />
-              <View style={styles.dot} />
-              <View style={styles.dot} />
-              <View style={styles.dot} />
-            </View>
-            <Text style={styles.wordmark}>SceneLog</Text>
-          </View>
-          <Text style={styles.eyebrow}>FIND YOUR NEXT SCENE</Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            다음 장면을{"\n"}골라볼까요<Text style={styles.accent}>?</Text>
-          </Text>
-          {apiBaseUrl ? (
-            <MovieSearch baseUrl={apiBaseUrl} />
-          ) : (
-            <Text style={styles.notice}>
-              영화 검색 서버 주소가 설정되지 않았어요.{"\n"}
-              apps/mobile/.env.local 파일에 EXPO_PUBLIC_API_URL을 설정하고 앱을 다시 열어 주세요.
-            </Text>
-          )}
-        </ScrollView>
+        {fontsLoaded || fontError ? (
+          <NavigationContainer>
+            <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: styles.screen }}>
+              <Stack.Screen name="Page" component={Page} initialParams={{ path: "/" }} />
+            </Stack.Navigator>
+          </NavigationContainer>
+        ) : (
+          <ActivityIndicator color="#ff4b21" style={styles.screen} />
+        )}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -44,41 +105,5 @@ export default function App() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fafafa" },
-  content: {
-    width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
-    paddingHorizontal: 22,
-    paddingBottom: 36,
-  },
-  brand: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "#ddddda",
-  },
-  logo: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 3,
-    width: 25,
-    padding: 5,
-    backgroundColor: "#ff4b21",
-    borderRadius: 3,
-  },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#fff" },
-  wordmark: { color: "#161616", fontSize: 24, fontWeight: "900", letterSpacing: -1 },
-  eyebrow: { marginTop: 36, color: "#65656c", fontSize: 11, fontWeight: "700", letterSpacing: 2 },
-  title: {
-    marginTop: 12,
-    marginBottom: 26,
-    color: "#161616",
-    fontSize: 38,
-    fontWeight: "800",
-    letterSpacing: -1.5,
-  },
-  accent: { color: "#ff4b21" },
-  notice: { color: "#65656c", fontSize: 16, lineHeight: 26 },
+  error: { margin: 24, fontSize: 16, lineHeight: 26, color: "#65656c" },
 });

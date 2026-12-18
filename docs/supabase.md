@@ -41,10 +41,11 @@ Authentication → URL Configuration:
 
 ### Google과 카카오 로그인
 
+로그인과 회원가입 화면에는 Google과 카카오 버튼이 기본으로 표시됩니다. 버튼 표시용 환경변수는 필요 없습니다. OAuth Client Secret은 Supabase 콘솔에만 입력합니다.
+
 1. **Google**은 Google Cloud에서 웹 애플리케이션용 OAuth 클라이언트를 만들고, 승인된 리디렉션 URI에 Supabase가 Google 제공자 화면에서 표시하는 콜백 URL을 등록합니다. Supabase **Authentication → Sign In / Providers → Google**에 Client ID와 Client Secret을 입력합니다. [Supabase Google 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 2. **카카오**는 Kakao Developers에서 카카오 로그인을 켜고, REST API 키의 리디렉션 URI에 Supabase가 Kakao 제공자 화면에서 표시하는 콜백 URL을 등록합니다. 카카오 로그인 Client Secret을 발급·활성화한 뒤 Supabase **Authentication → Sign In / Providers → Kakao**에 REST API 키와 Client Secret을 입력합니다. SceneLog는 닉네임과 프로필 사진만 동의 항목으로 요청합니다. 카카오 개발자 콘솔에 두 항목을 설정하고, Supabase Kakao 설정에서 **Allow users without an email**을 켭니다. [Supabase 카카오 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao)
 3. Supabase **Authentication → URL Configuration**에 위의 SceneLog `/auth/callback` 주소를 등록합니다. 제공자 콘솔에는 **Supabase 콜백**, Supabase의 Redirect URLs에는 **SceneLog 콜백**을 넣습니다. [Supabase 리디렉션 URL 설정](https://supabase.com/docs/guides/auth/redirect-urls)
-4. 제공자 설정을 마치면 로컬의 `apps/web/.env.local` 또는 배포 환경에서 `NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED=true`, `NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED=true` 중 해당하는 값을 설정합니다. 로컬 서버를 다시 시작하거나 새로 배포하면 로그인·회원가입 화면에 버튼이 표시됩니다. OAuth Client Secret은 Supabase 콘솔에 입력합니다.
 
 ## 3. 테이블 생성과 실행
 
