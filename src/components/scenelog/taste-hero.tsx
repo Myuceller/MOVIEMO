@@ -91,7 +91,8 @@ export function TasteHero({ movies, logs, user, isGuest, preview, revision, load
         ? <><p className={styles.eyebrow}>{ratedCount}편의 별점으로 분석했어요</p><h1>내가 몰랐던 내 취향<br /><em>{cards.length}가지</em>를 찾았어요</h1></>
         : <><p className={styles.eyebrow}>나의 취향 분석</p><h1>기록이 쌓이면,<br /><em>내 취향</em>이 보여요</h1></>}
     </div>
-    <GlassFigure cards={cards} onCardClick={openCard} speech={speech}
+    <GlassFigure key={isGuest ? "guest" : `account:${user}`} userId={isGuest ? null : user}
+      cards={cards} onCardClick={openCard} speech={speech}
       canRecommend={recommendationGenres.length > 0} onOpenRecommendations={() => setIsRecommendationOpen(true)} preview={cards.length === 0 && (ratedFilms.length
         ? <article className={styles.sampleCard} aria-label="내 기록">
           <p className={styles.sampleLabel}>내 기록</p>

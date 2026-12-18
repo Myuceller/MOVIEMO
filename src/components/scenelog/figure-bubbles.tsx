@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { FigureHeadArea } from "@/lib/figure-poster-hit";
+import { startVisibleFigureTimer } from "@/lib/figure-bubble-visibility";
 import styles from "./figure-bubbles.module.css";
 
 /** 화면에 들어온 뒤 생각 말풍선이 뜨기까지의 시간. */
 const THOUGHT_DELAY_MS = 8_000;
 /** 생각 말풍선을 보여주는 시간. 그 뒤에는 원래 말풍선으로 돌아간다. */
 const THOUGHT_DURATION_MS = 10_000;
+const MIN_VISIBLE_STAGE_RATIO = 0.01;
+const MIN_VISIBLE_THOUGHT_RATIO = 0.5;
 const BUBBLE_MAX_WIDTH_PX = 188;
 const STAGE_PADDING_PX = 12;
 /** 머리 옆에 이만큼의 폭이 남으면 입 옆에, 좁으면 어깨 아래에 둔다. */
@@ -36,7 +39,8 @@ export type FigureSpeech = { label: string; text: string; action: string };
  * 아바타 머리 옆에 뜨는 말풍선. 평소에는 취향 카드를 여는 말풍선을 보여주고,
  * 차례가 된 방문에서는 "오늘은 뭐 보지?" 생각 말풍선을 한 번 보여준다.
  */
-export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, speech, speechSeen, thoughtDue, onThoughtShown, onOpenTasteCards, onOpenRecommendations }: {
+export function FigureBubbles({ stageRef, head, stageWidth, stageHeight, hasTasteCards, speech, speechSeen, thoughtDue, onThoughtShown, onOpenTasteCards, onOpenRecommendations }: {
+  stageRef: RefObject<HTMLDivElement | null>;
   head: FigureHeadArea;
   stageWidth: number;
   stageHeight: number;
@@ -53,16 +57,47 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
 }) {
   const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [isPaused, setIsPaused] = useState(false);
+  const thoughtButton = useRef<HTMLButtonElement>(null);
+  const hasMarkedThought = useRef(false);
+
+  const markThoughtVisible = useCallback(() => {
+    if (hasMarkedThought.current) return;
+    hasMarkedThought.current = true;
+    onThoughtShown();
+  }, [onThoughtShown]);
 
   useEffect(() => {
-    if (isPaused || thought === "done" || (thought === "waiting" && !thoughtDue)) return;
-    const timer = window.setTimeout(() => {
-      if (thought === "showing") { setThought("done"); return; }
-      setThought("showing");
-      onThoughtShown();
-    }, thought === "showing" ? THOUGHT_DURATION_MS : THOUGHT_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [thought, thoughtDue, isPaused, onThoughtShown]);
+    if (thought === "done" || (thought === "waiting" && !thoughtDue)) return;
+
+    if (thought === "waiting") {
+      const stage = stageRef.current;
+      if (!stage) return;
+      return startVisibleFigureTimer(stage, {
+        delayMs: THOUGHT_DELAY_MS,
+        minimumVisibleRatio: MIN_VISIBLE_STAGE_RATIO,
+        isPaused,
+        onElapsed: () => setThought("showing"),
+      });
+    }
+
+    const bubble = thoughtButton.current;
+    if (!bubble) return;
+    return startVisibleFigureTimer(bubble, {
+      delayMs: THOUGHT_DURATION_MS,
+      // 무대가 아니라 실제 추천 말풍선이 충분히 보인 뒤에만 열람 처리한다.
+      minimumVisibleRatio: MIN_VISIBLE_THOUGHT_RATIO,
+      isPaused,
+      onVisible: markThoughtVisible,
+      onElapsed: () => setThought("done"),
+    });
+  }, [thought, thoughtDue, isPaused, stageRef, markThoughtVisible]);
+
+  function handleRecommendationClick() {
+    markThoughtVisible();
+    setThought("done");
+    setIsPaused(false);
+    onOpenRecommendations();
+  }
 
   const spot = placeBubble(head, stageWidth, stageHeight);
   const { placement } = spot;
@@ -80,8 +115,8 @@ export function FigureBubbles({ head, stageWidth, stageHeight, hasTasteCards, sp
   };
 
   if (thought === "showing") {
-    return <button key="thought" type="button" className={`${styles.bubble} ${styles.thought}`} style={bubblePosition} data-placement={placement}
-      aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={() => { setThought("done"); setIsPaused(false); onOpenRecommendations(); }} {...pauseHandlers}>
+    return <button ref={thoughtButton} key="thought" type="button" className={`${styles.bubble} ${styles.thought}`} style={bubblePosition} data-placement={placement}
+      aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={handleRecommendationClick} {...pauseHandlers}>
       {/* 겹친 동그라미들이 구름 모양을 만든다. */}
       <span className={styles.puffs} aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
       <span className={styles.thoughtText}>오늘은 뭐 보지…?</span>

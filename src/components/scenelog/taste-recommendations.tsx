@@ -86,7 +86,7 @@ export function TasteRecommendations({ genres, watchedMovieIds, onOpenMovie, onC
   const [favouriteGenre, secondGenre] = requestGenres;
   return <Modal title="오늘은 이 영화 어때요?" onClose={onClose}>
     <p className={styles.basis}>
-      {favouriteGenre?.myAverage
+      {favouriteGenre && favouriteGenre.myAverage !== null
         ? <>가장 후하게 평가한 <strong>{favouriteGenre.name}</strong>(내 평균 ★{favouriteGenre.myAverage.toFixed(1)})</>
         : <>좋아하는 장르 <strong>{favouriteGenre?.name}</strong></>}
       {secondGenre && <>{hasFinalConsonant(favouriteGenre.name) ? "과" : "와"} <strong>{secondGenre.name}</strong></>}에서 아직 기록하지 않은 영화를 골랐어요.
