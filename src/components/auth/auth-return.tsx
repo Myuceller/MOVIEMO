@@ -55,7 +55,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {done ? <p role="status">비밀번호를 변경했습니다.</p> : ready ? <form className={styles.form} onSubmit={submit}>
       <label>새 비밀번호<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
-      <button className={styles.primary} disabled={busy}>{busy ? "변경 중…" : "비밀번호 변경"}</button>
+      <button className={styles.primary} disabled={busy}>{busy ? <LoadingIndicator size="small" label="변경 중…" /> : "비밀번호 변경"}</button>
     </form> : !error && <LoadingIndicator label="로그인 중…" />}
     <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "SceneLog로 돌아가기"}</Link></p>
   </main>;

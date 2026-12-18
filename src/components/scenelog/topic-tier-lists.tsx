@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ArrowLeft } from "lucide-react";
-import posthog from "posthog-js";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmLog } from "@/lib/scene-store";
 import { requestTierLists } from "@/lib/api/tier-lists";
@@ -127,7 +128,9 @@ function TierListCard({ title, description, ranks, isOpening, onOpen }: {
     <button className={styles.card} type="button" disabled={isOpening} onClick={onOpen}>
       <div className={styles.cardHeader}>
         <strong>{title}</strong>
-        <span aria-live="polite">{isOpening ? "불러오는 중…" : description}</span>
+        {isOpening
+          ? <LoadingIndicator size="small" label="불러오는 중…" />
+          : <span>{description}</span>}
       </div>
       <div className={styles.preview} aria-hidden="true">
         {ranks.slice(0, previewColors.length).map((rank, index) => (
@@ -519,7 +522,9 @@ export function TopicTierLists({
           )}
         </div>
         {error && <p className={styles.error} role="alert">{error}</p>}
-        {userId && isLoading && <p role="status">티어표 목록을 불러오는 중이에요…</p>}
+        {userId && isLoading && (
+          <ContentSkeleton variant="groups" count={3} label="티어표 목록을 불러오는 중" />
+        )}
         {listLoadError && (
           <div className={styles.error} role="alert">
             {listLoadError}
@@ -605,7 +610,15 @@ export function TopicTierLists({
         onAdd={addMovies}
         onToggle={toggleCandidateMovie}
       />
-      {userId ? <button className={styles.primary} disabled={isSaving} onClick={() => void save()}>{isSaving ? "저장 중…" : activeList ? "변경사항 저장" : guestDraftId && defaultList ? "새 티어표로 저장" : guestDraftId ? "내 별점 티어표로 저장" : "티어리스트 만들기"}</button> : <button className={styles.primary} type="button" onClick={continueToLogin}>로그인하고 이어서 만들기</button>}
+      {userId ? (
+        <button className={styles.primary} disabled={isSaving} onClick={() => void save()}>
+          {isSaving
+            ? <LoadingIndicator size="small" label="저장 중…" />
+            : activeList ? "변경사항 저장" : guestDraftId && defaultList ? "새 티어표로 저장" : guestDraftId ? "내 별점 티어표로 저장" : "티어리스트 만들기"}
+        </button>
+      ) : (
+        <button className={styles.primary} type="button" onClick={continueToLogin}>로그인하고 이어서 만들기</button>
+      )}
     </fieldset> : activeList && <>
       <div className={styles.heading}>
         <div>
@@ -624,6 +637,9 @@ export function TopicTierLists({
           )}
         </div>
       </div>
+      {isRefreshingOpenedList && (
+        <LoadingIndicator size="small" label="티어표를 새로 불러오는 중…" />
+      )}
       {manualShareLink && (
         <label className={styles.shareLink}>공유 링크<input readOnly value={manualShareLink} onFocus={(event) => event.currentTarget.select()} /></label>
       )}

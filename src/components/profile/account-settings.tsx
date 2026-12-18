@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import posthog from "posthog-js";
 import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { SocialSettings } from "./social-settings";
@@ -74,7 +75,9 @@ export function AccountSettings({ user }: { user: User }) {
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">
       <h2 id="security-heading">보안</h2>
       <div className={styles.security}><div><strong>비밀번호</strong><p>가입한 이메일로 재설정 링크를 받아요.</p></div>
-        <button type="button" disabled={busy || sent || !user.email} onClick={resetPassword}><KeyRound size={17} aria-hidden="true" />{busy ? "전송 중…" : sent ? "메일 전송 완료" : "비밀번호 재설정"}</button>
+        <button type="button" disabled={busy || sent || !user.email} onClick={resetPassword}>
+          {busy ? <LoadingIndicator size="small" label="전송 중…" /> : <><KeyRound size={17} aria-hidden="true" />{sent ? "메일 전송 완료" : "비밀번호 재설정"}</>}
+        </button>
       </div>
       {sent && <p role="status" className={styles.success}>메일을 확인해 주세요. 링크는 이 브라우저에서 열어 주세요.</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -84,7 +87,7 @@ export function AccountSettings({ user }: { user: User }) {
       <div className={styles.session}>
         <div><strong>로그아웃</strong><p>이 기기에서 로그아웃해요.</p></div>
         <button type="button" disabled={isSigningOut} onClick={() => void signOut()}>
-          <LogOut size={17} aria-hidden="true" />{isSigningOut ? "로그아웃 중…" : "로그아웃"}
+          {isSigningOut ? <LoadingIndicator size="small" label="로그아웃 중…" /> : <><LogOut size={17} aria-hidden="true" />로그아웃</>}
         </button>
       </div>
       {signOutError && <p role="alert" className={styles.error}>{signOutError}</p>}

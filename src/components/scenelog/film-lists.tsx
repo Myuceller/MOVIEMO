@@ -18,6 +18,7 @@ import { ListCover, ListFilms } from "./film-list-gallery";
 import { ListLoading } from "./list-loading";
 import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import { FilmListRequestError, fetchFilmListDetail, fetchFilmListSummaries, requestLists } from "@/lib/api/film-lists";
@@ -257,7 +258,9 @@ export function FilmLists({
               </p>
               <div className={styles.toolbar}>
                 <button disabled={isDeletingList} onClick={deleteSelectedList}>
-                  {isDeletingList ? "삭제 중…" : "삭제하기"}
+                  {isDeletingList
+                    ? <LoadingIndicator size="small" label="삭제 중…" />
+                    : "삭제하기"}
                 </button>
                 <button disabled={isDeletingList} onClick={() => setDeleteConfirmationOpen(false)}>
                   취소
@@ -585,7 +588,9 @@ function FilmListEditor({
               disabled={!draft.title.trim() || isSavingList}
               type="submit"
             >
-              {isSavingList ? "저장 중…" : list ? "변경 저장" : "리스트 만들기"}
+              {isSavingList
+                ? <LoadingIndicator size="small" label="저장 중…" />
+                : list ? "변경 저장" : "리스트 만들기"}
             </button>
           </fieldset>
         </form>

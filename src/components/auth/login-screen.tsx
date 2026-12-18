@@ -362,7 +362,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
       <div className={styles.links}>
         <button type="button" disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}>{signup ? "이미 계정이 있나요? 로그인" : "처음이신가요? 회원가입"}</button>
         {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
-          {activeAction === "password-reset" ? "재설정 메일 전송 중…" : "비밀번호 재설정"}
+          {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
         </button>}
       </div>
     </form>

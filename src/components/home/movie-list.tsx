@@ -41,8 +41,8 @@ export function MovieList() {
           <button type="submit" className={styles.searchSubmit}>검색</button>
         </form>
       </div>
-      <p className={styles.count} role="status">
-        {loading ? "영화를 불러오는 중입니다…" : data ? `${criteria.query ? `“${criteria.query}” 검색 결과` : "TMDB 인기 영화"} · ${data.pagination.totalResults.toLocaleString("ko-KR")}편` : "영화 정보를 불러오지 못했습니다."}
+      <p className={styles.count} role={loading ? undefined : "status"}>
+        {loading ? <span className={styles.countPlaceholder} aria-hidden="true" /> : data ? `${criteria.query ? `“${criteria.query}” 검색 결과` : "TMDB 인기 영화"} · ${data.pagination.totalResults.toLocaleString("ko-KR")}편` : "영화 정보를 불러오지 못했습니다."}
       </p>
       <div aria-busy={loading}>
         {loading && <ContentSkeleton variant="posters" label="영화를 불러오는 중"/>}

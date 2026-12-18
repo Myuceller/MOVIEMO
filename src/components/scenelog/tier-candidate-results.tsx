@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { fetchTierCandidateBatch } from "@/lib/api/tier-candidates";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { TierCandidateGrid } from "./tier-candidate-grid";
@@ -197,7 +198,9 @@ function CandidateResults({
           <ContentSkeleton variant="posters" count={8} label="영화를 불러오는 중" />
         )}
         {isLoading && movies.length > 0 && (
-          <p className={styles.candidateFeedback} role="status">영화를 불러오는 중…</p>
+          <div className={styles.candidateFeedback}>
+            <LoadingIndicator size="small" label="영화를 불러오는 중…" />
+          </div>
         )}
         {!isLoading && !error && !onContinueSearch && !movies.length && (
           <p className={styles.pickerMessage}>{emptyMessage}</p>

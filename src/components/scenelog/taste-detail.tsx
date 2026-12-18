@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import type { TasteCardDetail, TasteCardFilmTitle } from "@/lib/taste-card-details";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./taste-detail.module.css";
 
 const percent = (value: number) => `${Math.max(0, Math.min(5, value)) / 5 * 100}%`;
@@ -224,7 +225,9 @@ function RemainingFilmTitles({ loadFilms, onOpenMovie }: {
     setAttempt(previous => previous + 1);
   }
 
-  if (result?.loader !== loadFilms) return <p role="status">영화 목록을 불러오는 중…</p>;
+  if (result?.loader !== loadFilms) {
+    return <p><LoadingIndicator size="small" label="영화 목록을 불러오는 중…" /></p>;
+  }
   if ("message" in result) return <>
     <p role="alert">{result.message}</p>
     <button type="button" onClick={retry}>다시 불러오기</button>

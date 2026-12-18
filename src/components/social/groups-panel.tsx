@@ -17,6 +17,7 @@ import type { SocialList, SocialProfile } from "@/types/social";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
 import { ListFilms } from "@/components/scenelog/film-list-gallery";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { GroupMovieCategory } from "@/types/group-movie";
 import { GroupMoviePicker } from "./group-movie-picker";
 import { GroupDetailHeader } from "./group-detail-header";
@@ -357,8 +358,9 @@ export function GroupsPanel({
         </p>
       )}
       {isLoadingSharedList && (
-        <p role="status">
-          리스트를 불러오는 중… <button onClick={closeSharedFilmList}>취소</button>
+        <p>
+          <LoadingIndicator size="small" label="리스트를 불러오는 중…" />{" "}
+          <button type="button" onClick={closeSharedFilmList}>취소</button>
         </p>
       )}
       {openedList ? (
