@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { validateAuthForm, validateEmail, type AuthField, type AuthMode } from "@/lib/supabase/auth-form";
 import { fetchMovies } from "@/lib/api/movies";
+import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
@@ -140,6 +141,12 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   const busy = activeAction !== null;
   const socialError = error?.action === "google" || error?.action === "kakao";
   const errors = validateAuthForm(mode, { email, nickname, password, passwordConfirm });
+  // 닉네임 중복 확인: 입력이 멈추면 자동으로 묻고, 확인하지 못했을 때는 가입을 막지 않는다.
+  const [nicknameCheck, setNicknameCheck] = useState<{ name: string; result: "available" | "taken" | "unknown" } | null>(null);
+  const trimmedNickname = nickname.trim();
+  const nicknameStatus = !signup || errors.nickname || !trimmedNickname
+    ? "idle"
+    : nicknameCheck?.name === trimmedNickname ? nicknameCheck.result : "checking";
   const isConfirmationResendCoolingDown =
     confirmationResendCooldown !== null &&
     confirmationResendCooldown.email === confirmationEmail?.toLowerCase();
@@ -156,6 +163,20 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     window.addEventListener("pageshow", restoreSocialButtons);
     return () => window.removeEventListener("pageshow", restoreSocialButtons);
   }, []);
+
+  useEffect(() => {
+    if (!signup || errors.nickname || !trimmedNickname || nicknameCheck?.name === trimmedNickname) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const available = await fetchNicknameAvailable(trimmedNickname, controller.signal);
+        setNicknameCheck({ name: trimmedNickname, result: available ? "available" : "taken" });
+      } catch {
+        if (!controller.signal.aborted) setNicknameCheck({ name: trimmedNickname, result: "unknown" });
+      }
+    }, 500);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [signup, errors.nickname, trimmedNickname, nicknameCheck]);
 
   useEffect(() => {
     if (!confirmationResendCooldown) return;
@@ -229,6 +250,17 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     }
     beginAction("email");
     try {
+      if (signup) {
+        // 입력 직후 바로 가입을 눌러도, 가입 직전에 한 번 더 확인한다.
+        const available = nicknameStatus === "available" ? true
+          : nicknameStatus === "taken" ? false
+          : await fetchNicknameAvailable(trimmedNickname).catch(() => true);
+        if (!available) {
+          setNicknameCheck({ name: trimmedNickname, result: "taken" });
+          (formRef.current?.elements.namedItem("nickname") as HTMLInputElement | null)?.focus();
+          return;
+        }
+      }
       const auth = getSupabaseClient().auth;
       const emailAddress = email.trim();
       const { data, error } = signup
@@ -370,8 +402,12 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
       {signup && <div className={styles.field}>
         <label htmlFor={`${id}-nickname`}>닉네임</label>
-        <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder="사용할 닉네임" required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname")} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : undefined} />
-        {fieldError("nickname") && <p id={`${id}-nickname-error`} className={styles.fieldError}>{fieldError("nickname")}</p>}
+        <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder="사용할 닉네임" required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname") || nicknameStatus === "taken"} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : nicknameStatus === "idle" || nicknameStatus === "unknown" ? undefined : `${id}-nickname-status`} />
+        {fieldError("nickname")
+          ? <p id={`${id}-nickname-error`} className={styles.fieldError}>{fieldError("nickname")}</p>
+          : nicknameStatus !== "idle" && nicknameStatus !== "unknown" && <p id={`${id}-nickname-status`} aria-live="polite" className={nicknameStatus === "taken" ? styles.fieldError : nicknameStatus === "available" ? styles.success : styles.hint}>
+            {nicknameStatus === "taken" ? "이미 사용 중인 닉네임이에요." : nicknameStatus === "available" ? "사용할 수 있는 닉네임이에요." : "닉네임을 확인하는 중…"}
+          </p>}
       </div>}
       <div className={styles.field}>
         <label htmlFor={`${id}-email`}>이메일</label>
@@ -383,7 +419,6 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       {error && !socialError && <p role="alert" className={styles.error}>{error.message}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
-      {signup && <p className={styles.hint}>가입 후 이메일 인증을 완료하면 나의 기록을 시작할 수 있어요.</p>}
       <div className={styles.links}>
         <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? "이미 계정이 있나요?" : "처음이신가요?"}</span><strong>{signup ? "로그인" : "회원가입"}</strong></button>
         {!signup && <button type="button" onClick={resetPassword} disabled={busy}>

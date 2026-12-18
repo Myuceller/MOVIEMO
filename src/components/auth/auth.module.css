@@ -197,3 +197,4 @@
   .page[data-mode="signup"] { height: auto; min-height: 100svh; flex-direction: column; }
   .page[data-mode="signup"] .panel { display: block; padding-top: 0; }
 }
+.page[data-mode="signup"] .links { margin-top: -12px; }
