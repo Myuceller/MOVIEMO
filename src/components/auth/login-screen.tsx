@@ -422,7 +422,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       <div className={styles.links}>
         <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? "이미 계정이 있나요?" : "처음이신가요?"}</span><strong>{signup ? "로그인" : "회원가입"}</strong></button>
         {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
-          {activeAction === "password-reset" ? "재설정 메일 전송 중…" : "비밀번호 재설정"}
+          {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
         </button>}
       </div>
       {enabledSocialOptions.length > 0 && <>

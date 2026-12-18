@@ -57,12 +57,23 @@
 .railActions { display:flex; justify-content:center; gap:12px; }
 .railActions button { width:44px; }
 @media (prefers-reduced-motion:no-preference) {
-  .preview > article, .rail { animation:cardsEnter .14s ease-out; }
+  .poster { transition:opacity .2s ease-out; }
+  .deck:not([hidden]) { animation:deckEnter .2s ease-out; }
+  .preview > article, .rail, .railActions {
+    animation:cardsEnter .32s cubic-bezier(.333,1,.667,1);
+  }
   @supports (animation-timeline:view(inline)) {
     .card { animation:turnCard linear both; animation-timeline:view(inline); }
   }
 }
-@keyframes cardsEnter { from { transform:translateY(8px); } to { transform:translateY(0); } }
+@keyframes deckEnter {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes cardsEnter {
+  from { opacity:0; transform:translateY(46px); }
+  to { opacity:1; transform:translateY(0); }
+}
 @keyframes turnCard {
   from { transform:perspective(800px) rotateY(10deg); }
   50% { transform:perspective(800px) rotateY(0); }

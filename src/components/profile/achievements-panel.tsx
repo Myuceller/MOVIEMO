@@ -165,7 +165,12 @@ export function AchievementsPanel({
               </span>
               <strong>{item.title}</strong>
               <span className={styles.condition}>{item.condition}</span>
-              <small>{error ? "진행도를 불러오지 못했어요" : "진행도 확인 중"}</small>
+              {error ? <small>진행도를 불러오지 못했어요</small> : (
+                <>
+                  <span className={styles.progress} aria-hidden="true" />
+                  <small className={styles.progressPlaceholder} aria-hidden="true" />
+                </>
+              )}
             </article>
           ))}
         </div>
@@ -418,7 +423,7 @@ export function AchievementsPanel({
               onClick={() => void handleEquipTitle(definition.id)}
             >
               {saving
-                ? "적용 중…"
+                ? <LoadingIndicator size="small" label="적용 중…" />
                 : equipped === definition.id
                   ? "현재 장착 중"
                   : progress.unlockedAt

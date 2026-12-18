@@ -142,7 +142,13 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
       })}</div></details>
       {history.length > 0 && <div className={design.history}><div className={styles.between}><span>이 영화와의 기록 · {history.length}회</span>{entry && <button type="button" className={styles.textButton} onClick={onRewatch}>＋ 재관람 기록 추가</button>}</div>{history.map(log => <small key={log.id}>{log.watchedOn || "관람일 미정"} · ★ {log.rating?.toFixed(1) ?? "미정"}</small>)}</div>}
       {saveError && <p role="alert">{saveError}</p>}
-      <button className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}><Check size={18} />{saving ? "저장 중…" : entry ? "기록 수정하기" : "나의 장면으로 저장"}</button>
+      <button className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
+        {saving ? (
+          <LoadingIndicator size="small" label="저장 중…" />
+        ) : (
+          <><Check size={18} />{entry ? "기록 수정하기" : "나의 장면으로 저장"}</>
+        )}
+      </button>
     </form> : <Discussion comments={state.comments.filter(c => c.scope === "public" && c.movieId === movie.id)} onSubmit={onComment} />}
   </>;
 }

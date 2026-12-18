@@ -6,6 +6,7 @@ import { notifyProfileUpdated } from "@/lib/api/profile";
 import type { CollectionVisibility, OwnProfile } from "@/types/social";
 import { AvatarEditor } from "./avatar-editor";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./social-settings.module.css";
 
 export function SocialSettings({
@@ -151,7 +152,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
         type="submit"
         disabled={busy || !name.trim() || (name.trim() === saved.name && shared === saved.shared)}
       >
-        {busy ? "저장 중…" : "저장"}
+        {busy ? <LoadingIndicator size="small" label="저장 중…" /> : "저장"}
       </button>
     </form>
   );

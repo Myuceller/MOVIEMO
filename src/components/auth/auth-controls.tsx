@@ -78,7 +78,9 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.profileActions}>
         <Link href="/settings" className={styles.settingsButton} onClick={() => setOpen(null)}><Settings size={18} aria-hidden="true" />설정</Link>
-        <button type="button" className={styles.logoutButton} onClick={logout} disabled={disabled || busy}><LogOut size={18} aria-hidden="true" />{busy ? "로그아웃 중…" : "로그아웃"}</button>
+        <button type="button" className={styles.logoutButton} onClick={logout} disabled={disabled || busy}>
+          {busy ? <LoadingIndicator size="small" label="로그아웃 중…" /> : <><LogOut size={18} aria-hidden="true" />로그아웃</>}
+        </button>
       </div>
       </div>}
     </Modal>}

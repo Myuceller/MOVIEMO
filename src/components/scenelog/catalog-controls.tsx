@@ -1,6 +1,7 @@
 "use client";
 
 import type { MovieListResponse } from "@/types/movie";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import styles from "./scenelog.module.css";
 import { Segmented } from "./segmented";
 
@@ -14,12 +15,17 @@ export function CatalogMode({ mode, onChange }: { mode: LibraryMode; onChange: (
 }
 
 export function CatalogFeedback({ result, onRetry, onDemo }: { result: CatalogResult; onRetry: () => void; onDemo: () => void }) {
-  if (result?.status === "success") return null;
-  return <div className={styles.catalogFeedback} role={result?.status === "error" ? "alert" : "status"} aria-busy={!result}>
-    {result?.status === "error" ? <>
-      <strong>영화를 불러올 수 없어요.</strong><p>{result.message}</p>
-      <div className={styles.buttonRow}><button className={styles.blackButton} onClick={onRetry}>다시 시도</button><button className={styles.outlineButton} onClick={onDemo}>예시 영화 보기</button></div>
-    </> : <p>영화를 불러오고 있어요…</p>}
+  if (!result) {
+    return <ContentSkeleton variant="movie-rows" count={4} label="영화를 불러오고 있어요" />;
+  }
+  if (result.status === "success") return null;
+  return <div className={styles.catalogFeedback} role="alert">
+    <strong>영화를 불러올 수 없어요.</strong>
+    <p>{result.message}</p>
+    <div className={styles.buttonRow}>
+      <button className={styles.blackButton} onClick={onRetry}>다시 시도</button>
+      <button className={styles.outlineButton} onClick={onDemo}>예시 영화 보기</button>
+    </div>
   </div>;
 }
 
