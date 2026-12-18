@@ -33,6 +33,25 @@ test("장르 순위 카드가 없으면 최애 장르 카드 하나로 추천하
   assert.deepEqual(findRecommendationGenres(undefined), []);
 });
 
+test("장르 순위와 최애 장르의 0점 평균을 미평가 상태와 구분한다", () => {
+  const zeroAverageGenre = { ...sf, myAverage: 0 };
+  assert.deepEqual(findRecommendationGenres([
+    insight({ id: "rank", name: "SF", rank: {
+      liked: [{ name: "SF", count: 3, average: 0 }],
+      watched: [], criteria: { liked: "", watched: "" }, foot: "",
+    } }),
+  ]), [zeroAverageGenre]);
+  assert.deepEqual(findRecommendationGenres([
+    insight({ id: "like", name: "SF", big: "0.0" }),
+  ]), [zeroAverageGenre]);
+
+  for (const missingAverage of ["", " ", "미평가", "Infinity"]) {
+    assert.deepEqual(findRecommendationGenres([
+      insight({ id: "like", name: "SF", big: missingAverage }),
+    ]), [{ ...sf, myAverage: null }]);
+  }
+});
+
 test("기록한 영화와 이미 보여준 영화, 포스터 없는 영화를 빼고 장르를 번갈아 평점순으로 고른다", () => {
   const picked = pickRecommendedMovies({
     moviesByGenre: [

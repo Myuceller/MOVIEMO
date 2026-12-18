@@ -4,6 +4,13 @@ import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type 
 import { ArrowRight, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
 import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
+import {
+  getFigureBubbleStorageKeys,
+  getFigureSpeechSignature,
+  readFigureBubbleSeen,
+  removeLegacyFigureBubbleSeen,
+  saveFigureBubbleSeen,
+} from "@/lib/figure-bubble-storage";
 import { FigureBubbles, type FigureSpeech } from "./figure-bubbles";
 import { formatThoughtSeen, isThoughtDue, markThought, parseThoughtSeen, thoughtSlot } from "@/lib/thought-bubble";
 import { TasteCardRail } from "./taste-card-rail";
@@ -23,12 +30,6 @@ interface FigureOptions {
 }
 declare global { interface Window { mountGlassFigure?: (stage: HTMLElement, options: FigureOptions) => FigureHandle | null } }
 
-// 눌러서 본 취향 말풍선은 내용이 바뀔 때까지 다시 띄우지 않는다. 추천 말풍선의 차례는 thought-bubble.ts가 정한다.
-const SEEN_SPEECH_KEY = "scenelog.figure-speech-seen";
-const SEEN_THOUGHT_KEY = "scenelog.figure-thought-seen";
-function readSeen(key: string) { try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; } }
-function writeSeen(key: string, value: string) { try { window.localStorage.setItem(key, value); } catch { /* 저장할 수 없으면 다음에 한 번 더 뜬다. */ } }
-
 let figureScript: Promise<void> | undefined;
 function loadFigureScript() {
   if (window.mountGlassFigure) return Promise.resolve();
@@ -47,7 +48,8 @@ function loadFigureScript() {
   return figureScript;
 }
 
-export function GlassFigure({ cards, onCardClick, preview, canRecommend = false, onOpenRecommendations, speech }: {
+export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend = false, onOpenRecommendations, speech }: {
+  userId: string | null;
   cards: FigureCard[];
   onCardClick: (index: number) => void;
   preview: ReactNode;
@@ -58,19 +60,23 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
   speech?: FigureSpeech;
 }) {
   const [cardsOpen, setCardsOpen] = useState(false);
-  const speechKey = `${cards.length}:${speech?.text ?? ""}`;
-  const [seenSpeech, setSeenSpeech] = useState(() => readSeen(SEEN_SPEECH_KEY));
+  const { speech: speechStorageKey, thought: thoughtStorageKey } = getFigureBubbleStorageKeys(userId);
+  const speechSignature = getFigureSpeechSignature(cards.length, speech?.text);
+  const [seenSpeech, setSeenSpeech] = useState(() => readFigureBubbleSeen(speechStorageKey));
   const [slot] = useState(() => thoughtSlot(new Date()));
-  const [seenThought, setSeenThought] = useState(() => parseThoughtSeen(readSeen(SEEN_THOUGHT_KEY)));
+  const [seenThought, setSeenThought] = useState(() => parseThoughtSeen(readFigureBubbleSeen(thoughtStorageKey)));
   const hasRecommendations = canRecommend && Boolean(onOpenRecommendations);
   const markThoughtShown = useCallback(() => {
-    const next = markThought(slot, parseThoughtSeen(readSeen(SEEN_THOUGHT_KEY)));
-    writeSeen(SEEN_THOUGHT_KEY, formatThoughtSeen(next));
-    setSeenThought(next);
-  }, [slot]);
+    const nextSeenThought = markThought(slot, parseThoughtSeen(readFigureBubbleSeen(thoughtStorageKey)));
+    saveFigureBubbleSeen(thoughtStorageKey, formatThoughtSeen(nextSeenThought));
+    setSeenThought(nextSeenThought);
+  }, [slot, thoughtStorageKey]);
   // 말풍선, 머리, 아래 글자 중 어느 쪽으로 열었든 본 것으로 친다.
-  if (cardsOpen && seenSpeech !== speechKey) setSeenSpeech(speechKey);
-  useEffect(() => { if (seenSpeech) writeSeen(SEEN_SPEECH_KEY, seenSpeech); }, [seenSpeech]);
+  if (cardsOpen && seenSpeech !== speechSignature) setSeenSpeech(speechSignature);
+  useEffect(removeLegacyFigureBubbleSeen, []);
+  useEffect(() => {
+    if (seenSpeech) saveFigureBubbleSeen(speechStorageKey, seenSpeech);
+  }, [seenSpeech, speechStorageKey]);
   const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
   const [sceneState, setSceneState] = useState<"poster" | "live" | "failed">("poster");
   const stage = useRef<HTMLDivElement>(null);
@@ -201,8 +207,8 @@ export function GlassFigure({ cards, onCardClick, preview, canRecommend = false,
         onClick={handlePosterClick}
       />
       <div ref={stage} className={styles.scene} data-live={sceneState === "live" || undefined} hidden={cardsOpen} />
-      {!cardsOpen && stageSize && <FigureBubbles head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width} stageHeight={stageSize.height}
-        hasTasteCards={cards.length > 0} speech={speech} speechSeen={seenSpeech === speechKey}
+      {!cardsOpen && stageSize && <FigureBubbles stageRef={stageFrame} head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width} stageHeight={stageSize.height}
+        hasTasteCards={cards.length > 0} speech={speech} speechSeen={seenSpeech === speechSignature}
         thoughtDue={hasRecommendations && isThoughtDue(slot, seenThought)} onThoughtShown={markThoughtShown}
         onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
       <div id={deckId} hidden={!cardsOpen} className={styles.deck}>

@@ -31,7 +31,9 @@ export function findRecommendationGenres(insights: readonly TasteCardDetail[] | 
     ? rankInsight.rank.liked.map(row => ({ name: row.name, myAverage: row.average }))
     : [];
   if (favouriteInsight && !candidates.some(candidate => candidate.name === favouriteInsight.name)) {
-    candidates.unshift({ name: favouriteInsight.name, myAverage: Number(favouriteInsight.big) || null });
+    const average = Number(favouriteInsight.big);
+    const hasAverage = favouriteInsight.big.trim() !== "" && Number.isFinite(average);
+    candidates.unshift({ name: favouriteInsight.name, myAverage: hasAverage ? average : null });
   }
 
   const genres: RecommendationGenre[] = [];
