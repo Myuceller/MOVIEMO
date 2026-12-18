@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { fetchMovies } from "@/lib/api/movies";
 import { hasFinalConsonant } from "@/lib/korean";
-import { pickRecommendedMovies, type RecommendationGenre, type RecommendedMovie } from "@/lib/taste-recommendation";
+import { pickRecommendedMovies, RECOMMENDATION_COUNT, type RecommendationGenre, type RecommendedMovie } from "@/lib/taste-recommendation";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import type { Movie } from "@/types/movie";
 import { Modal } from "./ui";
 import styles from "./taste-recommendations.module.css";
@@ -91,7 +92,11 @@ export function TasteRecommendations({ genres, watchedMovieIds, onOpenMovie, onC
         : <>좋아하는 장르 <strong>{favouriteGenre?.name}</strong></>}
       {secondGenre && <>{hasFinalConsonant(favouriteGenre.name) ? "과" : "와"} <strong>{secondGenre.name}</strong></>}에서 아직 기록하지 않은 영화를 골랐어요.
     </p>
-    {state.status === "loading" && <p role="status" className={styles.status}>취향에 맞는 영화를 찾고 있어요…</p>}
+    {state.status === "loading" && (
+      <div className={styles.status}>
+        <ContentSkeleton variant="movie-rows" count={RECOMMENDATION_COUNT} label="취향에 맞는 영화를 찾고 있어요" />
+      </div>
+    )}
     {state.status === "error" && <div role="alert" className={styles.status}>
       <p>{state.message}</p>
       <button type="button" className={styles.secondary} onClick={retryRecommendations}>다시 시도</button>

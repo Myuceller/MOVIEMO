@@ -13,6 +13,7 @@ import { findRecommendationGenres } from "@/lib/taste-recommendation";
 import type { Movie } from "@/types/movie";
 import { buildMonthlyPreview } from "@/lib/discovery-preview";
 import type { DiscoveryHero } from "@/types/discovery";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
 import { TasteDetail } from "./taste-detail";
@@ -118,7 +119,12 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
         </article>)
     } />
     {selection && preview && !details && <Modal title="취향 카드" onClose={closeDetail}>
-      {archiveError ? <><p role="alert">{archiveError}</p><button onClick={() => void loadFullArchive?.()}>다시 불러오기</button></> : <p role="status">카드의 영화 기록을 불러오고 있어요…</p>}
+      {archiveError ? (
+        <>
+          <p role="alert">{archiveError}</p>
+          <button onClick={() => void loadFullArchive?.()}>다시 불러오기</button>
+        </>
+      ) : <ContentSkeleton variant="movie-detail" count={2} label="카드의 영화 기록을 불러오고 있어요" />}
     </Modal>}
     {isRecommendationOpen && <TasteRecommendations genres={recommendationGenres} watchedMovieIds={watchedMovieIds}
       onOpenMovie={movie => {
