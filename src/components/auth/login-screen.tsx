@@ -397,6 +397,39 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     );
   }
 
+  const modeLinks = (
+    <div className={styles.links}>
+      <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? "이미 계정이 있나요?" : "처음이신가요?"}</span><strong>{signup ? "로그인" : "회원가입"}</strong></button>
+      {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
+        {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
+      </button>}
+    </div>
+  );
+
+  const socialSignIn = enabledSocialOptions.length > 0 && (
+    <>
+      <div className={styles.socialDivider}>SNS 계정으로 간편 {signup ? "가입" : "로그인"}</div>
+      <div className={styles.socialSignIn}>
+        {enabledSocialOptions.map(({ provider, label, pendingLabel, mark }) => (
+          <button
+            key={provider}
+            type="button"
+            className={styles.socialButton}
+            data-provider={provider}
+            data-connecting={activeAction === provider}
+            aria-label={label}
+            title={label}
+            onClick={() => startSocialSignIn(provider)}
+            disabled={busy}
+          >
+            {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
+          </button>
+        ))}
+        {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
+      </div>
+    </>
+  );
+
   return <>
     <h1 className={styles.title}>나만의 <em>영화 아카이브</em><br />시작해볼까요?</h1>
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
@@ -419,33 +452,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       {error && !socialError && <p role="alert" className={styles.error}>{error.message}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
-      <div className={styles.links}>
-        <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? "이미 계정이 있나요?" : "처음이신가요?"}</span><strong>{signup ? "로그인" : "회원가입"}</strong></button>
-        {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
-          {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
-        </button>}
-      </div>
-      {enabledSocialOptions.length > 0 && <>
-        <div className={styles.socialDivider}>SNS 계정으로 간편 {signup ? "가입" : "로그인"}</div>
-        <div className={styles.socialSignIn}>
-          {enabledSocialOptions.map(({ provider, label, pendingLabel, mark }) => (
-            <button
-              key={provider}
-              type="button"
-              className={styles.socialButton}
-              data-provider={provider}
-              data-connecting={activeAction === provider}
-              aria-label={label}
-              title={label}
-              onClick={() => startSocialSignIn(provider)}
-              disabled={busy}
-            >
-              {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
-            </button>
-          ))}
-          {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
-        </div>
-      </>}
+      {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
     </form>
   </>;
 }
