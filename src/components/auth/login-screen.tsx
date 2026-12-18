@@ -18,21 +18,18 @@ type AuthFormError = { action: AuthAction; message: string };
 const socialSignInOptions = [
   {
     provider: "google",
-    enabled: process.env.NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED === "true",
     label: "Google로 계속하기",
     pendingLabel: "Google에 연결 중…",
     mark: "/images/google-sign-in-mark.png",
   },
   {
     provider: "kakao",
-    enabled: process.env.NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED === "true",
     label: "카카오 로그인",
     pendingLabel: "카카오에 연결 중…",
     mark: "/images/kakao-login-mark.png",
   },
 ] as const;
 
-const enabledSocialOptions = socialSignInOptions.filter(option => option.enabled);
 const kakaoProfileScope = "profile_nickname,profile_image";
 const confirmationResendDelayMs = 60_000;
 
@@ -314,28 +311,26 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     <h1 className={styles.title}>{signup ? "나만의 아카이브 시작하기" : "나의 장면을 이어서."}</h1>
     <p className={styles.description}>{signup ? "좋아한 영화와 나의 별점을 한곳에 모아보세요." : "로그인하면 내 영화 기록과 보고 싶은 영화를 다른 기기에서도 볼 수 있어요."}</p>
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
-      {enabledSocialOptions.length > 0 && <>
-        <div className={styles.socialSignIn}>
-          {enabledSocialOptions.map(({ provider, label, pendingLabel, mark }) => (
-            <button
-              key={provider}
-              type="button"
-              className={styles.socialButton}
-              data-provider={provider}
-              data-connecting={activeAction === provider}
-              onClick={() => startSocialSignIn(provider)}
-              disabled={busy}
-            >
-              {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <>
-                <Image src={mark} width={18} height={18} alt="" unoptimized />
-                {label}
-              </>}
-            </button>
-          ))}
-          {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
-        </div>
-        <div className={styles.socialDivider}>또는 이메일로 계속하기</div>
-      </>}
+      <div className={styles.socialSignIn}>
+        {socialSignInOptions.map(({ provider, label, pendingLabel, mark }) => (
+          <button
+            key={provider}
+            type="button"
+            className={styles.socialButton}
+            data-provider={provider}
+            data-connecting={activeAction === provider}
+            onClick={() => startSocialSignIn(provider)}
+            disabled={busy}
+          >
+            {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <>
+              <Image src={mark} width={18} height={18} alt="" unoptimized />
+              {label}
+            </>}
+          </button>
+        ))}
+        {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
+      </div>
+      <div className={styles.socialDivider}>또는 이메일로 계속하기</div>
       {signup && <div className={styles.field}>
         <label htmlFor={`${id}-nickname`}>닉네임</label>
         <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder="사용할 닉네임" required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname")} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : undefined} />
