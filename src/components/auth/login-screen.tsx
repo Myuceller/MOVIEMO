@@ -398,13 +398,12 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
               className={styles.socialButton}
               data-provider={provider}
               data-connecting={activeAction === provider}
+              aria-label={label}
+              title={label}
               onClick={() => startSocialSignIn(provider)}
               disabled={busy}
             >
-              {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <>
-                <Image src={mark} width={18} height={18} alt="" unoptimized />
-                {label}
-              </>}
+              {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
             </button>
           ))}
           {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
