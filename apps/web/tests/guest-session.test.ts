@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Session, User } from "@supabase/supabase-js";
+import { AuthApiError, type Session, type User } from "@supabase/supabase-js";
 import { createGuestSessionManager } from "../src/lib/supabase/guest-session";
 
 function makeSession(id: string, anonymous: boolean): Session {
@@ -80,6 +80,34 @@ test("동시 진입과 재실행에서 게스트를 한 번만 만들고 기존 
   fixture.changeSession(member);
   assert.equal(await fixture.start().open(), member);
   assert.equal(fixture.signups, 1);
+});
+
+test("익명 가입을 꺼둔 동안에만 둘러보기로 돌아가고 기존 회원 세션은 유지한다", async () => {
+  const fixture = createFixture(null);
+  let attempts = 0;
+  fixture.options.auth.signInAnonymously = async () => {
+    attempts++;
+    return {
+      data: { user: null, session: null },
+      error: new AuthApiError("Disabled", 422, "anonymous_provider_disabled"),
+    };
+  };
+  const manager = fixture.start();
+  assert.equal(await manager.open(), null);
+  fixture.changeSession(member);
+  assert.equal(await manager.open(), member);
+  assert.equal(attempts, 1);
+  assert.equal(fixture.switches, 0);
+  assert.equal(fixture.requests.length, 0);
+});
+
+test("일시적인 인증 장애를 익명 가입 비활성화로 간주하지 않는다", async () => {
+  const fixture = createFixture(null);
+  fixture.options.auth.signInAnonymously = async () => ({
+    data: { user: null, session: null },
+    error: new AuthApiError("Too many requests", 429, "over_request_rate_limit"),
+  });
+  await assert.rejects(fixture.start().open(), { code: "over_request_rate_limit" });
 });
 
 test("기기의 세션을 읽지 못하면 새 익명 계정을 만들거나 기존 기록을 합치지 않는다", async () => {

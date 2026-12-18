@@ -46,7 +46,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
   const { auth, storage, storageKey, requireStorage, request, restoreTarget } = options;
   const pendingKey = storageKey + "-pending-account";
   const lockName = storageKey + "-account-change";
-  let opening: Promise<Session> | undefined;
+  let opening: Promise<Session | null> | undefined;
   let queue = Promise.resolve();
 
   // 여러 WebView가 처음 열려도 잠금을 얻은 뒤 저장된 세션을 다시 확인한다.
@@ -120,6 +120,8 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     }
     if (session) return session;
     const signup = await auth.signInAnonymously();
+    // 익명 가입을 아직 열지 않은 프로젝트에서는 기존 둘러보기와 소셜 로그인을 제공한다.
+    if (signup.error?.code === "anonymous_provider_disabled") return null;
     if (signup.error) throw signup.error;
     if (!signup.data.session?.user.is_anonymous) throw accountError("account_changed");
     return signup.data.session;

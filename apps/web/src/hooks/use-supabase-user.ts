@@ -32,7 +32,7 @@ export function useSupabaseUser({ startMobileGuest = false } = {}) {
         if (!active || attempt !== generation) return;
         try {
           const restored = await getGuestSessionManager().open();
-          if (attempt === generation) update(restored.user);
+          if (attempt === generation) update(restored?.user ?? null);
         } catch (error) {
           if (attempt === generation) update(currentUser, authMessage(error));
         }

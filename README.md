@@ -134,7 +134,7 @@ npm run dev:mobile
 
 이메일 로그인과 기록 화면은 동일한 출처의 WebView 세션을 사용합니다. Google·카카오 로그인은 앱에서 PKCE 요청을 만들고 시스템 인증 브라우저를 엽니다. 인증이 끝나면 웹의 `/auth/callback`이 일회용 코드와 요청 식별값을 `com.myuceller.scenelog://auth/callback`으로 돌려보냅니다. 요청을 시작한 WebView에서만 검증 키를 사용해 코드를 세션으로 교환합니다. 로그인 도중 앱을 강제로 종료하면 다시 시작해야 합니다.
 
-1. [Supabase 설정](docs/supabase.md)에 따라 DB에 `0020_guest_account_guards.sql`까지 적용한 후 익명 로그인, 수동 계정 연동, 두 소셜 제공자를 설정합니다. 이 브랜치의 웹 서버를 HTTPS로 준비하고 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다.
+1. [Supabase 설정](docs/supabase.md)에 따라 DB에 `0020_guest_account_guards.sql`까지 적용한 후 수동 계정 연동과 두 소셜 제공자를 설정합니다. 익명 로그인은 머지 후 활성화합니다. 비활성 상태에서는 앱이 둘러보기와 로그인 화면을 제공합니다. 이 브랜치의 웹 서버를 HTTPS로 준비하고 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다.
 2. `apps/mobile/.env.local`의 `EXPO_PUBLIC_API_URL`을 해당 HTTPS 서버로 지정합니다. 프로젝트를 고정하거나 사용자 지정 도메인을 쓸 때는 `EXPO_PUBLIC_SUPABASE_URL`도 웹의 공개 Supabase 주소와 같게 설정합니다.
 3. `apps/mobile`에서 `npx expo run:ios` 또는 `npx expo run:android`로 앱을 빌드합니다. 앱 전용 주소를 등록할 수 없는 [Expo Go](https://docs.expo.dev/guides/authentication/)에서는 소셜 로그인을 시도하면 안내가 표시됩니다.
 4. 각 제공자에서 동의 후 앱에 계정이 표시되는지, 앱을 재실행해도 세션이 복원되는지 확인합니다. 인증 브라우저를 닫으면 로그인 버튼을 다시 사용할 수 있어야 합니다. 자동으로 돌아오지 않으면 인증 완료 화면에서 ‘SceneLog 앱 열기’를 누릅니다.

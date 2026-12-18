@@ -42,8 +42,10 @@ Authentication → URL Configuration:
 ### 앱의 익명 로그인과 기록 연동
 
 1. 대상 DB를 확인하고 저장소 루트에서 `npm run db:setup`으로 `0020_guest_account_guards.sql`까지 적용합니다. 구버전 API를 함께 사용하는 동안에도 DB에서 게스트의 회원 프로필 생성과 이전된 보관함의 지연 저장을 차단합니다. 익명 로그인을 켜기 전에 적용하세요.
-2. Supabase Auth에서 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)와 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켭니다. 익명 사용자도 `authenticated` 역할을 받습니다. 공개 스키마와 Storage의 회원 전용 RLS 정책에서 `is_anonymous` 조건을 점검하고 익명 가입 요청 제한을 확인하세요. CAPTCHA를 강제하면 앱의 익명 가입에도 검증 토큰 전달이 필요합니다.
+2. Supabase Auth에서 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켭니다. 공유 프로젝트의 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)는 머지 후 새 API 배포를 확인하고 켭니다. 그전에는 기존 회원 세션을 복원하고, 비로그인 상태에서는 둘러보기와 일반 로그인을 제공합니다.
 3. 아래 Google·카카오 설정에 따라 HTTPS 웹 콜백을 등록합니다. 앱의 `EXPO_PUBLIC_SUPABASE_URL`은 웹과 같은 프로젝트로 지정합니다. 네이티브 모듈 `expo-crypto`와 `expo-secure-store`가 포함된 iOS·Android 빌드를 사용하세요.
+
+익명 사용자도 `authenticated` 역할을 받습니다. 익명 로그인을 켜기 전에 공개 스키마와 Storage의 회원 전용 RLS 정책에서 `is_anonymous` 조건을 점검하고 익명 가입 요청 제한을 확인하세요. CAPTCHA를 강제하면 앱의 익명 가입에도 검증 토큰 전달이 필요합니다.
 
 앱의 `/app`은 저장된 세션을 먼저 복원하고 없을 때만 `signInAnonymously()`를 호출합니다. 기기 식별자는 수집하지 않습니다. WebView는 세션과 연동 재시도에 필요한 값을 AES-GCM으로 암호화해 저장하고, 앱은 출처와 프로젝트별 키를 SecureStore에 보관합니다. 초기화·삭제·기기 변경으로 세션을 잃기 전에 계정 연동을 마쳐야 합니다. 일반 브라우저에서는 익명 로그인을 시작하지 않습니다.
 

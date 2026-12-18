@@ -38,7 +38,9 @@ Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전
 
 Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework Preset은 **Next.js**, Root Directory는 `apps/web`으로 설정합니다. 프로젝트 설정에서 루트 밖의 소스 파일을 빌드에 포함하도록 허용해야 `packages/*`와 루트 잠금 파일을 사용할 수 있습니다. 설치와 빌드는 Next.js 기본 설정을 사용합니다.
 
-모노레포로 전환할 때는 프로젝트 설정 변경이 다른 브랜치의 Preview에도 적용됩니다. 전환 브랜치의 Preview에서 랜딩 페이지, 정적 파일, 영화 검색 API를 확인한 뒤 main을 배포하세요. 이전 단일 앱 버전을 소스에서 다시 빌드할 때는 Root Directory도 저장소 루트로 되돌립니다.
+모노레포로 전환할 때 프로젝트 설정을 바꾸면 다른 브랜치의 Preview에도 적용됩니다. 전환 중 Root Directory가 저장소 루트인 경우 루트의 `vercel.json`이 웹 빌드 결과를 `apps/web/.next`에서 찾습니다. Root Directory 전환 후에는 `apps/web/vercel.json`이 적용됩니다.
+
+소셜 로그인 검증에는 해당 브랜치의 Preview에 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`가 있어야 합니다. 공개 설정 변경 사항은 다음 빌드에 반영됩니다. 기록 조회와 쓰기를 검증할 때는 별도로 연결을 허용한 DB가 필요합니다. 보호된 Preview에서는 Vercel 접근 권한을 확인한 뒤 로그인과 콜백을 테스트하세요.
 
 GitHub Actions의 `vercel pull`, `vercel build`, `vercel deploy`는 **저장소 루트**에서 실행합니다. DB 이력 검사는 `apps/web/tsconfig.json`으로 웹 코드의 경로 별칭을 해석하고 루트의 `db/migrations`를 사용합니다. 모바일 검사는 Expo 번들 생성까지 수행합니다. 앱 스토어에 배포하지 않습니다.
 
