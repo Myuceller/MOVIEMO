@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { trackFeature } from "@/lib/analytics/events";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
@@ -151,6 +152,7 @@ export function FilmLists({
     }
     try {
       await navigator.clipboard.writeText(`${location.origin}/lists/${selectedList.id}`);
+      trackFeature("film_list_link_copied");
       setNotice({ kind: "copied", message: "리스트 링크를 복사했어요." });
     } catch {
       setNotice({
@@ -169,6 +171,7 @@ export function FilmLists({
         method: "DELETE",
         body: { revision: selectedList.revision },
       });
+      trackFeature("film_list_deleted");
       if (overviewRequest.current) {
         cancelOverviewRequest();
         refreshOverview();
@@ -398,6 +401,7 @@ function FilmListEditor({
         method: list ? "PUT" : "POST",
         body: list ? { content: draft, revision: list.revision } : draft,
       });
+      trackFeature(list ? "film_list_updated" : "film_list_created");
       onSaved(saved);
     } catch (error) {
       setError(error instanceof Error ? error.message : "저장하지 못했어요.");

@@ -1,0 +1,98 @@
+.preferences {
+  min-width: 0;
+  color: var(--foreground);
+  text-align: left;
+  letter-spacing: normal;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.trigger[data-variant="settings"] {
+  width: 100%;
+  padding: 22px 20px;
+  border: 1px solid #e7e7eb;
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.3px;
+}
+
+.status {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: #54545d;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.status[data-enabled="true"] {
+  background: #ffede7;
+  color: #ac3015;
+}
+
+.dialog {
+  width: min(420px, 100% - 32px);
+  padding: clamp(18px, 5vw, 26px);
+  border: 0;
+  border-radius: 22px;
+  color: var(--foreground);
+  background: var(--surface);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.dialog::backdrop { background: rgb(0 0 0 / 38%); }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.heading h2 { margin: 0; font-size: 20px; letter-spacing: -.6px; }
+.heading span { color: var(--muted); font-size: 14px; font-weight: 500; }
+.heading button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.preferences .dialog p {
+  margin: 12px 0 0;
+  color: #54545d;
+  font-size: 14px;
+  letter-spacing: normal;
+  line-height: 1.65;
+}
+
+.preferences .dialog p[role="alert"] { color: #b42318; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+.actions button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .trigger:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .heading button:hover, .actions button:hover { background: var(--soft-hover); }
+}

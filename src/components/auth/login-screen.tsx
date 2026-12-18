@@ -20,21 +20,18 @@ type AuthFormError = { action: AuthAction; message: string };
 const socialSignInOptions = [
   {
     provider: "kakao",
-    enabled: process.env.NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED === "true",
     label: "카카오 로그인",
     pendingLabel: "카카오에 연결 중…",
     mark: "/images/kakao-login-mark.png",
   },
   {
     provider: "google",
-    enabled: process.env.NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED === "true",
     label: "Google로 로그인",
     pendingLabel: "Google에 연결 중…",
     mark: "/images/google-sign-in-mark.png",
   },
 ] as const;
 
-const enabledSocialOptions = socialSignInOptions.filter(option => option.enabled);
 /** 포스터를 불러오기 전과, 불러오지 못했을 때 보여주는 기본 포스터. */
 const samplePosters = ["past-lives", "whiplash", "perfect-days", "grand-budapest", "interstellar", "lalaland-backdrop"]
   .map(name => `/images/${name}.jpg`);
@@ -406,11 +403,11 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     </div>
   );
 
-  const socialSignIn = enabledSocialOptions.length > 0 && (
+  const socialSignIn = (
     <>
       <div className={styles.socialDivider}>SNS 계정으로 간편 {signup ? "가입" : "로그인"}</div>
       <div className={styles.socialSignIn}>
-        {enabledSocialOptions.map(({ provider, label, pendingLabel, mark }) => (
+        {socialSignInOptions.map(({ provider, label, pendingLabel, mark }) => (
           <button
             key={provider}
             type="button"

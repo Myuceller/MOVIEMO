@@ -1,5 +1,7 @@
 "use client";
 
+import { trackFeature } from "@/lib/analytics/events";
+
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowRight, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
@@ -25,6 +27,7 @@ interface FigureOptions {
   cards: FigureCard[];
   hint: boolean;
   onHeadTap: () => void;
+  onGlassesTap: () => void;
   onFirstDraw: () => void;
   onContextLost: () => void;
 }
@@ -94,6 +97,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   useEffect(() => {
     if (cardsOpen) closeButton.current?.focus({ preventScroll: true });
     else if (wasOpen.current) trigger.current?.focus({ preventScroll: true });
+    if (cardsOpen && !wasOpen.current) trackFeature("taste_deck_opened");
     wasOpen.current = cardsOpen;
   }, [cardsOpen]);
 
@@ -124,6 +128,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
         const isCurrentMount = () => mountGeneration.current === generation;
         const handle = window.mountGlassFigure?.(element, {
           accent, cards: [], hint: false,
+          onGlassesTap: () => { if (isCurrentMount()) trackFeature("glasses_clicked"); },
           onHeadTap: () => { if (isCurrentMount()) setCardsOpen(true); },
           onFirstDraw: () => { if (isCurrentMount()) setSceneState("live"); },
           onContextLost: () => { if (isCurrentMount()) showFallback(); },
@@ -188,6 +193,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
     if (hit === "head") {
       setCardsOpen(true);
     } else if (hit === "glasses" && sceneState !== "failed") {
+      trackFeature("glasses_clicked");
       const timeMs = performance.now();
       if (figure.current) figure.current.tapGlasses(timeMs);
       else queuedGlassesTaps.current = [...queuedGlassesTaps.current.slice(-2), timeMs];
