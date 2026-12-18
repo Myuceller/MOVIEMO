@@ -19,7 +19,7 @@ const socialSignInOptions = [
   {
     provider: "google",
     enabled: process.env.NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED === "true",
-    label: "Google로 계속하기",
+    label: "Google 로그인",
     pendingLabel: "Google에 연결 중…",
     mark: "/images/google-sign-in-mark.png",
   },
@@ -33,6 +33,13 @@ const socialSignInOptions = [
 ] as const;
 
 const enabledSocialOptions = socialSignInOptions.filter(option => option.enabled);
+/** 로그인 화면 위쪽에 깔리는 포스터 벽. 열마다 순서를 달리해 같은 줄이 나란히 보이지 않게 한다. */
+const collagePosters = [
+  ["past-lives", "whiplash", "perfect-days", "grand-budapest", "interstellar"],
+  ["grand-budapest", "interstellar", "lalaland-backdrop", "past-lives", "whiplash"],
+  ["interstellar", "perfect-days", "whiplash", "lalaland-backdrop", "past-lives"],
+  ["perfect-days", "lalaland-backdrop", "grand-budapest", "whiplash", "interstellar"],
+];
 const kakaoProfileScope = "profile_nickname,profile_image";
 const confirmationResendDelayMs = 60_000;
 
@@ -49,16 +56,23 @@ export function LoginScreen({ error, checkingSession = false }: {
   }
 
   return (
-    <main id="main">
-      <div className={styles.welcome}>
-        <Link href="/" prefetch={false} className={styles.brand}>SceneLog<span>®</span></Link>
-        <section className={styles.loginCard} aria-label="로그인">
-          <span className={styles.eyebrow}>YOUR PERSONAL FILM ARCHIVE</span>
+    <main id="main" className={styles.page}>
+      <div className={styles.collage} aria-hidden="true">
+        {collagePosters.map((column, columnIndex) => (
+          <div className={styles.collageColumn} key={columnIndex}>
+            {column.map(poster => <Image key={poster} src={`/images/${poster}.jpg`} width={160} height={240} sizes="160px" alt="" />)}
+          </div>
+        ))}
+      </div>
+      <Link href="/" prefetch={false} className={styles.brand} aria-label="SceneLog 홈">
+        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>SceneLog
+      </Link>
+      <section className={styles.panel} aria-label="로그인">
+        <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <LoginForm />
-        </section>
-        <p className={styles.tagline}>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }

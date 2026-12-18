@@ -26,16 +26,9 @@
 .confirmationActions .links { justify-content: center; gap: 0 16px; }
 .confirmationActions .links button { min-height: 44px; }
 
-.welcome { min-height: 100svh; display: grid; justify-items: center; align-content: center; gap: 32px; padding: 40px 20px; background: #f5f3ee; color: #222; }
-.welcome, .sessionLoading, :global(body):has(.welcome) :global(.skip-link) { font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
-.sessionLoading { width: min(680px, calc(100% - 40px)); margin: 36px auto; }
-.brand { color: inherit; text-decoration: none; font-size: 32px; font-weight: 800; letter-spacing: -1.5px; }
-.brand span { font-size: 14px; vertical-align: top; margin-left: 4px; }
-.loginCard { width: min(100%, 440px); padding: 32px; background: #fff; border: 1px solid #dedbd5; }
-.eyebrow, .tagline { font-size: 10px; letter-spacing: 1.5px; color: #666; }
+.sessionLoading { width: min(680px, calc(100% - 40px)); margin: 36px auto; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 .title { margin: 16px 0; font-size: clamp(24px, 5vw, 30px); letter-spacing: -1px; line-height: 1.3; }
 .form input:focus-visible, .form button:focus-visible { outline: 2px solid #e84b29; outline-offset: 3px; }
-@media (max-width: 480px) { .loginCard { padding: 24px; } .tagline { letter-spacing: .5px; } }
 
 /* DIRECTION A · controls */
 .form button { min-height:48px; border-radius:999px; font-weight:700; }
@@ -139,3 +132,46 @@
 .profileTabs button { flex:1; padding:11px; border:0; border-radius:9px; color:#85857e; background:transparent; font-weight:650; font-size:14px; }
 .profileTabs button[aria-selected=true] { color:var(--ink); background:#fff; box-shadow:0 1px 4px #0000000a; }
 .profileTitle { display:inline-flex; padding:5px 10px; background:#f7f0e4; color:#9a754b; border-radius:999px; font-size:12px; margin-top:6px; }
+
+/* LOGIN PAGE · poster wall above, the whole form fits one screen */
+.page { min-height: 100svh; display: flex; flex-direction: column; background: #fff; color: var(--ink); }
+.collage { position: relative; flex: 1 1 0; min-height: 72px; max-height: 58svh; overflow: hidden; display: flex; gap: 10px; padding-left: 14px; }
+.collage::after { content: ""; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(#fff0, #fff); }
+.collageColumn { flex: none; width: 112px; display: grid; gap: 10px; align-content: start; }
+.collageColumn:nth-child(even) { margin-top: -38px; }
+.collageColumn:nth-child(3) { margin-top: -14px; }
+.collageColumn img { display: block; width: 112px; height: 168px; object-fit: cover; border-radius: 4px; background: #e4e4ea; }
+.brand { position: absolute; left: 18px; top: max(14px, env(safe-area-inset-top)); z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px; background: #fffe; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: inherit; text-decoration: none; font-size: 20px; font-weight: 800; letter-spacing: -.8px; }
+.mark { width: 26px; height: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 5px; border-radius: 7px; background: var(--accent); }
+.mark i { border-radius: 50%; background: #fff; }
+.panel { position: relative; z-index: 1; flex: none; margin-top: -22px; padding: 0 24px max(18px, env(safe-area-inset-bottom)); }
+.panelInner { width: 100%; max-width: 440px; margin: 0 auto; }
+.title { margin: 0; font-size: clamp(26px, 7.4vw, 32px); font-weight: 800; letter-spacing: -1.3px; line-height: 1.2; }
+.description { margin: 8px 0 0; font-size: 14px; line-height: 1.55; word-break: keep-all; }
+@media (max-height: 700px) { .description { display: none; } }
+
+/* Underlined fields instead of boxed ones. The form is shared with the sign-in popups. */
+.form { gap: 6px; padding: 12px 0 0; }
+.field { gap: 2px; }
+.form label { font-size: 12px; font-weight: 700; color: #8a8a92; }
+.form input { padding: 10px 0; border: 0; border-bottom: 1.5px solid #dcdce2; border-radius: 0; background: transparent; font-size: 17px; }
+.form input:focus-visible { border-bottom-color: var(--ink); outline: 0; }
+.form input[aria-invalid="true"] { border-bottom-color: #ac2c17; }
+.passwordInput input { padding-right: 44px; }
+.form .visibilityButton { top: 0; bottom: 0; right: 0; min-height: 0; }
+.form .primary { min-height: 54px; margin-top: 12px; }
+.links button { min-height: 40px; }
+.socialSignIn { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.socialSignIn .error { grid-column: 1 / -1; }
+.form .socialButton { min-height: 46px; padding: 6px 8px; font-size: 14px; font-weight: 700; }
+.socialDivider { margin: 8px 0 0; }
+
+/* Desktop: posters on the left, the form centred on the right. */
+@media (min-width: 900px) {
+  .page { flex-direction: row; height: 100svh; }
+  .collage { flex: 1.15 1 0; max-height: none; min-height: 0; padding: 0 0 0 20px; gap: 14px; }
+  .collage::after { inset: 0 0 0 auto; width: 120px; height: auto; background: linear-gradient(90deg, #fff0, #fff); }
+  .collageColumn { flex: 1 1 0; width: auto; gap: 14px; }
+  .collageColumn img { width: 100%; height: auto; aspect-ratio: 2 / 3; }
+  .panel { flex: 1 1 0; margin: 0; padding: 48px; display: grid; align-content: center; overflow-y: auto; }
+}
