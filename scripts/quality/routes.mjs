@@ -1,6 +1,6 @@
 // One representative URL per App Router template, plus the distinct views served at /app.
 export function pageRoutes({ movieId = '157336', personId, listId, tierListId } = {}) {
-  const loginForm = 'main input[autocomplete="current-password"]';
+  const loginForm = 'main form:has(button[data-provider="google"]):has(button[data-provider="kakao"]) input[autocomplete="current-password"]';
   const filmResults = 'main article a[href^="/movies/"]';
   const publicRecords = '.public-community:not(:has([role="alert"], [role="status"])) #public-records-title';
   const guestCatalog = 'section[aria-labelledby="discover-title"] article button';

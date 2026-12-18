@@ -29,10 +29,10 @@ Vercel **scenelog → Settings → Environment Variables**에서 다음 값의 *
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `DATABASE_URL` — 원격 Supabase 연결 주소
 - `TMDB_READ_ACCESS_TOKEN`
-- `NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED` — Google 로그인을 사용할 때만 `true`
-- `NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED` — 카카오 로그인을 사용할 때만 `true`
 
 환경변수가 빠지면 기존 운영 배포를 교체하기 전에 실패합니다. 다음 단계에서 `.vercel/.env.production.local`의 `DATABASE_URL`로 연결해 기본 테이블과 `scenelog.schema_migrations`를 조회합니다. GitHub runner에서 운영 DB에 연결할 수 있어야 합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다. 로컬 `.env.local`은 자동 업로드되지 않습니다.
+
+Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전에 [Supabase의 로그인 제공자와 리디렉션 주소](supabase.md#google과-카카오-로그인)를 확인합니다.
 
 프로필 사진 업로드에는 서버 전용 `SUPABASE_SECRET_KEY`를 설정합니다. DB 이력 검사는 `DATABASE_URL`만 사용하며, 탈퇴 계정 정리 CLI용 자격 증명은 운영자가 명령을 실행하는 환경에만 제공합니다.
 
