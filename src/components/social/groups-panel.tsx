@@ -6,7 +6,7 @@ import {
   fetchSharedGroupList,
   applyGroupAction,
 } from "@/lib/api/groups";
-import { requestSocial } from "@/lib/api/social";
+import { publishSocialUpdate, requestSocial } from "@/lib/api/social";
 import { fetchFilmListChoices } from "@/lib/api/film-lists";
 import { GroupVoteQueue } from "@/lib/group-vote-queue";
 import { formatGroupLocation, navigateToHash, type GroupLocation, type GroupSection } from "@/lib/group-navigation";
@@ -85,7 +85,7 @@ export function GroupsPanel({
   }, [userId, groupId]);
 
   useEffect(() => {
-    if (!groupId || isGroupBusy) {
+    if (isGroupBusy) {
       return;
     }
     function refreshVisibleGroup() {
@@ -101,11 +101,12 @@ export function GroupsPanel({
       window.removeEventListener("focus", refreshVisibleGroup);
       document.removeEventListener("visibilitychange", refreshVisibleGroup);
     };
-  }, [groupId, isGroupBusy]);
+  }, [isGroupBusy]);
   const friendKey = `${userId}:${friendPage}`;
   const friends = friendResult?.key === friendKey ? friendResult.friends : null;
   const hasNext = friendResult?.key === friendKey && friendResult.hasNext;
   useEffect(() => {
+    if (groupId) return;
     const controller = new AbortController();
     fetchGroupOverview({ userId, signal: controller.signal })
       .then((data) => {
@@ -120,7 +121,7 @@ export function GroupsPanel({
         }
       });
     return () => controller.abort();
-  }, [userId, revision]);
+  }, [userId, groupId, revision]);
   useEffect(() => {
     if (!groupId) {
       return;
@@ -186,6 +187,7 @@ export function GroupsPanel({
       setError("");
       try {
         await applyGroupAction({ userId, action });
+        if (action.action === "accept" || action.action === "decline") publishSocialUpdate(userId);
         setRevision((v) => v + 1);
         return true;
       } catch (error) {
@@ -600,7 +602,7 @@ export function GroupsPanel({
                     key={group.id}
                     onClick={() => selectGroup(group.id)}
                   >
-                    <GroupPhoto userId={userId} groupId={group.id} hasPhoto={group.hasPhoto} revision={revision} />
+                    <GroupPhoto userId={userId} groupId={group.id} hasPhoto={group.hasPhoto} />
                     <span className={styles.groupCardText}><strong>{group.name}</strong><small>멤버 {group.memberCount}명</small></span>
                     <span className={styles.groupCardArrow} aria-hidden="true">→</span>
                   </button>

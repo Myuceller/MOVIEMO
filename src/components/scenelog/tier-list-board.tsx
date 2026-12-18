@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
+import { ArrowLeft, ArrowRight, Pencil, Plus, X } from "lucide-react";
 import { moveTierMovie } from "@/lib/tier-board-order";
 import type { TierListContent, TierListItem } from "@/types/tier-list";
 import styles from "./tier-list-board.module.css";
@@ -31,6 +31,8 @@ export function TierListBoard({ content, editable = false, onChange }: {
   editable?: boolean;
   onChange?: (content: TierListContent) => void;
 }) {
+  const [isRankEditorOpen, setRankEditorOpen] = useState(false);
+  const rankEditorId = useId();
   const [drag, setDrag] = useState<DragState | null>(null);
   const [selectedMovieId, setSelectedMovieId] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -244,6 +246,13 @@ export function TierListBoard({ content, editable = false, onChange }: {
     if (touch) beginPosterGesture(item, touch.identifier, "touch", touch.clientX, touch.clientY);
   }
 
+  function addRank() {
+    const existingRankIds = new Set(content.ranks.map(rank => rank.id));
+    let rankNumber = 1;
+    while (existingRankIds.has(`rank-${rankNumber}`)) rankNumber += 1;
+    const rank = { id: `rank-${rankNumber}`, name: `등급 ${content.ranks.length + 1}` };
+    onChange?.({ ...content, ranks: [...content.ranks, rank] });
+  }
   function moveRank(rankId: string, direction: -1 | 1) {
     const currentIndex = content.ranks.findIndex((rank) => rank.id === rankId);
     const targetIndex = currentIndex + direction;
@@ -273,24 +282,33 @@ export function TierListBoard({ content, editable = false, onChange }: {
   const selectedIndex = selectedTierItems.findIndex((item) => item.movie.id === selectedMovieId);
 
   return <>
-    {editable && <div className={styles.boardToolbar}>
+    {onChange && <div className={styles.boardToolbar}>
+      <div className={styles.rankHeading}>
+        <h3>티어</h3>
+        <div className={styles.rankActions}>
+          <button type="button" disabled={!editable || content.ranks.length >= 20} onClick={addRank}>
+            <Plus size={16} aria-hidden="true" /> 티어 추가
+          </button>
+          <button type="button" disabled={!editable} aria-expanded={isRankEditorOpen} aria-controls={rankEditorId}
+            onClick={() => setRankEditorOpen(open => !open)}>
+            <Pencil size={16} aria-hidden="true" /> 티어 수정
+          </button>
+        </div>
+      </div>
       <p className={styles.hint}>
         <span className={styles.pointerHint}>포스터를 끌어 옮겨보세요</span>
         <span className={styles.touchHint}>포스터를 길게 눌러 옮겨보세요</span>
       </p>
-      <details className={styles.rankManager}>
-        <summary>티어 순서 · 삭제</summary>
-        <div className={styles.rankManagerList}>
-          {content.ranks.map((rank, index) => <div className={styles.rankManagerRow} key={rank.id}>
-            <span>{rank.name || "이름 없는 티어"}</span>
-            <div>
-              <button type="button" disabled={index === 0} onClick={() => moveRank(rank.id, -1)} aria-label={`${rank.name} 위로 이동`}>↑</button>
-              <button type="button" disabled={index === content.ranks.length - 1} onClick={() => moveRank(rank.id, 1)} aria-label={`${rank.name} 아래로 이동`}>↓</button>
-              <button type="button" disabled={content.ranks.length === 1} onClick={() => removeRank(rank.id)} aria-label={`${rank.name} 삭제`}>삭제</button>
-            </div>
-          </div>)}
-        </div>
-      </details>
+      <div id={rankEditorId} className={styles.rankManagerList} hidden={!isRankEditorOpen}>
+        {content.ranks.map((rank, index) => <div className={styles.rankManagerRow} key={rank.id}>
+          <span>{rank.name || "이름 없는 티어"}</span>
+          <div>
+            <button type="button" disabled={index === 0} onClick={() => moveRank(rank.id, -1)} aria-label={`${rank.name} 위로 이동`}>↑</button>
+            <button type="button" disabled={index === content.ranks.length - 1} onClick={() => moveRank(rank.id, 1)} aria-label={`${rank.name} 아래로 이동`}>↓</button>
+            <button type="button" disabled={content.ranks.length === 1} onClick={() => removeRank(rank.id)} aria-label={`${rank.name} 삭제`}>삭제</button>
+          </div>
+        </div>)}
+      </div>
     </div>}
     <div ref={boardRef} className={styles.board}>
       {[...content.ranks, { id: "", name: "미분류" }].map((rank, index) => {

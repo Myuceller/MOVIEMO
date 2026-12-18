@@ -379,6 +379,9 @@
 .catalogFeedback>strong { font-size:var(--fs-17); }
 .catalogFeedback>p { font-size:var(--fs-13); line-height:1.7; color:#666; }
 .catalogPagination { display:flex; justify-content:center; align-items:center; gap:18px; margin:25px 0; font-size:var(--fs-12); }
+.pageCounter { display:grid; text-align:center; font-variant-numeric:tabular-nums; }
+.pageCounter > span { grid-area:1 / 1; }
+.pageCounter > [aria-hidden] { visibility:hidden; }
 @media(max-width:600px) { .catalogMode { align-items:flex-start; flex-direction:column; gap:9px; }.catalogMode>span { font-size:var(--fs-10); }.catalogFeedback { padding:20px; }.catalogFeedback .buttonRow>button { padding:11px; font-size:var(--fs-11); }.catalogPagination { gap:12px; } }
 
 /* A quieter frame around the films and personal data. */
