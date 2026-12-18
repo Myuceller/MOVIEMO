@@ -85,6 +85,7 @@ export function LoginScreen({ error, checkingSession = false }: {
   checkingSession?: boolean;
 }) {
   const posterWall = usePosterWall();
+  const [mode, setMode] = useState<AuthMode>("login");
   if (checkingSession) {
     return (
       <main id="main" className={styles.sessionLoading}>
@@ -94,7 +95,8 @@ export function LoginScreen({ error, checkingSession = false }: {
   }
 
   return (
-    <main id="main" className={styles.page}>
+    <main id="main" className={styles.page} data-mode={mode}>
+      {mode === "signup" && <p className={styles.signupLabel}>회원가입</p>}
       <div className={styles.collage} data-live={posterWall.isLive || undefined} aria-hidden="true">
         {posterWall.columns.map((column, columnIndex) => (
           <div className={styles.collageColumn} key={columnIndex}>
@@ -108,14 +110,14 @@ export function LoginScreen({ error, checkingSession = false }: {
       <section className={styles.panel} aria-label="로그인">
         <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
-          <LoginForm />
+          <LoginForm onModeChange={setMode} />
         </div>
       </section>
     </main>
   );
 }
 
-export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
+export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void; onModeChange?: (mode: AuthMode) => void }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
@@ -198,6 +200,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
 
   function changeMode(next: AuthMode) {
     setMode(next);
+    onModeChange?.(next);
     clearPasswordFields();
     setError(null);
     setNotice("");

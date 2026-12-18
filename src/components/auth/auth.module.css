@@ -185,3 +185,17 @@
   .collageColumn img { width: 100%; height: auto; aspect-ratio: 2 / 3; }
   .panel { flex: 1 1 0; margin: 0; padding: 48px; display: grid; align-content: center; overflow-y: auto; }
 }
+
+/* SIGN-UP PAGE · no poster wall, a small centred title, roomier and bolder fields */
+.signupLabel { margin: 0; padding: max(18px, env(safe-area-inset-top)) 24px 22px; text-align: center; font-size: 15px; font-weight: 700; color: #55555d; }
+.page[data-mode="signup"] .collage, .page[data-mode="signup"] .brand { display: none; }
+.page[data-mode="signup"] .panel { flex: 1 0 auto; margin-top: 0; justify-content: flex-start; }
+.page[data-mode="signup"] .form { gap: 20px; padding-top: 20px; }
+.page[data-mode="signup"] .field { gap: 4px; }
+.page[data-mode="signup"] .form label { font-size: 14px; font-weight: 800; color: var(--ink); }
+.page[data-mode="signup"] .form input { font-weight: 600; }
+.page[data-mode="signup"] .form input::placeholder { font-weight: 400; }
+@media (min-width: 900px) {
+  .page[data-mode="signup"] { height: auto; min-height: 100svh; flex-direction: column; }
+  .page[data-mode="signup"] .panel { display: block; padding-top: 0; }
+}
