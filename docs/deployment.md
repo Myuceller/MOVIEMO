@@ -4,7 +4,7 @@
 
 | 이벤트 | 동작 |
 | --- | --- |
-| main/dev 대상 PR | npm ci → lint → typecheck → test → build |
+| main/dev 대상 PR | npm ci → lint → typecheck → test → iOS·Android 번들 → 웹 빌드 |
 | dev에 push/merge | 동일 검사와 빌드 |
 | main에 push/merge | 검사 성공 → Vercel Production 설정 다운로드 → 필수 환경변수 및 운영 DB 이력 검사 → 운영 빌드 → 운영 배포 |
 | Actions에서 수동 실행 | main을 선택하면 검사 후 운영 재배포. 다른 브랜치는 검사만 실행 |
@@ -32,15 +32,19 @@ Vercel **scenelog → Settings → Environment Variables**에서 다음 값의 *
 - `NEXT_PUBLIC_SUPABASE_GOOGLE_ENABLED` — Google 로그인을 사용할 때만 `true`
 - `NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED` — 카카오 로그인을 사용할 때만 `true`
 
-환경변수가 빠지면 기존 운영 배포를 교체하기 전에 실패합니다. 다음 단계에서 `.vercel/.env.production.local`의 `DATABASE_URL`로 연결해 기본 테이블과 `scenelog.schema_migrations`를 조회합니다. GitHub runner에서 운영 DB에 연결할 수 있어야 합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다. 로컬 `.env.local`은 자동 업로드되지 않습니다.
+환경변수가 빠지면 기존 운영 배포를 교체하기 전에 실패합니다. 다음 단계에서 `.vercel/.env.production.local`의 `DATABASE_URL`로 연결해 기본 테이블과 `scenelog.schema_migrations`를 조회합니다. GitHub runner에서 운영 DB에 연결할 수 있어야 합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다. 로컬 `apps/web/.env.local`은 자동 업로드되지 않습니다.
 
 프로필 사진 업로드에는 서버 전용 `SUPABASE_SECRET_KEY`를 설정합니다. DB 이력 검사는 `DATABASE_URL`만 사용하며, 탈퇴 계정 정리 CLI용 자격 증명은 운영자가 명령을 실행하는 환경에만 제공합니다.
 
-Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework Preset은 **Next.js**, Root Directory는 저장소 루트로 설정합니다.
+Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework Preset은 **Next.js**, Root Directory는 `apps/web`으로 설정합니다. 프로젝트 설정에서 루트 밖의 소스 파일을 빌드에 포함하도록 허용해야 `packages/*`와 루트 잠금 파일을 사용할 수 있습니다. 설치와 빌드는 Next.js 기본 설정을 사용합니다.
+
+모노레포로 전환할 때는 프로젝트 설정 변경이 다른 브랜치의 Preview에도 적용됩니다. 전환 브랜치의 Preview에서 랜딩 페이지, 정적 파일, 영화 검색 API를 확인한 뒤 main을 배포하세요. 이전 단일 앱 버전을 소스에서 다시 빌드할 때는 Root Directory도 저장소 루트로 되돌립니다.
+
+GitHub Actions의 `vercel pull`, `vercel build`, `vercel deploy`는 **저장소 루트**에서 실행합니다. DB 이력 검사는 `apps/web/tsconfig.json`으로 웹 코드의 경로 별칭을 해석하고 루트의 `db/migrations`를 사용합니다. 모바일 검사는 Expo 번들 생성까지 수행합니다. 앱 스토어에 배포하지 않습니다.
 
 ## 중복 배포와 브랜치 규칙
 
-`vercel.json`은 **main의 Vercel Git 자동 배포만 비활성화**합니다. main은 GitHub Actions가 운영 배포하고, 다른 브랜치의 기존 Vercel Preview 배포는 유지합니다. 위 Secrets를 등록한 후 이 설정을 main에 병합해야 합니다.
+`apps/web/vercel.json`은 **main의 Vercel Git 자동 배포만 비활성화**합니다. main은 GitHub Actions가 운영 배포하고, 다른 브랜치의 기존 Vercel Preview 배포는 유지합니다. 위 Secrets를 등록한 후 이 설정을 main에 병합해야 합니다.
 
 main은 PR로 변경합니다. main 브랜치 규칙에서 **Quality checks**를 필수 검사로 지정하면 검사 실패 PR의 병합도 막을 수 있습니다. 이 워크플로 파일 자체는 브랜치 보호 규칙을 변경하지 않습니다.
 
@@ -50,7 +54,7 @@ CI/CD 변경을 main에 먼저 병합했다면 dev에도 main을 병합해 워�
 
 ## 운영 확인과 실패 대응
 
-API 실행 지역은 루트 `vercel.json`의 `"regions": ["sin1"]`로 지정합니다.
+API 실행 지역은 `apps/web/vercel.json`의 `"regions": ["sin1"]`로 지정합니다.
 `sin1`은 싱가포르이며, 현재 Supabase DB 연결 지역(`ap-southeast-1`)과 맞춘 설정입니다.
 이 변경은 새 배포부터 적용됩니다. GitHub Actions의 운영 배포가 완료되면
 `/api/archive` 또는 `/api/profile` 응답의 `x-vercel-id`에서 실행 지역이

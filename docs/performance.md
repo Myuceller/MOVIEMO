@@ -2,13 +2,13 @@
 
 ## UI font
 
-The UI uses self-hosted subsets of the original `public/fonts/PretendardVariable.woff2`.
+The UI uses self-hosted subsets of the original `apps/web/public/fonts/PretendardVariable.woff2`.
 The derivative's internal and CSS family is `SceneLog Sans` to respect the OFL
 Reserved Font Name; character outlines, advance widths, line metrics and the
-variable weight axis are preserved. The original OFL is in `public/fonts/OFL.txt`.
+variable weight axis are preserved. The original OFL is in `apps/web/public/fonts/OFL.txt`.
 
-`src/app/ui-font.css` maps disjoint Unicode ranges to content-hashed files in
-`public/fonts/ui/`. The core subset is 223,104 bytes rather than the original
+`apps/web/src/app/ui-font.css` maps disjoint Unicode ranges to content-hashed files in
+`apps/web/public/fonts/ui/`. The core subset is 223,104 bytes rather than the original
 2,057,688-byte file. Remaining ranges load only when required by displayed text.
 All 14,336 original Unicode characters remain available. Actual transfer depends
 on the text displayed, so 223KB is not a guarantee for every account or page.
@@ -17,7 +17,7 @@ Regenerate from the repository root or any directory:
 
 ```sh
 python3 -m pip install 'fonttools[woff]==4.25.0'
-python3 scripts/subset-ui-font.py
+python3 apps/web/scripts/subset-ui-font.py
 ```
 
 Commit the generated stylesheet, font files and manifest together. Python is not

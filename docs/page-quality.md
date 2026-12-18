@@ -1,6 +1,6 @@
 # SceneLog 페이지 품질 검사
 
-`npm run quality:pages -- --list`로 검사 대상과 상태 이름을 확인한다. 실제 `src/app/**/page.*` 경로를 대조하므로 새 페이지를 추가할 때는 `scripts/quality/routes.mjs`에 그 화면의 대표 URL과 정상 콘텐츠를 확인할 선택자도 추가한다.
+`npm run quality:pages -- --list`로 검사 대상과 상태 이름을 확인한다. 실제 `apps/web/src/app/**/page.*` 경로를 대조하므로 새 페이지를 추가할 때는 `scripts/quality/routes.mjs`에 그 화면의 대표 URL과 정상 콘텐츠를 확인할 선택자도 추가한다.
 
 ## 설치와 실행
 

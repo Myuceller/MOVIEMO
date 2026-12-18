@@ -1,9 +1,15 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import reactHooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  globalIgnores([".next/**", ".local/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores(["apps/mobile/{.expo,dist,ios,android}/**", "apps/mobile/expo-env.d.ts"]),
+  {
+    files: ["apps/mobile/**/*.{ts,tsx}", "packages/**/*.ts", "scripts/**/*.mjs"],
+    extends: [tseslint.configs.recommended],
+  },
+  {
+    files: ["apps/mobile/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat.recommended],
+  },
 ]);
