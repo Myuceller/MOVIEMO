@@ -93,7 +93,7 @@ export function FilmsPage({ baseUrl, path, onNavigate }: FilmsPageProps) {
         {query ? `‘${query}’ 검색 결과` : "다음 장면을 골라볼까요?"}
       </Text>
       <Text style={styles.intro}>
-        영화 정보는 로그인 없이. 나의 별점과 감상은 로그인 후 기록하세요.
+        영화를 찾아보고 나만의 별점과 감상을 기록하세요.
       </Text>
       <View style={styles.form}>
         <TextInput

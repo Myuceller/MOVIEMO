@@ -7,7 +7,8 @@ import { applyRecord, fromPersonalArchive, toPersonalArchive } from "@/lib/perso
 import { ArchiveRequestError, requestArchive, requestArchiveResource, requestRecord, requestWatchlist } from "@/lib/api/archive";
 import { mergeMovieCatalog, type ArchiveMovie } from "@/lib/archive-movies";
 import { subscribeToLocation } from "@/lib/group-navigation";
-import { getWorkspaceArchiveMode } from "@/lib/workspace-archive";
+import { isSceneLogWebView } from "@/lib/native-webview";
+import { getWorkspaceArchiveMode, openArchiveRevisionChannel } from "@/lib/workspace-archive";
 
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { DiscoveryOverview } from "@/types/discovery";
@@ -15,6 +16,7 @@ import type { DiscoveryOverview } from "@/types/discovery";
 type ArchiveSession = {
   key: string;
   controller: AbortController;
+  revisions?: ReturnType<typeof openArchiveRevisionChannel>;
   discoveryRequested?: boolean;
   fullRequest?: Promise<SceneState | null>;
 };
@@ -33,12 +35,12 @@ export function useCloudArchive(user: User) {
   const sessionRef = useRef<ArchiveSession | null>(null);
   const needsFullArchive = useRef(false);
 
-  const loadFullArchive = useCallback(async (): Promise<SceneState | null> => {
+  const loadFullArchive = useCallback(async (minimumRevision = 0): Promise<SceneState | null> => {
     const session = sessionRef.current;
     if (!session || session.key !== key || session.controller.signal.aborted) return null;
-    const snapshot = currentSnapshotRef.current;
-    if (snapshot?.key === key) return snapshot.state;
     if (session.fullRequest) return session.fullRequest;
+    const snapshot = currentSnapshotRef.current;
+    if (snapshot?.key === key && snapshot.revision >= minimumRevision) return snapshot.state;
 
     needsFullArchive.current = true;
     const { signal } = session.controller;
@@ -101,7 +103,21 @@ export function useCloudArchive(user: User) {
 
   useEffect(() => {
     const controller = new AbortController();
-    sessionRef.current = { key, controller };
+    const session: ArchiveSession = { key, controller };
+    sessionRef.current = session;
+    async function refreshAfterRemoteSave(revision: number) {
+      if (session.fullRequest) await session.fullRequest;
+      if (controller.signal.aborted || isWriteInFlightRef.current) return;
+      if (needsFullArchive.current) {
+        await loadFullArchive(revision);
+      } else if (session.discoveryRequested) {
+        session.discoveryRequested = false;
+        loadDiscoveryOverview();
+      }
+    }
+    if (isSceneLogWebView()) {
+      session.revisions = openArchiveRevisionChannel(userId, refreshAfterRemoteSave);
+    }
     function loadForLocation(isRetry = false) {
       const mode = getWorkspaceArchiveMode(new URL(window.location.href));
       if (mode === "none" && !isRetry) return;
@@ -116,10 +132,11 @@ export function useCloudArchive(user: User) {
     const pending = pendingRequestControllersRef.current;
     return () => {
       unsubscribe();
+      session.revisions?.close();
       controller.abort();
       pending.forEach(request => request.abort());
     };
-  }, [key, attempt, loadFullArchive, loadDiscoveryOverview]);
+  }, [key, userId, attempt, loadFullArchive, loadDiscoveryOverview]);
 
   async function applyArchiveChange(
     write: (previous: Snapshot, signal: AbortSignal) => Promise<Snapshot>,
@@ -144,6 +161,7 @@ export function useCloudArchive(user: User) {
       }
       currentSnapshotRef.current = next;
       setSnapshot(next);
+      if (next.revision > previous.revision) session.revisions?.publish(next.revision);
       return true;
     } catch (error) {
       if (!controller.signal.aborted) {

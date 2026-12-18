@@ -3,12 +3,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import type { Session } from "@supabase/supabase-js";
 import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { getSceneLogBridge } from "@/lib/native-webview";
 import { validateAuthForm, validateEmail, type AuthField, type AuthMode } from "@/lib/supabase/auth-form";
 import { fetchMovies } from "@/lib/api/movies";
 import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { createAccountCandidate, getGuestSessionManager } from "@/lib/supabase/mobile-account";
+import { requireGuestSession } from "@/lib/supabase/guest-session";
+import { ConfirmArchiveMerge, GuestLinkOptions } from "./guest-link-options";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { createSocialLoginRequest, signInWithMobileBrowser, type SocialProvider } from "@/lib/supabase/social-login";
@@ -84,9 +88,10 @@ const mobileLoginErrors = {
 };
 const confirmationResendDelayMs = 60_000;
 
-export function LoginScreen({ error, checkingSession = false }: {
+export function LoginScreen({ error, checkingSession = false, guestId }: {
   error: string | null;
   checkingSession?: boolean;
+  guestId?: string;
 }) {
   const posterWall = usePosterWall();
   const [mode, setMode] = useState<AuthMode>("login");
@@ -114,14 +119,20 @@ export function LoginScreen({ error, checkingSession = false }: {
       <section className={styles.panel} aria-label="로그인">
         <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
-          <LoginForm onModeChange={setMode} />
+          <LoginForm key={guestId} guestId={guestId} onModeChange={setMode} />
         </div>
       </section>
     </main>
   );
 }
 
-export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void; onModeChange?: (mode: AuthMode) => void }) {
+export function LoginForm({ onSuccess, onModeChange, guestId }: {
+  onSuccess?: () => void;
+  onModeChange?: (mode: AuthMode) => void;
+  guestId?: string;
+}) {
+  const [showLinkOptions, setShowLinkOptions] = useState(Boolean(guestId));
+  const [candidate, setCandidate] = useState<Session | null>(null);
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
@@ -216,6 +227,30 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     setActiveAction(null);
   }
 
+  async function getLoginAuth(linkUserId?: string) {
+    const auth = getSupabaseClient().auth;
+    if (linkUserId) {
+      // 콜백을 검증할 때까지 이 화면에서 쓰는 세션과 앱 전체의 세션을 분리한다.
+      const guest = await getGuestSessionManager().requireLinkableGuest(linkUserId);
+      const candidateAuth = createAccountCandidate();
+      const { data, error } = await candidateAuth.setSession(guest);
+      if (error) throw error;
+      if (data.user?.id !== linkUserId || !data.user.is_anonymous) {
+        throw Object.assign(new Error(), { code: "account_changed" });
+      }
+      return candidateAuth;
+    }
+    if (guestId) {
+      await requireGuestSession(auth, guestId);
+      return createAccountCandidate();
+    }
+    // 화면을 연 뒤 다른 WebView가 익명 로그인을 마쳤을 수도 있다.
+    const { data, error } = await auth.getSession();
+    if (error) throw error;
+    if (data.session?.user.is_anonymous) throw Object.assign(new Error(), { code: "account_changed" });
+    return auth;
+  }
+
   function fieldError(field: AuthField) {
     return submitted || touched[field] || (field === "passwordConfirm" && passwordConfirm.length > 0) ? errors[field] : undefined;
   }
@@ -270,7 +305,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
           return;
         }
       }
-      const auth = getSupabaseClient().auth;
+      const auth = await getLoginAuth();
       const emailAddress = email.trim();
       const { data, error } = signup
         ? await auth.signUp({
@@ -289,7 +324,9 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       }
       if (error) throw error;
       clearPasswordFields();
-      if (data.session) {
+      if (data.session && guestId) {
+        setCandidate(data.session);
+      } else if (data.session) {
         onSuccess?.();
       } else {
         startConfirmationResendCooldown(emailAddress);
@@ -334,7 +371,9 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     beginAction(provider);
 
     try {
-      const auth = getSupabaseClient().auth;
+      const linkUserId = showLinkOptions ? guestId : undefined;
+      if (guestId && !bridge) throw Object.assign(new Error(), { code: "session_storage_unavailable" });
+      const auth = await getLoginAuth(linkUserId);
       if (!bridge || !controller) {
         const { url } = await createSocialLoginRequest(auth, provider, authCallbackUrl(new URL(window.location.href)));
         window.location.assign(url);
@@ -348,12 +387,23 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
         bridge,
         eventTarget: window,
         signal: controller.signal,
+        linkUserId,
       });
       if (controller.signal.aborted) return;
-      if (status === "success") {
+      if (status === "success" && guestId) {
+        const { data, error } = await auth.getSession();
+        if (error || !data.session) throw error ?? new Error("Missing account");
+        if (linkUserId) {
+          await getGuestSessionManager().acceptLinkedSession(linkUserId, data.session);
+        } else {
+          setCandidate(data.session);
+        }
+      } else if (status === "success") {
         onSuccess?.();
       } else if (status === "cancel") {
         setNotice("로그인을 취소했어요.");
+      } else if (status === "error" && linkUserId) {
+        setError({ action: provider, message: "연동을 완료하지 못했어요. 이미 가입한 계정이면 아래 ‘기존 계정으로 로그인’을 선택해 주세요." });
       } else {
         setError({ action: provider, message: mobileLoginErrors[status] });
       }
@@ -431,6 +481,22 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     </div>
   );
 
+  if (guestId && candidate) {
+    return <ConfirmArchiveMerge guestId={guestId} candidate={candidate} onCancel={() => setCandidate(null)} />;
+  }
+  if (guestId && showLinkOptions) {
+    return <GuestLinkOptions
+      activeAction={activeAction}
+      error={error?.message}
+      notice={notice}
+      onLink={startSocialSignIn}
+      onSignIn={() => {
+        setShowLinkOptions(false);
+        changeMode("login");
+      }}
+    />;
+  }
+
   const socialSignIn = (
     <>
       <div className={styles.socialDivider}>SNS 계정으로 간편 {signup ? "가입" : "로그인"}</div>
@@ -456,7 +522,10 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   );
 
   return <>
-    <h1 className={styles.title}>나만의 <em>영화 아카이브</em><br />시작해볼까요?</h1>
+    {guestId ? <>
+      <h1 className={styles.title}>{signup ? "새 계정 만들기" : "기존 계정으로 로그인"}</h1>
+      <p className={styles.description}>로그인 후 게스트 기록을 합칠 계정을 확인할 수 있어요.</p>
+    </> : <h1 className={styles.title}>나만의 <em>영화 아카이브</em><br />시작해볼까요?</h1>}
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
       {signup && <div className={styles.field}>
         <label htmlFor={`${id}-nickname`}>닉네임</label>
@@ -478,6 +547,10 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
       {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
+      {guestId && <button className={styles.returnLink} type="button" disabled={busy} onClick={() => {
+        changeMode("login");
+        setShowLinkOptions(true);
+      }}>계정 연동으로 돌아가기</button>}
     </form>
   </>;
 }

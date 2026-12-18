@@ -198,3 +198,8 @@
   .page[data-mode="signup"] .panel { display: block; padding-top: 0; }
 }
 .page[data-mode="signup"] .links { justify-content: center; margin-top: 8px; }
+
+.form .linkProvider { display:flex; align-items:center; justify-content:center; gap:10px; min-height:54px; }
+.form .linkProvider[data-provider="kakao"] { background:#fee500; border-color:#fee500; }
+.returnLink, .form .returnLink { display:block; margin:12px auto; padding:10px; border:0; color:#666; font-size:14px; text-decoration:underline; text-underline-offset:4px; }
+.mergeAccount { overflow-wrap:anywhere; font-size:17px; }

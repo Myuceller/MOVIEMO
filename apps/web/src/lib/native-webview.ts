@@ -4,9 +4,12 @@ declare global {
   }
 }
 
+export function isSceneLogWebView() {
+  return typeof window !== "undefined" && /(?:^|\s)SceneLogNative\/1(?:\s|$)/.test(window.navigator.userAgent);
+}
+
 export function getSceneLogBridge() {
-  if (typeof window === "undefined") return null;
-  if (!/(?:^|\s)SceneLogNative\/1(?:\s|$)/.test(window.navigator.userAgent)) return null;
+  if (!isSceneLogWebView()) return null;
   const bridge = window.ReactNativeWebView;
   return typeof bridge?.postMessage === "function" ? bridge : null;
 }

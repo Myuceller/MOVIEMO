@@ -9,6 +9,8 @@ import { NativeFigure, type Stage } from "./figure/native-figure";
 import { stageScript } from "./figure/stage-script";
 import { isWorkspaceSource, publicLinkScript, publicPath, readFigureEvent, readPublicLink, resolveLink } from "./navigation";
 import { loginResultScript, openSocialLogin, readLoginRequest, type LoginRequest } from "./social-login";
+import { transformSessionValue } from "./session-crypto";
+import { readSessionStorageRequest, sessionStorageReply, type SessionStorageRequest } from "./session-storage";
 
 const workspaceScript = publicLinkScript + stageScript;
 const openAuthSession = isRunningInExpoGo() ? null : WebBrowser.openAuthSessionAsync;
@@ -47,6 +49,7 @@ function openExternal(url: URL) {
 
 export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
   const webView = useRef<WebView<unknown>>(null);
+  const documentVersion = useRef(0);
   const pendingLogin = useRef<string | null>(null);
   const width = useRef(0);
   const canGoBack = useRef(false);
@@ -106,8 +109,20 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
     sender.injectJavaScript(loginResultScript(origin, result));
   }
 
+  async function handleStorageRequest(request: SessionStorageRequest) {
+    const version = documentVersion.current;
+    const value = await transformSessionValue(origin, request).catch(() => null);
+    if (version !== documentVersion.current) return;
+    webView.current?.injectJavaScript(sessionStorageReply(origin, request.requestId, value));
+  }
+
   function handleMessage({ nativeEvent }: WebViewMessageEvent) {
     if (!isWorkspaceSource(nativeEvent.url, origin)) return;
+    const storageRequest = readSessionStorageRequest(nativeEvent.data);
+    if (storageRequest) {
+      void handleStorageRequest(storageRequest);
+      return;
+    }
     const login = readLoginRequest(nativeEvent.data);
     if (login) {
       void signIn(login);
@@ -208,7 +223,10 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
         ref={webView}
         key={attempt}
         source={source}
-        onLoadStart={() => { pendingLogin.current = null; }}
+        onLoadStart={() => {
+          documentVersion.current++;
+          pendingLogin.current = null;
+        }}
         cacheMode={__DEV__ ? "LOAD_NO_CACHE" : "LOAD_DEFAULT"}
         style={styles.transparent}
         containerStyle={styles.transparent}

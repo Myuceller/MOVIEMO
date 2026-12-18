@@ -30,7 +30,7 @@ const READ_ARCHIVE = `
     ORDER BY l.position) FROM scenelog.viewing_logs l WHERE l.user_id = o.user_id), '[]'::jsonb)
   ) AS archive FROM scenelog.archive_owners o WHERE o.user_id = $1`;
 
-async function readStoredArchive(
+export async function readStoredArchive(
   client: DatabaseClient,
   userId: string,
   timing?: ServerTiming,
@@ -64,32 +64,48 @@ function throwArchiveDatabaseError(error: unknown): never {
   );
 }
 
+// 이전과 일반 저장은 같은 소유자 행을 잠근다. 이전이 끝난 익명 계정은
+// 최신 revision을 다시 읽어도 빈 보관함에 기록을 남길 수 없다.
+async function lockWritableArchive(
+  client: DatabaseClient,
+  userId: string,
+  expectedRevision: number,
+  logId?: string,
+) {
+  await client.query(
+    "INSERT INTO scenelog.archive_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
+    [userId],
+  );
+  const { rows: [owner] } = await client.query<{
+    revision: number;
+    merged: boolean;
+    logMovieId: string | null;
+  }>(
+    `SELECT revision::float8 AS revision, merged_into_user_id IS NOT NULL AS merged,
+      (SELECT movie_id FROM scenelog.viewing_logs WHERE user_id = $1 AND id = $2) AS "logMovieId"
+    FROM scenelog.archive_owners WHERE user_id = $1 FOR UPDATE`,
+    [userId, logId ?? null],
+  );
+  if (owner.merged) {
+    throw new ApiError(409, "ARCHIVE_ALREADY_MERGED", "기록을 이전한 계정으로 다시 로그인해 주세요.");
+  }
+  if (owner.revision !== expectedRevision) {
+    throw new ApiError(
+      409,
+      "ARCHIVE_CONFLICT",
+      "다른 창이나 기기에서 기록이 변경되었습니다. 최신 기록을 불러온 후 다시 저장해 주세요.",
+    );
+  }
+  return owner;
+}
+
 export function createArchiveRepository(getDb: () => DatabasePool = getDatabasePool) {
   return {
     async writeWatchlist(userId: string, body: WatchlistWrite): Promise<WatchlistResponse> {
       try {
         return await inTransaction(getDb(), async (client) => {
           const movieId = body.saved ? body.movie.id : body.movieId;
-          await client.query(
-            "INSERT INTO scenelog.archive_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
-            [userId],
-          );
-          const {
-            rows: [current],
-          } = await client.query<{
-            revision: number;
-          }>(
-            `SELECT revision::float8 AS revision
-            FROM scenelog.archive_owners WHERE user_id = $1 FOR UPDATE`,
-            [userId],
-          );
-          if (current.revision !== body.revision) {
-            throw new ApiError(
-              409,
-              "ARCHIVE_CONFLICT",
-              "다른 창이나 기기에서 기록이 변경되었습니다. 최신 기록을 불러온 후 다시 저장해 주세요.",
-            );
-          }
+          await lockWritableArchive(client, userId, body.revision);
           if (body.saved) {
             const {
               rows: [result],
@@ -134,32 +150,10 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
     async writeLog(userId: string, body: RecordWrite): Promise<RecordResponse> {
       try {
         return await inTransaction(getDb(), async (client) => {
-          await client.query(
-            "INSERT INTO scenelog.archive_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
-            [userId],
-          );
-          // The same owner lock/revision is shared with full-archive writes.
-          const {
-            rows: [current],
-          } = await client.query<{
-            revision: number;
-            log_movie_id: string | null;
-          }>(
-            `SELECT revision::float8 AS revision,
-            (SELECT movie_id FROM scenelog.viewing_logs WHERE user_id = $1 AND id = $2) AS log_movie_id
-            FROM scenelog.archive_owners WHERE user_id = $1 FOR UPDATE`,
-            [userId, body.log.id],
-          );
-          if (current.revision !== body.revision) {
-            throw new ApiError(
-              409,
-              "ARCHIVE_CONFLICT",
-              "다른 창이나 기기에서 기록이 변경되었습니다. 최신 기록을 불러온 후 다시 저장해 주세요.",
-            );
-          }
+          const owner = await lockWritableArchive(client, userId, body.revision, body.log.id);
           if (
             body.movie.id !== body.log.movieId ||
-            (current.log_movie_id !== null && current.log_movie_id !== body.movie.id)
+            (owner.logMovieId !== null && owner.logMovieId !== body.movie.id)
           ) {
             throw new ApiError(400, "INVALID_ARCHIVE", "기록의 영화 정보가 일치하지 않습니다.");
           }
@@ -220,23 +214,8 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
     async write(userId: string, body: ArchiveWrite): Promise<ArchiveResponse> {
       try {
         return await inTransaction(getDb(), async (client) => {
-          await client.query(
-            "INSERT INTO scenelog.archive_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
-            [userId],
-          );
-          // Also serializes two simultaneous first saves of the same user.
-          await client.query(
-            "SELECT revision FROM scenelog.archive_owners WHERE user_id = $1 FOR UPDATE",
-            [userId],
-          );
-          const current = await readStoredArchive(client, userId);
-          if (current.revision !== body.revision) {
-            throw new ApiError(
-              409,
-              "ARCHIVE_CONFLICT",
-              "다른 창이나 기기에서 기록이 변경되었습니다. 최신 기록을 불러온 후 다시 저장해 주세요.",
-            );
-          }
+          await lockWritableArchive(client, userId, body.revision);
+          await readStoredArchive(client, userId);
           // The current API replaces a personal archive. FK cascades remove old logs/watchlist.
           await client.query("DELETE FROM scenelog.archive_movies WHERE user_id = $1", [userId]);
           await client.query(

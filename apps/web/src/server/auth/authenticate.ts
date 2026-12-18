@@ -4,7 +4,10 @@ import { getSupabaseAuth } from "@/server/supabase/auth";
 import { ApiError } from "@/server/http/errors";
 
 type AuthVerifier = Pick<SupabaseClient["auth"], "getUser">;
-export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAuth) {
+export function createAuthenticator(
+  getAuth: () => AuthVerifier = getSupabaseAuth,
+  options: { allowAnonymous?: boolean } = {},
+) {
   return async function authenticate(request: Request): Promise<User> {
     const token = request.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];
     if (!token || token.length > 8192) throw new ApiError(401, "AUTH_REQUIRED", "로그인이 필요합니다.");
@@ -20,6 +23,9 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
       if (!data.user?.id || data.user.deleted_at) {
         throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
       }
+      if (!options.allowAnonymous && data.user.is_anonymous) {
+        throw new ApiError(403, "ACCOUNT_LINK_REQUIRED", "계정을 연동한 후 이용해 주세요.");
+      }
       return data.user;
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -28,3 +34,5 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
   };
 }
 export const authenticate = createAuthenticator();
+// 익명 계정은 개인 기록 API만 사용할 수 있다. 친구·공유·프로필은 기본 인증을 거친다.
+export const authenticateArchive = createAuthenticator(getSupabaseAuth, { allowAnonymous: true });

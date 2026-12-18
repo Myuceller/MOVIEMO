@@ -3,7 +3,7 @@ const statePattern = /^[a-f0-9]{32}$/;
 const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
 const challengePattern = /^[A-Za-z0-9_-]{43}$/;
 
-export type LoginRequest = { state: string; url: string };
+export type LoginRequest = { state: string; url: string; linkProvider?: "google" | "kakao" };
 type LoginResult =
   | { state: string; status: "success"; code: string }
   | { state: string; status: "error" | "cancel" | "unsupported" };
@@ -15,24 +15,44 @@ export function readLoginRequest(data: string): LoginRequest | null {
     const request = JSON.parse(data);
     if (request?.type !== "social-login" || typeof request.state !== "string") return null;
     if (!statePattern.test(request.state) || typeof request.url !== "string") return null;
+    if (request.linkProvider !== undefined) {
+      if (request.linkProvider !== "kakao" && request.linkProvider !== "google") return null;
+      return { state: request.state, url: request.url, linkProvider: request.linkProvider };
+    }
     return { state: request.state, url: request.url };
   } catch {
     return null;
   }
 }
 
+function isAuthServer(address: URL, supabaseUrl?: string) {
+  if (address.protocol !== "https:" || address.username || address.password || address.port || address.hash) return false;
+  if (supabaseUrl) return address.origin === new URL(supabaseUrl).origin;
+  return /^[a-z0-9-]+\.supabase\.co$/.test(address.hostname);
+}
+
+// linkIdentity는 로그인과 달리 Supabase가 발급한 제공자 동의 화면 주소를 반환한다.
+function isIdentityLink(address: URL, provider: "google" | "kakao", supabaseUrl?: string) {
+  const providerUrl = provider === "google"
+    ? address.hostname === "accounts.google.com" && ["/o/oauth2/auth", "/o/oauth2/v2/auth"].includes(address.pathname)
+    : address.hostname === "kauth.kakao.com" && address.pathname === "/oauth/authorize";
+  if (!providerUrl || address.port) return false;
+  const params = address.searchParams;
+  for (const name of ["redirect_uri", "response_type", "client_id", "state"]) {
+    if (!params.get(name) || params.getAll(name).length !== 1) return false;
+  }
+  if (params.get("response_type") !== "code") return false;
+  const redirect = new URL(params.get("redirect_uri") ?? "");
+  return isAuthServer(redirect, supabaseUrl) && redirect.pathname === "/auth/v1/callback" && !redirect.search;
+}
+
 function isAuthorizationUrl(request: LoginRequest, origin: string, supabaseUrl?: string) {
   const address = new URL(request.url);
   if (address.protocol !== "https:" || address.username || address.password || address.hash) return false;
-  if (address.pathname !== "/auth/v1/authorize" || address.port) return false;
-  if (supabaseUrl) {
-    if (address.origin !== new URL(supabaseUrl).origin) return false;
-  } else if (!/^[a-z0-9-]+\.supabase\.co$/.test(address.hostname)) {
-    return false;
-  }
-
   const callback = new URL("/auth/callback", origin);
   if (callback.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(callback.hostname)) return false;
+  if (request.linkProvider) return isIdentityLink(address, request.linkProvider, supabaseUrl);
+  if (address.pathname !== "/auth/v1/authorize" || !isAuthServer(address, supabaseUrl)) return false;
   callback.hash = "app_state=" + request.state;
   const params = address.searchParams;
   const provider = params.get("provider");

@@ -7,7 +7,7 @@ import { PublicCommunity } from "@/components/public/public-community";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { ArrowRight, ArrowUpRight, Bookmark, BookOpen, CalendarDays, ChartPie, Check, ChevronLeft, ChevronRight, Compass, LibraryBig, List, Users, Plus, Printer, Search, SlidersHorizontal } from "lucide-react";
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
@@ -112,8 +112,50 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
   onGuestLogin?: (sameTab: boolean) => string | null | undefined;
 }) {
   const [profileId, setProfileId] = useState<string | null>(null);
+  const member = user?.is_anonymous ? null : user;
   const { incomingRequests, incomingGroupInvitations } = socialSummary;
   const notificationCount = incomingRequests + incomingGroupInvitations;
+
+  function handleGuestLogin(event: MouseEvent<HTMLAnchorElement>) {
+    const sameTab = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
+    const returnPath = onGuestLogin?.(sameTab);
+    if (returnPath === null) {
+      event.preventDefault();
+      return;
+    }
+    if (!returnPath) return;
+    const destination = loginHref(returnPath);
+    if (sameTab) {
+      event.preventDefault();
+      window.location.assign(destination);
+    } else {
+      event.currentTarget.href = destination;
+    }
+  }
+
+  function renderAccountControls() {
+    if (member) {
+      return (
+        <AuthControls
+          user={member}
+          profile={profile}
+          loading={accountLoading}
+          disabled={saving}
+          stats={stats}
+          onRequestStats={onRequestStats}
+          onOpenCollection={() => navigate("collection")}
+        />
+      );
+    }
+    if (!user) {
+      return <Link className={styles.blackButton} href="/login" onClick={handleGuestLogin}>로그인</Link>;
+    }
+    const className = `${styles.blackButton} ${styles.accountLink}`;
+    if (saving) return <button className={className} disabled>계정 연동</button>;
+    const returnPath = view === "discover" ? "/app" : `/app#${view}`;
+    return <Link className={className} href={loginHref(returnPath)} prefetch={false}>계정 연동</Link>;
+  }
+
   return <>
     <div className={styles.topLine}><span>A PERSONAL FILM ARCHIVE.</span><span>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</span><span>MY CLOUD ARCHIVE <i /></span></div>
     <header className={styles.header}><div className={styles.headerInner}>
@@ -127,17 +169,17 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
         {incomingRequests > 0 && <span className="sr-only">받은 친구 요청 {incomingRequests}개</span>}
         {incomingGroupInvitations > 0 && <span className="sr-only">받은 그룹 초대 {incomingGroupInvitations}개</span>}
       </> : null} />
-      <div className={styles.headerActions}><button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label="프린트룸" onClick={() => navigate("print")}><Printer size={17} /><span>프린트룸</span></button>{user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={setProfileId} /> : <Link className={styles.printNav} href="/films" aria-label="영화 검색"><Search size={19} /></Link>}{user ? <AuthControls user={user} profile={profile} loading={accountLoading} disabled={saving} stats={stats} onRequestStats={onRequestStats} onOpenCollection={() => navigate("collection")} /> : <Link className={styles.blackButton} href="/login" onClick={(event) => {
-        const sameTab = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
-        const returnPath = onGuestLogin?.(sameTab);
-        if (returnPath === null) { event.preventDefault(); return; }
-        if (!returnPath) return;
-        const destination = loginHref(returnPath);
-        if (sameTab) { event.preventDefault(); window.location.assign(destination); }
-        else event.currentTarget.href = destination;
-      }}>로그인</Link>}</div>
+      <div className={styles.headerActions}>
+        <button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label="프린트룸" onClick={() => navigate("print")}>
+          <Printer size={17} /><span>프린트룸</span>
+        </button>
+        {member && onOpenMovie
+          ? <GlobalSearch userId={member.id} onMovie={onOpenMovie} onUser={setProfileId} />
+          : <Link className={styles.printNav} href="/films" aria-label="영화 검색"><Search size={19} /></Link>}
+        {renderAccountControls()}
+      </div>
     </div></header>
-    {user && profileId && onOpenMovie && <UserProfileDialog key={profileId} userId={user.id} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
+    {member && profileId && onOpenMovie && <UserProfileDialog key={profileId} userId={member.id} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
   </>;
 }
 
@@ -152,9 +194,11 @@ export function GuestWorkspace({ checkingSession = false }: { checkingSession?: 
 
 function SceneLogWorkspace({ store, user, checkingSession = false }: { store: WorkspaceStore; user: User | null; checkingSession?: boolean }) {
   const { state: fullState, overview, loadDiscoveryOverview, loadFullArchive, loadRemainingTopFilms, update, saveRecord, saveWatchlist, storageError, saving = false, error, reload } = store;
-  const { profile, loading: profileLoading } = useOwnProfile(user?.id);
-  const socialSummary = useSocialSummary(user?.id);
-  const accountName = profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
+  const isAnonymous = user?.is_anonymous === true;
+  const memberId = isAnonymous ? undefined : user?.id;
+  const { profile, loading: profileLoading } = useOwnProfile(memberId);
+  const socialSummary = useSocialSummary(memberId);
+  const accountName = isAnonymous ? "게스트" : profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
   const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
   const isNativeApp = useSyncExternalStore(subscribeNativeBridge, () => getSceneLogBridge() !== null, () => false);
   // Moving to a menu further right slides the page in from the right, and the other way round. Derived while rendering, so no ref is read.
@@ -193,7 +237,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedCollectionView, setSelectedCollectionView] = useState("vhs");
   const isNativeCollection = view === "collection" && isNativeApp;
-  const collectionView = isNativeCollection && selectedCollectionView === "diary"
+  const collectionView = isAnonymous || (isNativeCollection && selectedCollectionView === "diary")
     ? "vhs"
     : selectedCollectionView;
   const guestTierLoginHandler = useRef<((sameTab: boolean) => string | null) | null>(null);
@@ -346,7 +390,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     usesRemoteWatchedPage, watchedResult,
   ]);
   if (!state) return <div className={styles.app}>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} onGuestLogin={prepareGuestTierLogin} />
+    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} saving={saving} onGuestLogin={prepareGuestTierLogin} />
     {error
       ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
       : <WorkspaceSkeleton view={view} />}
@@ -534,6 +578,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
 
   return <div className={styles.app} data-native-app={isNativeApp || undefined}>
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} onGuestLogin={prepareGuestTierLogin} />
+    {isAnonymous && <p className={styles.guestNotice}>계정 연동 전에 앱을 지우면 기록을 잃을 수 있어요.</p>}
     {!user && (
       <p className={styles.guestNotice}>
         {!isNativeApp && "로그인 없이 둘러보세요. "}별점과 감상 기록은 로그인 후 남길 수 있어요.
@@ -554,7 +599,17 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
         <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId}
           isSessionChecking={checkingSession} watchedMovieIds={watchedMovieIds} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
           onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))} onDiary={() => navigate("diary")} />
-        <div className={styles.archiveStrip}><span className={styles.stripTitle}><span className={styles.liveDot} />{accountName}’s ARCHIVE</span><span><strong>{watchedRatings.size.toString().padStart(2, "0")}</strong>기록한 영화</span><span><strong>{averageRating}</strong>나의 평균 별점</span><span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span><button onClick={() => navigate("friends")}><Users size={19} strokeWidth={1.9} aria-hidden="true" />친구의 추천 <b>{myRecommendations.length}</b><ArrowRight size={17} /></button></div>
+        <div className={styles.archiveStrip}>
+          <span className={styles.stripTitle}><span className={styles.liveDot} />{accountName}’s ARCHIVE</span>
+          <span><strong>{watchedRatings.size.toString().padStart(2, "0")}</strong>기록한 영화</span>
+          <span><strong>{averageRating}</strong>나의 평균 별점</span>
+          <span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span>
+          <button onClick={() => navigate("friends")}>
+            <Users size={19} strokeWidth={1.9} aria-hidden="true" />
+            {isAnonymous ? "공개 기록 보기" : <>친구의 추천 <b>{myRecommendations.length}</b></>}
+            <ArrowRight size={17} />
+          </button>
+        </div>
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>
@@ -635,14 +690,16 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
             <p>좋아하는 만큼, 나만의 순서로. {myLogs.length}편의 취향이 모였어요.</p>
           </div>
         </div>
-        <div className={styles.collectionToolbar}>
-          <Segmented
-            label="컬렉션 보기"
-            items={isNativeCollection ? nativeCollectionViews : collectionViews}
-            value={collectionView}
-            onChange={setSelectedCollectionView}
-          />
-        </div>
+        {isAnonymous
+          ? <p className={styles.helper}>계정을 연동하면 리스트와 티어표도 만들 수 있어요.</p>
+          : <div className={styles.collectionToolbar}>
+            <Segmented
+              label="컬렉션 보기"
+              items={isNativeCollection ? nativeCollectionViews : collectionViews}
+              value={collectionView}
+              onChange={setSelectedCollectionView}
+            />
+          </div>}
         {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
         {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
         {collectionView === "vhs" && <VhsArchive key={state.userId} movies={movies} logs={state.logs} user={state.userId} onOpen={openMovie} onRewatch={movie => openMovie(movie, undefined, true)} />}
@@ -655,7 +712,9 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
 
       {view === "themes" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>04 / A DIFFERENT POINT OF VIEW</p><h1>좋아하는 데는 <em>이유가 있지.</em></h1><p>영화의 별점과는 별개로, 음악과 장면과 이야기에 점수를.</p></div></div><div className={styles.themeCards}>{themes.map((t, i) => <button key={t.key} className={`${styles.themeCard} ${theme === t.key ? styles.activeTheme : ""}`} onClick={() => setTheme(t.key)}><span>0{i + 1} / {t.english}</span><strong>{t.label}</strong><span aria-hidden="true" className={styles.themeSymbol}>{i === 0 ? "♫" : i === 1 ? "▣" : "Aa"}</span><ArrowUpRight size={24} /></button>)}</div><div className={styles.sectionHeading}><h2>나의 {themes.find(t => t.key === theme)?.label} 랭킹 <span>({themeItems.length})</span></h2><button className={styles.textButton} onClick={() => chooseFilm()}>테마 평가 추가 <Plus size={16} /></button></div><div className={styles.themeRankings}>{themeItems.map((item, i) => <button className={styles.themeRank} key={item.movie.id} onClick={() => openMovie(item.movie)}><span className={styles.rankNumber}>{String(i + 1).padStart(2, "0")}</span><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={item.movie.poster} alt="" /><span className={styles.rankName}><strong>{item.movie.title}</strong><small>{item.movie.year ?? "개봉일 미정"} / {item.movie.director ?? item.movie.genres.join(" / ")}</small></span><span className={styles.rankOverall}>전체 별점 {item.log.rating?.toFixed(1) ?? "—"}</span><b>{item.score?.toFixed(1) ?? "—"}</b><ArrowUpRight size={21} /></button>)}</div>{themeItems.length === 0 && <Empty title="이 테마의 첫 영화를 골라보세요">영화 기록에서 ‘테마별로 조금 더 자세히’를 펼쳐 평가할 수 있어요.</Empty>}</section>}
 
-      {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
+      {view === "friends" && (memberId
+        ? <FriendsTab key={memberId} userId={memberId} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} />
+        : <PublicCommunity isAnonymous={isAnonymous} onMovie={movie => openMovie(movie)} />)}
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
       </div>
     </main>

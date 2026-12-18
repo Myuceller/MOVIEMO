@@ -14,20 +14,18 @@ export function SharedTierList({
 }: {
   id: string;
 }) {
-  const {
-    user,
-    loading
-  } = useSupabaseUser();
+  const { user, loading } = useSupabaseUser();
+  const memberId = user?.is_anonymous ? null : user?.id ?? null;
   const [result, setResult] = useState<{
     key: string;
     list?: TierList;
     error?: string;
   } | null>(null);
-  const key = `${id}:${user?.id ?? "guest"}`;
+  const key = `${id}:${memberId ?? "guest"}`;
   useEffect(() => {
     if (loading) return;
     const controller = new AbortController();
-    requestTierLists<TierList>(user?.id ?? null, `/${encodeURIComponent(id)}`, undefined, controller.signal).then(list => {
+    requestTierLists<TierList>(memberId, `/${encodeURIComponent(id)}`, undefined, controller.signal).then(list => {
       if (!controller.signal.aborted) setResult({
         key,
         list
@@ -39,7 +37,7 @@ export function SharedTierList({
       });
     });
     return () => controller.abort();
-  }, [id, user?.id, loading, key]);
+  }, [id, memberId, loading, key]);
   const current = result?.key === key ? result : null;
   return (
     <main id="main" className={styles.root} style={{ maxWidth: 1000, margin: "0 auto", padding: 24 }}>
@@ -50,7 +48,11 @@ export function SharedTierList({
       {current?.error && (
         <>
           <p role="alert">{current.error}</p>
-          {!user && <Link href={loginHref(`/tier-lists/${encodeURIComponent(id)}`)}>로그인하고 다시 보기</Link>}
+          {!memberId && (
+            <Link href={loginHref(`/tier-lists/${encodeURIComponent(id)}`)}>
+              {user?.is_anonymous ? "계정 연동하고 다시 보기" : "로그인하고 다시 보기"}
+            </Link>
+          )}
         </>
       )}
       {current?.list && !current.error && (

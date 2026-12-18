@@ -146,7 +146,7 @@ function MovieContent({ baseUrl, movieId, isWide, onNavigate }: MovieContentProp
           <Text accessibilityRole="header" style={styles.heading}>
             이 영화, 어떻게 기억하나요?
           </Text>
-          <Text style={styles.prompt}>나의 별점과 감상을 남기려면 로그인해 주세요.</Text>
+          <Text style={styles.prompt}>이 영화에 나만의 별점과 감상을 남겨보세요.</Text>
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="별점·감상 기록하기"

@@ -13,5 +13,6 @@ const AccountSettings = dynamic(
 export function SettingsSession() {
   const { user, loading, error } = useSupabaseUser();
   if (!user) return <LoginScreen checkingSession={loading} error={error} />;
+  if (user.is_anonymous) return <LoginScreen error={error} guestId={user.id} />;
   return <AccountSettings key={user.id} user={user} />;
 }

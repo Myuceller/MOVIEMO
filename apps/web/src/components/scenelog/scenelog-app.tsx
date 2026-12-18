@@ -1,10 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { useCloudArchive } from "@/hooks/use-cloud-archive";
+import { isSceneLogWebView } from "@/lib/native-webview";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { User } from "@supabase/supabase-js";
 
 function PublicLoading() {
@@ -24,7 +26,8 @@ function AuthenticatedWorkspace({ user }: { user: User }) {
 }
 
 export function SceneLogApp() {
-  const session = useSupabaseUser();
+  const session = useSupabaseUser({ startMobileGuest: true });
+  const native = useSyncExternalStore(subscribeToPlatform, isSceneLogWebView, () => false);
 
   useEffect(() => {
     // Here the fragment selects a workspace view. Skip to its main landmark
@@ -45,7 +48,26 @@ export function SceneLogApp() {
 
   // Public reads are independent of session initialization. Only the personal
   // archive is mounted after an authenticated user is available.
-  return session.user
+  if (native && session.loading) {
+    return <main id="main" style={{ display: "grid", minHeight: "100svh", placeItems: "center" }}>
+      <LoadingIndicator compact label="기록을 확인하는 중…" />
+    </main>;
+  }
+  const workspace = session.user
     ? <AuthenticatedWorkspace key={session.user.id} user={session.user} />
     : <GuestWorkspace checkingSession={session.loading} />;
+  if (!session.error || !native) return workspace;
+  return <>
+    <div role="alert" style={{ padding: 16, background: "#fff2ec", fontSize: 14 }}>
+      {session.error}{" "}
+      <button type="button" onClick={() => window.location.reload()}>다시 시도</button>
+      {" "}<Link href="/login">계정 확인</Link>
+    </div>
+    {workspace}
+  </>;
+}
+
+// WebView 여부는 문서가 열린 동안 변하지 않는다.
+function subscribeToPlatform() {
+  return () => {};
 }

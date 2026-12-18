@@ -20,6 +20,50 @@ function authorizationUrl(provider = "google") {
   return login;
 }
 
+function identityLinkUrl(provider: "google" | "kakao") {
+  const consent = new URL(provider === "google"
+    ? "https://accounts.google.com/o/oauth2/v2/auth"
+    : "https://kauth.kakao.com/oauth/authorize");
+  consent.searchParams.set("client_id", "test-client");
+  consent.searchParams.set("redirect_uri", project + "/auth/v1/callback");
+  consent.searchParams.set("response_type", "code");
+  consent.searchParams.set("state", "supabase-provider-state");
+  return consent;
+}
+
+for (const linkProvider of ["google", "kakao"] as const) {
+  test(`${linkProvider} 계정 연결 동의 화면을 열고 앱 복귀 시 일회용 코드를 받는다`, async () => {
+    const url = identityLinkUrl(linkProvider).href;
+    const request = readLoginRequest(JSON.stringify({ type: "social-login", state, url, linkProvider }));
+    assert.ok(request);
+    assert.equal(request.linkProvider, linkProvider);
+    const result = await openSocialLogin(request, origin, async (address, callback) => {
+      assert.equal(address, url);
+      assert.equal(callback, appCallback);
+      return { type: "success", url: `${callback}?state=${state}&code=${code}` };
+    }, project);
+    assert.deepEqual(result, { state, code, status: "success" });
+  });
+
+  test(`${linkProvider} 연결 시 다른 프로젝트 복귀 주소, 중복 client_id, 제공자 불일치는 브라우저를 열기 전에 거절한다`, async () => {
+    const wrongCallback = identityLinkUrl(linkProvider);
+    wrongCallback.searchParams.set("redirect_uri", "https://other.supabase.co/auth/v1/callback");
+    const duplicateClient = identityLinkUrl(linkProvider);
+    duplicateClient.searchParams.append("client_id", "other-client");
+    const wrongProvider = identityLinkUrl(linkProvider === "google" ? "kakao" : "google");
+    let opened = false;
+    for (const consent of [wrongCallback, duplicateClient, wrongProvider]) {
+      const request = { state, url: consent.href, linkProvider };
+      const result = await openSocialLogin(request, origin, async () => {
+        opened = true;
+        return { type: "dismiss" };
+      }, project);
+      assert.deepEqual(result, { state, status: "error" });
+    }
+    assert.equal(opened, false);
+  });
+}
+
 for (const provider of ["google", "kakao"]) {
   test(`${provider} 인증 후 로그인 요청을 보낸 서버에만 일회용 코드를 전달한다`, async () => {
     const url = authorizationUrl(provider).href;
@@ -47,6 +91,7 @@ test("다른 메시지와 잘못된 상태값, 과도하게 긴 요청은 로그
   const url = authorizationUrl().href;
   assert.equal(readLoginRequest("social-login"), null);
   assert.equal(readLoginRequest(JSON.stringify({ type: "stage", state, url })), null);
+  assert.equal(readLoginRequest(JSON.stringify({ type: "social-login", state, url, linkProvider: "other" })), null);
   assert.equal(readLoginRequest(JSON.stringify({ type: "social-login", state: "?", url })), null);
   assert.equal(readLoginRequest(JSON.stringify({ type: "social-login", state, url: url.repeat(80) })), null);
 });

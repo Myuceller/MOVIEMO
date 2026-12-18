@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type SocialProvider = "google" | "kakao";
-type SocialAuth = Pick<SupabaseClient["auth"], "signInWithOAuth" | "exchangeCodeForSession">;
+type SocialAuth = Pick<SupabaseClient["auth"], "signInWithOAuth" | "exchangeCodeForSession" | "linkIdentity">;
 type MobileLoginOptions = {
   auth: SocialAuth;
   provider: SocialProvider;
@@ -9,6 +9,7 @@ type MobileLoginOptions = {
   bridge: { postMessage(message: string): void };
   eventTarget: EventTarget;
   signal: AbortSignal;
+  linkUserId?: string;
 };
 
 type MobileLoginReply =
@@ -22,8 +23,10 @@ const mobileLoginTimeoutMs = 5 * 60_000;
 const statePattern = /^[a-f0-9]{32}$/;
 const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
 
-export async function createSocialLoginRequest(auth: SocialAuth, provider: SocialProvider, redirectTo: string) {
-  const { data, error } = await auth.signInWithOAuth({
+export async function createSocialLoginRequest(
+  auth: SocialAuth, provider: SocialProvider, redirectTo: string, linkUserId?: string,
+) {
+  const credentials = {
     provider,
     options: {
       redirectTo,
@@ -31,7 +34,10 @@ export async function createSocialLoginRequest(auth: SocialAuth, provider: Socia
       queryParams: provider === "kakao" ? { scope: kakaoProfileScope } : undefined,
       skipBrowserRedirect: true,
     },
-  });
+  };
+  const { data, error } = linkUserId
+    ? await auth.linkIdentity(credentials)
+    : await auth.signInWithOAuth(credentials);
   if (error) throw error;
   if (!data.url) throw new Error("OAuth redirect URL was missing");
   return data;
@@ -49,7 +55,7 @@ function readMobileLoginReply(detail: unknown, state: string): MobileLoginReply 
 }
 
 function openMobileLogin(
-  { bridge, eventTarget, signal }: MobileLoginOptions,
+  { bridge, eventTarget, signal, provider, linkUserId }: MobileLoginOptions,
   url: string,
   state: string,
 ): Promise<MobileLoginReply> {
@@ -76,7 +82,8 @@ function openMobileLogin(
     signal.addEventListener("abort", cancel);
     eventTarget.addEventListener(mobileLoginEvent, receiveReply);
     try {
-      bridge.postMessage(JSON.stringify({ type: "social-login", url, state }));
+      const linkProvider = linkUserId ? provider : undefined;
+      bridge.postMessage(JSON.stringify({ type: "social-login", url, state, linkProvider }));
     } catch {
       finish({ status: "error" });
     }
@@ -93,13 +100,14 @@ export async function signInWithMobileBrowser(options: MobileLoginOptions): Prom
   const callback = new URL("/auth/callback", origin);
   callback.hash = `app_state=${state}`;
 
-  const { url, flowId } = await createSocialLoginRequest(auth, provider, callback.href);
+  const { url, flowId } = await createSocialLoginRequest(auth, provider, callback.href, options.linkUserId);
   if (signal.aborted) return "cancel";
   const authorize = new URL(url);
-  if (authorize.protocol !== "https:" || authorize.searchParams.get("code_challenge_method")?.toLowerCase() !== "s256") {
-    return "insecure";
+  if (authorize.protocol !== "https:") return "insecure";
+  if (!options.linkUserId) {
+    if (authorize.searchParams.get("code_challenge_method")?.toLowerCase() !== "s256") return "insecure";
+    if (authorize.searchParams.get("redirect_to") !== callback.href) return "error";
   }
-  if (authorize.searchParams.get("redirect_to") !== callback.href) return "error";
 
   const reply = await openMobileLogin(options, url, state);
   if (signal.aborted) return "cancel";
@@ -107,6 +115,7 @@ export async function signInWithMobileBrowser(options: MobileLoginOptions): Prom
   // 브라우저에는 일회용 코드만 맡기고 검증 키와 세션은 WebView에 유지한다.
   const { data, error } = await auth.exchangeCodeForSession(reply.code, flowId ? { flowId } : undefined);
   if (error) throw error;
+  if (options.linkUserId && (data.user?.id !== options.linkUserId || data.user.is_anonymous !== false)) return "error";
   return data.session ? "success" : "error";
 }
 

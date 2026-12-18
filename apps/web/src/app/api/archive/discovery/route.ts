@@ -1,5 +1,5 @@
 import { createDiscoveryHandler, readDiscoveryOverview } from "@/server/archive/discovery";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateArchive } from "@/server/auth/authenticate";
 
 export const runtime = "nodejs";
-export const GET = createDiscoveryHandler({ authenticate, read: readDiscoveryOverview });
+export const GET = createDiscoveryHandler({ authenticate: authenticateArchive, read: readDiscoveryOverview });

@@ -476,6 +476,12 @@
 
 .blackButton,.redButton,.outlineButton { min-height:48px; padding:0 22px; border:0; border-radius:999px; font-size:var(--fs-13); font-weight:700; letter-spacing:-.2px; transition:transform .2s var(--ease),background .2s,box-shadow .2s,opacity .2s; }
 .blackButton { background:var(--ink); color:#fff; }
+.accountLink { min-height:44px; padding-inline:14px; white-space:nowrap; }
+@media(max-width:350px) {
+  .app .headerInner:has(.accountLink) { padding-inline:10px; gap:6px; }
+  .app .headerActions:has(.accountLink) { gap:4px; }
+  .accountLink { padding-inline:10px; }
+}
 .blackButton:hover:not(:disabled) { background:#2a2a2e; }
 .redButton { background:#f23d12; color:#fff; box-shadow:0 8px 20px #ff4b2133; }
 .redButton:hover:not(:disabled) { background:#e0360e; }

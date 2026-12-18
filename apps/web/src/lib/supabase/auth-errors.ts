@@ -2,6 +2,14 @@ export function authMessage(error: unknown): string {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
   const messages: Record<string, string> = {
     supabase_not_configured: "Supabase 연결 설정이 필요합니다.",
+    anonymous_provider_disabled: "지금은 게스트 기록을 시작할 수 없어요. 계정으로 로그인하거나 나중에 다시 시도해 주세요.",
+    session_storage_unavailable: "기기에 저장된 계정을 확인할 수 없어요. 앱을 다시 열어 주세요.",
+    manual_linking_disabled: "지금은 새 계정을 직접 연동할 수 없어요. 기존 계정으로 로그인해 기록을 합칠 수 있어요.",
+    identity_already_exists: "이미 연결된 계정이에요. 기존 계정으로 로그인해 기록을 합쳐 주세요.",
+    account_changed: "사용 중인 계정이 바뀌었어요. 화면을 다시 열어 주세요.",
+    merge_failed: "기록을 합치지 못했어요. 계정을 확인한 뒤 다시 시도해 주세요.",
+    merge_pending: "연동 결과를 확인하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.",
+    merge_conflict: "이미 다른 계정에 합친 기록이에요. 처음 연동한 계정으로 로그인해 주세요.",
     invalid_credentials: "이메일 또는 비밀번호를 확인해 주세요.",
     email_not_confirmed: "이메일의 가입 확인 링크를 먼저 눌러 주세요.",
     user_already_exists: "이미 가입한 이메일입니다. 로그인해 주세요.",

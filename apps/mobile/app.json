@@ -6,6 +6,7 @@
     "ios": { "bundleIdentifier": "com.myuceller.scenelog" },
     "android": { "package": "com.myuceller.scenelog" },
     "version": "0.1.0",
-    "platforms": ["ios", "android"]
+    "platforms": ["ios", "android"],
+    "plugins": ["expo-secure-store"]
   }
 }
