@@ -4,7 +4,7 @@ import { getEventListeners } from "node:events";
 import { test } from "node:test";
 import { createClient } from "@supabase/supabase-js";
 import { completeAuthReturn } from "../src/lib/supabase/complete-auth-return";
-import { createSocialLoginRequest, signInWithMobileBrowser, type SocialProvider } from "../src/lib/supabase/social-login";
+import { createSocialLoginRequest, guestIdForIdentityLink, signInWithMobileBrowser, type SocialProvider } from "../src/lib/supabase/social-login";
 
 const origin = "https://scenelog.example";
 const code = "ef05b22f-38cd-454c-9aa8-85079c010129";
@@ -176,67 +176,82 @@ test("잘못된 앱 상태값은 앱으로 보내거나 외부 브라우저에�
   }
 });
 
-for (const provider of ["google", "kakao"] as const) {
-  test(`${provider} 신규 연결은 익명 계정으로 요청하고 PKCE 교환 후 같은 사용자 ID를 유지한다`, async () => {
-    const eventTarget = new EventTarget();
-    let authorization: URL | undefined;
-    let verifier = "";
-    const consentUrl = provider === "google"
-      ? "https://accounts.google.com/o/oauth2/v2/auth"
-      : "https://kauth.kakao.com/oauth/authorize";
-
-    function session(anonymous: boolean) {
-      return Response.json({
-        access_token: anonymous ? "anonymous-access" : "linked-access",
-        refresh_token: "private-refresh", expires_in: 3600, token_type: "bearer",
-        user: { id: "same-user", is_anonymous: anonymous },
-      });
-    }
-
-    const { auth } = createClient("https://auth-test.invalid", "test-key", {
-      auth: { flowType: "pkce", persistSession: false, autoRefreshToken: false },
-      global: {
-        fetch: async (input, init) => {
-          const request = new Request(input, init);
-          const url = new URL(request.url);
-          if (url.pathname === "/auth/v1/signup") return session(true);
-          if (url.pathname === "/auth/v1/user/identities/authorize") {
-            authorization = url;
-            assert.equal(request.method, "GET");
-            assert.equal(request.headers.get("authorization"), "Bearer anonymous-access");
-            return Response.json({ url: consentUrl });
-          }
-          assert.equal(url.pathname, "/auth/v1/token");
-          const body = await request.json();
-          assert.equal(body.auth_code, code);
-          verifier = body.code_verifier;
-          return session(false);
-        },
-      },
-    });
-    assert.equal((await auth.signInAnonymously()).data.user?.is_anonymous, true);
-    let message = "";
-    const status = await signInWithMobileBrowser({
-      auth, provider, origin, eventTarget, signal: new AbortController().signal, linkUserId: "same-user",
-      bridge: {
-        postMessage(payload) {
-          message = payload;
-          const detail = { state: JSON.parse(payload).state, status: "success", code };
-          eventTarget.dispatchEvent(new CustomEvent(eventName, { detail }));
-        },
-      },
-    });
-    assert.equal(status, "success");
-    assert.ok(authorization);
-    const request = JSON.parse(message);
-    assert.deepEqual(request, { state: request.state, type: "social-login", url: consentUrl, linkProvider: provider });
-    assert.equal(authorization.searchParams.get("provider"), provider);
-    assert.equal(authorization.searchParams.get("scope"), provider === "kakao" ? "profile_nickname,profile_image" : null);
-    assert.equal(authorization.searchParams.get("redirect_to"), `${origin}/auth/callback#app_state=${request.state}`);
-    assert.equal(authorization.searchParams.get("code_challenge_method"), "s256");
-    assert.equal(authorization.searchParams.get("code_challenge"), createHash("sha256").update(verifier).digest("base64url"));
-    const linked = (await auth.getSession()).data.session;
-    assert.equal(linked?.user.id, "same-user");
-    assert.equal(linked?.user.is_anonymous, false);
+test("카카오 게스트 연동은 이메일이나 게스트 토큰을 요구하지 않고 별도 로그인으로 시작한다", async () => {
+  const { auth } = createClient("https://auth-test.invalid", "test-key", {
+    auth: { flowType: "pkce", persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async () => assert.fail("카카오 계정을 게스트에 직접 연결하면 안 된다."),
+    },
   });
-}
+  const linkUserId = guestIdForIdentityLink("kakao", "guest-id");
+  assert.equal(linkUserId, undefined);
+  const request = await createSocialLoginRequest(auth, "kakao", origin + "/auth/callback", linkUserId);
+  const url = new URL(request.url);
+  assert.equal(url.pathname, "/auth/v1/authorize");
+  assert.equal(url.searchParams.get("provider"), "kakao");
+  assert.equal(url.searchParams.get("scope"), "profile_nickname,profile_image");
+  assert.equal(url.searchParams.get("code_challenge_method"), "s256");
+  assert.equal(url.href.includes("guest-id"), false);
+});
+
+test("Google 신규 연결은 익명 계정으로 요청하고 PKCE 교환 후 같은 사용자 ID를 유지한다", async () => {
+  const provider = "google";
+  const eventTarget = new EventTarget();
+  let authorization: URL | undefined;
+  let verifier = "";
+  const consentUrl = "https://accounts.google.com/o/oauth2/v2/auth";
+
+  function session(anonymous: boolean) {
+    return Response.json({
+      access_token: anonymous ? "anonymous-access" : "linked-access",
+      refresh_token: "private-refresh", expires_in: 3600, token_type: "bearer",
+      user: { id: "same-user", is_anonymous: anonymous },
+    });
+  }
+
+  const { auth } = createClient("https://auth-test.invalid", "test-key", {
+    auth: { flowType: "pkce", persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        if (url.pathname === "/auth/v1/signup") return session(true);
+        if (url.pathname === "/auth/v1/user/identities/authorize") {
+          authorization = url;
+          assert.equal(request.method, "GET");
+          assert.equal(request.headers.get("authorization"), "Bearer anonymous-access");
+          return Response.json({ url: consentUrl });
+        }
+        assert.equal(url.pathname, "/auth/v1/token");
+        const body = await request.json();
+        assert.equal(body.auth_code, code);
+        verifier = body.code_verifier;
+        return session(false);
+      },
+    },
+  });
+  assert.equal((await auth.signInAnonymously()).data.user?.is_anonymous, true);
+  let message = "";
+  const status = await signInWithMobileBrowser({
+    auth, provider, origin, eventTarget, signal: new AbortController().signal, linkUserId: guestIdForIdentityLink(provider, "same-user"),
+    bridge: {
+      postMessage(payload) {
+        message = payload;
+        const detail = { state: JSON.parse(payload).state, status: "success", code };
+        eventTarget.dispatchEvent(new CustomEvent(eventName, { detail }));
+      },
+    },
+  });
+  assert.equal(status, "success");
+  assert.ok(authorization);
+  const request = JSON.parse(message);
+  assert.deepEqual(request, { state: request.state, type: "social-login", url: consentUrl, linkProvider: provider });
+  assert.equal(authorization.searchParams.get("provider"), provider);
+  assert.equal(authorization.searchParams.get("scope"), null);
+  assert.equal(authorization.searchParams.get("redirect_to"), `${origin}/auth/callback#app_state=${request.state}`);
+  assert.equal(authorization.searchParams.get("code_challenge_method"), "s256");
+  assert.equal(authorization.searchParams.get("code_challenge"), createHash("sha256").update(verifier).digest("base64url"));
+  const linked = (await auth.getSession()).data.session;
+  assert.equal(linked?.user.id, "same-user");
+  assert.equal(linked?.user.is_anonymous, false);
+});

@@ -127,13 +127,14 @@ npm run dev:mobile
 
 처음 저장한 기록은 게스트 계정에 속합니다. 앱 삭제·기기 변경·웹 저장소 초기화 전에 **계정 연동**을 완료하세요. 게스트 세션을 잃으면 기록에 다시 접근하기 어렵습니다.
 
-- 처음 쓰는 Google·카카오 계정은 **계정 연동**에서 선택합니다. 게스트의 사용자 ID와 기록을 유지합니다.
+- 처음 쓰는 Google 계정은 **Google 계정 연동**에서 연결합니다. 게스트의 사용자 ID와 기록을 유지합니다.
+- **카카오 계정 연동**은 이메일 없이 로그인한 뒤 **기록 합치고 로그인**을 선택합니다. 처음 사용하는 카카오 계정도 같은 절차로 기록을 옮깁니다.
 - 이미 사용하던 계정은 **기존 계정으로 로그인**에서 소셜 또는 이메일 인증 후 **기록 합치고 로그인**을 선택합니다. 취소하면 게스트로 남습니다. 승인하면 중복 찜은 한 번만 표시하고 같은 영화의 감상은 각각 보존합니다. 합친 기록은 기존 계정의 공개 범위를 따릅니다.
 - 게스트는 별점·감상·관람일·테마 점수·찜을 저장할 수 있습니다. 프로필, 친구, 공유 리스트와 티어표 작성은 계정 연동 후 이용합니다.
 
 이메일 로그인과 기록 화면은 동일한 출처의 WebView 세션을 사용합니다. Google·카카오 로그인은 앱에서 PKCE 요청을 만들고 시스템 인증 브라우저를 엽니다. 인증이 끝나면 웹의 `/auth/callback`이 일회용 코드와 요청 식별값을 `com.myuceller.scenelog://auth/callback`으로 돌려보냅니다. 요청을 시작한 WebView에서만 검증 키를 사용해 코드를 세션으로 교환합니다. 로그인 도중 앱을 강제로 종료하면 다시 시작해야 합니다.
 
-1. [Supabase 설정](docs/supabase.md)에 따라 익명 로그인, 수동 계정 연동, 두 소셜 제공자를 설정하고 DB에 `0018_archive_merge.sql`까지 적용합니다. 이 브랜치의 웹 서버를 HTTPS로 준비하고 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다.
+1. [Supabase 설정](docs/supabase.md)에 따라 DB에 `0020_guest_account_guards.sql`까지 적용한 후 익명 로그인, 수동 계정 연동, 두 소셜 제공자를 설정합니다. 이 브랜치의 웹 서버를 HTTPS로 준비하고 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다.
 2. `apps/mobile/.env.local`의 `EXPO_PUBLIC_API_URL`을 해당 HTTPS 서버로 지정합니다. 프로젝트를 고정하거나 사용자 지정 도메인을 쓸 때는 `EXPO_PUBLIC_SUPABASE_URL`도 웹의 공개 Supabase 주소와 같게 설정합니다.
 3. `apps/mobile`에서 `npx expo run:ios` 또는 `npx expo run:android`로 앱을 빌드합니다. 앱 전용 주소를 등록할 수 없는 [Expo Go](https://docs.expo.dev/guides/authentication/)에서는 소셜 로그인을 시도하면 안내가 표시됩니다.
 4. 각 제공자에서 동의 후 앱에 계정이 표시되는지, 앱을 재실행해도 세션이 복원되는지 확인합니다. 인증 브라우저를 닫으면 로그인 버튼을 다시 사용할 수 있어야 합니다. 자동으로 돌아오지 않으면 인증 완료 화면에서 ‘SceneLog 앱 열기’를 누릅니다.

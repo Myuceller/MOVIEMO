@@ -15,7 +15,12 @@ import { requireGuestSession } from "@/lib/supabase/guest-session";
 import { ConfirmArchiveMerge, GuestLinkOptions } from "./guest-link-options";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
-import { createSocialLoginRequest, signInWithMobileBrowser, type SocialProvider } from "@/lib/supabase/social-login";
+import {
+  createSocialLoginRequest,
+  guestIdForIdentityLink,
+  signInWithMobileBrowser,
+  type SocialProvider,
+} from "@/lib/supabase/social-login";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./auth.module.css";
 
@@ -371,7 +376,7 @@ export function LoginForm({ onSuccess, onModeChange, guestId }: {
     beginAction(provider);
 
     try {
-      const linkUserId = showLinkOptions ? guestId : undefined;
+      const linkUserId = showLinkOptions ? guestIdForIdentityLink(provider, guestId) : undefined;
       if (guestId && !bridge) throw Object.assign(new Error(), { code: "session_storage_unavailable" });
       const auth = await getLoginAuth(linkUserId);
       if (!bridge || !controller) {

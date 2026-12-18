@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "outputDirectory": "apps/web/.next",
+  "regions": ["sin1"],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
+}

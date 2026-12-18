@@ -28,8 +28,8 @@ export function GuestLinkOptions({ activeAction, error, notice, onLink, onSignIn
   return <>
     <h1 className={styles.title}>지금까지 남긴 기록을<br /><em>내 계정에</em> 보관하세요</h1>
     <p className={styles.description}>
-      처음 연동하면 지금 쓰는 게스트 계정에 그대로 연결돼요.
-      앱을 다시 설치하거나 기기를 바꿔도 같은 계정으로 기록을 찾을 수 있어요.
+      처음 쓰는 Google 계정은 바로 연결돼요. 카카오는 로그인 후 기록을 옮길 계정을 확인해 주세요.
+      연동하면 새 기기에서도 같은 계정으로 기록을 찾을 수 있어요.
     </p>
     <div className={styles.form}>
       {providers.map(provider => (

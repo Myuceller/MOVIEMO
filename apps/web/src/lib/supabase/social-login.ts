@@ -23,6 +23,12 @@ const mobileLoginTimeoutMs = 5 * 60_000;
 const statePattern = /^[a-f0-9]{32}$/;
 const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
 
+export function guestIdForIdentityLink(provider: SocialProvider, guestId?: string) {
+  // 게스트를 같은 ID로 승격하려면 인증된 이메일이 필요하다.
+  // 이메일을 요청하지 않는 카카오는 별도로 로그인한 뒤 기록 이전을 확인한다.
+  return provider === "google" ? guestId : undefined;
+}
+
 export async function createSocialLoginRequest(
   auth: SocialAuth, provider: SocialProvider, redirectTo: string, linkUserId?: string,
 ) {

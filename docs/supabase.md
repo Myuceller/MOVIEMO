@@ -41,13 +41,15 @@ Authentication → URL Configuration:
 
 ### 앱의 익명 로그인과 기록 연동
 
-1. 대상 DB를 확인하고 저장소 루트에서 `npm run db:setup`으로 `0018_archive_merge.sql`까지 적용합니다. 이 변경으로 기록을 이전한 익명 계정의 뒤늦은 저장 요청을 차단합니다. 웹 API 교체 전에 적용하세요.
+1. 대상 DB를 확인하고 저장소 루트에서 `npm run db:setup`으로 `0020_guest_account_guards.sql`까지 적용합니다. 구버전 API를 함께 사용하는 동안에도 DB에서 게스트의 회원 프로필 생성과 이전된 보관함의 지연 저장을 차단합니다. 익명 로그인을 켜기 전에 적용하세요.
 2. Supabase Auth에서 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)와 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켭니다. 익명 사용자도 `authenticated` 역할을 받습니다. 공개 스키마와 Storage의 회원 전용 RLS 정책에서 `is_anonymous` 조건을 점검하고 익명 가입 요청 제한을 확인하세요. CAPTCHA를 강제하면 앱의 익명 가입에도 검증 토큰 전달이 필요합니다.
 3. 아래 Google·카카오 설정에 따라 HTTPS 웹 콜백을 등록합니다. 앱의 `EXPO_PUBLIC_SUPABASE_URL`은 웹과 같은 프로젝트로 지정합니다. 네이티브 모듈 `expo-crypto`와 `expo-secure-store`가 포함된 iOS·Android 빌드를 사용하세요.
 
 앱의 `/app`은 저장된 세션을 먼저 복원하고 없을 때만 `signInAnonymously()`를 호출합니다. 기기 식별자는 수집하지 않습니다. WebView는 세션과 연동 재시도에 필요한 값을 AES-GCM으로 암호화해 저장하고, 앱은 출처와 프로젝트별 키를 SecureStore에 보관합니다. 초기화·삭제·기기 변경으로 세션을 잃기 전에 계정 연동을 마쳐야 합니다. 일반 브라우저에서는 익명 로그인을 시작하지 않습니다.
 
-처음 연동하면 `linkIdentity()`로 같은 사용자 ID를 유지합니다. 이미 가입한 계정은 별도로 인증한 뒤 사용자가 합치기를 승인해야 합니다. `POST /api/archive/merge`는 `Authorization`의 회원 토큰과 `X-Anonymous-Authorization`의 게스트 토큰을 모두 Auth 서버에서 검증합니다. 두 헤더 모두 로그에 남기지 마세요. 한 트랜잭션에서 관람 기록과 찜을 옮기고 동일한 두 계정의 재시도는 중복 처리하지 않습니다. 합친 기록에는 기존 계정의 공개 범위가 적용됩니다.
+처음 쓰는 Google 계정은 `linkIdentity()`로 기존 사용자 ID를 유지합니다. [Supabase의 익명 계정 전환](https://github.com/supabase/auth/blob/master/internal/api/identity.go#L185-L207)에는 확인된 이메일이 필요합니다. SceneLog는 카카오에서 이메일을 요청하지 않으므로 카카오는 신규·기존 모두 별도 로그인 후 기록 이전을 확인합니다.
+
+카카오 또는 기존 계정으로 로그인한 후에는 사용자가 합치기를 승인해야 합니다. `POST /api/archive/merge`는 `Authorization`의 회원 토큰과 `X-Anonymous-Authorization`의 게스트 토큰을 모두 Auth 서버에서 검증합니다. 두 헤더 모두 로그에 남기지 마세요. 한 트랜잭션에서 관람 기록과 찜을 옮기고 동일한 두 계정의 재시도는 중복 처리하지 않습니다. 합친 기록에는 기존 계정의 공개 범위가 적용됩니다.
 
 ### Google과 카카오 로그인
 
