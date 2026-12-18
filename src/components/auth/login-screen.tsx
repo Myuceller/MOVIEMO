@@ -364,7 +364,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
 
   return <>
     <h1 className={styles.title}>나만의 <em>영화 아카이브</em><br />시작해볼까요?</h1>
-    <p className={styles.description}>{signup ? "좋아한 영화와 나의 별점을 한곳에 모아보세요." : "로그인하면 내 영화 기록과 보고 싶은 영화를 다른 기기에서도 볼 수 있어요."}</p>
+    {signup && <p className={styles.description}>좋아한 영화와 나의 별점을 한곳에 모아보세요.</p>}
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
       {signup && <div className={styles.field}>
         <label htmlFor={`${id}-nickname`}>닉네임</label>
