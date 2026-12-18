@@ -1,3 +1,4 @@
+import { isNicknameConflict } from "./nickname-availability";
 import "server-only";
 import { findAchievement } from "@/lib/achievements";
 import type { User } from "@supabase/supabase-js";
@@ -110,9 +111,14 @@ export function listSocial(actor: SocialActor, tab: SocialTab, query: string, pa
 export function saveSocialProfile(actor: SocialActor, displayName: string, visibility: CollectionVisibility) {
   const uid = actorId(actor);
   return withSocial(actor, async client => {
-    const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(`UPDATE scenelog.profiles SET display_name = $2, collection_visibility = $3, collection_public = ($3 = 'public'), updated_at = now() WHERE user_id = $1
-      RETURNING user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility", avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`, [uid, displayName, visibility]);
-    return withAvatar(profile);
+    try {
+      const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(`UPDATE scenelog.profiles SET display_name = $2, collection_visibility = $3, collection_public = ($3 = 'public'), updated_at = now() WHERE user_id = $1
+        RETURNING user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility", avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`, [uid, displayName, visibility]);
+      return withAvatar(profile);
+    } catch (error) {
+      if (isNicknameConflict(error)) throw new ApiError(409, "NICKNAME_TAKEN", "이미 사용 중인 닉네임이에요.");
+      throw error;
+    }
   });
 }
 

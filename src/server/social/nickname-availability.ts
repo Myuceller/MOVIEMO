@@ -21,3 +21,12 @@ export function createNicknameChecker(getPool: () => DatabasePool = getDatabaseP
 }
 
 export const isNicknameAvailable = createNicknameChecker();
+
+export const NICKNAME_UNIQUE_INDEX = "profiles_display_name_unique_idx";
+
+/** 닉네임 고유 인덱스에 걸린 오류인지 확인한다. 다른 고유 제약 오류와 구분한다. */
+export function isNicknameConflict(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { code, constraint } = error as { code?: unknown; constraint?: unknown };
+  return code === "23505" && constraint === NICKNAME_UNIQUE_INDEX;
+}
