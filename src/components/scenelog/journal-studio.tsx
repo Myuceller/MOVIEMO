@@ -39,6 +39,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { newId, type FilmLog } from "@/lib/scene-model";
 import {
@@ -1111,8 +1112,11 @@ export function JournalStudio({
                       disabled={isImportingPhotos}
                       onClick={() => photoInput.current?.click()}
                     >
-                      <ImagePlus size={16} />
-                      {isImportingPhotos ? "사진 가져오는 중…" : "앨범에서 사진 가져오기"}
+                      {isImportingPhotos ? (
+                        <LoadingIndicator size="small" label="사진 가져오는 중…" />
+                      ) : (
+                        <><ImagePlus size={16} />앨범에서 사진 가져오기</>
+                      )}
                     </button>
                     <p className={styles.quiet}>
                       JPG · PNG · WebP · GIF / 장당 25MB까지

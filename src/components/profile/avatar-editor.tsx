@@ -5,6 +5,7 @@ import { Camera } from "lucide-react";
 import type { OwnProfile } from "@/types/social";
 import { notifyProfileUpdated, uploadProfileAvatar, deleteProfileAvatar } from "@/lib/api/profile";
 import { UserAvatar } from "./user-avatar";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./social-settings.module.css";
 
 export function AvatarEditor({ profile }: { profile: OwnProfile }) {
@@ -84,8 +85,7 @@ export function AvatarEditor({ profile }: { profile: OwnProfile }) {
         <div>
           <div className={styles.photoActions}>
             <button type="button" onClick={() => input.current?.click()} disabled={isSavingAvatar}>
-              <Camera size={16} aria-hidden="true" />
-              {isSavingAvatar ? "저장 중…" : "사진 변경"}
+              {isSavingAvatar ? <LoadingIndicator size="small" label="저장 중…" /> : <><Camera size={16} aria-hidden="true" />사진 변경</>}
             </button>
             {profile.avatarUrl && (
               <button

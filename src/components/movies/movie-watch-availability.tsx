@@ -3,6 +3,7 @@
 import { RefreshCw, Search } from "lucide-react";
 import Image from "next/image";
 import { useMovieWatchAvailability } from "@/hooks/use-watch-availability";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { WATCHMODE_ATTRIBUTION_URL, type WatchProvider } from "@/types/watch-providers";
 import styles from "./watch-providers.module.css";
 
@@ -106,7 +107,7 @@ export function MovieWatchAvailability({ movieId, title }: { movieId: string; ti
           </button>
         </div>
       </div>
-      {isLoading && <p role="status">시청처를 확인하고 있어요.</p>}
+      {isLoading && <p><LoadingIndicator size="small" label="시청처를 확인하고 있어요." /></p>}
       {!isLoading && !availability && (
         <p role="status">시청처를 확인할 수 없어요. 잠시 후 다시 확인해 주세요.</p>
       )}

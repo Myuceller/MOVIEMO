@@ -6,6 +6,7 @@ type SkeletonVariant =
   | 'people'
   | 'records'
   | 'rows'
+  | 'movie-rows'
   | 'posters'
   | 'profile'
   | 'settings'
@@ -17,6 +18,7 @@ export function ContentSkeleton({ variant, label, count }: {
   count?: number;
 }) {
   const itemCount = count ?? (variant === 'posters' ? 8 : 4);
+  const isRow = variant === 'rows' || variant === 'movie-rows';
   const showIntro = variant === 'group-detail' || variant === 'profile'
     || variant === 'settings' || variant === 'movie-detail';
   const gridClass = variant === 'posters'
@@ -44,9 +46,9 @@ export function ContentSkeleton({ variant, label, count }: {
               <span className={`${styles.block} ${styles.short}`} />
             </div>;
           }
-          return <div key={index} className={variant === 'rows' ? styles.row : styles.card}>
+          return <div key={index} className={isRow ? styles.row : styles.card}>
             {(variant === 'people' || variant === 'rows') && <span className={`${styles.block} ${styles.avatar}`} />}
-            {variant === 'records' && <span className={`${styles.block} ${styles.smallPoster}`} />}
+            {(variant === 'records' || variant === 'movie-rows') && <span className={`${styles.block} ${styles.smallPoster}`} />}
             <div className={styles.lines}>
               <span className={`${styles.block} ${styles.medium}`} />
               <span className={`${styles.block} ${styles.short}`} />

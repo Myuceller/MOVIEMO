@@ -37,6 +37,7 @@ import { AuthControls } from "@/components/auth/auth-controls";
 import { GlobalSearch } from "@/components/search/global-search";
 import { useOwnProfile } from "@/hooks/use-own-profile";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { RequestBadge } from "@/components/social/request-badge";
 import { useSocialSummary } from "@/hooks/use-social-summary";
 import type { OwnProfile, SocialSummary } from "@/types/social";
@@ -354,10 +355,16 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const isLiveCatalog = filter === "all" && libraryMode === "tmdb";
   const previousPageLayout = catalogPageLayout?.query === apiQuery ? catalogPageLayout : null;
   const catalogPagination = catalog.result?.status === "success" ? catalog.result.data.pagination : previousPageLayout;
-  const isChangingCatalogPage = isLiveCatalog && !!previousPageLayout && !catalog.result;
+  const isLoadingCatalog = isLiveCatalog && !catalog.result;
+  let discoveryLoadingSlots = 0;
+  if (isWatchedPageLoading) {
+    discoveryLoadingSlots = WATCHED_MOVIES_PER_PAGE;
+  } else if (isLoadingCatalog) {
+    discoveryLoadingSlots = previousPageLayout?.slots || 12;
+  }
   let discoveryCount = resultCount.toString().padStart(2, "0");
   if (isLiveCatalog && catalogPagination) discoveryCount = catalogPagination.totalResults.toLocaleString("ko-KR");
-  if (isWatchedPageLoading && searchTerm) discoveryCount = "…";
+  if ((isLoadingCatalog && !catalogPagination) || (isWatchedPageLoading && searchTerm)) discoveryCount = "…";
 
   function changeCatalogPage(nextPage: number) {
     if (!catalogPagination || apiQuery !== searchTerm) return;
@@ -508,7 +515,11 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
     {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">SceneLog 소개 ↗</Link></p>}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
-    {isOpeningRecord && <Modal title="영화 기록" onClose={() => { detailRequest.current?.abort(); setIsOpeningRecord(false); }}><p role="status">감상 기록을 불러오고 있어요…</p></Modal>}
+    {isOpeningRecord && (
+      <Modal title="영화 기록" onClose={() => { detailRequest.current?.abort(); setIsOpeningRecord(false); }}>
+        <ContentSkeleton variant="movie-detail" count={2} label="감상 기록을 불러오고 있어요" />
+      </Modal>
+    )}
     {saving && <p className="sr-only" role="status">기록을 저장하는 중입니다…</p>}
     <main id="main" className={styles.main}>
       <div className={styles.viewPane} data-dir={pane.dir} key={view}>
@@ -542,10 +553,10 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
             {filter === "all" && libraryMode === "tmdb" && !query.trim() && !apiQuery && <span className={styles.catalogOrdering}>국내 공개작 · TMDB 인기순</span>}
           </div>
           <DiscoveryPageFrame
-            enabled={isLiveCatalog || filter === "watchlist"}
+            enabled={isLiveCatalog || filter === "watchlist" || isWatchedPageLoading}
             listRef={catalogListRef}
-            loadingSlots={isChangingCatalogPage ? previousPageLayout.slots : 0}
-            feedback={isLiveCatalog && !isChangingCatalogPage && (
+            loadingSlots={discoveryLoadingSlots}
+            feedback={isLiveCatalog && !isLoadingCatalog && (
               catalog.result?.status !== "success"
                 ? <CatalogFeedback result={catalog.result} onRetry={catalog.retry} onDemo={() => changeLibrary("sample")} />
                 : visibleFilms.length === 0 && <Empty title="찾는 영화가 없어요">다른 영화 제목으로 검색해 보세요.</Empty>
@@ -575,7 +586,6 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
               );
             })}
           </DiscoveryPageFrame>
-          {isWatchedPageLoading && <p role="status">본 영화를 불러오고 있어요…</p>}
           {usesRemoteWatchedPage && watchedMovies.error && <div role="alert">{watchedMovies.error} <button onClick={watchedMovies.retry}>다시 불러오기</button></div>}
           {!isLiveCatalog && !isWatchedPageLoading && !(usesRemoteWatchedPage && watchedMovies.error) &&
             films.length === 0 && (
