@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loginHref, safeAuthReturnPath } from "./auth-return-path";
+import { mobileLoginReturnHref } from "./social-login";
 
 type ExchangeCode = SupabaseClient["auth"]["exchangeCodeForSession"];
 type AuthReturnResult =
+  | { status: "return-to-app"; href: string }
   | { status: "signed-in"; destination: string }
   | { status: "reset-ready" }
   | { status: "failed"; message: string; retryHref: string };
@@ -18,6 +20,11 @@ export async function completeAuthReturn(
   exchangeCode: ExchangeCode,
 ): Promise<AuthReturnResult> {
   const fragment = new URLSearchParams(url.hash.slice(1));
+  if (!resetPassword && fragment.has("app_state")) {
+    const href = mobileLoginReturnHref(url, fragment);
+    if (!href) return { status: "failed", message: invalidLinkMessage, retryHref: "/login" };
+    return { status: "return-to-app", href };
+  }
   const destination = safeAuthReturnPath(resetPassword ? null : fragment.get("next"));
   const retryHref = loginHref(destination);
   const providerError = url.searchParams.get("error") ?? fragment.get("error");

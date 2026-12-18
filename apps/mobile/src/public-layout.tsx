@@ -1,10 +1,33 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import type { PropsWithChildren } from "react";
+import { useFonts } from "expo-font";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { APP_HOME_PATH } from "./navigation";
 
 type PublicHeaderProps = {
   onNavigate: (path: string) => void;
 };
 
-export function PublicHeader({ onNavigate }: PublicHeaderProps) {
+export function PublicLayout({ children, onNavigate }: PropsWithChildren<PublicHeaderProps>) {
+  const [fontsLoaded, fontError] = useFonts({
+    /* eslint-disable @typescript-eslint/no-require-imports -- Metro 정적 글꼴 자산 */
+    "SceneLog-Regular": require("../assets/fonts/SceneLog-Regular.ttf"),
+    "SceneLog-Bold": require("../assets/fonts/SceneLog-Bold.ttf"),
+    "SceneLog-ExtraBold": require("../assets/fonts/SceneLog-ExtraBold.ttf"),
+    /* eslint-enable @typescript-eslint/no-require-imports */
+  });
+  if (!fontsLoaded && !fontError) {
+    return <ActivityIndicator color="#ff4b21" style={styles.loader} />;
+  }
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <PublicHeader onNavigate={onNavigate} />
+      {children}
+      <PublicFooter />
+    </ScrollView>
+  );
+}
+
+function PublicHeader({ onNavigate }: PublicHeaderProps) {
   const { width } = useWindowDimensions();
   const isWide = width > 760;
   const linkStyle = [styles.linkText, isWide && styles.wideLinkText];
@@ -16,7 +39,7 @@ export function PublicHeader({ onNavigate }: PublicHeaderProps) {
         accessibilityLabel="SceneLog 홈"
         accessibilityRole="link"
         style={styles.logo}
-        onPress={() => onNavigate("/")}
+        onPress={() => onNavigate(APP_HOME_PATH)}
       >
         <Text style={[styles.mark, isWide && styles.wideLogo]}>▦</Text>
         <Text style={[styles.wordmark, isWide && styles.wideLogo]}>SceneLog</Text>
@@ -41,25 +64,25 @@ export function PublicHeader({ onNavigate }: PublicHeaderProps) {
           <Pressable
             accessibilityRole="link"
             style={menuLinkStyle}
-            onPress={() => onNavigate("/app")}
+            onPress={() => onNavigate(APP_HOME_PATH)}
           >
             <Text style={linkStyle}>둘러보기</Text>
           </Pressable>
         )}
       </View>
       <Pressable
-        accessibilityLabel="로그인"
+        accessibilityLabel="내 계정"
         accessibilityRole="link"
         style={styles.login}
         onPress={() => onNavigate("/login")}
       >
-        <Text style={linkStyle}>로그인 ↗</Text>
+        <Text style={linkStyle}>내 계정 ↗</Text>
       </Pressable>
     </View>
   );
 }
 
-export function PublicFooter() {
+function PublicFooter() {
   const { width } = useWindowDimensions();
   return (
     <View style={[styles.footer, width > 760 && styles.wideFooter, width > 1000 && styles.largeFooter]}>
@@ -73,6 +96,7 @@ export function PublicFooter() {
 }
 
 const styles = StyleSheet.create({
+  loader: { flex: 1 },
   header: {
     paddingHorizontal: 20,
     paddingVertical: 10,

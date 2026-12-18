@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { AccessibilityInfo, AppState, PixelRatio, Platform, View } from "react-native";
 import { File } from "expo-file-system";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
-import createRenderer from "../../../web/public/glass-figure/glass-figure-renderer";
+import { createMeshRenderer } from "./mesh-renderer";
 import { createFigureMotion } from "./figure-motion";
 
 export type FigureMotion = ReturnType<typeof createFigureMotion>;
@@ -22,14 +22,14 @@ interface NativeFigureProps {
   onFailure: (id: string) => void;
 }
 
-// 레이 마칭 비용은 픽셀 수에 비례한다. 화면 배율과 무관하게 작은 버퍼를 GPU로 확대한다.
-const MAX_RENDER_PIXELS = 120_000;
+// 기기 배율과 무관하게 안경 테두리에 충분한 해상도를 유지하고 큰 화면의 비용을 제한한다.
+const MAX_RENDER_PIXELS = Platform.OS === "android" ? 160_000 : 320_000;
 const ACTIVE_FRAME_MS = 1000 / 60;
-const IDLE_FRAME_MS = 1000 / 30;
+const IDLE_FRAME_MS = 1000 / 15;
 
 export function NativeFigure({ stage, motion, onReady, onFailure }: NativeFigureProps) {
   const animation = useRef<ReturnType<typeof startRenderer> | null>(null);
-  const scale = Math.min(1, Math.sqrt(MAX_RENDER_PIXELS / (stage.width * stage.height)));
+  const scale = Math.min(PixelRatio.get(), Math.sqrt(MAX_RENDER_PIXELS / (stage.width * stage.height)));
   const magnification = PixelRatio.get() / scale;
   const { id, visible } = stage;
 
@@ -100,15 +100,7 @@ function startRenderer(
   onFirstFrame: (id: string) => void,
   onFailure: (id: string) => void,
 ) {
-  const width = gl.drawingBufferWidth;
-  const height = gl.drawingBufferHeight;
-  const canvas = { width, height, nativeGL: true, getContext: () => gl };
-  const instance = createRenderer(canvas, new Float32Array([1, 75 / 255, 33 / 255]));
-  if (!instance) {
-    throw new Error("3D 렌더러를 시작할 수 없어요.");
-  }
-
-  const renderer = instance;
+  const renderer = createMeshRenderer(gl);
   let active = AppState.currentState !== "background";
   let { id, visible } = initialStage;
   let disposed = false;
@@ -116,19 +108,25 @@ function startRenderer(
   let frameId: number | undefined;
   let nextFrameMs = 0;
   let ready = false;
+  let validated = false;
   let needsWarmup = Platform.OS === "ios";
   let warmingUp = false;
-  let previousYaw = 0;
-  let previousPitch = 0;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function requestFrame() {
+    idleTimer = undefined;
+    if (disposed || !active || !visible || warmingUp || frameId !== undefined) return;
+    frameId = requestAnimationFrame(draw);
+  }
 
   function syncAnimation() {
-    if (disposed) return;
-    if (frameId !== undefined) cancelAnimationFrame(frameId);
-    frameId = undefined;
-    if (active && visible && !warmingUp) {
-      nextFrameMs = 0;
-      frameId = requestAnimationFrame(draw);
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    if ((!active || !visible) && frameId !== undefined) {
+      cancelAnimationFrame(frameId);
+      frameId = undefined;
     }
+    nextFrameMs = 0;
+    requestFrame();
   }
 
   function handleError(error: unknown) {
@@ -138,53 +136,67 @@ function startRenderer(
     onFailure(id);
   }
 
+  function revealFrame() {
+    if (disposed || !active || !visible) return;
+    // getError는 GPU를 기다리므로 탭을 다시 열 때는 이미 확인한 컨텍스트를 그대로 쓴다.
+    if (!validated && gl.getError() !== gl.NO_ERROR) throw new Error("첫 프레임을 그릴 수 없어요.");
+    validated = true;
+    ready = true;
+    onFirstFrame(id);
+  }
+
   function draw(nowMs: number) {
+    frameId = undefined;
     if (disposed || !active || !visible) return;
     if (nowMs + 0.5 >= nextFrameMs) {
       try {
-        const frame = motion.sample(nowMs, reducedMotion);
-        renderer.draw({
-          ...frame, width, height, shift: 0, zoom: width / height > 1.05 ? 1 : 1.22,
-        });
+        renderer.draw(motion.sample(nowMs, reducedMotion));
         gl.endFrameEXP();
         if (needsWarmup) {
           needsWarmup = false;
           warmingUp = true;
           void waitForFirstDraw(gl).then(() => {
             warmingUp = false;
+            revealFrame();
             syncAnimation();
-          }, handleError);
+          }).catch(handleError);
           return;
         }
-        if (!ready) {
-          if (gl.getError() !== gl.NO_ERROR) throw new Error("첫 프레임을 그릴 수 없어요.");
-          ready = true;
-          onFirstFrame(id);
+        if (!ready) revealFrame();
+        if (!motion.isMoving()) {
+          if (!reducedMotion) {
+            nextFrameMs = nowMs + IDLE_FRAME_MS;
+            idleTimer = setTimeout(requestFrame, IDLE_FRAME_MS - ACTIVE_FRAME_MS);
+          }
+          return;
         }
-        const isTurning = Math.abs(frame.yaw - previousYaw) + Math.abs(frame.pitch - previousPitch) > 0.001;
-        previousYaw = frame.yaw;
-        previousPitch = frame.pitch;
-        const interval = frame.hand > 0 || isTurning ? ACTIVE_FRAME_MS : IDLE_FRAME_MS;
-        nextFrameMs = Math.max(nextFrameMs + interval, nowMs + interval / 2);
+        nextFrameMs = Math.max(nextFrameMs + ACTIVE_FRAME_MS, nowMs + ACTIVE_FRAME_MS / 2);
       } catch (error) {
         handleError(error);
         return;
       }
     }
-    frameId = requestAnimationFrame(draw);
+    requestFrame();
   }
 
   const appSubscription = AppState.addEventListener("change", (state) => {
     active = state === "active";
     syncAnimation();
   });
-  const motionSubscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
-    reducedMotion = enabled;
+  const unsubscribeInput = motion.onInput(() => {
+    if (idleTimer !== undefined || frameId === undefined) syncAnimation();
   });
-  void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { reducedMotion = enabled; });
+  function setReducedMotion(enabled: boolean) {
+    reducedMotion = enabled;
+    syncAnimation();
+  }
+  const motionSubscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReducedMotion);
+  void AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion);
   function dispose() {
     if (disposed) return;
     disposed = true;
+    unsubscribeInput();
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
     if (frameId !== undefined) cancelAnimationFrame(frameId);
     appSubscription.remove();
     motionSubscription.remove();

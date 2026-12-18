@@ -11,10 +11,10 @@ import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
+import { createSocialLoginRequest, signInWithMobileBrowser, type SocialProvider } from "@/lib/supabase/social-login";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./auth.module.css";
 
-type SocialProvider = "google" | "kakao";
 type AuthAction = SocialProvider | "email" | "password-reset" | "confirmation-resend";
 type AuthFormError = { action: AuthAction; message: string };
 
@@ -76,7 +76,12 @@ function usePosterWall() {
   return wall;
 }
 
-const kakaoProfileScope = "profile_nickname,profile_image";
+const mobileLoginErrors = {
+  unsupported: "Expo Go에서는 소셜 로그인을 사용할 수 없어요. SceneLog 개발 빌드에서 시도해 주세요.",
+  insecure: "소셜 로그인에는 HTTPS 연결이 필요해요.",
+  timeout: "로그인 대기 시간이 지났어요. 다시 시도해 주세요.",
+  error: "소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.",
+};
 const confirmationResendDelayMs = 60_000;
 
 export function LoginScreen({ error, checkingSession = false }: {
@@ -126,6 +131,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   const [submitted, setSubmitted] = useState(false);
   const [activeAction, setActiveAction] = useState<AuthAction | null>(null);
   const pendingAction = useRef<AuthAction | null>(null);
+  const mobileSignIn = useRef<AbortController | null>(null);
   const [error, setError] = useState<AuthFormError | null>(null);
   const [notice, setNotice] = useState("");
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
@@ -153,13 +159,18 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     function restoreSocialButtons(event: PageTransitionEvent) {
       const action = pendingAction.current;
       if (event.persisted && (action === "google" || action === "kakao")) {
+        mobileSignIn.current?.abort();
+        mobileSignIn.current = null;
         pendingAction.current = null;
         setActiveAction(null);
       }
     }
 
     window.addEventListener("pageshow", restoreSocialButtons);
-    return () => window.removeEventListener("pageshow", restoreSocialButtons);
+    return () => {
+      window.removeEventListener("pageshow", restoreSocialButtons);
+      mobileSignIn.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -317,31 +328,41 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
 
   async function startSocialSignIn(provider: SocialProvider) {
     if (pendingAction.current) return;
-    // PKCE 검증 키와 콜백이 같은 브라우저에 있도록 앱에서는 외부 브라우저에서 시작한다.
     const bridge = getSceneLogBridge();
-    if (bridge) {
-      bridge.postMessage("social-login");
-      return;
-    }
+    const controller = bridge ? new AbortController() : null;
+    mobileSignIn.current = controller;
     beginAction(provider);
 
     try {
-      const { data, error } = await getSupabaseClient().auth.signInWithOAuth({
+      const auth = getSupabaseClient().auth;
+      if (!bridge || !controller) {
+        const { url } = await createSocialLoginRequest(auth, provider, authCallbackUrl(new URL(window.location.href)));
+        window.location.assign(url);
+        return;
+      }
+
+      const status = await signInWithMobileBrowser({
+        auth,
         provider,
-        options: {
-          redirectTo: authCallbackUrl(new URL(window.location.href)),
-          // Supabase의 기본 카카오 범위에는 비즈 앱에서만 사용할 수 있는 이메일이 포함된다.
-          queryParams: provider === "kakao" ? { scope: kakaoProfileScope } : undefined,
-          skipBrowserRedirect: true,
-        },
+        origin: window.location.origin,
+        bridge,
+        eventTarget: window,
+        signal: controller.signal,
       });
-      if (error) throw error;
-      if (!data.url) throw new Error("OAuth redirect URL was missing");
-      window.location.assign(data.url);
+      if (controller.signal.aborted) return;
+      if (status === "success") {
+        onSuccess?.();
+      } else if (status === "cancel") {
+        setNotice("로그인을 취소했어요.");
+      } else {
+        setError({ action: provider, message: mobileLoginErrors[status] });
+      }
     } catch (error) {
+      if (controller?.signal.aborted) return;
       setError({ action: provider, message: authMessage(error) });
-      finishAction();
     }
+    mobileSignIn.current = null;
+    finishAction();
   }
 
   async function resetPassword() {
@@ -426,7 +447,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
             onClick={() => startSocialSignIn(provider)}
             disabled={busy}
           >
-            {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
+            {activeAction === provider ? <LoadingIndicator label={pendingLabel} compact /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
           </button>
         ))}
         {socialError && <p role="alert" className={styles.error}>{error.message}</p>}

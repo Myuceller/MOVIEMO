@@ -10,7 +10,7 @@ export type ArmPose = {
   joints: Float32Array;
 };
 
-const shoulder: Vector = [0.79, -1.3, -0.06];
+export const shoulder: Vector = [0.79, -1.3, -0.06];
 const upperArmLength = 0.84;
 const forearmLength = 0.8;
 const handScale = 1.4;

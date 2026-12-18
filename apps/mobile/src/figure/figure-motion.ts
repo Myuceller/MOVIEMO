@@ -47,6 +47,20 @@ export function createFigureMotion() {
   let gestureStartMs: number | null = null;
   let initialSlide = frame.slide;
   let contactSlide = frame.slide;
+  let wake: (() => void) | undefined;
+
+  function onInput(listener: () => void) {
+    wake = listener;
+    return () => {
+      if (wake === listener) wake = undefined;
+    };
+  }
+
+  function isMoving() {
+    return gestureStartMs !== null || touchPulse > 0.02 ||
+      Math.abs(frame.yaw - targetYaw) + Math.abs(frame.pitch - targetPitch) > 0.001 ||
+      Math.abs(yawVelocity) + Math.abs(pitchVelocity) > 0.01;
+  }
 
   function lookAt(x: number, y: number) {
     if (gestureStartMs !== null) {
@@ -54,6 +68,7 @@ export function createFigureMotion() {
     }
     targetYaw = 0.85 * Math.max(-1, Math.min(1, x));
     targetPitch = -0.5 * Math.max(-1, Math.min(1, y));
+    wake?.();
   }
 
   function release() {
@@ -63,6 +78,7 @@ export function createFigureMotion() {
     targetYaw = 0;
     targetPitch = 0;
     touchPulse = 1;
+    wake?.();
   }
 
   // 감쇠 스프링의 해를 두 축에 적용해 화면 주사율이 달라도 같은 시각의 자세를 맞춥니다.
@@ -133,6 +149,7 @@ export function createFigureMotion() {
     } else if (nextGrip === "bridge") {
       queuedBridge = true;
     }
+    wake?.();
   }
 
   function updateGesture(progress: number, reduceMotion: boolean) {
@@ -170,5 +187,5 @@ export function createFigureMotion() {
     return frame;
   }
 
-  return { lookAt, release, tapGlasses, sample };
+  return { lookAt, release, tapGlasses, sample, onInput, isMoving };
 }

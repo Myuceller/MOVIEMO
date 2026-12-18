@@ -9,6 +9,12 @@
   background:linear-gradient(180deg,#ebe8fb,#cfd5f8);
 }
 @media (min-width:1000px) { .stage { height:640px; } }
+/* 앱의 첫 화면에서 하단 탭이 피규어의 말풍선을 가리지 않게 한다. */
+@media (max-width: 760px) and (orientation: portrait) {
+  [data-native-app] .stage:not([data-cards-open]) {
+    height: clamp(360px, 100svh - 352px, 520px);
+  }
+}
 .poster, .stage > .scene, .deck, .preview { position:absolute; inset:0; }
 .poster {
   background:center / cover no-repeat url("/glass-figure/resting-portrait.webp");

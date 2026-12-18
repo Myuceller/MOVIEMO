@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { publicPath, readFigureEvent, readServerOrigin, resolveLink } from "../src/navigation";
+import { runInNewContext } from "node:vm";
+import {
+  APP_HOME_PATH, isWorkspaceSource, publicLinkScript, publicPath, readFigureEvent, readPublicLink, readServerOrigin, resolveLink,
+} from "../src/navigation";
 
 const origin = "https://scenelog.example";
+
+test("Android 출처와 iOS 문서 주소에서만 3D·로그인 메시지를 받는다", () => {
+  assert.equal(isWorkspaceSource(origin, origin), true);
+  assert.equal(isWorkspaceSource(origin + "/app#discover", origin), true);
+  assert.equal(isWorkspaceSource(origin + "/login?next=%2Fapp", origin), true);
+  for (const address of ["", "/app", origin + ".other.example", origin + "@other.example", origin + ":444"]) {
+    assert.equal(isWorkspaceSource(address, origin), false);
+  }
+});
 
 test("서버 설정에서 경로와 쿼리를 제외하고, 비어 있으면 운영 주소를 사용한다", () => {
   assert.equal(readServerOrigin(undefined), "https://scenelog-nine.vercel.app");
@@ -30,16 +42,67 @@ test("Expo 개발 중에는 로컬 웹을 사용하고 명시한 서버 주소�
   assert.equal(readServerOrigin(origin, "localhost:8081"), origin);
 });
 
-test("랜딩·영화 목록·상세는 네이티브로 열고 검색 조건과 페이지를 유지한다", () => {
+test("앱 시작과 홈 링크는 바로 작업 화면을 열고 이전 탭 주소도 랜딩을 거치지 않는다", () => {
+  assert.equal(APP_HOME_PATH, "/app");
+  assert.equal(publicPath(new URL("/", origin)), APP_HOME_PATH);
+  assert.equal(publicPath(new URL("/#diary", origin)), "/app#diary");
+  assert.equal(publicPath(new URL("/#faq", origin)), APP_HOME_PATH);
+  assert.equal(publicPath(new URL(APP_HOME_PATH, origin)), null);
+});
+
+test("영화 목록·상세는 네이티브로 열고 검색 조건과 페이지를 유지한다", () => {
   const films = "/films?query=%EC%98%81%ED%99%94%20%26%20TV&page=2";
-  for (const path of ["/", "/films", films, "/movies/157336", "/movies/42?from=films"]) {
+  for (const path of ["/films", films, "/movies/157336", "/movies/42?from=films"]) {
     assert.equal(publicPath(new URL(path, origin)), path);
   }
 });
 
+test("웹에서 누른 홈과 영화 링크만 앱이 한 번씩 처리하고 로그인과 탭 전환은 웹에 둔다", () => {
+  const messages: string[] = [];
+  const window = {
+    location: new URL(APP_HOME_PATH, origin),
+    ReactNativeWebView: { postMessage: (message: string) => messages.push(message) },
+  };
+  let link = new URL("/", origin);
+  const document = Object.assign(new EventTarget(), {
+    closest: () => Object.assign(link, { hasAttribute: () => false }),
+  });
+  const context = { window, document };
+  runInNewContext(publicLinkScript, context);
+  runInNewContext(publicLinkScript, context);
+
+  function tap(href: string, metaKey = false) {
+    link = new URL(href, origin);
+    const event = Object.assign(new Event("click", { cancelable: true }), { button: 0, metaKey });
+    document.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+
+  assert.equal(tap("/"), true);
+  assert.equal(tap("/films?query=star&page=2"), true);
+  assert.equal(tap("/movies/42"), true);
+  assert.equal(tap("/login"), false);
+  assert.equal(tap("/app#collection"), false);
+  assert.equal(tap("/community"), false);
+  assert.equal(tap("/films", true), false);
+  assert.equal(tap("https://other.example/films"), false);
+  assert.deepEqual(messages.map(message => readPublicLink(message, origin)), [
+    APP_HOME_PATH,
+    "/films?query=star&page=2",
+    "/movies/42",
+  ]);
+});
+
+test("앱은 출처나 경로가 맞지 않는 링크 메시지를 무시한다", () => {
+  for (const address of ["https://other.example/films", "javascript:void(0)", "/login", "/app", "/movies/0"]) {
+    assert.equal(readPublicLink(`native-link:${address}`, origin), null);
+  }
+  assert.equal(readPublicLink("social-login", origin), null);
+});
+
 test("기존 탭 링크, 인증, 기록 작성과 유효하지 않은 영화 경로는 웹에 남긴다", () => {
   for (const path of [
-    "/#diary",
+    "/app#diary",
     "/app?movie=42&action=record#discover",
     "/auth/callback?code=123#next=%2Fapp%23collection",
     "/login",

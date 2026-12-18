@@ -93,6 +93,10 @@ function subscribeView(listener: () => void) {
   window.addEventListener("hashchange", listener);
   return () => window.removeEventListener("hashchange", listener);
 }
+function subscribeNativeBridge(listener: () => void) {
+  window.addEventListener("scenelog-bridge-ready", listener);
+  return () => window.removeEventListener("scenelog-bridge-ready", listener);
+}
 function readView(): View {
   const hash = window.location.hash.slice(1);
   if (isFriendsLocation(window.location.hash)) return "friends";
@@ -152,6 +156,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const socialSummary = useSocialSummary(user?.id);
   const accountName = profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
   const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
+  const isNativeApp = useSyncExternalStore(subscribeNativeBridge, () => getSceneLogBridge() !== null, () => false);
   // Moving to a menu further right slides the page in from the right, and the other way round. Derived while rendering, so no ref is read.
   const [pane, setPane] = useState<{ view: View; dir: "forward" | "back" | "fade" }>({ view, dir: "fade" });
   if (pane.view !== view) {
@@ -187,7 +192,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const [month, setMonth] = useState(() => getTodayInSeoul().slice(0, 7));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedCollectionView, setSelectedCollectionView] = useState("vhs");
-  const isNativeCollection = view === "collection" && getSceneLogBridge() !== null;
+  const isNativeCollection = view === "collection" && isNativeApp;
   const collectionView = isNativeCollection && selectedCollectionView === "diary"
     ? "vhs"
     : selectedCollectionView;
@@ -527,9 +532,14 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
   const year = Number(month.slice(0, 4)); const monthNumber = Number(month.slice(5, 7));
 
-  return <div className={styles.app}>
+  return <div className={styles.app} data-native-app={isNativeApp || undefined}>
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} onGuestLogin={prepareGuestTierLogin} />
-    {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">SceneLog 소개 ↗</Link></p>}
+    {!user && (
+      <p className={styles.guestNotice}>
+        {!isNativeApp && "로그인 없이 둘러보세요. "}별점과 감상 기록은 로그인 후 남길 수 있어요.
+        {!isNativeApp && <>{" "}<Link href="/" prefetch={false}>SceneLog 소개 ↗</Link></>}
+      </p>
+    )}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
     {isOpeningRecord && (

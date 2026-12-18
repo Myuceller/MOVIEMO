@@ -1,3 +1,25 @@
+export const APP_HOME_PATH = "/app";
+const publicPagePathPattern = /^\/(?:films|movies\/[1-9]\d*)?$/;
+const publicLinkPrefix = "native-link:";
+
+// Next.js Link는 문서를 다시 로드하지 않아 WebView의 요청 검사만으로는 탭을 감지할 수 없다.
+export const publicLinkScript = `
+(function () {
+  if (window.sceneLogLinksInstalled || !window.ReactNativeWebView) return;
+  window.sceneLogLinksInstalled = true;
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+    if (link.origin !== window.location.origin || link.username || link.password) return;
+    if (!${publicPagePathPattern}.test(link.pathname)) return;
+    event.preventDefault();
+    window.ReactNativeWebView.postMessage('${publicLinkPrefix}' + link.href);
+  }, true);
+})();
+true;
+`;
+
 // 개발 중에는 Expo를 실행한 컴퓨터의 Next.js에 연결한다. 포트가 다르면 명시한 주소를 우선한다.
 export function readServerOrigin(configuredUrl: string | undefined, developmentHost?: string) {
   try {
@@ -13,11 +35,23 @@ export function readServerOrigin(configuredUrl: string | undefined, developmentH
 }
 
 export function publicPath(url: URL) {
-  if (url.pathname === "/" && !url.hash) return "/";
-  if (url.pathname === "/films" || /^\/movies\/[1-9]\d*$/.test(url.pathname)) {
-    return url.pathname + url.search;
+  if (!publicPagePathPattern.test(url.pathname)) return null;
+  if (url.pathname === "/") {
+    const isLegacyTab = /^#(discover|diary|collection|themes|friends|print)$/.test(url.hash);
+    return isLegacyTab ? APP_HOME_PATH + url.hash : APP_HOME_PATH;
   }
-  return null;
+  return url.pathname + url.search;
+}
+
+export function readPublicLink(message: string, origin: string) {
+  if (!message.startsWith(publicLinkPrefix)) return null;
+  const link = resolveLink(message.slice(publicLinkPrefix.length), origin);
+  return link.type === "internal" ? publicPath(link.url) : null;
+}
+
+// Android WebMessageListener는 출처만 전달하고, iOS는 문서 경로까지 포함한다.
+export function isWorkspaceSource(address: string, origin: string) {
+  return address === origin || address.startsWith(origin + "/");
 }
 
 export function resolveLink(address: string, origin: string) {

@@ -1,16 +1,22 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
+import { isRunningInExpoGo } from "expo";
+import * as WebBrowser from "expo-web-browser";
 import { ActivityIndicator, Alert, BackHandler, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { createFigureMotion } from "./figure/figure-motion";
 import { NativeFigure, type Stage } from "./figure/native-figure";
 import { stageScript } from "./figure/stage-script";
-import { publicPath, readFigureEvent, resolveLink } from "./navigation";
+import { isWorkspaceSource, publicLinkScript, publicPath, readFigureEvent, readPublicLink, resolveLink } from "./navigation";
+import { loginResultScript, openSocialLogin, readLoginRequest, type LoginRequest } from "./social-login";
+
+const workspaceScript = publicLinkScript + stageScript;
+const openAuthSession = isRunningInExpoGo() ? null : WebBrowser.openAuthSessionAsync;
 
 interface WorkspaceProps {
   origin: string;
   url: string;
-  onExit: () => void;
+  onExit?: () => void;
   onNavigate: (path: string) => void;
 }
 
@@ -41,6 +47,7 @@ function openExternal(url: URL) {
 
 export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
   const webView = useRef<WebView<unknown>>(null);
+  const pendingLogin = useRef<string | null>(null);
   const width = useRef(0);
   const canGoBack = useRef(false);
   const [motion] = useState(createFigureMotion);
@@ -55,13 +62,21 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
   }), [url]);
 
   useFocusEffect(useCallback(() => {
+    const currentView = webView.current;
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       if (!webView.current || failed) return false;
       webView.current.injectJavaScript(backScript(canGoBack.current));
       return true;
     });
-    return () => back.remove();
-  }, [failed]));
+    return () => {
+      const state = pendingLogin.current;
+      if (state) {
+        pendingLogin.current = null;
+        currentView?.injectJavaScript(loginResultScript(origin, { state, status: "cancel" }));
+      }
+      back.remove();
+    };
+  }, [failed, origin]));
 
   const notifyFigure = useCallback((name: "scenelog-frame" | "scenelog-failure", id: string) => {
     webView.current?.injectJavaScript(
@@ -75,25 +90,41 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
     setStage((current) => current?.id === id ? null : current);
   }, [notifyFigure]);
 
-  function offerBrowserSignIn() {
-    Alert.alert(
-      "브라우저에서 로그인",
-      "소셜 로그인은 브라우저에만 유지돼요. 앱에서 기록을 남기려면 이메일로 로그인해 주세요.",
-      [
-        { text: "취소", style: "cancel" },
-        { text: "브라우저 열기", onPress: () => openExternal(new URL("/login", origin)) },
-      ],
-    );
+  async function signIn(request: LoginRequest) {
+    const sender = webView.current;
+    if (!sender || !isFocused) return;
+    if (pendingLogin.current) {
+      if (pendingLogin.current !== request.state) {
+        sender.injectJavaScript(loginResultScript(origin, { state: request.state, status: "error" }));
+      }
+      return;
+    }
+    pendingLogin.current = request.state;
+    const result = await openSocialLogin(request, origin, openAuthSession, process.env.EXPO_PUBLIC_SUPABASE_URL);
+    if (pendingLogin.current !== request.state || sender !== webView.current) return;
+    pendingLogin.current = null;
+    sender.injectJavaScript(loginResultScript(origin, result));
   }
 
   function handleMessage({ nativeEvent }: WebViewMessageEvent) {
-    if (resolveLink(nativeEvent.url, origin).type !== "internal") return;
+    if (!isWorkspaceSource(nativeEvent.url, origin)) return;
+    const login = readLoginRequest(nativeEvent.data);
+    if (login) {
+      void signIn(login);
+      return;
+    }
     if (nativeEvent.data === "social-login") {
-      offerBrowserSignIn();
+      Alert.alert("앱과 연결된 웹 서버를 업데이트한 뒤 다시 시도해 주세요.");
       return;
     }
     if (nativeEvent.data === "exit") {
-      onExit();
+      if (onExit) onExit();
+      else BackHandler.exitApp();
+      return;
+    }
+    const destination = readPublicLink(nativeEvent.data, origin);
+    if (destination) {
+      onNavigate(destination);
       return;
     }
     const event = readFigureEvent(nativeEvent.data, width.current);
@@ -129,7 +160,7 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
     if (link.type === "blocked") return false;
     if (link.type === "external") {
       if (link.url.pathname === "/auth/v1/authorize") {
-        offerBrowserSignIn();
+        Alert.alert("소셜 로그인을 시작하지 못했어요. 로그인 화면에서 다시 시도해 주세요.");
       } else {
         openExternal(link.url);
       }
@@ -150,7 +181,11 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
         <Pressable onPress={() => { setFailed(false); setAttempt(attempt + 1); }} accessibilityRole="button">
           <Text style={styles.action}>다시 시도</Text>
         </Pressable>
-        <Pressable onPress={onExit} accessibilityRole="button"><Text style={styles.action}>돌아가기</Text></Pressable>
+        {onExit && (
+          <Pressable onPress={onExit} accessibilityRole="button">
+            <Text style={styles.action}>돌아가기</Text>
+          </Pressable>
+        )}
       </View>
     );
   }
@@ -173,6 +208,7 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
         ref={webView}
         key={attempt}
         source={source}
+        onLoadStart={() => { pendingLogin.current = null; }}
         cacheMode={__DEV__ ? "LOAD_NO_CACHE" : "LOAD_DEFAULT"}
         style={styles.transparent}
         containerStyle={styles.transparent}
@@ -186,8 +222,8 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
           }
         }}
         onMessage={handleMessage}
-        injectedJavaScriptBeforeContentLoaded={stageScript}
-        injectedJavaScript={stageScript}
+        injectedJavaScriptBeforeContentLoaded={workspaceScript}
+        injectedJavaScript={workspaceScript}
         onNavigationStateChange={(state) => {
           canGoBack.current = state.canGoBack;
           const link = resolveLink(state.url, origin);

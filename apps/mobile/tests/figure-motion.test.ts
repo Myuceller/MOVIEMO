@@ -127,3 +127,27 @@ test("동작 줄이기는 호흡과 빛의 맥동, 안경 반동을 없애고 �
   assert.equal(reduced.slide, 0);
   assert.equal(reduced.hand, 1);
 });
+
+test("정지한 피규어는 입력 즉시 깨어나고 손과 시선이 멈추면 쉬며 해제한 리스너를 다시 부르지 않는다", () => {
+  const motion = createFigureMotion();
+  let wakeCount = 0;
+  const unsubscribe = motion.onInput(() => { wakeCount++; });
+  motion.sample(0, false);
+  assert.equal(motion.isMoving(), false);
+  motion.lookAt(0.8, 0.3);
+  assert.equal(wakeCount, 1);
+  assert.equal(motion.isMoving(), true);
+  motion.sample(250, false);
+  motion.release();
+  assert.equal(wakeCount, 2);
+  motion.sample(4000, false);
+  assert.equal(motion.isMoving(), false);
+  motion.tapGlasses(5000);
+  assert.equal(wakeCount, 3);
+  assert.equal(motion.isMoving(), true);
+  motion.sample(10_000, true);
+  assert.equal(motion.isMoving(), false);
+  unsubscribe();
+  motion.lookAt(1, 0);
+  assert.equal(wakeCount, 3);
+});

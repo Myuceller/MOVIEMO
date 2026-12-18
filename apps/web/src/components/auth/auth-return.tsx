@@ -15,6 +15,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [retryHref, setRetryHref] = useState("/login");
+  const [appHref, setAppHref] = useState("");
   const callbackResult = useRef<ReturnType<typeof completeAuthReturn> | null>(null);
 
   useEffect(() => {
@@ -28,7 +29,14 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
     void callbackResult.current.then((result) => {
       if (!active) return;
       window.history.replaceState(window.history.state, "", window.location.pathname);
-      if (result.status === "signed-in") {
+      if (result.status === "return-to-app") {
+        setAppHref(result.href);
+        try {
+          window.location.replace(result.href);
+        } catch {
+          // 자동으로 앱을 열 수 없는 브라우저에서는 아래 링크를 사용한다.
+        }
+      } else if (result.status === "signed-in") {
         window.location.replace(result.destination);
       } else if (result.status === "reset-ready") {
         setReady(true);
@@ -48,6 +56,21 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
       setPassword(""); setDone(true);
     } catch (error) { setError(authMessage(error)); }
     finally { setBusy(false); }
+  }
+
+  if (appHref) {
+    return <main id="main" tabIndex={-1} className={styles.form} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
+      <h1>SceneLog 앱으로 돌아가기</h1>
+      <p>앱이 자동으로 열리지 않으면 아래 버튼을 눌러 주세요.</p>
+      <a
+        href={appHref}
+        rel="noreferrer"
+        className={styles.primary}
+        style={{ display: "grid", placeItems: "center", borderRadius: 14 }}
+      >
+        SceneLog 앱 열기
+      </a>
+    </main>;
   }
 
   return <main id="main" tabIndex={-1} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>

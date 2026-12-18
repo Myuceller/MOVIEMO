@@ -13,19 +13,12 @@
     });
     if (!gl) return null;
 
-    // GL ES 드라이버가 몸체 거리 함수를 법선 샘플마다 복제하지 않도록 반복 횟수를 전달한다.
-    const nativeGL = canvas.nativeGL === true;
     var VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
     var FRAG = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH',
     'precision highp float;',
     '#else',
     'precision mediump float;',
-    '#endif',
-    nativeGL ? '#define MOBILE_GL' : '',
-    '#ifdef MOBILE_GL',
-    'uniform int uNormalSamples;',
-    'uniform int uFingerCount;',
     '#endif',
     'uniform vec2 uRes;uniform float uTime;uniform vec2 uLook;uniform float uShift;uniform float uPulse;uniform float uBreath;uniform float uZoom;',
     'uniform float uHand;uniform float uSlide;uniform vec3 uE;uniform vec3 uW;uniform vec3 uHc;uniform vec3 uH[20];uniform vec3 uAccent;',
@@ -69,20 +62,11 @@
     '  float f=smin(cap2(p,b,c,r*1.06,r*.96),cap2(p,c,e,r*.96,r*.8),.006);',
     '  return smin(m,f,.02);}',
     'float sdHand(vec3 p){',
-    '#ifdef MOBILE_GL',
-    '  float d=1e3;',
-    '  for(int i=0;i<uFingerCount;i++){',
-    '    int j=i*4;',
-    '    float r=i==0?.033:i==1?.029:i==2?.031:i==3?.029:.025;',
-    '    d=smin(d,fing(p,uH[j],uH[j+1],uH[j+2],uH[j+3],r),.04);',
-    '  }',
-    '#else',
     '  float d=fing(p,uH[0],uH[1],uH[2],uH[3],.033);',
     '  d=smin(d,fing(p,uH[4],uH[5],uH[6],uH[7],.029),.04);',
     '  d=smin(d,fing(p,uH[8],uH[9],uH[10],uH[11],.031),.04);',
     '  d=smin(d,fing(p,uH[12],uH[13],uH[14],uH[15],.029),.04);',
     '  d=smin(d,fing(p,uH[16],uH[17],uH[18],uH[19],.025),.04);',
-    '#endif',
     '  return d;}',
     'float sdBody(vec3 p){',
     '  float d=sdHead(toHead(p));',
@@ -129,16 +113,7 @@
     'vec3 nGl(vec3 p){vec2 e=vec2(.002,-.002);',
     '  return normalize(e.xyy*glAt(p+e.xyy)+e.yyx*glAt(p+e.yyx)+e.yxy*glAt(p+e.yxy)+e.xxx*glAt(p+e.xxx));}',
     'vec3 nBody(vec3 p){vec2 e=vec2(.0025,-.0025);',
-    '#ifdef MOBILE_GL',
-    '  vec3 n=vec3(0.);',
-    '  for(int i=0;i<uNormalSamples;i++){',
-    '    vec3 v=i==0?e.xyy:i==1?e.yyx:i==2?e.yxy:e.xxx;',
-    '    n+=v*sdBody(p+v);',
-    '  }',
-    '  return normalize(n);}',
-    '#else',
     '  return normalize(e.xyy*sdBody(p+e.xyy)+e.yyx*sdBody(p+e.yyx)+e.yxy*sdBody(p+e.yxy)+e.xxx*sdBody(p+e.xxx));}',
-    '#endif',
     'vec3 nBrain(vec3 p){vec2 e=vec2(.003,-.003);',
     '  return normalize(e.xyy*sdBrain(p+e.xyy)+e.yyx*sdBrain(p+e.yyx)+e.yxy*sdBrain(p+e.yxy)+e.xxx*sdBrain(p+e.xxx));}',
     'float l2(vec2 v){return dot(v,v);}',
@@ -202,13 +177,7 @@
     '    vec3 rr=refract(rd,n,1./1.16);',
     '    vec3 pi=p-n*.02;float ti=0.,glow=0.;bool hitB=false;',
     '    for(int i=0;i<46;i++){',
-    '      vec3 x=pi+rr*ti;float db=brainAt(toHead(x));',
-    '#ifdef MOBILE_GL',
-    // 모바일은 표면의 각도로 유리 두께를 추정해 내부 광선마다 전신을 다시 계산하지 않는다.
-    '      float dout=.78*ndv-ti;',
-    '#else',
-    '      float dout=-sdBody(x);',
-    '#endif',
+    '      vec3 x=pi+rr*ti;float db=brainAt(toHead(x));float dout=-sdBody(x);',
     '      float st=max(min(db*.7,max(dout,.02)),.008);',
     '      glow+=exp(-max(db,0.)*8.)*st;',
     '      if(db<.003){hitB=true;break;}',
@@ -226,11 +195,7 @@
     '      float al=smoothstep(.0,.6,dot(nb,-rh))*.58;',
     '      inner=mix(bg(uvA)*vec3(.72,.84,.97),bc,al);',
     '    }else{',
-    '#ifdef MOBILE_GL',
-    '      vec3 n2=reflect(-n,rr);',
-    '#else',
     '      vec3 n2=-nBody(x);',
-    '#endif',
     '      vec3 d2=refract(rr,n2,1.16);',
     '      if(dot(d2,d2)<.01)d2=reflect(rr,n2);',
     '      vec3 P=x+d2*1.6;',
@@ -238,7 +203,6 @@
     '      inner=bg(uvP);',
     '      float F2=.04+.96*pow(1.-max(dot(n2,-rr),0.),3.);',
     '      inner=mix(inner,env(reflect(rr,n2))*.9,F2*.6);',
-    '#ifndef MOBILE_GL',
     '      if(uHand>.01){',
     '        float t2=.05,d3=1.,m3=0.;vec3 x2=x;',
     '        for(int j=0;j<28;j++){x2=x+d2*t2;d3=sdBody(x2);float g=glAt(x2);m3=0.;if(g<d3){d3=g;m3=1.;}if(d3<.003||t2>2.5)break;t2+=d3;}',
@@ -247,7 +211,6 @@
     '          else{vec3 n3=nBody(x2);float f3=.05+.95*pow(1.-max(dot(n3,-d2),0.),3.4);inner=mix(bg(uvA)*vec3(.76,.86,.97),env(reflect(d2,n3)),f3);}',
     '        }',
     '      }',
-    '#endif',
     '      inner*=tint;',
     '    }',
     '    inner+=vec3(1.,.52,.68)*glow*(.30+uPulse*.9);',
@@ -336,10 +299,6 @@
         uniforms[name] = gl.getUniformLocation(program, name);
       }
       gl.uniform3fv(uniforms.uAccent, accent);
-      if (nativeGL) {
-        gl.uniform1i(gl.getUniformLocation(program, 'uNormalSamples'), 4);
-        gl.uniform1i(gl.getUniformLocation(program, 'uFingerCount'), 5);
-      }
     } catch (error) {
       destroy();
       throw error;
@@ -358,7 +317,7 @@
       if (isDestroyed) return;
       resize(frame.width, frame.height);
       if (frame.hand > 0 || !restPoseUploaded) {
-        if (!nativeGL) gl.uniform1f(uniforms.uHand, frame.hand);
+        gl.uniform1f(uniforms.uHand, frame.hand);
         gl.uniform3fv(uniforms.uE, frame.armPose.E);
         gl.uniform3fv(uniforms.uW, frame.armPose.W);
         gl.uniform3fv(uniforms.uHc, frame.armPose.C);
