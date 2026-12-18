@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { UserCheck, UserPlus } from "lucide-react";
+import posthog from "posthog-js";
 import type { FriendshipAction, SocialProfile } from "@/types/social";
 import { publishSocialUpdate, requestSocial } from "@/lib/api/social";
 import styles from "./friends-tab.module.css";
@@ -20,6 +21,7 @@ export function FriendshipActions({ userId, person, allowRemove = false }: { use
     setBusy(true); setError("");
     try {
       await requestSocial(userId, "", { method: "PUT", body: { userId: person.id, action } }, controller.signal);
+      posthog.capture("friendship_action_taken", { action });
       if (!controller.signal.aborted) publishSocialUpdate(userId);
     } catch (error) {
       if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "친구 요청을 처리하지 못했어요.");

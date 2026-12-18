@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Camera } from "lucide-react";
+import posthog from "posthog-js";
 import type { OwnProfile } from "@/types/social";
 import { notifyProfileUpdated, uploadProfileAvatar, deleteProfileAvatar } from "@/lib/api/profile";
 import { UserAvatar } from "./user-avatar";
@@ -39,6 +40,7 @@ export function AvatarEditor({ profile }: { profile: OwnProfile }) {
       const result = file
         ? await uploadProfileAvatar(profile.id, controller.signal, file)
         : await deleteProfileAvatar(profile.id, controller.signal);
+      posthog.capture("profile_avatar_updated", { action: file ? "uploaded" : "removed" });
       if (!controller.signal.aborted) {
         notifyProfileUpdated(result);
         setNotice(file ? "프로필 사진을 바꿨어요." : "기본 아이콘으로 바꿨어요.");

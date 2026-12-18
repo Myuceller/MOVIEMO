@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import posthog from "posthog-js";
 import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -44,6 +45,7 @@ export function AccountSettings({ user }: { user: User }) {
         redirectTo: `${window.location.origin}/auth/reset-password`,
       });
       if (error) throw error;
+      posthog.capture("password_reset_requested", { source: "account_settings" });
       setSent(true);
     } catch (error) { setError(authMessage(error)); }
     finally { pending.current = false; setBusy(false); }

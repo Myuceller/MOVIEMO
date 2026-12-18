@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { Eye, EyeOff, MailCheck } from "lucide-react";
 import { validateAuthForm, validateEmail, type AuthField, type AuthMode } from "@/lib/supabase/auth-form";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -192,6 +193,10 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
         return;
       }
       if (error) throw error;
+      posthog.capture(signup ? "user_signed_up" : "user_logged_in", {
+        method: "email",
+        email_confirmation_required: signup && !data.session,
+      });
       clearPasswordFields();
       if (data.session) {
         onSuccess?.();
@@ -246,6 +251,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
       });
       if (error) throw error;
       if (!data.url) throw new Error("OAuth redirect URL was missing");
+      posthog.capture("social_sign_in_started", { provider });
       window.location.assign(data.url);
     } catch (error) {
       setError({ action: provider, message: authMessage(error) });
@@ -261,6 +267,7 @@ export function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     try {
       const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/reset-password` });
       if (error) throw error;
+      posthog.capture("password_reset_requested", { source: "login_form" });
       setNotice("가입된 이메일이라면 비밀번호 재설정 안내가 도착합니다.");
     } catch (error) {
       setError({ action: "password-reset", message: authMessage(error) });

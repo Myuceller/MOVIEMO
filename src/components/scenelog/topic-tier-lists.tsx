@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ArrowLeft } from "lucide-react";
+import posthog from "posthog-js";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmLog } from "@/lib/scene-store";
 import { requestTierLists } from "@/lib/api/tier-lists";
@@ -297,6 +298,13 @@ export function TopicTierLists({
           revision: activeList.revision
         } : draftList
       });
+      posthog.capture("tier_list_saved", {
+        list_id: list.id,
+        is_new: !activeList,
+        visibility: draftList.visibility,
+        item_count: draftList.items.length,
+        rank_count: draftList.ranks.length
+      });
       setLists(previous => [toTierListSummary(list), ...previous.filter(item => item.id !== list.id)]);
       if (shouldCreateDefault && !defaultListContainsGuestDraft(list, draftList)) {
         throw new Error("다른 기기에서 기본 티어표가 만들어졌어요. 작성한 내용은 새 티어표로 저장해 주세요.");
@@ -324,6 +332,7 @@ export function TopicTierLists({
           revision: activeList.revision
         }
       });
+      posthog.capture("tier_list_deleted", { list_id: activeList.id });
       if (recentlyOpenedListRef.current?.list.id === activeList.id) recentlyOpenedListRef.current = null;
       setLists(previous => previous.filter(list => list.id !== activeList.id));
       setActiveList(null);
@@ -339,6 +348,7 @@ export function TopicTierLists({
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(shareLink);
+      posthog.capture("tier_list_link_copied", { list_id: activeList.id });
       setManualShareLink("");
       setCopied(true);
     } catch {
