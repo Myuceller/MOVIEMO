@@ -150,6 +150,7 @@
 .panel { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; margin-top: -22px; padding: 0 24px max(18px, env(safe-area-inset-bottom)); }
 .panelInner { width: 100%; max-width: 440px; margin: 0 auto; }
 .title { margin: 0; font-size: clamp(26px, 7.4vw, 32px); font-weight: 800; letter-spacing: -1.3px; line-height: 1.2; }
+.title em { color: var(--accent); font-style: normal; }
 .description { margin: 8px 0 0; font-size: 14px; line-height: 1.55; word-break: keep-all; }
 @media (max-height: 700px) { .description { display: none; } }
 
