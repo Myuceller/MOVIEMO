@@ -583,9 +583,6 @@
 @media(prefers-reduced-motion:reduce) { .viewPane { animation:none; } }
 
 /* Print button now sits at the end of the collection instead of beside the title. */
-.collectionPrint { margin-top:34px; }
-.collectionPrint .blackButton { width:100%; min-height:56px; padding:0 24px; border-radius:999px; font-size:var(--fs-15); font-weight:700; }
-@media(min-width:700px) { .collectionPrint .blackButton { width:auto; min-width:260px; } }
 
 /* Main menu: one pill slides to the active item (placed by main-nav.tsx), icons and labels fade to their new colour. */
 .navPill { position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); transform:translate(var(--pill-x,0),var(--pill-y,0)); border-radius:999px; background:#fff; box-shadow:0 1px 4px #0000001a; opacity:0; pointer-events:none; }
