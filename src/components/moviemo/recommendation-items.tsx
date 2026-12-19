@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import type { CSSProperties } from "react";
 import { Bookmark } from "lucide-react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
@@ -132,9 +133,12 @@ export function CategoryTabs({ categories, selected, onSelect }: {
   onSelect: (category: ThemeKey | null) => void;
 }) {
   const tabs = [{ key: null, label: "전체" }, ...categories];
+  const selectedIndex = tabs.findIndex(tab => tab.key === selected);
   return <nav className={styles.tabs} aria-label="추천 항목">
     {tabs.map(tab => <button type="button" key={tab.key ?? "all"} aria-pressed={selected === tab.key} onClick={() => onSelect(tab.key)}>
       {tab.label}
     </button>)}
+    {/* One underline that slides to the chosen tab. */}
+    <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
   </nav>;
 }

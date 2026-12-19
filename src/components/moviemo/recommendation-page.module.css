@@ -15,16 +15,30 @@ main:has(.spotlight) { overflow-x: visible; }
 body:has(.spotlight) { overflow-x: clip; }
 
 /* The top of every tab shares one cell, so the area is as tall as the tallest one. */
-.topStack { display: grid; grid-template-columns: minmax(0, 1fr); }
-.topStack > * { grid-area: 1 / 1; min-width: 0; }
-.hiddenTop { visibility: hidden; }
+.topStack { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
+.topStack > * { grid-area: 1 / 1; min-width: 0; transition: opacity .3s var(--ease), transform .38s var(--ease), visibility .38s; }
+.topBefore, .topAfter { visibility: hidden; opacity: 0; pointer-events: none; }
+.topBefore { transform: translateX(-24px); }
+.topAfter { transform: translateX(24px); }
 
-.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 24px; border-bottom: 1px solid #dcdcd8; }
-.page .tabs button { margin-bottom: -1px; padding: 10px 0 13px; border-bottom: 3px solid transparent; font-size: 17px; font-weight: 700; color: #8a8a92; }
-.page .tabs button[aria-pressed="true"] { color: #161616; border-bottom-color: #161616; }
+.tabs { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 24px; border-bottom: 1px solid #dcdcd8; }
+.page .tabs button { margin-bottom: -1px; padding: 10px 0 13px; border-bottom: 3px solid transparent; font-size: 17px; font-weight: 700; color: #8a8a92; text-align: center; transition: color .2s; }
+.page .tabs button[aria-pressed="true"] { color: #161616; }
+.tabLine { position: absolute; bottom: -1px; left: 0; width: 20%; height: 3px; background: #161616; transform: translateX(calc(var(--tab-index) * 100%)); transition: transform .38s var(--ease); }
 /* Tall enough that a short tab does not pull the scroll position up. */
-.tabContent { min-height: 70vh; }
-.tabContent > section:first-child > .sectionHeading { margin-top: 0; }
+.tabContent { min-height: 70vh; overflow-x: clip; }
+.tabPane > section:first-child > .sectionHeading { margin-top: 0; }
+.tabPane[data-dir] { animation: tabIn .38s var(--ease) backwards; }
+.tabPane[data-dir="forward"] { --tab-from: 24px; }
+.tabPane[data-dir="back"] { --tab-from: -24px; }
+/* Films that arrive after the tab has opened fade in instead of popping up. */
+.tabPane .rowItem { animation: rowIn .35s var(--ease) backwards; }
+@keyframes tabIn { from { opacity: 0; transform: translateX(var(--tab-from)); } }
+@keyframes rowIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .topStack > *, .tabLine { transition: none; }
+  .tabPane[data-dir], .tabPane .rowItem { animation: none; }
+}
 
 .page .stat { display: flex; align-items: baseline; gap: 7px; margin-top: 10px; font-size: 17px; font-weight: 700; }
 .stat span { color: #8a8a92; }

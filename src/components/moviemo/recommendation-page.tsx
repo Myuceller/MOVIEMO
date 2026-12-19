@@ -106,29 +106,45 @@ function CombinedLists({ picks, watchlist, onOpenMovie }: CombinedProps) {
 function RecommendationTabsView({ history, logs, watchlist, onOpenMovie, onRecord }: Omit<RecommendationPageProps, "movies"> & {
   history: ViewingHistory;
 }) {
-  /** null is the combined tab. */
-  const [selectedKey, setSelectedKey] = useState<ThemeKey | null>(null);
+  /** A null key is the combined tab. The direction is the side the new tab slides in from. */
+  const [selection, setSelection] = useState<{ key: ThemeKey | null; direction?: "forward" | "back" }>({ key: null });
+  const selectedKey = selection.key;
   const picks = useCombinedPicks(history, logs);
   const selected = history.categories.find(category => category.key === selectedKey);
   const categoryProps = { history, logs, onOpenMovie, onRecord };
+  const tabKeys = [null, ...history.categories.map(category => category.key)];
+  const selectedIndex = tabKeys.indexOf(selectedKey);
+
+  function selectTab(key: ThemeKey | null) {
+    if (key === selectedKey) return;
+    setSelection({ key, direction: tabKeys.indexOf(key) > selectedIndex ? "forward" : "back" });
+  }
+
+  /** Hidden tops wait on the side of their tab, so switching slides them across. */
+  function topClassName(index: number) {
+    if (index === selectedIndex) return undefined;
+    return index < selectedIndex ? styles.topBefore : styles.topAfter;
+  }
 
   return <>
     <div className={styles.spotlight}>
       {/* Every tab's top is laid out in the same place, so the tabs below never move. */}
       <div className={styles.topStack}>
-        <div className={selected ? styles.hiddenTop : undefined}>
+        <div className={topClassName(0)}>
           <CombinedTop history={history} picks={picks} watchlist={watchlist} onOpenMovie={onOpenMovie} />
         </div>
-        {history.categories.map(category => <div key={category.key} className={category.key === selectedKey ? undefined : styles.hiddenTop}>
+        {history.categories.map((category, index) => <div key={category.key} className={topClassName(index + 1)}>
           <CategoryTop category={category} {...categoryProps} />
         </div>)}
       </div>
     </div>
-    <CategoryTabs categories={history.categories} selected={selectedKey} onSelect={setSelectedKey} />
+    <CategoryTabs categories={history.categories} selected={selectedKey} onSelect={selectTab} />
     <div className={styles.tabContent}>
-      {selected
-        ? <CategoryLists key={selected.key} category={selected} watchlist={watchlist} {...categoryProps} />
-        : <CombinedLists picks={picks} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
+      <div key={selectedKey ?? "all"} className={styles.tabPane} data-dir={selection.direction}>
+        {selected
+          ? <CategoryLists category={selected} watchlist={watchlist} {...categoryProps} />
+          : <CombinedLists picks={picks} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
+      </div>
     </div>
   </>;
 }
