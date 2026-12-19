@@ -27,7 +27,7 @@ function body(): ArchiveWrite {
     revision: 0,
     archive: {
       catalog: [normalizeMovie(movies[0])], watchlist: [movies[0].id],
-      logs: [{ id: "log-1", movieId: movies[0].id, rating: 0, watchedOn: "2026-11-07", review: "기록", themes: { ost: 4.1 }, spoiler: false, createdAt: "2026-11-07T00:00:00.000Z" }],
+      logs: [{ id: "log-1", movieId: movies[0].id, rating: 0, watchedOn: "2026-11-07", review: "기록", themes: { ost: 4.1, direction: 3.5 }, spoiler: false, createdAt: "2026-11-07T00:00:00.000Z" }],
     },
   };
 }

@@ -164,7 +164,7 @@ const againstThePublic: InsightBuilder = context => {
   }];
 };
 
-const themeLabels: [ThemeKey, string][] = [["ost", "음악"], ["visual", "미장센"], ["story", "스토리"]];
+const themeLabels: [ThemeKey, string][] = [["ost", "음악"], ["visual", "미장센"], ["story", "스토리"], ["direction", "연출"]];
 const generousTheme: InsightBuilder = context => {
   const themes = themeLabels.flatMap(([key, label]) => {
     const scored = context.rated.filter(film => film.log.themes[key] !== undefined);

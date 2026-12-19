@@ -30,7 +30,7 @@ export default function HomePage() {
       </section>
       <section className={styles.features} aria-labelledby="features-title"><p className={styles.eyebrow}>NOT JUST WATCHED. REMEMBERED.</p><h2 id="features-title">본 영화가,<br />나를 보여주는 취향으로.</h2>
         <div className={styles.featureGrid}>
-          <article><span>01 / RECORD</span><h3>0.1점에 담긴 마음</h3><p>별점과 감상, 관람일을 함께 남기세요. OST·미장센·스토리를 따로 평가하면 좋아한 이유까지 기억할 수 있어요.</p><Link href="/films">기록할 영화 찾기 ↗</Link></article>
+          <article><span>01 / RECORD</span><h3>0.1점에 담긴 마음</h3><p>별점과 감상, 관람일을 함께 남기세요. OST·미장센·스토리·연출을 따로 평가하면 좋아한 이유까지 기억할 수 있어요.</p><Link href="/films">기록할 영화 찾기 ↗</Link></article>
           <article><span>02 / DIARY</span><h3>포스터로 채우는 달력</h3><p>어느 날 어떤 영화를 봤는지, 한눈에 돌아보세요. 다시 본 영화도 그날의 감상과 함께 모아둘 수 있어요.</p><Link prefetch={false} href="/app#diary">관람일지 둘러보기 ↗</Link></article>
           <article><span>03 / COLLECTION</span><h3>나만의 순서로 모으기</h3><p>별점순, 관람순, 나만의 티어로 정리하세요. 좋아하는 영화를 한 장의 포스터로 만드는 프린트룸도 있어요.</p><Link prefetch={false} href="/app#collection">컬렉션 둘러보기 ↗</Link></article>
         </div>

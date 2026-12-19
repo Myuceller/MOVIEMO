@@ -15,7 +15,7 @@ export const movie = z.object({
 }).strict();
 const log = z.object({
   id, movieId: id, rating: score.nullable(), watchedOn: z.union([z.literal(""), z.iso.date()]),
-  review: z.string().max(5000), themes: z.object({ ost: score.optional(), visual: score.optional(), story: score.optional() }).strict(),
+  review: z.string().max(5000), themes: z.object({ ost: score.optional(), visual: score.optional(), story: score.optional(), direction: score.optional() }).strict(),
   tier: z.enum(personalTiers).optional(), spoiler: z.boolean(), createdAt: z.iso.datetime({ offset: true }),
 }).strict();
 export const archiveSchema = z.object({
