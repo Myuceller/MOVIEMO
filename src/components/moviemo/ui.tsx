@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Send, X } from "lucide-react";
 import { accounts, type AccountId, type FilmComment } from "@/lib/scene-store";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 export function Avatar({ id, small = false }: { id: AccountId; small?: boolean }) {
   const account = accounts.find(a => a.id === id) ?? { name: "나의 계정", initial: "나", color: "#e8e8e8" };

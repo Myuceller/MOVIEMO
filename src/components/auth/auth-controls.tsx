@@ -9,7 +9,7 @@ import { LogOut, MessageSquareText, Settings, Star } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
-import { Modal } from "@/components/scenelog/ui";
+import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import type { OwnProfile } from "@/types/social";

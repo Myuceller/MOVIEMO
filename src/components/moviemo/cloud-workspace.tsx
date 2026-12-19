@@ -32,7 +32,7 @@ import { WorkspaceSkeleton } from "./workspace-skeleton";
 import { FilmCalendar, DayRecords } from "./film-calendar";
 import { CatalogMode, CatalogFeedback, CatalogPagination, type LibraryMode } from "./catalog-controls";
 import { DiscoveryPageFrame } from "./discovery-page-frame";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 import type { User } from "@supabase/supabase-js";
 import { AuthControls } from "@/components/auth/auth-controls";
 import { GlobalSearch } from "@/components/search/global-search";
@@ -130,15 +130,15 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
 }
 
 export function CloudWorkspace({ user, store }: { user: User; store: WorkspaceStore }) {
-  return <SceneLogWorkspace store={store} user={user} />;
+  return <MoviemoWorkspace store={store} user={user} />;
 }
 const guestState: SceneState = { version: 1, userId: "", logs: [], catalog: [], watchlist: [], friends: [], recommendations: [], groups: [], comments: [] };
 const guestStore: WorkspaceStore = { state: guestState, update: async () => false, saveRecord: async () => false, saveWatchlist: async () => false };
 export function GuestWorkspace({ checkingSession = false }: { checkingSession?: boolean }) {
-  return <SceneLogWorkspace store={guestStore} user={null} checkingSession={checkingSession} />;
+  return <MoviemoWorkspace store={guestStore} user={null} checkingSession={checkingSession} />;
 }
 
-function SceneLogWorkspace({ store, user, checkingSession = false }: { store: WorkspaceStore; user: User | null; checkingSession?: boolean }) {
+function MoviemoWorkspace({ store, user, checkingSession = false }: { store: WorkspaceStore; user: User | null; checkingSession?: boolean }) {
   const { state: fullState, overview, loadDiscoveryOverview, loadFullArchive, loadRemainingTopFilms, update, saveRecord, saveWatchlist, storageError, saving = false, error, reload } = store;
   const { profile, loading: profileLoading } = useOwnProfile(user?.id);
   const socialSummary = useSocialSummary(user?.id);

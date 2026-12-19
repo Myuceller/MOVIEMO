@@ -10,7 +10,7 @@ import { Discussion } from "./ui";
 import { RatingComparison } from "./rating-comparison";
 import { PrecisionRating } from "./precision-rating";
 import design from "./record-design.module.css";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 /** Date field: a menu with quick picks, the native calendar, and "don't remember" (an empty date). */
 function WatchedDate({ value, max, onChange }: { value: string; max: string; onChange: (value: string) => void }) {

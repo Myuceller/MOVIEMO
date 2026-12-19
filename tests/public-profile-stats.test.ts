@@ -28,12 +28,12 @@ async function createStatsDatabase(t: TestContext) {
   };
   await applyMigrations(pool, await loadMigrations("db/migrations"));
   // 프로필 설정 화면의 저장 함수도 같은 테스트 DB를 사용한다.
-  const globals = globalThis as typeof globalThis & { scenelogPool?: DatabasePool };
-  const previousPool = globals.scenelogPool;
-  globals.scenelogPool = pool;
+  const globals = globalThis as typeof globalThis & { moviemoPool?: DatabasePool };
+  const previousPool = globals.moviemoPool;
+  globals.moviemoPool = pool;
   t.after(() => {
-    if (previousPool) globals.scenelogPool = previousPool;
-    else delete globals.scenelogPool;
+    if (previousPool) globals.moviemoPool = previousPool;
+    else delete globals.moviemoPool;
   });
   const archive = createArchiveRepository(() => pool);
   const readFeed = createPublicReader(() => pool);

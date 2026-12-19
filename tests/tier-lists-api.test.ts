@@ -32,10 +32,10 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
   const repository = createTierListRepository(() => pool);
   const publicList = await repository.create("owner", content);
   const friendsList = await repository.create("owner", { ...content, visibility: "friends" });
-  const globalDatabase = globalThis as typeof globalThis & { scenelogPool?: unknown };
-  const previousPool = globalDatabase.scenelogPool;
-  globalDatabase.scenelogPool = pool;
-  context.after(async () => { globalDatabase.scenelogPool = previousPool; await database.close(); });
+  const globalDatabase = globalThis as typeof globalThis & { moviemoPool?: unknown };
+  const previousPool = globalDatabase.moviemoPool;
+  globalDatabase.moviemoPool = pool;
+  context.after(async () => { globalDatabase.moviemoPool = previousPool; await database.close(); });
   const request = () => new Request("https://scenelog.example/api/tier-lists");
   const forId = (id: string) => ({ params: Promise.resolve({ id }) });
   const summaryRequest = (headers?: HeadersInit) => new Request(

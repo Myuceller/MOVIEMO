@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import styles from "./discovery-page-frame.module.css";
-import workspace from "./scenelog.module.css";
+import workspace from "./moviemo.module.css";
 
 interface DiscoveryPageFrameProps {
   children: ReactNode;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 type Item<T extends string> = { id: T; label: string; short: string; icon: ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false" }> };
 

@@ -1,4 +1,4 @@
-import app from "./scenelog.module.css";
+import app from "./moviemo.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";

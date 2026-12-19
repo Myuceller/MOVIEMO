@@ -23,7 +23,7 @@ function AuthenticatedWorkspace({ user }: { user: User }) {
   return <CloudWorkspace user={user} store={store} />;
 }
 
-export function SceneLogApp() {
+export function MoviemoApp() {
   const session = useSupabaseUser();
 
   useEffect(() => {

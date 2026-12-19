@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import type { LucideIcon } from "lucide-react";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 export function Segmented<T extends string>({ items, value, onChange, label, disabled }: { items: { id: T; label: string; icon?: LucideIcon }[]; value: T; onChange: (id: T) => void; label?: string; disabled?: boolean }) {
   const index = Math.max(0, items.findIndex(item => item.id === value));

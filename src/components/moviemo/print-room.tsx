@@ -10,7 +10,7 @@ import { themes, type FilmLog, type ThemeKey } from "@/lib/scene-store";
 import { exportPrintSheet, getPrintItems } from "@/lib/print-sheet";
 import { Empty } from "./ui";
 import { Segmented } from "./segmented";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 export function PrintRoom({ movies, logs, user, notify }: { movies: Movie[]; logs: FilmLog[]; user: string; notify: (message: string) => void }) {
   const [mode, setMode] = useState<"rating" | "tier">("rating");

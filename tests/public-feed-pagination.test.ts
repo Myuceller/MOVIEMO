@@ -49,12 +49,12 @@ function requireNextCursor(feed: PublicSocial) {
 
 function useFeedApi(t: TestContext, pool: DatabasePool) {
   // 실제 GET 경로가 이 테스트의 PostgreSQL만 사용하도록 연결한다.
-  const apiGlobals = globalThis as typeof globalThis & { scenelogPool?: DatabasePool };
-  const previousPool = apiGlobals.scenelogPool;
-  apiGlobals.scenelogPool = pool;
+  const apiGlobals = globalThis as typeof globalThis & { moviemoPool?: DatabasePool };
+  const previousPool = apiGlobals.moviemoPool;
+  apiGlobals.moviemoPool = pool;
   t.after(() => {
-    if (previousPool) apiGlobals.scenelogPool = previousPool;
-    else delete apiGlobals.scenelogPool;
+    if (previousPool) apiGlobals.moviemoPool = previousPool;
+    else delete apiGlobals.moviemoPool;
   });
   return (query: URLSearchParams) => GET(new Request(`http://localhost/api/public/social?${query}`));
 }

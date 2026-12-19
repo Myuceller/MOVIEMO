@@ -165,7 +165,7 @@ next.config.ts                # TMDB 포스터 이미지 호스트 허용
 ## 백엔드 역할과 데이터 흐름
 
 ```text
-SceneLogApp → useMovies → lib/api/movies
+MoviemoApp → useMovies → lib/api/movies
                          ↓ HTTP
 app/api/movies → server/movies → server/tmdb → TMDB
                     ↓                ↓
