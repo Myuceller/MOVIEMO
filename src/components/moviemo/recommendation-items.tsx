@@ -68,7 +68,7 @@ export function RecommendationHero({ recommendation, followedTitle, watchlist, o
       <p className={styles.reason}>{reason.lead}<strong>{reason.score}</strong>{reason.tail}</p>
       <button type="button" className={styles.save} aria-pressed={isSaved} aria-disabled={watchlist.isBusy} onClick={() => watchlist.onToggle(movie)}>
         <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
-        {isSaved ? "저장했어요" : "보고 싶은 영화에 저장"}
+        {isSaved ? "저장했어요" : "보고 싶은 영화"}
       </button>
     </div>
   </article>;

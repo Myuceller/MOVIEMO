@@ -25,7 +25,7 @@
 .heroOpen::after { content: ""; position: absolute; inset: 0; }
 .page .meta { margin: 6px 0 10px; font-size: 14px; color: #8a8a92; }
 .page .heroText .reason { margin-bottom: 14px; }
-.page .save { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: auto; padding: 0 16px; border: 1px solid #161616; border-radius: 99px; font-size: 14px; font-weight: 700; }
+.page .save { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: auto; padding: 0 16px; border: 1px solid #161616; border-radius: 99px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .page .save[aria-pressed="true"] { background: #161616; color: #fff; }
 .page .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; background: #161616; color: #fff; font-size: 15px; font-weight: 700; }
 .page .firstRecord { margin-top: 28px; }
