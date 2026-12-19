@@ -363,6 +363,9 @@
 .loading>strong { font-size:42px; font-weight:850; letter-spacing:-2px; }
 .loading>p { max-width:360px; margin:0; color:#888; font-size:var(--fs-13); line-height:1.6; }
 @media(max-width:600px) { .dialog { max-width:100%; } }
+/* Popups still scroll, without a bar along their side. */
+.dialog { scrollbar-width:none; }
+.dialog::-webkit-scrollbar { display:none; }
 @media(max-width:360px) { .headerInner { column-gap:8px; }.headerInner .logo { font-size:24px; }.headerInner .headerActions { gap:6px; }.headerInner .accountControl { padding-left:6px; }.headerInner .accountControl select { width:54px; } }
 @media(min-width:1500px) { .hero { min-height:455px; } .heroArt { min-height:455px; } .heroCopy h1 { font-size:56px; } }
 @media(max-width:1150px) {

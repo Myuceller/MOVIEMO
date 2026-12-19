@@ -1,5 +1,5 @@
 .content { display:flex; flex-direction:column; align-items:stretch; gap:16px; }
 /* No backdrop: only the picture itself, so nothing around it looks like part of the saved file. */
-.preview { display:flex; align-items:center; justify-content:center; height:min(56dvh, 560px); }
+.preview { display:flex; align-items:center; justify-content:center; height:clamp(240px, calc(88dvh - 280px), 560px); }
 .preview img { max-width:100%; max-height:100%; outline:1px solid #dcdcd8; box-shadow:0 8px 30px #0000001a; }
 .save { display:flex; align-items:center; justify-content:center; gap:8px; min-height:54px; border-radius:999px; background:#161616; color:#fff; font-size:var(--fs-15); font-weight:700; text-decoration:none; }
