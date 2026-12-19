@@ -88,11 +88,11 @@ function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palet
     setFont(ctx, 600, 44);
     ctx.fillStyle = palette.muted;
     ctx.fillText(`${summary.year}년 ${summary.monthNumber}월`, SIDE, 132);
-    setFont(ctx, 800, 92);
+    setFont(ctx, 800, 84);
     ctx.fillStyle = palette.ink;
-    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 252);
-    drawParts(ctx, [["영화 ", palette.ink], [countText, ACCENT], [".", palette.ink]], SIDE, 359);
-    return 359;
+    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 246);
+    drawParts(ctx, [["영화 ", palette.ink], [countText, ACCENT], [".", palette.ink]], SIDE, 357);
+    return 357;
   }
   setFont(ctx, 800, 108);
   ctx.fillStyle = palette.ink;
