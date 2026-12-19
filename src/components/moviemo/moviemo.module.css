@@ -102,6 +102,8 @@
 .between { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .muted { font-size:var(--fs-13); line-height:1.8; color:#777; }
 .helper { font-size:var(--fs-12); color:var(--muted); line-height:1.8; }
+.saveMonthButton { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:18px; border:1px solid #161616; border-radius:999px; background:none; color:#161616; font-size:var(--fs-14); font-weight:700; cursor:pointer; }
+@media(min-width:700px) { .saveMonthButton { width:auto; padding:0 28px; margin-left:auto; } }
 .pageSection { padding:50px 0 75px; min-height:calc(100vh - 310px); }
 .pageHeading { display:flex; gap:25px; align-items:flex-end; justify-content:space-between; margin-bottom:40px; }
 .pageHeading .eyebrow { margin:0 0 15px; }
