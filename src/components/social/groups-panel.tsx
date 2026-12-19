@@ -7,21 +7,19 @@ import {
   fetchSharedGroupList,
   applyGroupAction,
 } from "@/lib/api/groups";
-import { publishSocialUpdate, requestSocial } from "@/lib/api/social";
+import { publishSocialUpdate } from "@/lib/api/social";
 import { formatGroupLocation, navigateToHash, type GroupLocation, type GroupSection } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmList } from "@/types/film-list";
-import type { SocialList, SocialProfile } from "@/types/social";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
-import { ListFilms } from "@/components/moviemo/film-list-gallery";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { GroupPhoto } from "./group-photo";
 import { GroupPhotoPicker } from "./group-photo-picker";
 import { GroupDetailView } from "./group-detail";
-import { UserAvatar } from "@/components/profile/user-avatar";
-import { ArrowLeft, Check } from "lucide-react";
-import styles from "./groups-panel.module.css";
+import { GroupInviteSheet } from "./group-invite-sheet";
+import { GroupList } from "./group-list";
+import { GroupSharedList } from "./group-shared-list";
+import { ArrowLeft } from "lucide-react";
+import styles from "./group-detail.module.css";
 export function GroupsPanel({
   userId,
   onMovie,
@@ -42,25 +40,14 @@ export function GroupsPanel({
   const [error, setError] = useState("");
   const [isSubmittingGroupAction, setSubmittingGroupAction] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [isCreatingGroup, setCreatingGroup] = useState(false);
-  const [isInvitingFriends, setInvitingFriends] = useState(false);
-  const [groupName, setGroupName] = useState("");
-  const [newGroupPhoto, setNewGroupPhoto] = useState<string | null>(null);
-  const [isPreparingPhoto, setPreparingPhoto] = useState(false);
-  const [friendResult, setFriendResult] = useState<{
-    key: string;
-    friends: SocialProfile[];
-    hasNext: boolean;
-  } | null>(null);
-  const [friendPage, setFriendPage] = useState(1);
-  const [invitees, setInvitees] = useState<string[]>([]);
+  /** The open sheet: a new group, or more friends for the open one. */
+  const [inviteSheet, setInviteSheet] = useState<"create" | "invite" | null>(null);
   const [openedList, setOpenedList] = useState<FilmList | null>(null);
   const [isLoadingSharedList, setLoadingSharedList] = useState(false);
   const sharedListRequestRef = useRef<AbortController | null>(null);
   const isGroupBusy = isSubmittingGroupAction || isLoadingSharedList;
   const currentGroupDetailError =
     groupDetailError?.groupId === groupId ? groupDetailError.message : "";
-  const groupLoadError = groupId ? currentGroupDetailError : groupOverviewError;
 
   useEffect(() => {
     return () => sharedListRequestRef.current?.abort();
@@ -84,9 +71,6 @@ export function GroupsPanel({
       document.removeEventListener("visibilitychange", refreshVisibleGroup);
     };
   }, [isGroupBusy]);
-  const friendKey = `${userId}:${friendPage}`;
-  const friends = friendResult?.key === friendKey ? friendResult.friends : null;
-  const hasNext = friendResult?.key === friendKey && friendResult.hasNext;
   useEffect(() => {
     if (groupId) return;
     const controller = new AbortController();
@@ -123,30 +107,6 @@ export function GroupsPanel({
       });
     return () => controller.abort();
   }, [userId, groupId, revision]);
-  useEffect(() => {
-    if (!isCreatingGroup && !isInvitingFriends) {
-      return;
-    }
-    const controller = new AbortController();
-    requestSocial<SocialList>(
-      userId,
-      new URLSearchParams({ tab: "friends", page: String(friendPage) }).toString(),
-      undefined,
-      controller.signal,
-    )
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          setFriendResult({ key: friendKey, friends: data.users, hasNext: data.hasNext });
-        }
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setError(error.message);
-          setFriendResult({ key: friendKey, friends: [], hasNext: false });
-        }
-      });
-    return () => controller.abort();
-  }, [userId, isCreatingGroup, isInvitingFriends, friendPage, friendKey]);
   /** Saves the change, then reloads the open group so the screen shows it before this resolves. */
   async function submitGroupAction(action: GroupAction) {
     setSubmittingGroupAction(true);
@@ -241,246 +201,110 @@ export function GroupsPanel({
       }
     }
   }
-  function toggleInvitee(friendId: string) {
-    setInvitees((selectedIds) =>
-      selectedIds.includes(friendId)
-        ? selectedIds.filter((selectedId) => selectedId !== friendId)
-        : [...selectedIds, friendId],
-    );
+  function openInviteSheet(mode: "create" | "invite") {
+    setError("");
+    setInviteSheet(mode);
   }
-  const openFriendInvitationForm = (create: boolean) => {
-    closeSharedFilmList();
-    setInvitees([]);
-    if (create) setNewGroupPhoto(null);
-    setFriendPage(1);
-    setFriendResult(null);
-    setCreatingGroup(create);
-    setInvitingFriends(!create);
-  };
-  const isShowingDetail = !openedList && !isCreatingGroup && !isInvitingFriends
-    && groupId !== null && groupDetail?.group.id === groupId;
 
-  if (isShowingDetail) {
+  function closeInviteSheet() {
+    setError("");
+    setInviteSheet(null);
+  }
+
+  if (openedList) {
+    return <GroupSharedList list={openedList} onBack={closeSharedFilmList} onMovie={onMovie} />;
+  }
+
+  if (groupId && groupDetail?.group.id === groupId) {
     return (
-      <GroupDetailView
-        userId={userId}
-        detail={groupDetail}
-        section={section}
-        photo={
-          <GroupPhotoPicker
-            key={groupId}
-            compact
+      <>
+        <GroupDetailView
+          userId={userId}
+          detail={groupDetail}
+          section={section}
+          photo={
+            <GroupPhotoPicker
+              key={groupId}
+              compact
+              userId={userId}
+              groupId={groupId}
+              hasPhoto={groupDetail.group.hasPhoto}
+              hasPersonalPhoto={groupDetail.group.hasPersonalPhoto}
+              revision={revision}
+              isSaving={isGroupBusy}
+              onChoose={(photoBase64) => isGroupActionSaved({ action: "setPersonalPhoto", groupId, photoBase64 })}
+              onReset={() => isGroupActionSaved({ action: "setPersonalPhoto", groupId, photoBase64: null })}
+            />
+          }
+          isSaving={isGroupBusy}
+          errorMessage={inviteSheet ? "" : error || currentGroupDetailError}
+          isLoadingList={isLoadingSharedList}
+          onCancelList={closeSharedFilmList}
+          onSectionChange={selectSection}
+          onBack={() => selectGroup(null)}
+          onInvite={() => openInviteSheet("invite")}
+          onAction={isGroupActionSaved}
+          onCreatePoll={createPoll}
+          onClearError={() => setError("")}
+          onMovie={onMovie}
+          onList={(listId) => void openSharedFilmList(listId)}
+        />
+        {inviteSheet === "invite" && (
+          <GroupInviteSheet
             userId={userId}
             groupId={groupId}
-            hasPhoto={groupDetail.group.hasPhoto}
-            hasPersonalPhoto={groupDetail.group.hasPersonalPhoto}
-            revision={revision}
+            memberIds={groupDetail.members.map((member) => member.id)}
             isSaving={isGroupBusy}
-            onChoose={(photoBase64) => isGroupActionSaved({ action: "setPersonalPhoto", groupId, photoBase64 })}
-            onReset={() => isGroupActionSaved({ action: "setPersonalPhoto", groupId, photoBase64: null })}
+            errorMessage={error}
+            onAction={isGroupActionSaved}
+            onClose={closeInviteSheet}
           />
-        }
-        isSaving={isGroupBusy}
-        errorMessage={error || currentGroupDetailError}
-        isLoadingList={isLoadingSharedList}
-        onCancelList={closeSharedFilmList}
-        onSectionChange={selectSection}
-        onBack={() => selectGroup(null)}
-        onInvite={() => openFriendInvitationForm(false)}
-        onAction={isGroupActionSaved}
-        onCreatePoll={createPoll}
-        onClearError={() => setError("")}
-        onMovie={onMovie}
-        onList={(listId) => void openSharedFilmList(listId)}
-      />
+        )}
+      </>
+    );
+  }
+
+  if (groupId) {
+    return (
+      <div className={styles.screen}>
+        <div className={styles.top}>
+          <button type="button" className={styles.back} onClick={() => selectGroup(null)}>
+            <ArrowLeft size={18} aria-hidden="true" /> 그룹
+          </button>
+        </div>
+        {currentGroupDetailError ? (
+          <p role="alert" className={styles.alert}>
+            {currentGroupDetailError}{" "}
+            <button type="button" className={styles.link} onClick={retryGroupLoad}>다시 시도</button>
+          </p>
+        ) : (
+          <ContentSkeleton variant="group-detail" label="그룹을 불러오는 중" />
+        )}
+      </div>
     );
   }
 
   return (
-    <section className={styles.root} aria-label="내 그룹">
-      {groupLoadError && (
-        <p role="alert" className={styles.error}>
-          {groupLoadError}{" "}
-          <button onClick={retryGroupLoad}>다시 시도</button>
-        </p>
+    <>
+      <GroupList
+        userId={userId}
+        overview={groupOverview}
+        isSaving={isGroupBusy}
+        errorMessage={inviteSheet ? "" : error || groupOverviewError}
+        onCreate={() => openInviteSheet("create")}
+        onSelect={selectGroup}
+        onRespond={(invitedGroupId, action) => void submitGroupAction({ action, groupId: invitedGroupId })}
+        onRetry={retryGroupLoad}
+      />
+      {inviteSheet === "create" && (
+        <GroupInviteSheet
+          userId={userId}
+          isSaving={isGroupBusy}
+          errorMessage={error}
+          onAction={isGroupActionSaved}
+          onClose={closeInviteSheet}
+        />
       )}
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-      {isLoadingSharedList && (
-        <p>
-          <LoadingIndicator size="small" label="리스트를 불러오는 중…" />{" "}
-          <button type="button" onClick={closeSharedFilmList}>취소</button>
-        </p>
-      )}
-      {openedList ? (
-        <>
-          <button onClick={closeSharedFilmList}>← 그룹으로</button>
-          <h2>{openedList.title}</h2>
-          <p>{openedList.description}</p>
-          <p>
-            {openedList.items.length}편 · {openedList.ownerName}
-          </p>
-          <ListFilms list={openedList} onOpen={onMovie} />
-        </>
-      ) : isCreatingGroup || isInvitingFriends ? (
-        <>
-          <button
-            type="button"
-            className={styles.backButton}
-            onClick={() => {
-              setCreatingGroup(false);
-              setInvitingFriends(false);
-            }}
-          >
-            <ArrowLeft size={16} aria-hidden="true" /> 돌아가기
-          </button>
-          <h2>{isCreatingGroup ? "그룹 만들기" : "친구 초대"}</h2>
-          {isCreatingGroup && <GroupPhotoPicker userId={userId} hasPhoto={false} isSaving={isSubmittingGroupAction || isPreparingPhoto} onPreparingChange={setPreparingPhoto} onChoose={(photo) => { setNewGroupPhoto(photo); return true; }} />}
-          {isCreatingGroup && (
-            <label>
-              그룹 이름
-              <input
-                value={groupName}
-                maxLength={60}
-                onChange={(event) => setGroupName(event.target.value)}
-                placeholder="예: 주말 영화 모임"
-              />
-            </label>
-          )}
-          <p className={styles.inviteDescription}>친구가 초대를 수락하면 함께할 수 있어요.</p>
-          <div className={styles.inviteListHeading}>
-            <strong>친구 선택</strong>
-            <span aria-live="polite">{invitees.length}명 선택</span>
-          </div>
-          <div className={styles.people}>
-            {!friends ? (
-              <ContentSkeleton variant="rows" count={3} label="친구 목록을 불러오는 중" />
-            ) : (
-              friends.map((friend) => (
-                <label className={styles.inviteFriend} key={friend.id}>
-                  <span className={styles.inviteAvatar} aria-hidden="true">
-                    <UserAvatar userId={friend.id} name={friend.displayName} imageUrl={friend.avatarUrl} titleId={friend.equippedTitle} />
-                  </span>
-                  <span className={styles.inviteName}>{friend.displayName}</span>
-                  <input
-                    type="checkbox"
-                    checked={invitees.includes(friend.id)}
-                    onChange={() => toggleInvitee(friend.id)}
-                  />
-                  <span className={styles.inviteCheck} aria-hidden="true"><Check size={14} /></span>
-                </label>
-              ))
-            )}
-            {friends?.length === 0 && !error && <p className={styles.noInviteFriends}>초대할 친구가 없어요.</p>}
-          </div>
-          {(friendPage > 1 || hasNext) && <div className={`${styles.row} ${styles.invitePagination}`}>
-            <button disabled={friendPage === 1} onClick={() => setFriendPage((p) => p - 1)}>
-              이전
-            </button>
-            <span>
-              {friendPage} 페이지
-            </span>
-            <button disabled={!hasNext} onClick={() => setFriendPage((p) => p + 1)}>
-              다음
-            </button>
-          </div>}
-          <button
-            className={`${styles.primary} ${styles.inviteSubmit}`}
-            disabled={
-              isSubmittingGroupAction || isPreparingPhoto || (isCreatingGroup ? !groupName.trim() : !invitees.length)
-            }
-            onClick={async () => {
-              const ok = await submitGroupAction(
-                isCreatingGroup
-                  ? { action: "create", name: groupName.trim(), invitees, ...(newGroupPhoto ? { photoBase64: newGroupPhoto } : {}) }
-                  : { action: "invite", groupId: groupId!, invitees },
-              );
-              if (ok) {
-                setCreatingGroup(false);
-                setInvitingFriends(false);
-                setGroupName("");
-                setInvitees([]);
-              }
-            }}
-          >
-            {isCreatingGroup ? "그룹 만들기" : "초대 보내기"}
-          </button>
-        </>
-      ) : groupId ? (
-        <>
-          <button onClick={() => selectGroup(null)}>← 내 그룹</button>
-          {!currentGroupDetailError && (
-            <ContentSkeleton variant="group-detail" label="그룹을 불러오는 중" />
-          )}
-        </>
-      ) : (
-        <>
-          <div className={styles.row}>
-            <h2>내 그룹</h2>
-            <button className={styles.primary} onClick={() => openFriendInvitationForm(true)}>
-              그룹 만들기
-            </button>
-          </div>
-          {!groupOverview ? (
-            !groupOverviewError && <ContentSkeleton variant="groups" label="그룹을 불러오는 중" />
-          ) : (
-            <>
-              {groupOverview.invitations.length > 0 && (
-                <>
-                  <h3>받은 그룹 초대</h3>
-                  {groupOverview.invitations.map((i) => (
-                    <article className={styles.box} key={i.id}>
-                      <strong>{i.name}</strong>
-                      <p>{i.inviterName}님이 초대했어요.</p>
-                      <div className={styles.row}>
-                        <button
-                          disabled={isSubmittingGroupAction}
-                          onClick={() =>
-                            void submitGroupAction({ action: "accept", groupId: i.id })
-                          }
-                        >
-                          수락
-                        </button>
-                        <button
-                          disabled={isSubmittingGroupAction}
-                          onClick={() =>
-                            void submitGroupAction({ action: "decline", groupId: i.id })
-                          }
-                        >
-                          거절
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </>
-              )}
-              <div className={styles.groupList}>
-                {groupOverview.groups.map((group) => (
-                  <button
-                    key={group.id}
-                    onClick={() => selectGroup(group.id)}
-                  >
-                    <GroupPhoto userId={userId} groupId={group.id} hasPhoto={group.hasPhoto} />
-                    <span className={styles.groupCardText}><strong>{group.name}</strong><small>멤버 {group.memberCount}명</small></span>
-                    <span className={styles.groupCardArrow} aria-hidden="true">→</span>
-                  </button>
-                ))}
-              </div>
-              {!groupOverview.groups.length && (
-                <div className={styles.empty}>
-                  <p>아직 그룹이 없습니다</p>
-                  <button className={styles.primary} onClick={() => openFriendInvitationForm(true)}>
-                    ＋ 그룹 만들기
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </section>
+    </>
   );
 }

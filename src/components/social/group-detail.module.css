@@ -75,6 +75,23 @@
 .menuPopup { position:absolute; z-index:3; top:38px; right:0; min-width:116px; padding:5px; border:1px solid #eeeef2; border-radius:10px; background:#fff; box-shadow:0 6px 20px #0000001a; }
 .screen .menuPopup button { display:block; width:100%; min-height:40px; padding:8px 10px; border:0; background:none; color:#ad3725; font-size:14px; text-align:left; white-space:nowrap; }
 
+/* group list */
+.invitations { margin-bottom:24px; }
+.invitations h2 { margin:0 0 4px; font-size:20px; font-weight:800; }
+.invitations h2 em { font-style:normal; color:var(--accent); }
+.invitation { display:flex; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid #e6e6e3; }
+.invitation .listText { flex:1; }
+.screen .groupRow { display:flex; align-items:center; gap:14px; width:100%; padding:14px 0; border:0; border-top:1px solid #e6e6e3; background:none; color:var(--ink); text-align:left; }
+.groupRow .listText { flex:1; }
+.arrow { color:#8a8a92; font-size:22px; }
+.screen .alert .link { display:inline; padding:0 0 0 6px; color:inherit; text-decoration:underline; }
+
+/* a list shared with the group */
+.sharedListHeader { margin-bottom:22px; }
+.sharedListHeader h1 { margin:0 0 6px; font-size:28px; font-weight:800; line-height:1.3; letter-spacing:-1.2px; overflow-wrap:anywhere; }
+.sharedListHeader p { margin:0; color:#8a8a92; font-size:14px; line-height:1.6; }
+.sharedListHeader .sharedListDescription { margin-top:10px; color:#4a4a52; font-size:15px; white-space:pre-wrap; }
+
 /* sheets */
 .sheet { word-break:keep-all; letter-spacing:-.3px; }
 .sheetNote { margin:-14px 0 14px; color:#77777e; font-size:14px; line-height:1.6; }
@@ -129,6 +146,13 @@
 .switch i::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:transform .2s; }
 .switch[aria-pressed=true] i { background:var(--accent); }
 .switch[aria-pressed=true] i::after { transform:translateX(20px); }
+
+/* choosing friends */
+.sheet .friendRow { display:flex; align-items:center; gap:12px; width:100%; min-height:64px; padding:10px 0; border:0; border-bottom:1px solid #efefec; background:none; color:var(--ink); text-align:left; }
+.friendName { flex:1; min-width:0; font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+.friendRow small { color:#8a8a92; font-size:13px; }
+.friendRow[aria-pressed=true] .check { border-color:var(--accent); background:var(--accent); color:#fff; }
+.sheet .friendRow:disabled { color:var(--ink); opacity:.6; }
 
 /* adding a candidate */
 .sheet .backToVote { display:inline-flex; align-items:center; gap:6px; margin-bottom:12px; padding:6px 0; border:0; background:none; color:#66666d; font-size:15px; font-weight:700; }
