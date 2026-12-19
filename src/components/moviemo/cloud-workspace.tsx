@@ -19,6 +19,7 @@ import { readAccountJournals } from "@/lib/account-journals";
 import { isFriendsLocation } from "@/lib/group-navigation";
 import { Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
+import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
 import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
 import { useMovies } from "@/hooks/use-movies";
@@ -492,7 +493,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     try {
       const success = await saveWatchlist(movie, shouldSave);
       if (success) trackFeature(shouldSave ? "watchlist_added" : "watchlist_removed");
-      if (success) notify(shouldSave ? "보고 싶은 영화에 담았어요." : `‘${movie.title}’ 북마크를 해제했어요.`);
+      if (success) notify(shouldSave ? "보고 싶은 영화에 담았어요." : `‘${movie.title}’${hasFinalConsonant(movie.title) ? "을" : "를"} 보고 싶은 영화에서 뺐어요.`);
     } finally {
       setPendingBookmark(null);
     }
@@ -612,7 +613,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
                   </button>
                   <div className={styles.movieTitle}>
                     <button onClick={() => openMovie(movie)} title={movie.title}>{movie.title}</button>
-                    <button className={styles.bookmark} aria-label={`${movie.title} ${saved ? "관심 목록에서 제거" : "관심 목록에 추가"}`}
+                    <button className={styles.bookmark} aria-label={`${movie.title} ${saved ? "보고 싶은 영화에서 빼기" : "보고 싶은 영화에 저장"}`}
                       aria-pressed={saved} aria-disabled={saving || !!pendingBookmark} onClick={() => toggleWatchlist(movie)}>
                       <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
                     </button>

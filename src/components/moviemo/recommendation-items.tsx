@@ -34,7 +34,7 @@ function BookmarkButton({ movie, watchlist }: { movie: Movie; watchlist: Watchli
   return <button
     type="button"
     className={app.bookmark}
-    aria-label={`${movie.title} ${isSaved ? "나중에 볼 영화에서 빼기" : "나중에 볼 영화로 저장"}`}
+    aria-label={`${movie.title} ${isSaved ? "보고 싶은 영화에서 빼기" : "보고 싶은 영화에 저장"}`}
     aria-pressed={isSaved}
     aria-disabled={watchlist.isBusy}
     onClick={() => watchlist.onToggle(movie)}
@@ -68,7 +68,7 @@ export function RecommendationHero({ recommendation, followedTitle, watchlist, o
       <p className={styles.reason}>{reason.lead}<strong>{reason.score}</strong>{reason.tail}</p>
       <button type="button" className={styles.save} aria-pressed={isSaved} aria-disabled={watchlist.isBusy} onClick={() => watchlist.onToggle(movie)}>
         <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
-        {isSaved ? "저장했어요" : "나중에 볼 영화로 저장"}
+        {isSaved ? "저장했어요" : "보고 싶은 영화에 저장"}
       </button>
     </div>
   </article>;

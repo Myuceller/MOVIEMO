@@ -59,7 +59,7 @@ type RecordDialogProps = RecordEditorProps & {
   onClose: () => void;
   beforeClose?: () => boolean;
   onRecommend: () => void;
-  /** 아직 기록하지 않은 영화를 나중에 볼 목록에 담습니다. */
+  /** 아직 기록하지 않은 영화를 보고 싶은 영화에 담습니다. */
   watchlist?: { saved: boolean; busy: boolean; onToggle: () => void };
 };
 
@@ -126,7 +126,7 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
       {history.length === 0 && watchlist && (
         <button type="button" className={styles.watchLater} aria-pressed={watchlist.saved} aria-disabled={watchlist.busy} onClick={watchlist.onToggle}>
           <Bookmark size={18} fill={watchlist.saved ? "currentColor" : "none"} aria-hidden="true" />
-          {watchlist.saved ? "나중에 볼 영화에 저장했어요" : "나중에 볼 영화로 저장"}
+          {watchlist.saved ? "보고 싶은 영화에 저장했어요" : "보고 싶은 영화에 저장"}
         </button>
       )}
       {movie.source === "tmdb" && <MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} />}
