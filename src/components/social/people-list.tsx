@@ -1,0 +1,59 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { UserAvatar } from "@/components/profile/user-avatar";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { useSocialResource } from "@/hooks/use-social-resource";
+import type { SocialList, SocialTab } from "@/types/social";
+import { FriendshipActions } from "./friendship-actions";
+import { Pagination } from "./social-cards";
+import styles from "./friends-tab.module.css";
+
+/** One paged list of people: friends, requests or search results. */
+export function usePeoplePage(userId: string, tab: SocialTab, options: { query?: string; revision?: number } = {}) {
+  const { query = "", revision = 0 } = options;
+  const [page, setPage] = useState(1);
+  const [retryCount, setRetryCount] = useState(0);
+  const search = new URLSearchParams({ tab, q: query, page: String(page) }).toString();
+  const list = useSocialResource<SocialList>(userId, search, JSON.stringify([revision, retryCount]));
+  const retry = () => setRetryCount(count => count + 1);
+  return { list, page, setPage, retry };
+}
+
+export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenProfile }: {
+  userId: string;
+  people: ReturnType<typeof usePeoplePage>;
+  loadingCount?: number;
+  emptyContent: ReactNode;
+  onOpenProfile: (profileId: string) => void;
+}) {
+  const { list, page, setPage, retry } = people;
+  const listTop = useRef<HTMLDivElement>(null);
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
+    listTop.current?.focus({ preventScroll: true });
+    listTop.current?.scrollIntoView({ block: "start" });
+  }
+
+  return <div ref={listTop} className={styles.results} tabIndex={-1}>
+    {list.error && <div className={styles.error} role="alert">{list.error} <button type="button" onClick={retry}>다시 시도</button></div>}
+    {list.loading && <ContentSkeleton variant="people" count={loadingCount} label="친구 정보를 불러오는 중" />}
+    {list.data && <>
+      <div className={styles.people}>
+        {list.data.users.map(person => <article className={styles.person} key={person.id}>
+          <button type="button" className={styles.identity} onClick={() => onOpenProfile(person.id)}>
+            <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
+            <span>
+              <strong>{person.displayName}</strong>
+              <small>{person.canViewCollection ? `평가 ${person.ratedCount ?? 0}편 · 리뷰 ${person.reviewCount ?? 0}개` : "비공개 컬렉션"}</small>
+            </span>
+          </button>
+          <FriendshipActions userId={userId} person={person} />
+        </article>)}
+      </div>
+      {!list.data.users.length && <div className={styles.empty}>{emptyContent}</div>}
+      <Pagination page={page} hasNext={list.data.hasNext} onChange={changePage} />
+    </>}
+  </div>;
+}
