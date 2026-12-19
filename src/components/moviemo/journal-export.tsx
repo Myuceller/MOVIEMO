@@ -33,6 +33,6 @@ export function JournalExport({ book, movies, logs, onBusy }: { book: FilmJourna
     <p className={styles.exportNote}>MP4 · 1080px · 소리 없는 영상<br />파일을 저장한 뒤 원하는 곳에 올려주세요.</p>
     {progress === null ? <button className={styles.darkButton} disabled={!book.pages.some(page => page.items.length)} onClick={generate}><Film size={15} />{result ? "영상 다시 만들기" : "책장 넘김 영상 만들기"}</button> : <div role="status"><progress max="100" value={progress} /><p>영상을 만들고 있어요 · {progress}%</p><button className={styles.lightButton} onClick={() => controller.current?.abort()}><X size={13} />취소</button></div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
-    {result && <div className={styles.videoResult}><video controls playsInline src={result.url} aria-label="다이어리 책장 넘김 영상 미리보기" /><a className={styles.darkButton} href={result.url} download={`SceneLog-${book.year}-journal.mp4`}><Download size={15} />MP4 저장 · {(result.size / 1024 / 1024).toFixed(1)}MB</a></div>}
+    {result && <div className={styles.videoResult}><video controls playsInline src={result.url} aria-label="다이어리 책장 넘김 영상 미리보기" /><a className={styles.darkButton} href={result.url} download={`Moviemo-${book.year}-journal.mp4`}><Download size={15} />MP4 저장 · {(result.size / 1024 / 1024).toFixed(1)}MB</a></div>}
   </div>;
 }

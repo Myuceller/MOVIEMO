@@ -9,7 +9,7 @@ import { LogOut, MessageSquareText, Settings, Star } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
-import { Modal } from "@/components/scenelog/ui";
+import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import type { OwnProfile } from "@/types/social";
@@ -89,5 +89,5 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
 }
 
 function LoginDialog({ onClose }: { onClose: () => void }) {
-  return <Modal title="SceneLog 로그인" onClose={onClose}><LoginForm onSuccess={onClose} /></Modal>;
+  return <Modal title="Moviemo 로그인" onClose={onClose}><LoginForm onSuccess={onClose} /></Modal>;
 }

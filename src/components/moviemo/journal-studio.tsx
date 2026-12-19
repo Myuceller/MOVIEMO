@@ -805,7 +805,7 @@ export function JournalStudio({
                         data-last={index === 2 ? "true" : undefined}
                         style={{ animationDelay: `${index * 90}ms` }}
                       >
-                        <small>SCENELOG</small>
+                        <small>MOVIEMO</small>
                         <strong>{journal.year}</strong>
                         <span>{journal.title}</span>
                       </div>

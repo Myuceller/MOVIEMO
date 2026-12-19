@@ -24,7 +24,7 @@ export async function exportPrintSheet(items: PrintItem[], title: string, user: 
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "#ff4b21"; ctx.fillRect(0, 0, width, 18);
   const font = uiFontFamily;
-  ctx.fillStyle = "#161616"; ctx.font = `850 76px ${font}`; ctx.fillText("SceneLog.", 76, 130);
+  ctx.fillStyle = "#161616"; ctx.font = `850 76px ${font}`; ctx.fillText("Moviemo.", 76, 130);
   ctx.font = `500 20px ${font}`; ctx.textAlign = "right"; ctx.fillText("PERSONAL FILM ARCHIVE", width - 76, 108); ctx.textAlign = "left";
   ctx.font = `700 42px ${font}`; ctx.fillText(title.slice(0, 36), 76, 214, width - 152);
   ctx.font = `400 22px ${font}`; ctx.fillStyle = "#707070"; ctx.fillText(`${user.toUpperCase()} / ${items.length} FILMS / ${mode === "tier" ? "TIER EDITION" : "RATING EDITION"}`, 76, 262);
@@ -50,6 +50,6 @@ export async function exportPrintSheet(items: PrintItem[], title: string, user: 
   for (let i = 0; i < 48; i++) ctx.fillRect(width - 228 + i * 3, footerY - 25, i % 3 === 0 ? 2 : 1, 28);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(result => result ? resolve(result) : reject(new Error("이미지를 만들지 못했어요.")), "image/png"));
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a"); anchor.href = url; anchor.download = `SceneLog-${user}-${mode}.png`; document.body.append(anchor); anchor.click(); anchor.remove();
+  const anchor = document.createElement("a"); anchor.href = url; anchor.download = `Moviemo-${user}-${mode}.png`; document.body.append(anchor); anchor.click(); anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

@@ -10,7 +10,7 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { RecordEditorProps } from "./record-editor";
 import { Modal } from "./ui";
 import { RecordView } from "./record-view";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 const RecordEditor = dynamic(() => import("./record-editor").then(module => module.RecordEditor), {
   loading: () => <LoadingIndicator />,

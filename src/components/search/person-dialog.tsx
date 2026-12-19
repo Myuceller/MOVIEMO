@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Film, Star, UserRound } from "lucide-react";
-import { Modal } from "@/components/scenelog/ui";
+import { Modal } from "@/components/moviemo/ui";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import type { PersonDetail } from "@/types/person";

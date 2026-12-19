@@ -15,7 +15,7 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmList, FilmListChoice } from "@/types/film-list";
 import type { SocialList, SocialProfile } from "@/types/social";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
-import { ListFilms } from "@/components/scenelog/film-list-gallery";
+import { ListFilms } from "@/components/moviemo/film-list-gallery";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { GroupMovieCategory } from "@/types/group-movie";

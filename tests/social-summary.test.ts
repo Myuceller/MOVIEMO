@@ -21,11 +21,11 @@ test("친구 탭 알림은 내가 응답하지 않은 그룹 초대와 친구 �
       };
     },
   };
-  const globalDatabase = globalThis as typeof globalThis & { scenelogPool?: unknown };
-  const previousPool = globalDatabase.scenelogPool;
-  globalDatabase.scenelogPool = pool;
+  const globalDatabase = globalThis as typeof globalThis & { moviemoPool?: unknown };
+  const previousPool = globalDatabase.moviemoPool;
+  globalDatabase.moviemoPool = pool;
   context.after(async () => {
-    globalDatabase.scenelogPool = previousPool;
+    globalDatabase.moviemoPool = previousPool;
     await database.close();
   });
   await applyMigrations(pool, await loadMigrations(resolve("db/migrations")));

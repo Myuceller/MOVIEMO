@@ -19,7 +19,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           <h1>잠시 정보를 불러오지 못했어요.</h1>
           <p>연결을 확인한 뒤 다시 시도해 주세요.</p>
           <button onClick={reset}>다시 시도</button>
-          <p><Link href="/">SceneLog 홈으로</Link></p>
+          <p><Link href="/">Moviemo 홈으로</Link></p>
         </main>
       </body>
     </html>

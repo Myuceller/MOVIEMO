@@ -2,7 +2,7 @@
 
 import type { MovieListResponse } from "@/types/movie";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 import { Segmented } from "./segmented";
 
 export type LibraryMode = "tmdb" | "sample";

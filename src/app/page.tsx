@@ -9,14 +9,14 @@ import { siteUrl } from "@/lib/site-url";
 import styles from "@/components/public/public.module.css";
 
 export const metadata: Metadata = {
-  title: "씬로그 SceneLog — 영화 기록, 별점과 나만의 영화 다이어리",
+  title: "무비모 Moviemo — 영화 기록, 별점과 나만의 영화 다이어리",
   description: "좋아한 영화를 0.1점의 별점과 감상으로 기록하세요. 포스터 달력, 나만의 컬렉션과 테마별 취향까지. 영화와 공개 기록은 로그인 없이 둘러볼 수 있어요.",
   alternates: { canonical: "/" },
-  openGraph: { title: "씬로그 — 영화가 끝나도, 장면은 남으니까.", description: "영화 기록, 포스터 달력과 나만의 취향 아카이브.", url: "/" },
+  openGraph: { title: "무비모 — 영화가 끝나도, 장면은 남으니까.", description: "영화 기록, 포스터 달력과 나만의 취향 아카이브.", url: "/" },
 };
 
 export default function HomePage() {
-  const website = { "@context": "https://schema.org", "@type": "WebSite", name: "SceneLog", alternateName: "씬로그", url: siteUrl, inLanguage: "ko-KR" };
+  const website = { "@context": "https://schema.org", "@type": "WebSite", name: "Moviemo", alternateName: "무비모", url: siteUrl, inLanguage: "ko-KR" };
   return <PublicLayout><link rel="preload" href={landingFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" /><LegacyEntry /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }} />
     <main id="main" className={styles.landing}>
       <section className={styles.hero}>
@@ -30,7 +30,7 @@ export default function HomePage() {
       </section>
       <section className={styles.features} aria-labelledby="features-title"><p className={styles.eyebrow}>NOT JUST WATCHED. REMEMBERED.</p><h2 id="features-title">본 영화가,<br />나를 보여주는 취향으로.</h2>
         <div className={styles.featureGrid}>
-          <article><span>01 / RECORD</span><h3>0.1점에 담긴 마음</h3><p>별점과 감상, 관람일을 함께 남기세요. OST·미장센·스토리를 따로 평가하면 좋아한 이유까지 기억할 수 있어요.</p><Link href="/films">기록할 영화 찾기 ↗</Link></article>
+          <article><span>01 / RECORD</span><h3>0.1점에 담긴 마음</h3><p>별점과 감상, 관람일을 함께 남기세요. OST·미장센·스토리·연출을 따로 평가하면 좋아한 이유까지 기억할 수 있어요.</p><Link href="/films">기록할 영화 찾기 ↗</Link></article>
           <article><span>02 / DIARY</span><h3>포스터로 채우는 달력</h3><p>어느 날 어떤 영화를 봤는지, 한눈에 돌아보세요. 다시 본 영화도 그날의 감상과 함께 모아둘 수 있어요.</p><Link prefetch={false} href="/app#diary">관람일지 둘러보기 ↗</Link></article>
           <article><span>03 / COLLECTION</span><h3>나만의 순서로 모으기</h3><p>별점순, 관람순, 나만의 티어로 정리하세요. 좋아하는 영화를 한 장의 포스터로 만드는 프린트룸도 있어요.</p><Link prefetch={false} href="/app#collection">컬렉션 둘러보기 ↗</Link></article>
         </div>

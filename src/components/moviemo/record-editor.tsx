@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, X } from "lucide-react";
+import { Clapperboard, AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, X } from "lucide-react";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, personalTiers, type FilmLog, type SceneState, type ThemeKey, type Tier } from "@/lib/scene-store";
 import { createRecordDraft, hasRecordDraftChanges, type RecordDraft } from "@/lib/record-draft";
@@ -10,7 +10,7 @@ import { Discussion } from "./ui";
 import { RatingComparison } from "./rating-comparison";
 import { PrecisionRating } from "./precision-rating";
 import design from "./record-design.module.css";
-import styles from "./scenelog.module.css";
+import styles from "./moviemo.module.css";
 
 /** Date field: a menu with quick picks, the native calendar, and "don't remember" (an empty date). */
 function WatchedDate({ value, max, onChange }: { value: string; max: string; onChange: (value: string) => void }) {
@@ -132,8 +132,8 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
       <div className={design.fields}><div className={design.field}><span className={design.fieldLabel}>관람일</span><WatchedDate value={watchedOn} max={getTodayInSeoul()} onChange={watchedOn => updateDraft({ watchedOn })} /></div><div className={design.field}><span className={design.fieldLabel}>나의 티어</span><TierMenu value={tier} onChange={tier => updateDraft({ tier })} /></div></div>
       <label className={design.field}><span className={design.fieldLabel}>기억하고 싶은 이야기</span><textarea className={design.textarea} aria-label="리뷰" value={review} onChange={e => updateDraft({ review: e.target.value })} maxLength={5000} placeholder="어떤 장면이 오래 남았나요?" rows={4} /></label>
       <label className={design.switchRow}><span>리뷰에 스포일러가 있어요</span><input type="checkbox" role="switch" checked={spoiler} onChange={e => updateDraft({ spoiler: e.target.checked })} /><i aria-hidden="true" /></label>
-      <details className={design.themeDetails} open><summary>장면을 더 자세히 <small>선택</small><ChevronDown size={18} /></summary><p>음악, 화면, 이야기를 따로 평가해요.</p><div className={design.themeRows}>{themes.map(t => {
-        const Icon = { ost: Music2, visual: Frame, story: AlignLeft }[t.key];
+      <details className={design.themeDetails} open><summary>장면을 더 자세히 <small>선택</small><ChevronDown size={18} /></summary><p>음악, 화면, 이야기, 연출을 따로 평가해요.</p><div className={design.themeRows}>{themes.map(t => {
+        const Icon = { ost: Music2, visual: Frame, story: AlignLeft, direction: Clapperboard }[t.key];
         const enabled = themeScores[t.key] !== undefined;
         const toggle = () => setThemeScore(t.key, enabled ? undefined : 4);
         return <div className={design.themeRow} key={t.key}><span className={design.themeName}><Icon size={18} aria-hidden="true" />{t.label}</span>{enabled

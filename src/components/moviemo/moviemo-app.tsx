@@ -9,7 +9,7 @@ import type { User } from "@supabase/supabase-js";
 
 function PublicLoading() {
   return <main id="main" style={{ padding: "64px 24px", maxWidth: 1200, margin: "auto" }}>
-    <Link href="/">SceneLog</Link><h1>오늘은 어떤 영화를 만날까요?</h1>
+    <Link href="/">Moviemo</Link><h1>오늘은 어떤 영화를 만날까요?</h1>
     <p>영화와 공개 기록은 로그인 없이 볼 수 있어요.</p>
     <Link href="/films">영화 목록 보기 →</Link>
   </main>;
@@ -23,7 +23,7 @@ function AuthenticatedWorkspace({ user }: { user: User }) {
   return <CloudWorkspace user={user} store={store} />;
 }
 
-export function SceneLogApp() {
+export function MoviemoApp() {
   const session = useSupabaseUser();
 
   useEffect(() => {
