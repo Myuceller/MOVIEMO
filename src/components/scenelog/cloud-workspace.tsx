@@ -109,7 +109,7 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         navigate("discover");
-      }} aria-label="SceneLog 홈"><span className={styles.logoMark}><i /><i /><i /><i /></span>SceneLog<span className={styles.registered}>®</span></a>
+      }} aria-label="Moviemo 홈"><span className={styles.logoMark}><i /><i /><i /><i /></span>Moviemo</a>
       <MainNav items={views} view={view} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? <>
         <RequestBadge count={notificationCount} />
         {incomingRequests > 0 && <span className="sr-only">받은 친구 요청 {incomingRequests}개</span>}
@@ -516,7 +516,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
       const url = URL.createObjectURL(blob);
       const download = document.createElement("a");
       download.href = url;
-      download.download = "scenelog-backup.json";
+      download.download = "moviemo-backup.json";
       download.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       notify("사진까지 포함한 기록 백업을 저장했어요.");
@@ -533,7 +533,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
 
   return <div className={styles.app}>
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} onGuestLogin={prepareGuestTierLogin} />
-    {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">SceneLog 소개 ↗</Link></p>}
+    {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">Moviemo 소개 ↗</Link></p>}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
     {isOpeningRecord && (
@@ -637,7 +637,7 @@ function SceneLogWorkspace({ store, user, checkingSession = false }: { store: Wo
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
       </div>
     </main>
-    <footer className={styles.footer}><div><strong>SceneLog<span>®</span></strong><p>COLLECT SCENES.<span className={styles.sentenceGap} /> KEEP YOUR POINT OF VIEW.</p></div><div><span>YOUR PERSONAL FILM ARCHIVE</span><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small><AnalyticsPreferences /></div><button className={styles.textButton} onClick={downloadBackup}>기록 백업 ↗</button></footer>
+    <footer className={styles.footer}><div><strong>Moviemo</strong><p>COLLECT SCENES.<span className={styles.sentenceGap} /> KEEP YOUR POINT OF VIEW.</p></div><div><span>YOUR PERSONAL FILM ARCHIVE</span><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small><AnalyticsPreferences /></div><button className={styles.textButton} onClick={downloadBackup}>기록 백업 ↗</button></footer>
     {toast && <div className={styles.toast} role="status"><Check size={17} />{toast}</div>}
     {picker && <Modal title="어떤 영화를 봤나요?" onClose={() => setPicker(false)}>{libraryMode === "sample" && <CatalogMode mode={libraryMode} onChange={changeLibrary} />}<label className={styles.search}><Search size={18} /><input autoFocus aria-label="기록할 영화 검색" placeholder={libraryMode === "tmdb" ? "영화 제목 검색" : "예시 영화 제목 또는 감독"} maxLength={100} value={pickerQuery} onChange={e => { setPickerQuery(e.target.value); setPickerPage(1); }} /></label>{libraryMode === "tmdb" && <CatalogFeedback result={pickerCatalog.result} onRetry={pickerCatalog.retry} onDemo={() => changeLibrary("sample")} />}<div className={styles.pickerList}>{pickerFilms.map(m => <button key={m.id} onClick={() => { setPicker(false); openMovie(m, undefined, true, pickerDate); }}><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={m.poster} alt="" /><span><strong>{m.title}</strong><small>{m.year ?? "개봉일 미정"} · {m.director}</small></span><Plus size={19} /></button>)}</div>{libraryMode === "tmdb" && <CatalogPagination totalPages={pickerCatalog.result?.status === "success" ? pickerCatalog.result.data.pagination.totalPages : 0} page={pickerPage} onChange={setPickerPage} />}{pickerFilms.length === 0 && (libraryMode === "sample" || pickerCatalog.result?.status === "success") && <p className={styles.helper}>찾는 영화가 없어요. 다른 제목을 입력해 주세요.</p>}</Modal>}
     {isRecordVisible && (

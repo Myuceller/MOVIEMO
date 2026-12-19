@@ -1,4 +1,4 @@
-# SCENELOG
+# MOVIEMO
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
@@ -128,7 +128,7 @@ src/
     tmdb/
       client.ts               # 인증, HTTP 통신, 캐시, 타임아웃
       schemas.ts              # TMDB 응답 스키마 및 타입
-      mapper.ts               # TMDB 응답 → SCENELOG 도메인 타입
+      mapper.ts               # TMDB 응답 → MOVIEMO 도메인 타입
   components/
     scenelog/                 # 기록·달력·컬렉션·테마·친구·프린트룸 UI
     layout/                   # 공통 헤더, 푸터
@@ -175,7 +175,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - `app/api`는 HTTP 입력 검증과 응답 처리만 담당합니다.
 - `server/movies`는 영화 기능의 조회 로직을 담당합니다. Route Handler에서 외부 API를 직접 호출하지 않습니다.
 - `server/tmdb`는 외부 공급자 전용 코드입니다. TMDB 필드와 인증 방식을 UI에 전달하지 않습니다.
-- `types`는 브라우저와 서버가 공유하는 SCENELOG 데이터 계약입니다.
+- `types`는 브라우저와 서버가 공유하는 MOVIEMO 데이터 계약입니다.
 - `server/archive`에서 PostgreSQL에 접근합니다. Supabase Auth로 검증한 사용자의 ID로 데이터 소유자를 정하고, SQL 매개변수·트랜잭션·revision 검사로 사용자별 기록을 저장합니다. 상세 내용은 DB 협업 가이드를 참고하세요.
 - 서버 컴포넌트에서 데이터가 필요하면 내부 HTTP API를 우회해 `server/movies/service.ts`를 직접 호출할 수 있습니다.
 
@@ -191,7 +191,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - `page`: 기본값 1, 허용 범위 1~500. `query`: 앞뒤 공백 제거 후 최대 100자. 비어 있으면 인기 영화 조회.
 - 검색은 TMDB의 원제·번역 제목·대체 제목을 대상으로 합니다. **감독 이름 검색은 지원하지 않습니다.**
 - 목록에서는 작품당 상세 호출을 하지 않습니다. 감독은 상세 API에서만 가져옵니다.
-- 평점은 TMDB의 10점 척도를 5점 척도, 소수점 한 자리로 환산합니다. SCENELOG 이용자 평점이 아닙니다.
+- 평점은 TMDB의 10점 척도를 5점 척도, 소수점 한 자리로 환산합니다. MOVIEMO 이용자 평점이 아닙니다.
 - 평가가 없으면 `rating: null`, 포스터와 개봉일이 없으면 각각 `poster: null`, `year: null`입니다.
 
 목록 응답 구조 (값은 예시):

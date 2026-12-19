@@ -1,6 +1,6 @@
 # Supabase 연결
 
-SceneLog는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
+Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
@@ -34,7 +34,7 @@ Authentication → URL Configuration:
 
 ### 가입 확인 메일 발송
 
-로컬 SceneLog가 원격 Supabase에 연결된 경우 가입 확인과 비밀번호 재설정 메일은 해당 프로젝트의 SMTP 설정으로 발송됩니다. 로컬과 운영 서버에는 각각 정확한 인증 복귀 주소를 등록합니다.
+로컬 Moviemo가 원격 Supabase에 연결된 경우 가입 확인과 비밀번호 재설정 메일은 해당 프로젝트의 SMTP 설정으로 발송됩니다. 로컬과 운영 서버에는 각각 정확한 인증 복귀 주소를 등록합니다.
 
 - Supabase **Authentication → Emails → SMTP Settings**에서 발송 서비스를 확인합니다. 개발용 기본 발송은 프로젝트 팀 주소와 발송 빈도에 제한이 있습니다. Gmail SMTP를 쓰는 경우 동일한 Gmail 발신 주소를 유지하고, 받는 쪽의 Gmail **원본 보기**에서 SPF·DKIM·DMARC 결과와 실제 받은편지함 도착 여부를 확인합니다. [Supabase 발송 설정](https://supabase.com/docs/guides/auth/auth-smtp) · [Gmail 원본 보기](https://support.google.com/mail/answer/29436)
 - 발송 서비스를 바꿀 때는 DNS를 관리할 수 있는 발신 도메인의 SPF·DKIM을 설정하고 DMARC 정렬을 확인합니다. 인증 링크의 주소가 바뀌지 않도록 발송 서비스의 클릭 추적을 끕니다. [Gmail 발신자 가이드](https://support.google.com/mail/answer/81126) · [Supabase 이메일 템플릿](https://supabase.com/docs/guides/auth/auth-email-templates)
@@ -44,8 +44,8 @@ Authentication → URL Configuration:
 로그인과 회원가입 화면에는 Google과 카카오 버튼이 기본으로 표시됩니다. 버튼 표시용 환경변수는 필요 없습니다. OAuth Client Secret은 Supabase 콘솔에만 입력합니다.
 
 1. **Google**은 Google Cloud에서 웹 애플리케이션용 OAuth 클라이언트를 만들고, 승인된 리디렉션 URI에 Supabase가 Google 제공자 화면에서 표시하는 콜백 URL을 등록합니다. Supabase **Authentication → Sign In / Providers → Google**에 Client ID와 Client Secret을 입력합니다. [Supabase Google 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
-2. **카카오**는 Kakao Developers에서 카카오 로그인을 켜고, REST API 키의 리디렉션 URI에 Supabase가 Kakao 제공자 화면에서 표시하는 콜백 URL을 등록합니다. 카카오 로그인 Client Secret을 발급·활성화한 뒤 Supabase **Authentication → Sign In / Providers → Kakao**에 REST API 키와 Client Secret을 입력합니다. SceneLog는 닉네임과 프로필 사진만 동의 항목으로 요청합니다. 카카오 개발자 콘솔에 두 항목을 설정하고, Supabase Kakao 설정에서 **Allow users without an email**을 켭니다. [Supabase 카카오 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao)
-3. Supabase **Authentication → URL Configuration**에 위의 SceneLog `/auth/callback` 주소를 등록합니다. 제공자 콘솔에는 **Supabase 콜백**, Supabase의 Redirect URLs에는 **SceneLog 콜백**을 넣습니다. [Supabase 리디렉션 URL 설정](https://supabase.com/docs/guides/auth/redirect-urls)
+2. **카카오**는 Kakao Developers에서 카카오 로그인을 켜고, REST API 키의 리디렉션 URI에 Supabase가 Kakao 제공자 화면에서 표시하는 콜백 URL을 등록합니다. 카카오 로그인 Client Secret을 발급·활성화한 뒤 Supabase **Authentication → Sign In / Providers → Kakao**에 REST API 키와 Client Secret을 입력합니다. Moviemo는 닉네임과 프로필 사진만 동의 항목으로 요청합니다. 카카오 개발자 콘솔에 두 항목을 설정하고, Supabase Kakao 설정에서 **Allow users without an email**을 켭니다. [Supabase 카카오 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao)
+3. Supabase **Authentication → URL Configuration**에 위의 Moviemo `/auth/callback` 주소를 등록합니다. 제공자 콘솔에는 **Supabase 콜백**, Supabase의 Redirect URLs에는 **Moviemo 콜백**을 넣습니다. [Supabase 리디렉션 URL 설정](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## 3. 테이블 생성과 실행
 

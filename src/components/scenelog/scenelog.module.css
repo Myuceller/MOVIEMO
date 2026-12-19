@@ -7,7 +7,7 @@
 .logo { display:flex; align-items:center; font-size:32px; letter-spacing:-1.6px; font-weight:850; white-space:nowrap; }
 .logoMark { display:grid; grid-template-columns:repeat(2,1fr); gap:3px; margin-right:9px; width:29px; height:29px; background:var(--accent); padding:5px; transform:rotate(-6deg); }
 .logoMark i { background:#fff; border-radius:50%; }
-.registered { font-size:var(--fs-12); align-self:flex-start; margin:2px 0 0 3px; letter-spacing:0; }
+
 .nav { display:flex; gap:28px; align-items:center; }
 .nav a { font-size:var(--fs-14); font-weight:600; position:relative; padding:10px 0; white-space:nowrap; }
 @media(hover:hover) { .nav a:hover { color:var(--accent); } }
@@ -390,7 +390,7 @@
 .headerInner { padding-block:21px; }
 .logo { font-size:29px; letter-spacing:-1.4px; font-weight:750; }
 .logoMark { transform:none; border-radius:7px; width:27px; height:27px; }
-.registered { display:none; }
+
 .nav a { font-size:var(--fs-13); font-weight:550; color:#858585; }
 .nav .activeNav { color:#202020; }
 .activeNav::after { height:2px; bottom:2px; border-radius:2px; }

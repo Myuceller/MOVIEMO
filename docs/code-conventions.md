@@ -1,4 +1,4 @@
-# SCENELOG 코드 컨벤션
+# MOVIEMO 코드 컨벤션
 
 확정일: 2026-12-08. 적용 대상: 이 저장소의 TypeScript, React, 서버 코드와 테스트.
 

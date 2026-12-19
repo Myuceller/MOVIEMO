@@ -9,14 +9,14 @@ import { siteUrl } from "@/lib/site-url";
 import styles from "@/components/public/public.module.css";
 
 export const metadata: Metadata = {
-  title: "씬로그 SceneLog — 영화 기록, 별점과 나만의 영화 다이어리",
+  title: "무비모 Moviemo — 영화 기록, 별점과 나만의 영화 다이어리",
   description: "좋아한 영화를 0.1점의 별점과 감상으로 기록하세요. 포스터 달력, 나만의 컬렉션과 테마별 취향까지. 영화와 공개 기록은 로그인 없이 둘러볼 수 있어요.",
   alternates: { canonical: "/" },
-  openGraph: { title: "씬로그 — 영화가 끝나도, 장면은 남으니까.", description: "영화 기록, 포스터 달력과 나만의 취향 아카이브.", url: "/" },
+  openGraph: { title: "무비모 — 영화가 끝나도, 장면은 남으니까.", description: "영화 기록, 포스터 달력과 나만의 취향 아카이브.", url: "/" },
 };
 
 export default function HomePage() {
-  const website = { "@context": "https://schema.org", "@type": "WebSite", name: "SceneLog", alternateName: "씬로그", url: siteUrl, inLanguage: "ko-KR" };
+  const website = { "@context": "https://schema.org", "@type": "WebSite", name: "Moviemo", alternateName: "무비모", url: siteUrl, inLanguage: "ko-KR" };
   return <PublicLayout><link rel="preload" href={landingFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" /><LegacyEntry /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }} />
     <main id="main" className={styles.landing}>
       <section className={styles.hero}>

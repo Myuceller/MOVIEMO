@@ -84,7 +84,7 @@ async function findAppleTrackIds(movieId: number) {
     formatversion: "2",
   }).toString();
   const response = await fetch(url, {
-    headers: { "User-Agent": "SceneLog/1.0 (https://scenelog-nine.vercel.app)", Accept: "application/json" },
+    headers: { "User-Agent": "Moviemo/1.0 (https://scenelog-nine.vercel.app)", Accept: "application/json" },
     next: { revalidate: IDENTIFIER_CACHE_SECONDS },
     redirect: "error",
     signal: AbortSignal.timeout(STORE_TIMEOUT_MS),

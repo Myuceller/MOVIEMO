@@ -54,7 +54,7 @@ export function AccountSettings({ user }: { user: User }) {
   const emailLogin = user.identities?.some(identity => identity.provider === "email");
 
   return <main id="main" className={styles.page}>
-    <Link href="/app" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />SceneLog</Link>
+    <Link href="/app" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />Moviemo</Link>
     <header className={styles.heading}>
       <span>YOUR ACCOUNT</span>
       <h1>계정 설정</h1>

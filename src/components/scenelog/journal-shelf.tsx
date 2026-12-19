@@ -17,7 +17,7 @@ function Faces({ item }: { item: ShelfItem }) {
   return <>
     <div className={styles.sp} style={style}><span className={styles.spYear}>{year}</span><span className={styles.spTitle}>{book ? book.title : "비어 있는 해"}</span><span className={styles.spMark}>{book ? "SL" : "+"}</span></div>
     <div className={styles.cv} style={style}>{book
-      ? <><span className={styles.cvLabel}>SCENELOG<br />PERSONAL FILM JOURNAL</span><strong className={styles.cvYear}>{year}</strong><span className={styles.cvTitle}>{book.title}</span><span className={styles.cvFoot}><BookOpen size={16} />{book.pages.length} PAGES</span></>
+      ? <><span className={styles.cvLabel}>MOVIEMO<br />PERSONAL FILM JOURNAL</span><strong className={styles.cvYear}>{year}</strong><span className={styles.cvTitle}>{book.title}</span><span className={styles.cvFoot}><BookOpen size={16} />{book.pages.length} PAGES</span></>
       : <><span className={styles.cvPlus}><Plus size={30} strokeWidth={1.2} /></span><strong className={styles.cvYear}>{year}</strong><span className={styles.cvTitle}>이 해의 첫 페이지</span></>}
     </div>
   </>;
