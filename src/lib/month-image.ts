@@ -9,8 +9,6 @@ interface MonthImageInput {
   movies: ArchiveMovie[];
   userName: string;
   style: MonthImageStyle;
-  /** The story headline says "이번 달" only for the running month. */
-  isCurrentMonth: boolean;
 }
 
 // Sizes are image pixels: a 4:5 feed post and a 9:16 story.
@@ -50,6 +48,11 @@ async function loadPosters(movieIds: string[], movies: ArchiveMovie[]) {
   return new Map(entries.filter(entry => entry !== null));
 }
 
+/** The story headline names the month in English, e.g. "December". */
+function getEnglishMonthName({ year, monthNumber }: MonthSummary) {
+  return new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(year, monthNumber - 1, 1));
+}
+
 function setFont(ctx: CanvasRenderingContext2D, weight: number, size: number) {
   ctx.font = `${weight} ${size}px ${uiFontFamily}`;
 }
@@ -83,7 +86,7 @@ function drawPoster(ctx: CanvasRenderingContext2D, poster: HTMLImageElement, x: 
 }
 
 function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palette: Palette) {
-  const { summary, style, isCurrentMonth } = input;
+  const { summary, style } = input;
   const countText = `${summary.movieCount}편`;
   if (style === "story") {
     setFont(ctx, 600, 44);
@@ -92,7 +95,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palet
     // The first line is smaller and softer so the film count stands out.
     setFont(ctx, 700, 82);
     ctx.fillStyle = STORY_LEAD_INK;
-    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 250);
+    ctx.fillText(`${getEnglishMonthName(summary)},`, SIDE, 250);
     setFont(ctx, 800, 92);
     drawParts(ctx, [["영화 ", palette.ink], [countText, ACCENT], [".", palette.ink]], SIDE, 359);
     return 359;
@@ -225,7 +228,7 @@ export async function createMonthImage(input: MonthImageInput): Promise<Blob> {
   const titles = movies.filter(movie => summary.topMovieIds.includes(movie.id)).map(movie => movie.title).join("");
   const [posters] = await Promise.all([
     loadPosters(posterMovieIds, movies),
-    loadUiFont(`년월일화수목금토이번 달영화편가장 좋았던★+….,@Moviemo0123456789${userName}${titles}`),
+    loadUiFont(`년월일화수목금토영화편가장 좋았던★+….,@Moviemo0123456789${getEnglishMonthName(summary)}${userName}${titles}`),
   ]);
 
   const canvas = document.createElement("canvas");

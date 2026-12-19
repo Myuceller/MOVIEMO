@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { createMonthImage, type MonthImageStyle } from "@/lib/month-image";
 import type { MonthSummary } from "@/lib/month-summary";
-import { getTodayInSeoul } from "@/lib/scene-model";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { Segmented } from "./segmented";
 import { Modal } from "./ui";
@@ -37,7 +36,7 @@ export function MonthImageDialog({ summary, movies, userName, onClose }: MonthIm
   useEffect(() => {
     let isCurrent = true;
     let objectUrl: string | null = null;
-    createMonthImage({ summary, movies, userName, style, isCurrentMonth: getTodayInSeoul().startsWith(month) })
+    createMonthImage({ summary, movies, userName, style })
       .then(blob => {
         if (!isCurrent) return;
         objectUrl = URL.createObjectURL(blob);
@@ -52,7 +51,7 @@ export function MonthImageDialog({ summary, movies, userName, onClose }: MonthIm
       isCurrent = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [summary, movies, userName, style, month]);
+  }, [summary, movies, userName, style]);
 
   const currentPreview = preview?.style === style ? preview : null;
 
