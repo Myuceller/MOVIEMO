@@ -63,16 +63,18 @@ function CombinedView({ history, logs, watchlist, onOpenMovie, onSelectCategory 
   const showNextPage = () => setPage(value => value + 1);
 
   return <>
-    <header>
-      <h1>오늘은 이 영화<br />어때요?</h1>
-      {seeds.length > 0
-        ? <Basis categories={history.categories} />
-        : <p className={styles.lead}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>}
-    </header>
+    <div className={styles.spotlight}>
+      <header>
+        <h1>오늘은 이 영화<br />어때요?</h1>
+        {seeds.length > 0
+          ? <Basis categories={history.categories} />
+          : <p className={styles.lead}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>}
+      </header>
 
-    {seeds.length > 0 && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
-    {seeds.length > 0 && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
-    {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
+      {seeds.length > 0 && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
+      {seeds.length > 0 && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
+      {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
+    </div>
     {rest.length > 0 && <section>
       <SectionHeading title="취향에 맞는 영화"><RefreshButton onClick={showNextPage} /></SectionHeading>
       {rest.map(item => <RecommendationRow key={item.movie.id} recommendation={item} followedTitle={followedTitle(item.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />)}

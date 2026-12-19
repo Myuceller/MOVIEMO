@@ -7,6 +7,14 @@
 .page .lead { margin-top: 12px; font-size: 17px; line-height: 1.55; color: #55555c; }
 .lead strong { color: #161616; font-weight: 700; }
 
+/* White from the header down to the top pick, edge to edge, fading into the page background. */
+.spotlight { margin-top: -30px; padding: 30px 0 32px; border-image: linear-gradient(#fff calc(100% - 140px), var(--background)) fill 0 // 0 100vmax; }
+.spotlight + section > .sectionHeading { margin-top: 0; }
+div:has(.spotlight) > header[class] { background: #fff; --header-icon-border: #ebebe8; }
+/* The page slide clips the sides of main, which would cut the band off, so the body clips instead. */
+main:has(.spotlight) { overflow-x: visible; }
+body:has(.spotlight) { overflow-x: clip; }
+
 .sectionHeading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 44px 0 8px; }
 .sectionHeading h2 { font-size: 22px; font-weight: 800; letter-spacing: -.8px; }
 .sectionHeading small { font-size: 14px; color: #8a8a92; }
@@ -76,6 +84,7 @@
 }
 
 @media (min-width: 641px) {
+  .spotlight { margin-top: -50px; padding: 50px 0 44px; }
   .page .heroBookmark { display: none; }
   .page .synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; margin-bottom: 18px; font-size: 15px; line-height: 1.65; color: #8a8a92; }
   .page h1 { font-size: 44px; }
