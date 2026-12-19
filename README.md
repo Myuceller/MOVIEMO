@@ -1,4 +1,4 @@
-# SCENELOG
+# MOVIEMO
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
@@ -38,7 +38,7 @@ guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 - `/community`, `/people/[id]`: `collection_visibility = 'public'`인 기록만 읽습니다. 비공개·친구 공개 프로필은 공개 경로에서 404이며, 응답을 공유 캐시하지 않습니다.
 - `/login`, `/settings`, 인증 경로와 `/app`은 검색 색인에서 제외합니다. `robots.txt`와 `sitemap.xml`은 운영 주소를 사용합니다.
 
-랜딩 문구를 수정한 뒤에는 `fonttools[woff]==4.69.1`이 설치된 Python으로 `python scripts/subset-landing-font.py`를 실행해 작은 폰트를 다시 생성할 수 있습니다. 생성 결과와 라이선스는 저장소에 포함되므로 일반 빌드에는 Python이 필요하지 않습니다.
+랜딩 문구를 수정한 뒤에는 `fonttools[woff]==4.69.1`이 설치된 Python으로 `python apps/web/scripts/subset-landing-font.py`를 실행해 작은 폰트를 다시 생성할 수 있습니다. 생성 결과와 라이선스는 저장소에 포함되므로 일반 빌드에는 Python이 필요하지 않습니다.
 
 운영 도메인을 바꿀 때는 `NEXT_PUBLIC_SITE_URL`을 변경 후 다시 빌드하세요. 공개 기록 API는 읽기 전용이며 기존 개인 기록·친구 API의 인증 검사를 유지합니다. 기존 사용자의 공개 범위는 변경하지 않습니다.
 
@@ -50,18 +50,34 @@ guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 - TMDB API / Zod 외부 응답 및 입력 검증 / `server-only` 서버 코드 경계
 - Node.js test runner + tsx / npm 및 `package-lock.json`
 
+## 모노레포 구조
+
+npm workspaces로 웹과 공통 패키지를 관리합니다. 아래 명령은 저장소 루트에서 실행합니다. 웹 의존성은 `npm install 패키지명 -w @moviemo/web`으로 추가하고 루트의 `package-lock.json` 하나를 공유합니다.
+
+| 경로 | 역할 |
+| --- | --- |
+| `apps/web` | Next.js 웹, API와 DB 관리 도구 |
+| `packages/types` | 영화와 API 응답 타입 |
+| `packages/api-client` | 영화 목록과 상세 조회 요청 |
+| `packages/domain` | 별점별 티어 계산과 수동 티어 목록 |
+| `db/migrations` | SQL 마이그레이션 이력 |
+| `scripts/quality` | 페이지 품질과 접근성 검사 |
+
 ## 시작하기
 
 Node.js 22 LTS를 권장합니다. nvm을 사용한다면 `.nvmrc`에 맞춰 `nvm install` 후 `nvm use`를 실행하세요.
 
 ```bash
 npm ci
-cp .env.example .env.local
 ```
 
-위 복사는 `.env.local`이 없는 첫 설정 때만 실행합니다. 이미 있다면 기존 값을 유지하고 `.env.example`의 새 항목만 추가하세요. Windows PowerShell에서는 `Copy-Item .env.example .env.local`을 사용합니다.
+기존 개발 환경에서는 루트의 `.env.local`을 `apps/web/.env.local`로 옮깁니다. 대상 파일이 이미 있으면 덮어쓰지 말고 필요한 항목만 추가하세요. 처음 설정하는 경우에만 아래 예시 파일을 복사합니다. Windows PowerShell에서는 `Copy-Item apps/web/.env.example apps/web/.env.local`을 사용합니다.
 
-[TMDB API 설정](https://www.themoviedb.org/settings/api)에서 발급받은 **API Read Access Token**을 `.env.local`에 넣습니다. v3 API Key가 아닌 읽기 액세스 토큰을 사용합니다.
+```bash
+cp -n apps/web/.env.example apps/web/.env.local
+```
+
+[TMDB API 설정](https://www.themoviedb.org/settings/api)에서 발급받은 **API Read Access Token**을 `apps/web/.env.local`에 넣습니다. v3 API Key가 아닌 읽기 액세스 토큰을 사용합니다.
 
 ```dotenv
 TMDB_READ_ACCESS_TOKEN=발급받은_토큰
@@ -69,7 +85,7 @@ TMDB_READ_ACCESS_TOKEN=발급받은_토큰
 
 - `Bearer ` 접두사 없이 토큰 값만 입력합니다.
 - `NEXT_PUBLIC_` 접두사를 붙이지 않습니다. 토큰은 서버에서만 사용합니다.
-- `.env.local`은 Git에서 제외됩니다. 커밋하거나 채팅에 공유하지 않습니다.
+- `apps/web/.env.local`은 Git에서 제외됩니다. 커밋하거나 채팅에 공유하지 않습니다.
 - 환경변수를 변경했다면 개발 서버를 다시 실행합니다.
 
 ```bash
@@ -79,7 +95,7 @@ npm run dev
 [http://localhost:3000](http://localhost:3000)에서 인기 영화와 제목 검색을 확인합니다.
 토큰 없이도 빌드와 자동 테스트는 실행할 수 있습니다. 토큰이 없으면 영화 API는 `503 TMDB_NOT_CONFIGURED`를 반환하고 화면에는 오류 및 재시도 상태가 표시됩니다. 샘플 데이터로 자동 대체하지 않습니다. 화면의 ‘예시 영화로 체험하기’ 버튼으로 로컬 기능을 별도 확인할 수 있습니다.
 
-로그인은 **Supabase Auth**, 데이터 저장은 **Supabase PostgreSQL**, API·권한 검사는 **Next.js**에서 담당합니다. [Supabase 설정 가이드](docs/supabase.md)를 따라 `.env.local`을 채우고 `npm run db:setup`으로 테이블을 생성하세요. 이후에는 `npm run dev`로 Next.js만 실행하면 됩니다. 두 개발자 모두 같은 개발용 Supabase 프로젝트에 연결하므로 로컬 DB 설치나 서비스 계정 JSON은 필요하지 않습니다. 기존 Firebase 계정·기록은 자동 이전하지 않으며 Supabase에서 새로 가입합니다.
+로그인은 **Supabase Auth**, 데이터 저장은 **Supabase PostgreSQL**, API·권한 검사는 **Next.js**에서 담당합니다. [Supabase 설정 가이드](docs/supabase.md)를 따라 `apps/web/.env.local`을 채우고 `npm run db:setup`으로 테이블을 생성하세요. 이후에는 `npm run dev`로 Next.js만 실행하면 됩니다. 두 개발자 모두 같은 개발용 Supabase 프로젝트에 연결하므로 로컬 DB 설치나 서비스 계정 JSON은 필요하지 않습니다. 기존 Firebase 계정·기록은 자동 이전하지 않으며 Supabase에서 새로 가입합니다.
 
 ## 명령어
 
@@ -89,9 +105,10 @@ npm run dev
 | `npm run dev:web` | dev와 동일하게 Next.js 실행 |
 | `npm run build` | 프로덕션 빌드 |
 | `npm start` | 빌드된 앱 실행 |
-| `npm run typecheck` | Next.js 타입 생성 및 TypeScript 검사 |
+| `npm run typecheck` | Next.js 타입 생성, 웹과 공통 패키지의 TypeScript 검사 |
 | `npm run lint` | ESLint 검사 |
-| `npm test` | 인증·저장 API, PostgreSQL SQL 및 아카이브 회귀 테스트 |
+| `npm test` | 공통 패키지, 인증·저장 API, PostgreSQL SQL 및 아카이브 회귀 테스트 |
+| `npm run test:shared` | 공통 패키지 테스트 |
 | `npm run db:setup` | 연결된 DB에 마이그레이션 적용 및 연결 확인 |
 | `npm run db:local:setup` | 선택 사항: macOS 로컬 DB 최초 생성 (DATABASE_URL을 로컬로 변경함) |
 | `npm run db:start` | 프로젝트 로컬 DB 시작 |
@@ -100,7 +117,9 @@ npm run dev
 | `npm run db:migrate` | 버전 관리된 SQL 마이그레이션 적용 |
 | `npm run db:check` | PostgreSQL 연결 및 기본 테이블 확인 |
 
-## 프로젝트 구조
+## 웹 프로젝트 구조
+
+아래 경로는 `apps/web` 기준입니다. DB 마이그레이션과 로컬 DB 데이터는 각각 저장소 루트의 `db/migrations`와 `.local`에 유지합니다. 설정 방법은 [Supabase 가이드](docs/supabase.md)와 [DB 협업 가이드](docs/database.md)에 정리했습니다.
 
 ```text
 src/
@@ -128,7 +147,7 @@ src/
     tmdb/
       client.ts               # 인증, HTTP 통신, 캐시, 타임아웃
       schemas.ts              # TMDB 응답 스키마 및 타입
-      mapper.ts               # TMDB 응답 → SCENELOG 도메인 타입
+      mapper.ts               # TMDB 응답 → MOVIEMO 도메인 타입
   components/
     scenelog/                 # 기록·달력·컬렉션·테마·친구·프린트룸 UI
     layout/                   # 공통 헤더, 푸터
@@ -149,12 +168,8 @@ src/
     api.ts                    # 공통 오류 응답 타입
   data/
     movies.ts                 # 명시적인 예시 영화 체험용 데이터
-db/migrations/                # Git으로 공유하는 SQL 스키마 변경 이력
 scripts/db.ts                 # 마이그레이션·연결 확인 CLI
 scripts/postgres-local.ts     # 로컬 PostgreSQL 생성·시작·종료
-.local/                      # Git 제외: 로컬 DB 데이터·자격 증명
-docs/supabase.md              # Supabase Auth·공유 DB 설정
-docs/database.md              # 마이그레이션과 팀 협업 안내
 public/images/                # 기존 샘플 포스터와 출처
 tests/movies-api.test.ts       # API 입력 검증, 응답 변환, 장애 처리 테스트
 tests/scene-archive.test.ts    # 재관람, 0점/미평가, 테마·티어 정렬, 영화 정보 보존
@@ -165,8 +180,8 @@ next.config.ts                # TMDB 포스터 이미지 호스트 허용
 ## 백엔드 역할과 데이터 흐름
 
 ```text
-SceneLogApp → useMovies → lib/api/movies
-                         ↓ HTTP
+MoviemoApp → useMovies → lib/api/movies → @moviemo/api-client
+                                             ↓ HTTP
 app/api/movies → server/movies → server/tmdb → TMDB
                     ↓                ↓
               조회 로직         인증 · 검증 · 변환
@@ -175,7 +190,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - `app/api`는 HTTP 입력 검증과 응답 처리만 담당합니다.
 - `server/movies`는 영화 기능의 조회 로직을 담당합니다. Route Handler에서 외부 API를 직접 호출하지 않습니다.
 - `server/tmdb`는 외부 공급자 전용 코드입니다. TMDB 필드와 인증 방식을 UI에 전달하지 않습니다.
-- `types`는 브라우저와 서버가 공유하는 SCENELOG 데이터 계약입니다.
+- `types`는 브라우저와 서버가 공유하는 MOVIEMO 데이터 계약입니다.
 - `server/archive`에서 PostgreSQL에 접근합니다. Supabase Auth로 검증한 사용자의 ID로 데이터 소유자를 정하고, SQL 매개변수·트랜잭션·revision 검사로 사용자별 기록을 저장합니다. 상세 내용은 DB 협업 가이드를 참고하세요.
 - 서버 컴포넌트에서 데이터가 필요하면 내부 HTTP API를 우회해 `server/movies/service.ts`를 직접 호출할 수 있습니다.
 
@@ -191,7 +206,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - `page`: 기본값 1, 허용 범위 1~500. `query`: 앞뒤 공백 제거 후 최대 100자. 비어 있으면 인기 영화 조회.
 - 검색은 TMDB의 원제·번역 제목·대체 제목을 대상으로 합니다. **감독 이름 검색은 지원하지 않습니다.**
 - 목록에서는 작품당 상세 호출을 하지 않습니다. 감독은 상세 API에서만 가져옵니다.
-- 평점은 TMDB의 10점 척도를 5점 척도, 소수점 한 자리로 환산합니다. SCENELOG 이용자 평점이 아닙니다.
+- 평점은 TMDB의 10점 척도를 5점 척도, 소수점 한 자리로 환산합니다. MOVIEMO 이용자 평점이 아닙니다.
 - 평가가 없으면 `rating: null`, 포스터와 개봉일이 없으면 각각 `poster: null`, `year: null`입니다.
 
 목록 응답 구조 (값은 예시):
@@ -265,11 +280,11 @@ npm run build
 - [TMDB 인증](https://developer.themoviedb.org/docs/authentication-application)
 - [인기 영화](https://developer.themoviedb.org/reference/movie-popular-list) / [검색](https://developer.themoviedb.org/reference/search-movie) / [상세](https://developer.themoviedb.org/reference/movie-details)
 - [Next.js 프로젝트 구조](https://nextjs.org/docs/app/getting-started/project-structure)
-- [샘플 포스터 출처](public/images/README.md)
+- [샘플 포스터 출처](apps/web/public/images/README.md)
 
 ## UI 리소스와 저장 범위
 
-주황빛 빨강·흰색·검정·옅은 회색과 [Pretendard v1.3.9](https://github.com/orioncactus/pretendard)를 사용합니다. 폰트와 SIL OFL 라이선스는 `public/fonts/`에 포함합니다.
+주황빛 빨강·흰색·검정·옅은 회색과 [Pretendard v1.3.9](https://github.com/orioncactus/pretendard)를 사용합니다. 폰트와 SIL OFL 라이선스는 `apps/web/public/fonts/`에 포함합니다.
 
 개인 기록·예시 계정·친구 데이터는 `scenelog.archive.v1` 로컬 저장소에 보관합니다. 다른 브라우저나 기기에 동기화되지 않습니다. TMDB 토큰은 기존 서버 전용 경계를 그대로 유지하며 브라우저 저장소에는 넣지 않습니다. PNG 저장은 브라우저에서 생성하고, 외부 포스터를 읽지 못하면 오류를 표시합니다.
 
@@ -291,7 +306,7 @@ npm run build
 
 - 펼친 두 페이지를 하나의 작업 공간으로 사용합니다. 우표·문장·사진·그림을 가운데 선을 넘어 옮길 수 있고, 경계에 걸친 조각은 영상에서도 양쪽에 이어집니다.
 - 선택한 조각의 8개 조절점으로 크기를 바꿉니다. 문장은 폭·높이를 따로 조절하고, 우표·사진은 비율을 유지합니다. 문장을 더블클릭하거나 Enter를 누르면 페이지에서 직접 편집합니다. Ctrl+Enter는 적용, Escape는 해당 편집 취소입니다.
-- 글자 크기 직접 입력(8~120), 왼쪽·가운데·오른쪽 정렬, 색, 글자에 맞춘 상자 높이를 지원합니다. 고운바탕·개구·나눔손글씨 펜·주아체는 Google Fonts의 SIL OFL 배포본을 로컬 제공하며 라이선스는 `public/fonts/journal/`에 함께 둡니다.
+- 글자 크기 직접 입력(8~120), 왼쪽·가운데·오른쪽 정렬, 색, 글자에 맞춘 상자 높이를 지원합니다. 고운바탕·개구·나눔손글씨 펜·주아체는 Google Fonts의 SIL OFL 배포본을 로컬 제공하며 라이선스는 `apps/web/public/fonts/journal/`에 함께 둡니다.
 - 50~300% 확대와 화면 맞춤, 손 도구로 화면 이동, 펜·형광펜 그리기를 지원합니다. 그림도 선택·이동·크기 조절·삭제·실행 취소할 수 있습니다.
 - 앨범/파일에서 사진 가져오기와 클립보드 이미지 붙여넣기, 영역 자르기·원형·둥근 모서리·점으로 테두리를 지정하는 자유 오리기를 지원합니다. 원본은 유지합니다. JPG/PNG/WebP/GIF(정지 이미지), 장당 25MB까지이며 긴 변 1800px로 줄여 브라우저 IndexedDB에 저장합니다. JSON 기록 백업에는 사용하는 사진 데이터도 포함합니다.
 - 닫기 옆 저장 버튼과 자동 저장 상태를 제공합니다. 사진·새 글꼴·그림·자르기 결과는 MP4 출력에도 반영됩니다. 브라우저 데이터를 지우면 기록과 사진이 사라지므로 별도 백업이 필요하며, 아직 기기 간 동기화는 없습니다.

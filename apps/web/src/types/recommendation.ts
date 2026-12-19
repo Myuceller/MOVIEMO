@@ -1,0 +1,11 @@
+import type { Movie } from "./movie";
+
+export const crewRoles = ["director", "writer", "composer", "cinematographer"] as const;
+export type CrewRole = (typeof crewRoles)[number];
+
+/** The other films one person made in the same role as on the film being followed. */
+export interface CrewWorks {
+  role: CrewRole;
+  person: { id: number; name: string };
+  movies: Movie[];
+}

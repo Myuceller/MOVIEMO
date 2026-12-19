@@ -1,10 +1,10 @@
 # Supabase 연결
 
-SceneLog는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
+Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
-두 사람이 같은 개발 프로젝트를 사용합니다. `.env.example`을 참고해 각자의 `.env.local`에 입력하세요. 이미 있는 파일을 덮어쓰지 말고 TMDB 토큰을 유지합니다.
+두 사람이 같은 개발 프로젝트를 사용합니다. `apps/web/.env.example`을 참고해 각자의 `apps/web/.env.local`에 입력하세요. 이미 있는 파일을 덮어쓰지 말고 TMDB 토큰을 유지합니다.
 
 | 항목 | 가져오는 곳 |
 | --- | --- |
@@ -14,15 +14,15 @@ SceneLog는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한
 | `DATABASE_URL` | Connect → Session pooler → PostgreSQL URI |
 | `DATABASE_MIGRATION_URL` | 별도 연결을 쓸 때만 설정. 기본은 비워 두기 |
 
-DB URI의 `[YOUR-PASSWORD]`는 프로젝트 생성 시 지정한 **DB 비밀번호**로 바꿉니다. Supabase 로그인 비밀번호나 API 키가 아닙니다. 특수문자는 URL 인코딩해야 합니다. 연결 URI 끝에 `?sslmode=verify-full`을 붙입니다. 이미 query string이 있으면 `&sslmode=verify-full`을 사용하고 중복된 sslmode는 없앱니다. Supabase 호스트는 서버 코드가 공식 공개 CA(`src/server/db/supabase-ca.json`)를 사용해 인증서와 호스트를 검증합니다. 이 인증서는 비밀 키가 아니므로 Git으로 공유하며 친구가 별도로 내려받거나 절대 경로를 설정할 필요가 없습니다. Supabase CA가 교체되면 공식 대시보드 다운로드와 비교해 갱신합니다. 검증은 끄지 않습니다.
+DB URI의 `[YOUR-PASSWORD]`는 프로젝트 생성 시 지정한 **DB 비밀번호**로 바꿉니다. Supabase 로그인 비밀번호나 API 키가 아닙니다. 특수문자는 URL 인코딩해야 합니다. 연결 URI 끝에 `?sslmode=verify-full`을 붙입니다. 이미 query string이 있으면 `&sslmode=verify-full`을 사용하고 중복된 sslmode는 없앱니다. Supabase 호스트는 서버 코드가 공식 공개 CA(`apps/web/src/server/db/supabase-ca.json`)를 사용해 인증서와 호스트를 검증합니다. 이 인증서는 비밀 키가 아니므로 Git으로 공유하며 친구가 별도로 내려받거나 절대 경로를 설정할 필요가 없습니다. Supabase CA가 교체되면 공식 대시보드 다운로드와 비교해 갱신합니다. 검증은 끄지 않습니다.
 
 Session pooler는 IPv4에서도 연결할 수 있어 로컬 개발 기본값으로 사용합니다. 서버리스 배포 시 런타임은 Transaction pooler, 마이그레이션은 Session pooler 또는 direct connection으로 분리할 수 있습니다. 이 코드는 이름 있는 prepared statement를 사용하지 않습니다.
 
-공개 URL·publishable key는 브라우저에서 사용됩니다. DB URL은 서버 전용 비밀이며 `NEXT_PUBLIC_`을 붙이지 않습니다. `.env.local`을 Git에 올리지 않습니다.
+공개 URL·publishable key는 브라우저에서 사용됩니다. DB URL은 서버 전용 비밀이며 `NEXT_PUBLIC_`을 붙이지 않습니다. `apps/web/.env.local`을 Git에 올리지 않습니다.
 
 ## 2. 로그인 설정
 
-Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태를 지원하며, 가입 후 확인 메일 안내가 표시됩니다. 개발용 기본 메일 발송은 대상/빈도 제한이 있으므로 팀 외 계정으로 가입하려면 Custom SMTP 설정을 확인하세요.
+Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태에서 가입자는 확인 메일을 받습니다. 가입 화면이나 인증을 완료하지 않은 계정으로 로그인했을 때 메일을 다시 요청할 수 있습니다. 가장 최근 메일의 확인 링크를 요청한 브라우저에서 열어 주세요.
 
 Authentication → URL Configuration:
 
@@ -32,7 +32,20 @@ Authentication → URL Configuration:
 
 다른 포트나 배포 도메인을 쓰면 같은 두 경로를 등록하고 운영 Site URL도 맞춥니다. 인증 링크는 가입·재설정을 요청한 브라우저에서 엽니다(PKCE의 브라우저별 검증값 사용).
 
-Google 로그인은 별도 설정입니다. Supabase의 Google 제공자에 Google OAuth Client ID/Secret을 입력하고, Google Cloud의 승인된 리디렉션 URI에 **Supabase가 표시하는 callback URL**을 등록합니다. OAuth Secret은 Supabase 콘솔에만 넣습니다. Firebase에서 켰던 Google 로그인이 자동 이전되지는 않습니다.
+### 가입 확인 메일 발송
+
+로컬 Moviemo가 원격 Supabase에 연결된 경우 가입 확인과 비밀번호 재설정 메일은 해당 프로젝트의 SMTP 설정으로 발송됩니다. 로컬과 운영 서버에는 각각 정확한 인증 복귀 주소를 등록합니다.
+
+- Supabase **Authentication → Emails → SMTP Settings**에서 발송 서비스를 확인합니다. 개발용 기본 발송은 프로젝트 팀 주소와 발송 빈도에 제한이 있습니다. Gmail SMTP를 쓰는 경우 동일한 Gmail 발신 주소를 유지하고, 받는 쪽의 Gmail **원본 보기**에서 SPF·DKIM·DMARC 결과와 실제 받은편지함 도착 여부를 확인합니다. [Supabase 발송 설정](https://supabase.com/docs/guides/auth/auth-smtp) · [Gmail 원본 보기](https://support.google.com/mail/answer/29436)
+- 발송 서비스를 바꿀 때는 DNS를 관리할 수 있는 발신 도메인의 SPF·DKIM을 설정하고 DMARC 정렬을 확인합니다. 인증 링크의 주소가 바뀌지 않도록 발송 서비스의 클릭 추적을 끕니다. [Gmail 발신자 가이드](https://support.google.com/mail/answer/81126) · [Supabase 이메일 템플릿](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+### Google과 카카오 로그인
+
+로그인과 회원가입 화면에는 Google과 카카오 버튼이 기본으로 표시됩니다. 버튼 표시용 환경변수는 필요 없습니다. OAuth Client Secret은 Supabase 콘솔에만 입력합니다.
+
+1. **Google**은 Google Cloud에서 웹 애플리케이션용 OAuth 클라이언트를 만들고, 승인된 리디렉션 URI에 Supabase가 Google 제공자 화면에서 표시하는 콜백 URL을 등록합니다. Supabase **Authentication → Sign In / Providers → Google**에 Client ID와 Client Secret을 입력합니다. [Supabase Google 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+2. **카카오**는 Kakao Developers에서 카카오 로그인을 켜고, REST API 키의 리디렉션 URI에 Supabase가 Kakao 제공자 화면에서 표시하는 콜백 URL을 등록합니다. 카카오 로그인 Client Secret을 발급·활성화한 뒤 Supabase **Authentication → Sign In / Providers → Kakao**에 REST API 키와 Client Secret을 입력합니다. Moviemo는 닉네임과 프로필 사진만 동의 항목으로 요청합니다. 카카오 개발자 콘솔에 두 항목을 설정하고, Supabase Kakao 설정에서 **Allow users without an email**을 켭니다. [Supabase 카카오 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao)
+3. Supabase **Authentication → URL Configuration**에 위의 Moviemo `/auth/callback` 주소를 등록합니다. 제공자 콘솔에는 **Supabase 콜백**, Supabase의 Redirect URLs에는 **Moviemo 콜백**을 넣습니다. [Supabase 리디렉션 URL 설정](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## 3. 테이블 생성과 실행
 
@@ -42,13 +55,13 @@ npm run db:setup
 npm run dev
 ```
 
-`db:setup`은 `.env.local`이 가리키는 DB에 SQL 마이그레이션을 적용합니다. 매번 DB를 설치하거나 켤 필요는 없습니다. 테이블은 `public`이 아닌 `scenelog` 스키마에 생성되므로 Table Editor에서 해당 스키마를 선택하세요. **Data API의 exposed schemas에 scenelog를 추가하지 않습니다.** RLS에는 브라우저 접근 정책을 두지 않고, Next.js의 DB 연결에서만 읽고 씁니다.
+`db:setup`은 `apps/web/.env.local`이 가리키는 DB에 SQL 마이그레이션을 적용합니다. 매번 DB를 설치하거나 켤 필요는 없습니다. 테이블은 `public`이 아닌 `scenelog` 스키마에 생성되므로 Table Editor에서 해당 스키마를 선택하세요. **Data API의 exposed schemas에 scenelog를 추가하지 않습니다.** RLS에는 브라우저 접근 정책을 두지 않고, Next.js의 DB 연결에서만 읽고 씁니다.
 
 로그인 UI와 아카이브는 클라이언트 화면입니다. SDK가 브라우저 세션을 유지·갱신하고, Next API 요청에 access token을 Bearer로 보냅니다. 서버는 매 요청마다 `getUser(token)`으로 검증하며 브라우저의 사용자 ID를 신뢰하지 않습니다. 서버 렌더링 인증이 필요한 페이지는 별도 cookie/SSR 연동이 필요합니다. 로그아웃은 현재 브라우저 세션을 종료하며 이미 발급된 access token은 만료 시점까지 유효할 수 있습니다.
 
 ## 4. 친구의 개발 환경
 
-친구를 Supabase 조직에 본인 계정으로 초대하고 필요한 프로젝트 권한을 부여합니다. 각자 저장소를 pull하고 `npm ci`, `.env.local` 설정, `npm run dev`를 실행합니다. 같은 프로젝트 URL과 개발 DB 연결 정보를 사용하면 같은 DB를 봅니다. DB 비밀번호는 신뢰할 수 있는 비밀 공유 수단으로 전달하며 Git/PR에 올리지 않습니다. 실제 이용자는 각자 로그인하고 자신의 기록만 접근합니다.
+친구를 Supabase 조직에 본인 계정으로 초대하고 필요한 프로젝트 권한을 부여합니다. 각자 저장소를 pull하고 `npm ci`, `apps/web/.env.local` 설정, `npm run dev`를 실행합니다. 같은 프로젝트 URL과 개발 DB 연결 정보를 사용하면 같은 DB를 봅니다. DB 비밀번호는 신뢰할 수 있는 비밀 공유 수단으로 전달하며 Git/PR에 올리지 않습니다. 실제 이용자는 각자 로그인하고 자신의 기록만 접근합니다.
 
 테이블 변경은 [DB 협업 가이드](database.md)의 migration 파일로 공유합니다. 운영 서비스가 생기면 운영 DB는 개발 DB와 분리합니다.
 

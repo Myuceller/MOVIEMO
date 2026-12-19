@@ -1,4 +1,4 @@
-# SCENELOG 코드 컨벤션
+# MOVIEMO 코드 컨벤션
 
 확정일: 2026-12-08. 적용 대상: 이 저장소의 TypeScript, React, 서버 코드와 테스트.
 
@@ -110,7 +110,8 @@ fetchSharedGroupList({
 
 - 팀 설명은 한국어를 기본으로 하고, 주석에는 이유·업무 규칙·단위·예외 처리 근거를 쓴다. 코드의 동작을 그대로 번역하는 주석은 줄인다.
 - 오류를 정상적인 빈 목록으로 숨기지 않는다. 실패를 무시해도 되는 기능은 이유를 기록한다.
-- 서버 구현은 `src/server`, 공유 계약은 `src/types`, 브라우저 API는 `src/lib/api`, 화면은 `src/components`, 훅은 `src/hooks`에 둔다.
+- `apps/web` 안에서 서버 구현은 `src/server`, 웹 계약은 `src/types`, 브라우저 API는 `src/lib/api`, 화면은 `src/components`, 훅은 `src/hooks`에 둔다.
+- 공통 타입은 `packages/types`, 공통 요청은 `packages/api-client`, 앱에 독립적인 규칙은 `packages/domain`에 둔다. 공통 패키지에서 앱 내부 코드를 가져오지 않는다.
 - 공유 타입을 가져오기 위해 서버 구현이나 클라이언트 저장소를 경유하지 않는다. `import type`과 직접적인 모듈 경로를 사용한다.
 - 기능 디렉터리를 넘으면 `@/` 별칭을 사용한다. 같은 기능 안에서는 `./` 상대 경로를 허용한다.
 - 샘플 데이터와 로컬 체험 코드는 이름·경로로 실제 계정 기능과 구분한다.

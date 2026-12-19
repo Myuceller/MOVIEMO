@@ -1,54 +1,41 @@
 {
-  "name": "scenelog",
+  "name": "moviemo",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint .",
-    "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --conditions=react-server --import tsx --test --test-concurrency=2 tests/*.test.ts",
-    "db:check": "node --conditions=react-server --import tsx scripts/db.ts check",
-    "db:migrate": "node --conditions=react-server --import tsx scripts/db.ts migrate",
-    "storage:setup": "node --conditions=react-server --import tsx scripts/setup-profile-storage.ts",
-    "account:cleanup": "node --conditions=react-server --import tsx scripts/cleanup-account.ts",
-    "db:setup": "npm run db:migrate && npm run db:check",
-    "db:start": "node --import tsx scripts/postgres-local.ts start",
-    "db:stop": "node --import tsx scripts/postgres-local.ts stop",
-    "db:status": "node --import tsx scripts/postgres-local.ts status",
-    "db:test": "node --conditions=react-server --import tsx --test tests/postgres-live.integration.ts",
-    "dev:web": "next dev",
-    "db:local:setup": "node --import tsx scripts/postgres-local.ts setup && npm run db:migrate && npm run db:check",
+    "dev": "npm run dev --workspace @moviemo/web --",
+    "dev:web": "npm run dev --workspace @moviemo/web --",
+    "build": "npm run build --workspace @moviemo/web --",
+    "start": "npm run start --workspace @moviemo/web --",
+    "lint": "eslint packages scripts && npm run lint --workspace @moviemo/web",
+    "typecheck": "tsc -p packages/tsconfig.json && npm run typecheck --workspaces --if-present",
+    "test": "npm run test:shared && npm test --workspace @moviemo/web",
+    "test:shared": "node --import tsx --test packages/*/tests/*.test.ts",
+    "db:check": "npm run db:check --workspace @moviemo/web --",
+    "db:migrate": "npm run db:migrate --workspace @moviemo/web --",
+    "storage:setup": "npm run storage:setup --workspace @moviemo/web --",
+    "account:cleanup": "npm run account:cleanup --workspace @moviemo/web --",
+    "db:setup": "npm run db:setup --workspace @moviemo/web --",
+    "db:start": "npm run db:start --workspace @moviemo/web --",
+    "db:stop": "npm run db:stop --workspace @moviemo/web --",
+    "db:status": "npm run db:status --workspace @moviemo/web --",
+    "db:test": "npm run db:test --workspace @moviemo/web --",
+    "db:local:setup": "npm run db:local:setup --workspace @moviemo/web --",
     "quality:setup": "npm install --prefix .local/quality-tools --no-save --package-lock=false lighthouse@13.5.0",
     "quality:pages": "node scripts/quality/pages.mjs"
   },
-  "dependencies": {
-    "@next/env": "^16.4.5",
-    "@supabase/supabase-js": "^2.119.0",
-    "client-only": "^0.0.1",
-    "lucide-react": "^1.69.0",
-    "mediabunny": "^1.65.2",
-    "next": "^16.4.5",
-    "pg": "^8.23.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "server-only": "^0.0.1",
-    "sharp": "0.35.5",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.16",
     "@types/node": "^22.20.5",
-    "@types/pg": "^8.23.1",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.4.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": "^22.13.0 || ^24.3.0 || >=26.0.0"
   }
 }
