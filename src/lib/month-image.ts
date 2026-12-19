@@ -24,6 +24,7 @@ const CELL_WIDTH = (CONTENT_WIDTH - COLUMN_GAP * 6) / 7;
 const MAX_CELL_HEIGHT = 200;
 const MAX_TOP_POSTERS = 4;
 const ACCENT = "#ff4b21";
+const STORY_LEAD_INK = "#66666d";
 
 const PALETTES = {
   light: { background: "#fff", ink: "#161616", muted: "#8a8a90", day: "#a3a3a8", line: "#e6e6e3" },
@@ -88,10 +89,10 @@ function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palet
     setFont(ctx, 600, 44);
     ctx.fillStyle = palette.muted;
     ctx.fillText(`${summary.year}년 ${summary.monthNumber}월`, SIDE, 132);
-    // The first line is a touch lighter so the film count stands out.
-    setFont(ctx, 700, 92);
-    ctx.fillStyle = palette.ink;
-    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 252);
+    // The first line is smaller and softer so the film count stands out.
+    setFont(ctx, 700, 82);
+    ctx.fillStyle = STORY_LEAD_INK;
+    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 250);
     setFont(ctx, 800, 92);
     drawParts(ctx, [["영화 ", palette.ink], [countText, ACCENT], [".", palette.ink]], SIDE, 359);
     return 359;
