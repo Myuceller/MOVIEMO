@@ -27,6 +27,7 @@
 .page .heroText .reason { margin-bottom: 14px; }
 .page .save { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: auto; padding: 0 16px; border: 1px solid #161616; border-radius: 99px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .page .save[aria-pressed="true"] { background: #161616; color: #fff; }
+.synopsis { display: none; }
 .page .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; background: #161616; color: #fff; font-size: 15px; font-weight: 700; }
 .page .firstRecord { margin-top: 28px; }
 
@@ -67,7 +68,16 @@
 
 .page .notice { margin-top: 24px; font-size: 15px; line-height: 1.6; color: #66666d; }
 
+@media (max-width: 640px) {
+  .page .save { display: none; }
+  .page .heroBookmark { position: absolute; top: 0; right: 0; z-index: 1; }
+  /* As tall as the bookmark, so a long title starts below it. */
+  .heroText .tags { align-items: center; min-height: 36px; padding-right: 44px; }
+}
+
 @media (min-width: 641px) {
+  .page .heroBookmark { display: none; }
+  .page .synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; margin-bottom: 18px; font-size: 15px; line-height: 1.65; color: #8a8a92; }
   .page h1 { font-size: 44px; }
   .page .lead { font-size: 19px; }
   .sectionHeading h2 { font-size: 26px; }

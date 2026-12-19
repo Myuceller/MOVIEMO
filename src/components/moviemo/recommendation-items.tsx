@@ -29,11 +29,11 @@ interface RecommendationProps extends MovieActions {
   followedTitle: string;
 }
 
-function BookmarkButton({ movie, watchlist }: { movie: Movie; watchlist: WatchlistControls }) {
+function BookmarkButton({ movie, watchlist, className = "" }: { movie: Movie; watchlist: WatchlistControls; className?: string }) {
   const isSaved = watchlist.isSaved(movie.id);
   return <button
     type="button"
-    className={app.bookmark}
+    className={`${app.bookmark} ${className}`}
     aria-label={`${movie.title} ${isSaved ? "보고 싶은 영화에서 빼기" : "보고 싶은 영화에 저장"}`}
     aria-pressed={isSaved}
     aria-disabled={watchlist.isBusy}
@@ -57,6 +57,8 @@ export function RecommendationHero({ recommendation, followedTitle, watchlist, o
     <Image className={styles.heroPoster} src={movie.poster!} alt="" width={320} height={480} sizes="(max-width: 640px) 40vw, 240px" />
     <div className={styles.heroText}>
       <RoleTags recommendation={recommendation} />
+      {/* Narrow screens save with the icon, wide screens with the labelled button below. */}
+      <BookmarkButton movie={movie} watchlist={watchlist} className={styles.heroBookmark} />
       <h2>
         {/* Its hit area covers the whole card. */}
         <button type="button" className={styles.heroOpen} onClick={() => onOpenMovie(movie)}>{movie.title}</button>
@@ -66,6 +68,7 @@ export function RecommendationHero({ recommendation, followedTitle, watchlist, o
         {isReadableName(links[0].personName) && ` · ${ROLE_PERSON_NAMES[links[0].role]} ${links[0].personName}`}
       </p>
       <p className={styles.reason}>{reason.lead}<strong>{reason.score}</strong>{reason.tail}</p>
+      <p className={styles.synopsis}>{movie.description}</p>
       <button type="button" className={styles.save} aria-pressed={isSaved} aria-disabled={watchlist.isBusy} onClick={() => watchlist.onToggle(movie)}>
         <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
         {isSaved ? "저장했어요" : "보고 싶은 영화"}
