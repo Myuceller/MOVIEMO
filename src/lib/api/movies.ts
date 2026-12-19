@@ -14,6 +14,7 @@ export async function fetchMovies(
   else if (scope) params.set("scope", scope);
   if (filters?.year) params.set("year", filters.year);
   if (filters?.genreId !== undefined) params.set("genreId", String(filters.genreId));
+  if (filters?.sort) params.set("sort", filters.sort);
   const response = await fetch(`/api/movies?${params}`, { signal });
   if (!response.ok) {
     const body: ApiErrorResponse = await response.json();

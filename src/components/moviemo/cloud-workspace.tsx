@@ -13,10 +13,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { ArrowRight, ArrowUpRight, Bookmark, BookOpen, CalendarDays, ChartPie, Check, ChevronLeft, ChevronRight, Compass, ImageDown, LibraryBig, List, Users, Plus, Printer, Search, SlidersHorizontal } from "lucide-react";
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
-import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, type FilmLog, type ThemeKey, type SceneState } from "@/lib/scene-store";
+import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { readAccountJournals } from "@/lib/account-journals";
 import { isFriendsLocation } from "@/lib/group-navigation";
-import { getPrintItems } from "@/lib/print-sheet";
 import { Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
@@ -27,6 +26,7 @@ import { MainNav } from "./main-nav";
 import { sortLogs } from "@/lib/tier-view";
 import { Segmented } from "./segmented";
 import { TasteHero } from "./taste-hero";
+import { RecommendationPage } from "./recommendation-page";
 import { RecordDialog } from "./record-dialog";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
 import { FilmCalendar, DayRecords } from "./film-calendar";
@@ -204,7 +204,6 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     queueMicrotask(() => { if (isMounted) setCollectionView("tier"); });
     return () => { isMounted = false; };
   }, []);
-  const [theme, setTheme] = useState<ThemeKey>("ost");
   const [libraryMode, setLibraryMode] = useState<LibraryMode>("tmdb");
   const [page, setPage] = useState(1);
   const discoverySectionRef = useRef<HTMLElement>(null);
@@ -539,7 +538,6 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
   function shiftMonth(offset: number) { const [year, m] = month.split("-").map(Number); const d = new Date(year, m - 1 + offset, 1); setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
   const sortedLogs = sortLogs(myLogs, "rating");
   const monthLogs = allMyLogs.filter(l => l.watchedOn.startsWith(month));
-  const themeItems = view === "themes" ? getPrintItems(movies, myLogs, theme, "rating") : [];
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
   const year = Number(month.slice(0, 4)); const monthNumber = Number(month.slice(5, 7));
 
@@ -640,7 +638,9 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
         {myLogs.length === 0 && collectionView !== "diary" && collectionView !== "lists" && collectionView !== "tier" && <Empty headingLevel={2} title="아직 비어 있는 컬렉션">첫 영화에 별점을 남겨보세요.</Empty>}
       </section>}
 
-      {view === "themes" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>04 / A DIFFERENT POINT OF VIEW</p><h1>좋아하는 데는 <em>이유가 있지.</em></h1><p>별점과 별개로 음악·장면·이야기·연출에 점수를.</p></div></div><div className={styles.themeCards}>{themes.map((t, i) => <button key={t.key} className={`${styles.themeCard} ${theme === t.key ? styles.activeTheme : ""}`} onClick={() => setTheme(t.key)}><span>0{i + 1} / {t.english}</span><strong>{t.label}</strong><span aria-hidden="true" className={styles.themeSymbol}>{t.symbol}</span><ArrowUpRight size={24} /></button>)}</div><div className={styles.sectionHeading}><h2>나의 {themes.find(t => t.key === theme)?.label} 랭킹 <span>({themeItems.length})</span></h2><button className={styles.textButton} onClick={() => chooseFilm()}>테마 평가 추가 <Plus size={16} /></button></div><div className={styles.themeRankings}>{themeItems.map((item, i) => <button className={styles.themeRank} key={item.movie.id} onClick={() => openMovie(item.movie)}><span className={styles.rankNumber}>{String(i + 1).padStart(2, "0")}</span><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={item.movie.poster} alt="" /><span className={styles.rankName}><strong>{item.movie.title}</strong><small>{item.movie.year ?? "개봉일 미정"} / {item.movie.director ?? item.movie.genres.join(" / ")}</small></span><span className={styles.rankOverall}>전체 별점 {item.log.rating?.toFixed(1) ?? "—"}</span><b>{item.score?.toFixed(1) ?? "—"}</b><ArrowUpRight size={21} /></button>)}</div>{themeItems.length === 0 && <Empty title="이 테마의 첫 영화를 골라보세요">영화 기록에서 ‘테마별로 조금 더 자세히’를 펼쳐 평가할 수 있어요.</Empty>}</section>}
+      {view === "themes" && <section className={styles.pageSection}>
+        <RecommendationPage key={state.userId} movies={movies} logs={myLogs} onOpenMovie={movie => openMovie(normalizeMovie(movie))} onRecord={() => chooseFilm()} />
+      </section>}
 
       {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
