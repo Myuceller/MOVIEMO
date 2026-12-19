@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Bookmark, Send } from "lucide-react";
 import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getAcceptedFriendIds, type AccountId, type SceneState } from "@/lib/scene-store";
@@ -59,9 +59,11 @@ type RecordDialogProps = RecordEditorProps & {
   onClose: () => void;
   beforeClose?: () => boolean;
   onRecommend: () => void;
+  /** 아직 기록하지 않은 영화를 나중에 볼 목록에 담습니다. */
+  watchlist?: { saved: boolean; busy: boolean; onToggle: () => void };
 };
 
-export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, onRecommend, ...editorProps }: RecordDialogProps) {
+export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, onRecommend, watchlist, ...editorProps }: RecordDialogProps) {
   const { movie, personal } = editorProps;
   const isLoadingDetails = movie.source === "tmdb" && !movie.detailLoaded;
   const dirtyRef = useRef(false);
@@ -121,6 +123,12 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
           )}
         </div>
       </div>
+      {history.length === 0 && watchlist && (
+        <button type="button" className={styles.watchLater} aria-pressed={watchlist.saved} aria-disabled={watchlist.busy} onClick={watchlist.onToggle}>
+          <Bookmark size={18} fill={watchlist.saved ? "currentColor" : "none"} aria-hidden="true" />
+          {watchlist.saved ? "나중에 볼 영화에 저장했어요" : "나중에 볼 영화로 저장"}
+        </button>
+      )}
       {movie.source === "tmdb" && <MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} />}
       {readOnly ? (
         <div className={styles.guestNotice}>

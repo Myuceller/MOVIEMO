@@ -79,7 +79,3 @@
   50% { transform:perspective(800px) rotateY(0); }
   to { transform:perspective(800px) rotateY(-10deg); }
 }
-/* 생각 말풍선이 뜨지 않을 때도 추천을 열 수 있는 줄. */
-.recommend { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:52px; margin:8px 0 0; border:0; border-top:1px solid #dcdce1; border-bottom:1px solid #dcdce1; background:none; color:var(--ink); font:inherit; font-size:var(--fs-14); font-weight:700; }
-.recommend svg { color:var(--accent); }
-.recommend:hover { color:var(--accent); }

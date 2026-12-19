@@ -1,21 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ChevronLeft, Plus, RefreshCw } from "lucide-react";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { useCrewWorks } from "@/hooks/use-crew-works";
 import { useNewGenreMovies } from "@/hooks/use-new-genre-movies";
+import { useRecommendations, useViewingHistory, type ViewingHistory } from "@/hooks/use-recommendations";
 import { josa } from "@/lib/korean";
 import {
-  CREW_ROLE_BY_CATEGORY, ROLE_PERSON_NAMES, chooseCategorySeeds, chooseNewGenres, chooseSeeds, describeBasis,
-  directionParticle, findLikedGenres, rankRecommendations, summarizeCategories, takePage, toCrewRequests,
-  type CategorySummary, type Seed,
+  CREW_ROLE_BY_CATEGORY, ROLE_PERSON_NAMES, chooseCategorySeeds, chooseNewGenres, chooseSeeds, directionParticle, takePage,
+  type CategorySummary,
 } from "@/lib/movie-recommendation";
 import { getTodayInSeoul, type FilmLog, type ThemeKey } from "@/lib/scene-model";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { Movie } from "@/types/movie";
-import { CategoryStrip, NewGenrePicks, RecommendationHero, RecommendationRow } from "./recommendation-items";
+import {
+  Basis, CategoryStrip, LoadState, NewGenrePicks, RecommendationHero, RecommendationRow, type WatchlistControls,
+} from "./recommendation-items";
 import styles from "./recommendation-page.module.css";
 
 const COMBINED_COUNT = 5;
@@ -27,49 +27,9 @@ interface RecommendationPageProps {
   movies: ArchiveMovie[];
   /** The latest record of each movie. */
   logs: FilmLog[];
+  watchlist: WatchlistControls;
   onOpenMovie: (movie: Movie) => void;
   onRecord: () => void;
-}
-
-function useViewingHistory(movies: ArchiveMovie[], logs: FilmLog[]) {
-  return useMemo(() => {
-    const movieById = new Map(movies.map(movie => [movie.id, movie]));
-    const loggedIds = new Set(logs.map(log => log.movieId));
-    const titleKey = (movie: Movie) => `${movie.title}|${movie.year}`;
-    const watched = logs.flatMap(log => movieById.get(log.movieId) ?? []);
-    const watchedTitles = new Set(watched.map(titleKey));
-    return {
-      movieById,
-      categories: summarizeCategories(logs),
-      likedGenres: findLikedGenres(logs, movies),
-      recordedGenres: watched.map(movie => movie.genres),
-      // Only TMDB films have credits to follow; sample films have word IDs.
-      canFollow: (movieId: string) => /^[1-9]\d*$/.test(movieId) && movieById.has(movieId),
-      isSeen: (movie: Movie) => loggedIds.has(movie.id) || watchedTitles.has(titleKey(movie)),
-    };
-  }, [movies, logs]);
-}
-
-type ViewingHistory = ReturnType<typeof useViewingHistory>;
-
-function useRecommendations(seeds: Seed[], history: ViewingHistory) {
-  const { worksByMovie, failed, retry } = useCrewWorks(toCrewRequests(seeds));
-  const recommendations = worksByMovie && rankRecommendations({
-    seeds,
-    worksByMovie,
-    categories: history.categories,
-    likedGenres: history.likedGenres,
-    isSeen: history.isSeen,
-  });
-  return { recommendations, failed, retry };
-}
-
-function LoadState({ failed, retry }: { failed: boolean; retry: () => void }) {
-  if (!failed) return <div className={styles.notice}><LoadingIndicator label="영화를 고르는 중이에요" /></div>;
-  return <div className={styles.notice}>
-    <p>추천 영화를 불러오지 못했어요.</p>
-    <button type="button" className={styles.textButton} onClick={retry}>다시 시도</button>
-  </div>;
 }
 
 function SectionHeading({ title, children }: { title: string; children?: React.ReactNode }) {
@@ -80,17 +40,10 @@ function RefreshButton({ onClick }: { onClick: () => void }) {
   return <button type="button" className={styles.textButton} onClick={onClick}>새로 고르기 <RefreshCw size={14} /></button>;
 }
 
-function Basis({ categories }: { categories: CategorySummary[] }) {
-  const basis = describeBasis(categories);
-  if (!basis) return <p className={styles.lead}>별점과 좋아한 장르로 골랐어요.</p>;
-  return <p className={styles.lead}>
-    <strong>{basis.topLabel}</strong>{basis.particle} 가장 많이 보고,<br />{basis.othersPhrase}
-  </p>;
-}
-
-function CombinedView({ history, logs, onOpenMovie, onSelectCategory }: {
+function CombinedView({ history, logs, watchlist, onOpenMovie, onSelectCategory }: {
   history: ViewingHistory;
   logs: FilmLog[];
+  watchlist: WatchlistControls;
   onOpenMovie: (movie: Movie) => void;
   onSelectCategory: (category: ThemeKey) => void;
 }) {
@@ -119,17 +72,17 @@ function CombinedView({ history, logs, onOpenMovie, onSelectCategory }: {
 
     {seeds.length > 0 && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
     {seeds.length > 0 && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
-    {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} onOpenMovie={onOpenMovie} />}
+    {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
     {rest.length > 0 && <section>
       <SectionHeading title="취향에 맞는 영화"><RefreshButton onClick={showNextPage} /></SectionHeading>
-      {rest.map(item => <RecommendationRow key={item.movie.id} recommendation={item} followedTitle={followedTitle(item.links[0].movieId)} onOpenMovie={onOpenMovie} />)}
+      {rest.map(item => <RecommendationRow key={item.movie.id} recommendation={item} followedTitle={followedTitle(item.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />)}
     </section>}
 
     {newPicks.length > 0 && <section>
       <SectionHeading title="오늘은 새롭게">
         {rest.length > 0 ? <small>평소에 안 보던 장르</small> : <RefreshButton onClick={showNextPage} />}
       </SectionHeading>
-      <NewGenrePicks picks={newPicks} onOpenMovie={onOpenMovie} />
+      <NewGenrePicks picks={newPicks} watchlist={watchlist} onOpenMovie={onOpenMovie} />
     </section>}
 
     <section>
@@ -139,10 +92,11 @@ function CombinedView({ history, logs, onOpenMovie, onSelectCategory }: {
   </>;
 }
 
-function CategoryView({ category, history, logs, onOpenMovie, onRecord, onSelectCategory, onBack }: {
+function CategoryView({ category, history, logs, watchlist, onOpenMovie, onRecord, onSelectCategory, onBack }: {
   category: CategorySummary;
   history: ViewingHistory;
   logs: FilmLog[];
+  watchlist: WatchlistControls;
   onOpenMovie: (movie: Movie) => void;
   onRecord: () => void;
   onSelectCategory: (category: ThemeKey) => void;
@@ -181,6 +135,7 @@ function CategoryView({ category, history, logs, onOpenMovie, onRecord, onSelect
         key={item.movie.id}
         recommendation={item}
         followedTitle={history.movieById.get(item.links[0].movieId)?.title ?? ""}
+        watchlist={watchlist}
         onOpenMovie={onOpenMovie}
       />)}
     </section>
@@ -204,7 +159,7 @@ function CategoryView({ category, history, logs, onOpenMovie, onRecord, onSelect
   </>;
 }
 
-export function RecommendationPage({ movies, logs, onOpenMovie, onRecord }: RecommendationPageProps) {
+export function RecommendationPage({ movies, logs, watchlist, onOpenMovie, onRecord }: RecommendationPageProps) {
   const [selectedKey, setSelectedKey] = useState<ThemeKey | null>(null);
   const history = useViewingHistory(movies, logs);
   const selected = history.categories.find(category => category.key === selectedKey);
@@ -227,7 +182,7 @@ export function RecommendationPage({ movies, logs, onOpenMovie, onRecord }: Reco
 
   return <div className={styles.page}>
     {selected
-      ? <CategoryView key={selected.key} category={selected} history={history} logs={logs} onOpenMovie={onOpenMovie} onRecord={onRecord} onSelectCategory={selectCategory} onBack={() => setSelectedKey(null)} />
-      : <CombinedView history={history} logs={logs} onOpenMovie={onOpenMovie} onSelectCategory={selectCategory} />}
+      ? <CategoryView key={selected.key} category={selected} history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} onSelectCategory={selectCategory} onBack={() => setSelectedKey(null)} />
+      : <CombinedView history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onSelectCategory={selectCategory} />}
   </div>;
 }

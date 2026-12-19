@@ -1,18 +1,46 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronRight } from "lucide-react";
+import { Bookmark } from "lucide-react";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
-  describeReason, describeShortReason, isReadableName, ROLE_LABELS, ROLE_PERSON_NAMES, sharedRoles, type CategorySummary, type Recommendation,
+  describeBasis, describeReason, describeShortReason, isReadableName, ROLE_LABELS, ROLE_PERSON_NAMES, sharedRoles,
+  type CategorySummary, type Recommendation,
 } from "@/lib/movie-recommendation";
 import type { ThemeKey } from "@/lib/scene-model";
 import type { Movie } from "@/types/movie";
+import app from "./moviemo.module.css";
 import styles from "./recommendation-page.module.css";
 
-interface RecommendationProps {
+/** Saving films to watch later; the same list as the "보고 싶은 영화" filter. */
+export interface WatchlistControls {
+  isSaved: (movieId: string) => boolean;
+  isBusy: boolean;
+  onToggle: (movie: Movie) => void;
+}
+
+interface MovieActions {
+  watchlist: WatchlistControls;
+  onOpenMovie: (movie: Movie) => void;
+}
+
+interface RecommendationProps extends MovieActions {
   recommendation: Recommendation;
   followedTitle: string;
-  onOpenMovie: (movie: Movie) => void;
+}
+
+function BookmarkButton({ movie, watchlist }: { movie: Movie; watchlist: WatchlistControls }) {
+  const isSaved = watchlist.isSaved(movie.id);
+  return <button
+    type="button"
+    className={app.bookmark}
+    aria-label={`${movie.title} ${isSaved ? "나중에 볼 영화에서 빼기" : "나중에 볼 영화로 저장"}`}
+    aria-pressed={isSaved}
+    aria-disabled={watchlist.isBusy}
+    onClick={() => watchlist.onToggle(movie)}
+  >
+    <Bookmark size={17} fill={isSaved ? "currentColor" : "none"} />
+  </button>;
 }
 
 function RoleTags({ recommendation }: { recommendation: Recommendation }) {
@@ -21,49 +49,76 @@ function RoleTags({ recommendation }: { recommendation: Recommendation }) {
   </span>;
 }
 
-export function RecommendationHero({ recommendation, followedTitle, onOpenMovie }: RecommendationProps) {
+export function RecommendationHero({ recommendation, followedTitle, watchlist, onOpenMovie }: RecommendationProps) {
   const { movie, links } = recommendation;
   const reason = describeReason(recommendation, followedTitle);
+  const isSaved = watchlist.isSaved(movie.id);
   return <article className={styles.hero}>
-    <button type="button" className={styles.heroPoster} aria-label={`${movie.title} 자세히 보기`} onClick={() => onOpenMovie(movie)}>
-      <Image src={movie.poster!} alt="" width={320} height={480} sizes="(max-width: 640px) 40vw, 240px" />
-    </button>
+    <Image className={styles.heroPoster} src={movie.poster!} alt="" width={320} height={480} sizes="(max-width: 640px) 40vw, 240px" />
     <div className={styles.heroText}>
       <RoleTags recommendation={recommendation} />
-      <h2>{movie.title}</h2>
+      <h2>
+        {/* Its hit area covers the whole card. */}
+        <button type="button" className={styles.heroOpen} onClick={() => onOpenMovie(movie)}>{movie.title}</button>
+      </h2>
       <p className={styles.meta}>
         {movie.year ?? "개봉일 미정"}
         {isReadableName(links[0].personName) && ` · ${ROLE_PERSON_NAMES[links[0].role]} ${links[0].personName}`}
       </p>
       <p className={styles.reason}>{reason.lead}<strong>{reason.score}</strong>{reason.tail}</p>
-      <button type="button" className={styles.pill} onClick={() => onOpenMovie(movie)}>자세히 보기</button>
+      <button type="button" className={styles.save} aria-pressed={isSaved} aria-disabled={watchlist.isBusy} onClick={() => watchlist.onToggle(movie)}>
+        <Bookmark size={16} fill={isSaved ? "currentColor" : "none"} aria-hidden="true" />
+        {isSaved ? "저장했어요" : "나중에 볼 영화로 저장"}
+      </button>
     </div>
   </article>;
 }
 
-export function RecommendationRow({ recommendation, followedTitle, onOpenMovie }: RecommendationProps) {
+export function RecommendationRow({ recommendation, followedTitle, watchlist, onOpenMovie }: RecommendationProps) {
   const { movie } = recommendation;
-  return <button type="button" className={styles.row} onClick={() => onOpenMovie(movie)}>
-    <Image src={movie.poster!} alt="" width={120} height={180} sizes="80px" />
-    <span className={styles.rowText}>
-      <RoleTags recommendation={recommendation} />
-      <strong>{movie.title}</strong>
-      <span className={styles.reason}>{describeShortReason(recommendation, followedTitle)}</span>
-    </span>
-    <ChevronRight size={20} aria-hidden="true" />
-  </button>;
+  return <div className={styles.rowItem}>
+    <button type="button" className={styles.row} onClick={() => onOpenMovie(movie)}>
+      <Image src={movie.poster!} alt="" width={120} height={180} sizes="80px" />
+      <span className={styles.rowText}>
+        <RoleTags recommendation={recommendation} />
+        <strong>{movie.title}</strong>
+        <span className={styles.reason}>{describeShortReason(recommendation, followedTitle)}</span>
+      </span>
+    </button>
+    <BookmarkButton movie={movie} watchlist={watchlist} />
+  </div>;
 }
 
-export function NewGenrePicks({ picks, onOpenMovie }: {
+export function NewGenrePicks({ picks, watchlist, onOpenMovie }: MovieActions & {
   picks: { genre: string; movie: Movie }[];
-  onOpenMovie: (movie: Movie) => void;
 }) {
   return <div className={styles.newPicks}>
-    {picks.map(({ genre, movie }) => <button type="button" key={movie.id} onClick={() => onOpenMovie(movie)}>
-      <Image src={movie.poster!} alt="" width={320} height={480} sizes="(max-width: 640px) 45vw, 240px" />
-      <strong>{movie.title}</strong>
-      <span><em>{genre}</em> · 평이 좋은 작품이에요</span>
-    </button>)}
+    {picks.map(({ genre, movie }) => <div key={movie.id}>
+      <button type="button" className={styles.newPick} onClick={() => onOpenMovie(movie)}>
+        <Image src={movie.poster!} alt="" width={320} height={480} sizes="(max-width: 640px) 45vw, 240px" />
+        <strong>{movie.title}</strong>
+        <span><em>{genre}</em> · 평이 좋은 작품이에요</span>
+      </button>
+      <BookmarkButton movie={movie} watchlist={watchlist} />
+    </div>)}
+  </div>;
+}
+
+/** Which categories the combined recommendation weighed. */
+export function Basis({ categories }: { categories: CategorySummary[] }) {
+  const basis = describeBasis(categories);
+  if (!basis) return <p className={styles.lead}>별점과 좋아한 장르로 골랐어요.</p>;
+  return <p className={styles.lead}>
+    <strong>{basis.topLabel}</strong>{basis.particle} 가장 높은 비중으로
+    {basis.othersPhrase ? <>,<br />{basis.othersPhrase}</> : " 고려했어요."}
+  </p>;
+}
+
+export function LoadState({ failed, retry }: { failed: boolean; retry: () => void }) {
+  if (!failed) return <div className={styles.notice}><LoadingIndicator label="영화를 고르는 중이에요" /></div>;
+  return <div className={styles.notice}>
+    <p>추천 영화를 불러오지 못했어요.</p>
+    <button type="button" className={styles.textButton} onClick={retry}>다시 시도</button>
   </div>;
 }
 

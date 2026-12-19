@@ -592,3 +592,5 @@
 @media (max-width: 420px) {
   .collectionToolbar .segmented > button:last-child svg { display: none; }
 }
+.watchLater { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:50px; margin:0 0 16px; border:1.5px solid #161616; border-radius:99px; background:#fff; color:#161616; font:inherit; font-size:var(--fs-14); font-weight:700; }
+.watchLater[aria-pressed=true] { border-color:var(--accent); background:#fff0eb; color:var(--accent); }

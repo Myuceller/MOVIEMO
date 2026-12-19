@@ -13,6 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { ArrowRight, ArrowUpRight, Bookmark, BookOpen, CalendarDays, ChartPie, Check, ChevronLeft, ChevronRight, Compass, ImageDown, LibraryBig, List, Users, Plus, Printer, Search, SlidersHorizontal } from "lucide-react";
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
+import type { Movie as CatalogMovie } from "@/types/movie";
 import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { readAccountJournals } from "@/lib/account-journals";
 import { isFriendsLocation } from "@/lib/group-navigation";
@@ -306,7 +307,6 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     return movies.filter((movie) => latestLogByMovieId.has(movie.id));
   }, [isShowingLists, movies, latestLogByMovieId]);
   const watchedRatings = useMemo(() => new Map(overview?.watchedRatings ?? myLogs.map(log => [log.movieId, log.rating] as const)), [overview, myLogs]);
-  const watchedMovieIds = useMemo(() => new Set(watchedRatings.keys()), [watchedRatings]);
   const watchlistIds = useMemo(() => new Set(
     overview?.watchlistIds ?? savedMovies?.filter(saved => saved.userId === accountId).map(saved => saved.movieId),
   ), [overview, savedMovies, accountId]);
@@ -497,6 +497,11 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
       setPendingBookmark(null);
     }
   }
+  const watchlistControls = {
+    isSaved: (movieId: string) => pendingBookmark?.movieId === movieId ? pendingBookmark.saved : watchlistIds.has(movieId),
+    isBusy: saving || !!pendingBookmark,
+    onToggle: (movie: CatalogMovie) => toggleWatchlist(normalizeMovie(movie)),
+  };
   function chooseFilm(date?: string) { if (requireLogin()) return; setPickerPage(1); setPickerDate(date); setPickerQuery(""); setPicker(true); }
   async function saveLog(log: FilmLog) {
     if (requireLogin()) return;
@@ -556,7 +561,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
       <div className={styles.viewPane} data-dir={pane.dir} key={view}>
       {view === "discover" && <>
         <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId}
-          isSessionChecking={checkingSession} watchedMovieIds={watchedMovieIds} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
+          isSessionChecking={checkingSession} watchlist={watchlistControls} onSeeRecommendations={() => navigate("themes")} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
           onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))} onDiary={() => navigate("diary")} />
         <div className={styles.archiveStrip}><span className={styles.stripTitle}><span className={styles.liveDot} />{accountName}’s ARCHIVE</span><span><strong>{watchedRatings.size.toString().padStart(2, "0")}</strong>기록한 영화</span><span><strong>{averageRating}</strong>나의 평균 별점</span><span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span><button onClick={() => navigate("friends")}><Users size={19} strokeWidth={1.9} aria-hidden="true" />친구의 추천 <b>{myRecommendations.length}</b><ArrowRight size={17} /></button></div>
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
@@ -639,7 +644,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
       </section>}
 
       {view === "themes" && <section className={styles.pageSection}>
-        <RecommendationPage key={state.userId} movies={movies} logs={myLogs} onOpenMovie={movie => openMovie(normalizeMovie(movie))} onRecord={() => chooseFilm()} />
+        <RecommendationPage key={state.userId} movies={movies} logs={myLogs} watchlist={watchlistControls} onOpenMovie={movie => openMovie(normalizeMovie(movie))} onRecord={() => chooseFilm()} />
       </section>}
 
       {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
@@ -654,6 +659,11 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
         key={`${selectedRecord.movie.id}-${selectedRecord.entry?.id ?? "new"}`}
         readOnly={!user}
         onLogin={requireLogin}
+        watchlist={{
+          saved: watchlistControls.isSaved(selectedRecord.movie.id),
+          busy: watchlistControls.isBusy,
+          onToggle: () => watchlistControls.onToggle(selectedRecord.movie),
+        }}
         beforeClose={abortPendingMovieDetails}
         onClose={closeRecord}
         movie={selectedRecord.movie}
