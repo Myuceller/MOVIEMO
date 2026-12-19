@@ -125,22 +125,16 @@ export function LoadState({ failed, retry }: { failed: boolean; retry: () => voi
   </div>;
 }
 
-export function CategoryStrip({ categories, selected, onSelect }: {
+/** "전체" and one tab per category. */
+export function CategoryTabs({ categories, selected, onSelect }: {
   categories: CategorySummary[];
-  selected?: ThemeKey;
-  onSelect: (category: ThemeKey) => void;
+  selected: ThemeKey | null;
+  onSelect: (category: ThemeKey | null) => void;
 }) {
-  return <div className={styles.strip}>
-    {categories.map(category => <button
-      type="button"
-      key={category.key}
-      className={category.count === 0 ? styles.unrated : undefined}
-      aria-pressed={selected === category.key}
-      onClick={() => onSelect(category.key)}
-    >
-      <b>{category.average?.toFixed(1) ?? "–"}</b>
-      <span>{category.label}</span>
-      <small>{category.count ? `${category.count}편` : "아직"}</small>
+  const tabs = [{ key: null, label: "전체" }, ...categories];
+  return <nav className={styles.tabs} aria-label="추천 항목">
+    {tabs.map(tab => <button type="button" key={tab.key ?? "all"} aria-pressed={selected === tab.key} onClick={() => onSelect(tab.key)}>
+      {tab.label}
     </button>)}
-  </div>;
+  </nav>;
 }

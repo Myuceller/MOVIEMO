@@ -9,11 +9,35 @@
 
 /* White from the header down to the top pick, edge to edge, fading into the page background. */
 .spotlight { margin-top: -30px; padding: 30px 0 32px; border-image: linear-gradient(#fff calc(100% - 140px), var(--background)) fill 0 // 0 100vmax; }
-.spotlight + section > .sectionHeading { margin-top: 0; }
 div:has(.spotlight) > header[class] { background: #fff; --header-icon-border: #ebebe8; }
 /* The page slide clips the sides of main, which would cut the band off, so the body clips instead. */
 main:has(.spotlight) { overflow-x: visible; }
 body:has(.spotlight) { overflow-x: clip; }
+
+/* The top of every tab shares one cell, so the area is as tall as the tallest one. */
+.topStack { display: grid; grid-template-columns: minmax(0, 1fr); }
+.topStack > * { grid-area: 1 / 1; min-width: 0; }
+.hiddenTop { visibility: hidden; }
+
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 24px; border-bottom: 1px solid #dcdcd8; }
+.page .tabs button { margin-bottom: -1px; padding: 10px 0 13px; border-bottom: 3px solid transparent; font-size: 17px; font-weight: 700; color: #8a8a92; }
+.page .tabs button[aria-pressed="true"] { color: #161616; border-bottom-color: #161616; }
+/* Tall enough that a short tab does not pull the scroll position up. */
+.tabContent { min-height: 70vh; }
+.tabContent > section:first-child > .sectionHeading { margin-top: 0; }
+
+.page .stat { display: flex; align-items: baseline; gap: 7px; margin-top: 10px; font-size: 17px; font-weight: 700; }
+.stat span { color: #8a8a92; }
+.stat b { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+.stat em { margin-right: 2px; font-size: 19px; font-style: normal; color: var(--accent); }
+.page .stat + .lead { margin-top: 4px; }
+
+.ratedFilms { display: flex; gap: 14px; margin-top: 18px; overflow-x: auto; scrollbar-width: none; }
+.page .ratedFilm, .page .addFilm { position: relative; flex: none; width: 34%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 14px; }
+.ratedFilm img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ratedFilm b { position: absolute; inset: auto 0 0 0; padding: 34px 10px 10px; background: linear-gradient(transparent, #000c); font-size: 24px; font-weight: 800; letter-spacing: -.8px; color: #fff; }
+.ratedFilm em { margin-right: 3px; font-size: 17px; font-style: normal; color: #ff7a59; }
+.page .addFilm { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px dashed #c4c4c0; font-size: 15px; font-weight: 700; color: #55555c; }
 
 .sectionHeading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 44px 0 8px; }
 .sectionHeading h2 { font-size: 22px; font-weight: 800; letter-spacing: -.8px; }
@@ -55,17 +79,6 @@ body:has(.spotlight) { overflow-x: clip; }
 .newPicks span { margin-top: 4px; font-size: 13px; line-height: 1.5; color: #66666d; }
 .newPicks em { font-style: normal; font-weight: 800; color: var(--accent); }
 
-.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; border-top: 2px solid #161616; border-bottom: 1px solid #dcdcd8; }
-.page .strip button { padding: 14px 0 12px; text-align: center; border-left: 1px solid #e6e6e3; }
-.page .strip button:first-child { border-left: 0; }
-.strip b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -1px; }
-.strip span { display: block; font-size: 14px; font-weight: 700; }
-.strip small { display: block; margin-top: 2px; font-size: 12px; color: #8a8a92; }
-.page .strip .unrated { color: #b4b4ba; }
-.page .strip button[aria-pressed="true"] { background: #161616; color: #fff; }
-.strip button[aria-pressed="true"] small { color: #b4b4ba; }
-
-.page .back { display: inline-flex; align-items: center; gap: 2px; margin-bottom: 16px; font-size: 15px; font-weight: 600; color: #66666d; }
 .page .rank { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 0; border-bottom: 1px solid #e6e6e3; }
 .rank i { width: 22px; font-style: normal; font-weight: 800; color: #a3a3a8; }
 .rank img { flex: none; width: 44px; height: 66px; object-fit: cover; border-radius: 6px; }
@@ -86,6 +99,11 @@ body:has(.spotlight) { overflow-x: clip; }
 @media (min-width: 641px) {
   .spotlight { margin-top: -50px; padding: 50px 0 44px; }
   .page .heroBookmark { display: none; }
+  .page .stat { font-size: 20px; }
+  .stat b { font-size: 34px; }
+  .ratedFilms { gap: 24px; }
+  .page .ratedFilm, .page .addFilm { width: 236px; }
+  .ratedFilm b { font-size: 32px; }
   .page .synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; margin-bottom: 18px; font-size: 15px; line-height: 1.65; color: #8a8a92; }
   .page h1 { font-size: 44px; }
   .page .lead { font-size: 19px; }

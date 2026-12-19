@@ -1,26 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
-import { ChevronLeft, Plus, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useNewGenreMovies } from "@/hooks/use-new-genre-movies";
 import { useRecommendations, useViewingHistory, type ViewingHistory } from "@/hooks/use-recommendations";
-import { josa } from "@/lib/korean";
-import {
-  CREW_ROLE_BY_CATEGORY, ROLE_PERSON_NAMES, chooseCategorySeeds, chooseNewGenres, chooseSeeds, directionParticle, takePage,
-  type CategorySummary,
-} from "@/lib/movie-recommendation";
+import { chooseNewGenres, chooseSeeds, takePage } from "@/lib/movie-recommendation";
 import { getTodayInSeoul, type FilmLog, type ThemeKey } from "@/lib/scene-model";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { Movie } from "@/types/movie";
+import { CategoryLists, CategoryTop } from "./recommendation-category";
 import {
-  Basis, CategoryStrip, LoadState, NewGenrePicks, RecommendationHero, RecommendationRow, type WatchlistControls,
+  Basis, CategoryTabs, LoadState, NewGenrePicks, RecommendationHero, RecommendationRow, type WatchlistControls,
 } from "./recommendation-items";
 import styles from "./recommendation-page.module.css";
 
 const COMBINED_COUNT = 5;
-const CATEGORY_COUNT = 3;
-const RANKING_PREVIEW_COUNT = 3;
 const ONE_DAY_MS = 86_400_000;
 
 interface RecommendationPageProps {
@@ -40,19 +34,13 @@ function RefreshButton({ onClick }: { onClick: () => void }) {
   return <button type="button" className={styles.textButton} onClick={onClick}>새로 고르기 <RefreshCw size={14} /></button>;
 }
 
-function CombinedView({ history, logs, watchlist, onOpenMovie, onSelectCategory }: {
-  history: ViewingHistory;
-  logs: FilmLog[];
-  watchlist: WatchlistControls;
-  onOpenMovie: (movie: Movie) => void;
-  onSelectCategory: (category: ThemeKey) => void;
-}) {
+/** The recommendation that weighs every category, plus films from genres not watched yet. */
+function useCombinedPicks(history: ViewingHistory, logs: FilmLog[]) {
   const [page, setPage] = useState(0);
   const [today] = useState(() => Math.floor(Date.parse(getTodayInSeoul()) / ONE_DAY_MS));
   const seeds = chooseSeeds(logs, history.canFollow);
   const { recommendations, failed, retry } = useRecommendations(seeds, history);
   const [hero, ...rest] = takePage(recommendations ?? [], page, COMBINED_COUNT);
-  const followedTitle = (movieId: string) => history.movieById.get(movieId)?.title ?? "";
 
   const newGenres = chooseNewGenres(history.recordedGenres, today + page);
   const genreMovies = useNewGenreMovies(newGenres);
@@ -60,21 +48,47 @@ function CombinedView({ history, logs, watchlist, onOpenMovie, onSelectCategory 
     const unseen = movies.filter(movie => movie.poster && !history.isSeen(movie)).slice(0, 10);
     return unseen.length ? [{ genre, movie: unseen[(today + page) % unseen.length] }] : [];
   });
-  const showNextPage = () => setPage(value => value + 1);
 
+  return {
+    hasSeeds: seeds.length > 0,
+    recommendations,
+    failed,
+    retry,
+    hero,
+    rest,
+    newPicks,
+    followedTitle: (movieId: string) => history.movieById.get(movieId)?.title ?? "",
+    showNextPage: () => setPage(value => value + 1),
+  };
+}
+
+type CombinedPicks = ReturnType<typeof useCombinedPicks>;
+
+interface CombinedProps {
+  picks: CombinedPicks;
+  watchlist: WatchlistControls;
+  onOpenMovie: (movie: Movie) => void;
+}
+
+function CombinedTop({ history, picks, watchlist, onOpenMovie }: CombinedProps & { history: ViewingHistory }) {
+  const { hasSeeds, recommendations, failed, retry, hero, followedTitle } = picks;
   return <>
-    <div className={styles.spotlight}>
-      <header>
-        <h1>오늘은 이 영화<br />어때요?</h1>
-        {seeds.length > 0
-          ? <Basis categories={history.categories} />
-          : <p className={styles.lead}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>}
-      </header>
+    <header>
+      <h1>오늘은 이 영화<br />어때요?</h1>
+      {hasSeeds
+        ? <Basis categories={history.categories} />
+        : <p className={styles.lead}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>}
+    </header>
 
-      {seeds.length > 0 && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
-      {seeds.length > 0 && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
-      {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
-    </div>
+    {hasSeeds && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
+    {hasSeeds && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
+    {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
+  </>;
+}
+
+function CombinedLists({ picks, watchlist, onOpenMovie }: CombinedProps) {
+  const { rest, newPicks, followedTitle, showNextPage } = picks;
+  return <>
     {rest.length > 0 && <section>
       <SectionHeading title="취향에 맞는 영화"><RefreshButton onClick={showNextPage} /></SectionHeading>
       {rest.map(item => <RecommendationRow key={item.movie.id} recommendation={item} followedTitle={followedTitle(item.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />)}
@@ -86,91 +100,41 @@ function CombinedView({ history, logs, watchlist, onOpenMovie, onSelectCategory 
       </SectionHeading>
       <NewGenrePicks picks={newPicks} watchlist={watchlist} onOpenMovie={onOpenMovie} />
     </section>}
-
-    <section>
-      <SectionHeading title="항목별로 보기"><small>누르면 따로 추천</small></SectionHeading>
-      <CategoryStrip categories={history.categories} onSelect={onSelectCategory} />
-    </section>
   </>;
 }
 
-function CategoryView({ category, history, logs, watchlist, onOpenMovie, onRecord, onSelectCategory, onBack }: {
-  category: CategorySummary;
+function RecommendationTabsView({ history, logs, watchlist, onOpenMovie, onRecord }: Omit<RecommendationPageProps, "movies"> & {
   history: ViewingHistory;
-  logs: FilmLog[];
-  watchlist: WatchlistControls;
-  onOpenMovie: (movie: Movie) => void;
-  onRecord: () => void;
-  onSelectCategory: (category: ThemeKey) => void;
-  onBack: () => void;
 }) {
-  const [page, setPage] = useState(0);
-  const [isRankingExpanded, setIsRankingExpanded] = useState(false);
-  const seeds = chooseCategorySeeds(logs, category.key, history.canFollow);
-  const { recommendations, failed, retry } = useRecommendations(seeds, history);
-  const shown = takePage(recommendations ?? [], page, CATEGORY_COUNT);
-  const person = ROLE_PERSON_NAMES[CREW_ROLE_BY_CATEGORY[category.key]];
-  const ranking = logs
-    .flatMap(log => {
-      const movie = history.movieById.get(log.movieId);
-      const score = log.themes[category.key];
-      return movie && score !== undefined ? [{ movie, score }] : [];
-    })
-    .sort((a, b) => b.score - a.score || a.movie.title.localeCompare(b.movie.title));
+  /** null is the combined tab. */
+  const [selectedKey, setSelectedKey] = useState<ThemeKey | null>(null);
+  const picks = useCombinedPicks(history, logs);
+  const selected = history.categories.find(category => category.key === selectedKey);
+  const categoryProps = { history, logs, onOpenMovie, onRecord };
 
   return <>
-    <header>
-      <button type="button" className={styles.back} onClick={onBack}><ChevronLeft size={17} /> 추천</button>
-      <h1><em>{category.label}</em>{directionParticle(category.label)} 고른 영화</h1>
-      <p className={styles.lead}>{category.label} 점수를 높게 준 영화의 {josa(person, "을", "를")} 따라갔어요.</p>
-    </header>
-    <CategoryStrip categories={history.categories} selected={category.key} onSelect={onSelectCategory} />
-
-    <section>
-      <SectionHeading title="추천">
-        {(recommendations?.length ?? 0) > CATEGORY_COUNT && <RefreshButton onClick={() => setPage(value => value + 1)} />}
-      </SectionHeading>
-      {seeds.length === 0 && <p className={styles.notice}>{category.label}에 3.5점 이상 준 영화가 생기면 골라드릴게요.</p>}
-      {seeds.length > 0 && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
-      {seeds.length > 0 && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
-      {shown.map(item => <RecommendationRow
-        key={item.movie.id}
-        recommendation={item}
-        followedTitle={history.movieById.get(item.links[0].movieId)?.title ?? ""}
-        watchlist={watchlist}
-        onOpenMovie={onOpenMovie}
-      />)}
-    </section>
-
-    <section>
-      <SectionHeading title={`내 ${category.label} 랭킹`}>
-        {ranking.length > RANKING_PREVIEW_COUNT && <button type="button" className={styles.textButton} onClick={() => setIsRankingExpanded(value => !value)}>
-          {isRankingExpanded ? "접기" : `전체 ${ranking.length}편`}
-        </button>}
-      </SectionHeading>
-      {ranking.slice(0, isRankingExpanded ? undefined : RANKING_PREVIEW_COUNT).map(({ movie, score }, index) =>
-        <button type="button" className={styles.rank} key={movie.id} onClick={() => onOpenMovie(movie)}>
-          <i>{index + 1}</i>
-          <Image src={movie.poster} alt="" width={96} height={144} sizes="48px" />
-          <span>{movie.title}</span>
-          <b><em aria-hidden="true">★</em>{score.toFixed(1)}</b>
-        </button>)}
-      {ranking.length === 0 && <p className={styles.notice}>아직 {category.label} 점수를 준 영화가 없어요.</p>}
-      <button type="button" className={styles.addRating} onClick={onRecord}>평가 추가 <Plus size={16} /></button>
-    </section>
+    <div className={styles.spotlight}>
+      {/* Every tab's top is laid out in the same place, so the tabs below never move. */}
+      <div className={styles.topStack}>
+        <div className={selected ? styles.hiddenTop : undefined}>
+          <CombinedTop history={history} picks={picks} watchlist={watchlist} onOpenMovie={onOpenMovie} />
+        </div>
+        {history.categories.map(category => <div key={category.key} className={category.key === selectedKey ? undefined : styles.hiddenTop}>
+          <CategoryTop category={category} {...categoryProps} />
+        </div>)}
+      </div>
+    </div>
+    <CategoryTabs categories={history.categories} selected={selectedKey} onSelect={setSelectedKey} />
+    <div className={styles.tabContent}>
+      {selected
+        ? <CategoryLists key={selected.key} category={selected} watchlist={watchlist} {...categoryProps} />
+        : <CombinedLists picks={picks} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
+    </div>
   </>;
 }
 
 export function RecommendationPage({ movies, logs, watchlist, onOpenMovie, onRecord }: RecommendationPageProps) {
-  const [selectedKey, setSelectedKey] = useState<ThemeKey | null>(null);
   const history = useViewingHistory(movies, logs);
-  const selected = history.categories.find(category => category.key === selectedKey);
-
-  function selectCategory(category: ThemeKey) {
-    setSelectedKey(category);
-    // "auto" would scroll smoothly, which stops partway while the view is being replaced.
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
 
   if (logs.length === 0) {
     return <div className={styles.page}>
@@ -183,8 +147,6 @@ export function RecommendationPage({ movies, logs, watchlist, onOpenMovie, onRec
   }
 
   return <div className={styles.page}>
-    {selected
-      ? <CategoryView key={selected.key} category={selected} history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} onSelectCategory={selectCategory} onBack={() => setSelectedKey(null)} />
-      : <CombinedView history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onSelectCategory={selectCategory} />}
+    <RecommendationTabsView history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} />
   </div>;
 }
