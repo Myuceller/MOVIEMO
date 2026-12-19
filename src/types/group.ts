@@ -12,9 +12,15 @@ export type GroupAction =
       movie: ArchiveMovie;
       note: string;
       category: GroupMovieCategory;
+      /** Only for watched films: who saw it. */
+      watcherIds?: string[];
     }
   | { action: "list"; groupId: string; listId: string; note: string }
   | { action: "removeShare"; groupId: string; shareId: string }
+  | { action: "setShareWatchers"; groupId: string; shareId: string; watcherIds: string[] }
+  /** The owner takes a member out, or cancels an invitation that has not been answered. */
+  | { action: "removeMember"; groupId: string; memberId: string }
+  | { action: "leaveGroup"; groupId: string }
   | {
       action: "createPoll";
       groupId: string;
@@ -40,6 +46,9 @@ export interface GroupShare {
   listItemCount: number | null;
   listPosters: string[];
   note: string;
+  createdAt: string;
+  /** Who watched a film recorded as watched together; empty for everything else. */
+  watchers: GroupMember[];
 }
 
 export interface GroupPollCandidate {
@@ -80,6 +89,8 @@ export interface GroupOverview {
 export interface GroupDetail {
   group: { id: string; name: string; ownerId: string; hasPhoto: boolean; hasPersonalPhoto: boolean };
   members: GroupMember[];
+  /** Invitations still waiting for an answer. Only the owner receives them. */
+  pendingInvites: GroupMember[];
   shares: GroupShare[];
   polls: GroupPoll[];
 }

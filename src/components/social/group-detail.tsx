@@ -8,17 +8,21 @@ import { findPollWinner, isPastPoll } from "@/lib/group-poll";
 import type { GroupSection } from "@/lib/group-navigation";
 import type { GroupAction, GroupDetail, GroupPoll } from "@/types/group";
 import { GroupDetailHeader } from "./group-detail-header";
+import { GroupMembersSheet } from "./group-members-sheet";
 import { GroupPollForm } from "./group-poll-form";
 import { GroupPollList } from "./group-poll-list";
 import { GroupPollSheet } from "./group-poll-sheet";
 import { GroupShareSheet, type GroupShareKind } from "./group-share-sheet";
-import { GroupRecommendations, GroupSharedLists, GroupWatchedFilms } from "./group-shares";
+import { GroupRecommendations, GroupSharedLists } from "./group-shares";
+import { GroupWatchedFilms, GroupWatcherSheet } from "./group-watched";
 import styles from "./group-detail.module.css";
 
 type OpenSheet =
   | { type: "newPoll" }
   | { type: "poll"; pollId: string }
   | { type: "pastPolls" }
+  | { type: "members" }
+  | { type: "watchers"; shareId: string }
   | { type: "share"; kind: GroupShareKind };
 
 const tabs: { id: GroupSection; label: string }[] = [
@@ -51,7 +55,7 @@ function PastPolls({ polls, onOpen, onClose }: {
   </Modal>;
 }
 
-export function GroupDetailView({ userId, detail, section, photo, isSaving, errorMessage, isLoadingList, onSectionChange, onBack, onInvite, onAction, onCreatePoll, onClearError, onMovie, onList, onCancelList }: {
+export function GroupDetailView({ userId, detail, section, photo, isSaving, errorMessage, isLoadingList, onSectionChange, onBack, onInvite, onLeave, onAction, onCreatePoll, onClearError, onMovie, onList, onCancelList }: {
   userId: string;
   detail: GroupDetail;
   section: GroupSection;
@@ -62,6 +66,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
   onSectionChange: (section: GroupSection) => void;
   onBack: () => void;
   onInvite: () => void;
+  onLeave: () => void;
   onAction: (action: GroupAction) => Promise<boolean>;
   /** Resolves to the new poll's id, or null when it could not be saved. */
   onCreatePoll: (action: Extract<GroupAction, { action: "createPoll" }>) => Promise<string | null>;
@@ -79,6 +84,8 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
     !poll.isClosed && poll.candidates.length > 0 && !poll.candidates.some((candidate) => candidate.isMyVote));
   const openPollId = openSheet?.type === "poll" ? openSheet.pollId : null;
   const openPoll = detail.polls.find((poll) => poll.id === openPollId);
+  const openShareId = openSheet?.type === "watchers" ? openSheet.shareId : null;
+  const openShare = detail.shares.find((share) => share.id === openShareId);
   const suggestions = detail.shares.flatMap((share) =>
     share.movie && share.movieCategory === "recommendation" ? [share.movie] : []);
 
@@ -119,8 +126,9 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
         onAdd={() => showSheet({ type: "share", kind: "recommendation" })} onMovie={onMovie} />;
     }
     if (section === "watched") {
-      return <GroupWatchedFilms {...shareProps} shares={detail.shares}
-        onAdd={() => showSheet({ type: "share", kind: "watched" })} onMovie={onMovie} />;
+      return <GroupWatchedFilms shares={detail.shares} members={detail.members}
+        onAdd={() => showSheet({ type: "share", kind: "watched" })}
+        onOpen={(shareId) => showSheet({ type: "watchers", shareId })} />;
     }
     if (section === "lists") {
       return <GroupSharedLists {...shareProps} shares={detail.shares}
@@ -134,7 +142,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
 
   return <div className={styles.screen}>
     <GroupDetailHeader groupName={detail.group.name} photo={photo} members={detail.members}
-      canInvite={detail.group.ownerId === userId} onBack={onBack} onInvite={onInvite} />
+      onBack={onBack} onOpenMembers={() => showSheet({ type: "members" })} />
     {errorMessage && !openSheet && <p role="alert" className={styles.alert}>{errorMessage}</p>}
     <div ref={tabBarRef} className={styles.tabs} role="group" aria-label="그룹 화면 메뉴">
       {tabs.map((tab) => {
@@ -160,7 +168,16 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
       onAction={onAction} onMovie={onMovie} onClose={closeSheet} />}
     {openSheet?.type === "pastPolls" && <PastPolls polls={detail.polls.filter(isPastPoll)}
       onOpen={(pollId) => showSheet({ type: "poll", pollId })} onClose={closeSheet} />}
+    {openSheet?.type === "members" && <GroupMembersSheet userId={userId} detail={detail} isSaving={isSaving}
+      errorMessage={errorMessage} onAction={onAction} onLeave={onLeave} onClose={closeSheet}
+      onInvite={() => {
+        closeSheet();
+        onInvite();
+      }} />}
+    {openShare && <GroupWatcherSheet key={openShare.id} userId={userId} groupId={groupId} share={openShare}
+      members={detail.members} isSaving={isSaving} errorMessage={errorMessage}
+      onAction={onAction} onMovie={onMovie} onClose={closeSheet} />}
     {openSheet?.type === "share" && <GroupShareSheet kind={openSheet.kind} userId={userId} groupId={groupId}
-      isSaving={isSaving} errorMessage={errorMessage} onAction={onAction} onClose={closeSheet} />}
+      members={detail.members} isSaving={isSaving} errorMessage={errorMessage} onAction={onAction} onClose={closeSheet} />}
   </div>;
 }

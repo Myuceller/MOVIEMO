@@ -6,15 +6,14 @@
 /* header */
 .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
 .screen .back { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:6px 0; border:0; background:none; color:#66666d; font-size:16px; font-weight:700; }
-.screen .invite { height:40px; padding:0 15px; border:1px solid #dcdcd8; border-radius:99px; background:#fff; color:var(--ink); font-size:14px; font-weight:700; }
 .identity { display:flex; align-items:flex-start; gap:14px; margin-bottom:18px; }
 .identityText { flex:1; min-width:0; }
 .identityText h1 { margin:6px 0 0; font-size:28px; font-weight:800; line-height:1.25; letter-spacing:-1.2px; overflow-wrap:anywhere; }
-.members { display:flex; align-items:center; min-width:0; margin-top:8px; color:#77777e; font-size:14px; }
+.screen .members { display:flex; align-items:center; min-height:32px; margin-top:4px; padding:0; border:0; background:none; color:#77777e; font-size:14px; text-align:left; }
+.members b { margin-left:8px; color:var(--ink); font-weight:800; }
 .faces { display:inline-flex; flex:none; margin-right:8px; }
 .faces > * + * { margin-left:-6px; }
 .faces > * { border:2px solid var(--background,#fafafa); }
-.memberNames { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .face { display:inline-grid; place-items:center; flex:none; width:28px; height:28px; overflow:hidden; border-radius:50%; background:hsl(var(--face-hue) 45% 90%); color:hsl(var(--face-hue) 35% 30%); font-size:13px; font-weight:800; font-style:normal; }
 .face img { width:100%; height:100%; }
 
@@ -49,11 +48,9 @@
 
 /* shared films and lists */
 .picks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px 12px; }
-.watched { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 8px; }
 .film { position:relative; min-width:0; }
 .screen .posterButton,.sheet .posterButton { display:block; width:100%; padding:0; border:0; background:none; }
 .poster { width:100%; height:auto; aspect-ratio:2 / 3; border-radius:10px; }
-.filmTitle { display:block; margin-top:6px; overflow:hidden; font-size:13px; font-weight:700; white-space:nowrap; text-overflow:ellipsis; }
 .say { position:relative; margin:10px 0 0; padding:10px 12px; border:1px solid #ecece8; border-radius:14px; background:#fff; font-size:14px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
 .say::before { content:""; position:absolute; top:-5px; left:20px; width:8px; height:8px; border:solid #ecece8; border-width:1px 0 0 1px; background:#fff; transform:rotate(45deg); }
 .by { display:flex; align-items:center; gap:7px; margin:8px 0 0; color:#77777e; font-size:13px; }
@@ -92,6 +89,13 @@
 .sharedListHeader p { margin:0; color:#8a8a92; font-size:14px; line-height:1.6; }
 .sharedListHeader .sharedListDescription { margin-top:10px; color:#4a4a52; font-size:15px; white-space:pre-wrap; }
 
+/* films watched together */
+.screen .watchedRow { display:flex; align-items:center; gap:14px; width:100%; padding:12px 0; border:0; border-top:1px solid #e6e6e3; background:none; color:var(--ink); text-align:left; }
+.watchedRow img { flex:none; width:56px; height:84px; border-radius:8px; }
+.watchedRow .listText { flex:1; }
+.watchedWith { display:flex; align-items:center; margin-top:8px; color:#55555d; font-size:13px; font-weight:700; line-height:1.4; }
+.watchedWith .face { width:22px; height:22px; font-size:11px; }
+
 /* sheets */
 .sheet { word-break:keep-all; letter-spacing:-.3px; }
 .sheetNote { margin:-14px 0 14px; color:#77777e; font-size:14px; line-height:1.6; }
@@ -116,6 +120,7 @@
 .sheet .main { width:100%; min-height:54px; border:1px solid var(--ink); border-radius:99px; background:var(--ink); color:#fff; font-size:17px; font-weight:800; }
 .sheet .main:disabled { border-color:#ececef; background:#ececef; color:#77777e; opacity:1; }
 .links { display:flex; justify-content:center; flex-wrap:wrap; gap:4px 20px; margin-top:10px; }
+.links span { align-self:center; color:#8a8a92; font-size:14px; }
 .links p { width:100%; margin:4px 0 0; color:#8a8a92; font-size:14px; font-weight:600; text-align:center; }
 .sheet .link { min-height:36px; padding:6px 4px; border:0; background:none; color:#8a8a92; font-size:14px; font-weight:600; }
 .confirmText { margin:0 0 12px; font-size:15px; font-weight:700; text-align:center; }
@@ -149,10 +154,18 @@
 
 /* choosing friends */
 .sheet .friendRow { display:flex; align-items:center; gap:12px; width:100%; min-height:64px; padding:10px 0; border:0; border-bottom:1px solid #efefec; background:none; color:var(--ink); text-align:left; }
+.friendRow .face,.person .face { width:40px; height:40px; font-size:16px; }
 .friendName { flex:1; min-width:0; font-size:17px; font-weight:700; overflow-wrap:anywhere; }
 .friendRow small { color:#8a8a92; font-size:13px; }
 .friendRow[aria-pressed=true] .check { border-color:var(--accent); background:var(--accent); color:#fff; }
 .sheet .friendRow:disabled { color:var(--ink); opacity:.6; }
+
+/* members */
+.person { display:flex; align-items:center; gap:12px; min-height:64px; padding:10px 0; border-bottom:1px solid #efefec; }
+.personName { flex:1; min-width:0; font-size:17px; font-weight:700; overflow-wrap:anywhere; }
+.personName small { margin-left:6px; color:#8a8a92; font-size:13px; font-weight:600; }
+.sheet .small { flex:none; height:36px; padding:0 13px; border:1px solid #dcdcd8; border-radius:99px; background:#fff; color:var(--ink); font-size:14px; font-weight:700; }
+.note { margin:0 0 18px; color:#77777e; font-size:14px; line-height:1.6; text-align:center; }
 
 /* adding a candidate */
 .sheet .backToVote { display:inline-flex; align-items:center; gap:6px; margin-bottom:12px; padding:6px 0; border:0; background:none; color:#66666d; font-size:15px; font-weight:700; }

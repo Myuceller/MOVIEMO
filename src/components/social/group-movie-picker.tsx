@@ -5,6 +5,7 @@ import { Plus, Search } from "lucide-react";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import detailStyles from "./group-detail.module.css";
 import styles from "./groups-panel.module.css";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -53,11 +54,12 @@ export function GroupMoviePicker({ isSaving, onSelect }: {
           </button>)}
         {shownResult.data.data.length === 0 && <p>검색 결과가 없어요.</p>}
       </div>
-      {shownResult.data.pagination.totalPages > 1 && <div className={styles.row}>
-        <button type="button" disabled={pageNumber === 1}
+      {shownResult.data.pagination.totalPages > 1 && <div className={detailStyles.links}>
+        <button type="button" className={detailStyles.link} disabled={pageNumber === 1}
           onClick={() => setPageNumber((page) => page - 1)}>이전</button>
         <span>{pageNumber} 페이지</span>
-        <button type="button" disabled={pageNumber >= shownResult.data.pagination.totalPages}
+        <button type="button" className={detailStyles.link}
+          disabled={pageNumber >= shownResult.data.pagination.totalPages}
           onClick={() => setPageNumber((page) => page + 1)}>다음</button>
       </div>}
     </>}

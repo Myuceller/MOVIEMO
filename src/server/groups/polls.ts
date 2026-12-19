@@ -213,13 +213,20 @@ async function markWatched(
     "UPDATE scenelog.group_polls SET watched_at = now(), decided_candidate_id = $2 WHERE id = $1",
     [poll.id, winner.id],
   );
+  // A new record starts with every member; anyone in the group can correct it afterwards.
   await client.query(
-    `INSERT INTO scenelog.group_shares(id, group_id, author_id, movie, movie_category)
-    SELECT $1, $2, $3, $4::jsonb, 'watched'
-    WHERE NOT EXISTS (
-      SELECT 1 FROM scenelog.group_shares
-      WHERE group_id = $2 AND movie_category = 'watched' AND movie->>'id' = $4::jsonb->>'id'
-    )`,
+    `WITH added AS (
+      INSERT INTO scenelog.group_shares(id, group_id, author_id, movie, movie_category)
+      SELECT $1, $2, $3, $4::jsonb, 'watched'
+      WHERE NOT EXISTS (
+        SELECT 1 FROM scenelog.group_shares
+        WHERE group_id = $2 AND movie_category = 'watched' AND movie->>'id' = $4::jsonb->>'id'
+      )
+      RETURNING id
+    )
+    INSERT INTO scenelog.group_share_watchers(share_id, user_id)
+    SELECT added.id, m.user_id FROM added
+    JOIN scenelog.group_members m ON m.group_id = $2 AND m.status = 'member'`,
     [randomUUID(), groupId, userId, JSON.stringify(winner.movie)],
   );
 }

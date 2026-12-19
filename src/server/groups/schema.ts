@@ -9,6 +9,10 @@ const groupUserIdSchema = z
   .min(1)
   .max(128)
   .regex(/^[a-zA-Z0-9_-]+$/);
+const watcherIdsSchema = z
+  .array(groupUserIdSchema)
+  .max(100)
+  .refine((ids) => new Set(ids).size === ids.length);
 export const groupActionSchema = z.discriminatedUnion("action", [
   z
     .object({
@@ -41,6 +45,7 @@ export const groupActionSchema = z.discriminatedUnion("action", [
       movie,
       note: z.string().trim().max(200),
       category: z.enum(groupMovieCategories).default("recommendation"),
+      watcherIds: watcherIdsSchema.optional(),
     })
     .strict(),
   z
@@ -54,6 +59,18 @@ export const groupActionSchema = z.discriminatedUnion("action", [
   z
     .object({ action: z.literal("removeShare"), groupId: groupIdSchema, shareId: z.uuid() })
     .strict(),
+  z
+    .object({
+      action: z.literal("setShareWatchers"),
+      groupId: groupIdSchema,
+      shareId: z.uuid(),
+      watcherIds: watcherIdsSchema,
+    })
+    .strict(),
+  z
+    .object({ action: z.literal("removeMember"), groupId: groupIdSchema, memberId: groupUserIdSchema })
+    .strict(),
+  z.object({ action: z.literal("leaveGroup"), groupId: groupIdSchema }).strict(),
   z
     .object({
       action: z.literal("createPoll"),

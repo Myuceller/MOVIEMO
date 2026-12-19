@@ -93,7 +93,7 @@ async function createPollGroup(context: TestContext) {
     assert.ok(poll);
     return poll;
   }
-  return { database, groups, groupId, createPoll, addCandidate, readPoll };
+  return { database, pool, groups, groupId, createPoll, addCandidate, readPoll };
 }
 
 const failsWith = (code: string) => (error: unknown) => error instanceof ApiError && error.code === code;
@@ -177,6 +177,7 @@ test("a closed tie is settled by the poll creator and the watched film is kept o
   assert.ok((await readPoll("owner", pollId)).watchedAt);
   const watched = (await groups.detail("owner", groupId)).shares.filter((share) => share.movieCategory === "watched");
   assert.equal(watched.length, 1);
+  assert.deepEqual(watched[0].watchers.map((watcher) => watcher.id), ["owner", "friend"]);
 
   // The group keeps the poll when its creator is gone, and the owner can then manage it.
   assert.equal((await readPoll("owner", pollId)).canManage, false);
@@ -186,6 +187,87 @@ test("a closed tie is settled by the poll creator and the watched film is kept o
   assert.equal(orphanedPoll.voterCount, 1);
   await groups.applyAction("owner", { action: "deletePoll", groupId, pollId });
   assert.equal((await groups.detail("owner", groupId)).polls.length, 0);
+});
+
+test("leaving a group takes votes and shared lists but keeps recommendations and watch records", async (context) => {
+  const { database, pool, groups, groupId, createPoll, addCandidate, readPoll } = await createPollGroup(context);
+  const lists = createListRepository(() => pool);
+  const list = await lists.create("friend", {
+    title: "친구 리스트", description: "", visibility: "private",
+    items: [{ movie: normalizeMovie(movies[0]), note: "" }],
+  });
+  await groups.applyAction("friend", { action: "list", groupId, listId: list.id, note: "" });
+  await groups.applyAction("friend", {
+    action: "movie", groupId, movie: normalizeMovie(movies[1]), note: "", category: "recommendation",
+  });
+  await groups.applyAction("owner", {
+    action: "movie", groupId, movie: normalizeMovie(movies[2]), note: "", category: "watched",
+    watcherIds: ["owner", "friend"],
+  });
+  const pollId = await createPoll("owner", "다음 영화");
+  await addCandidate("owner", pollId, 0);
+  const [candidate] = (await readPoll("friend", pollId)).candidates;
+  await groups.applyAction("friend", { action: "savePollVotes", groupId, pollId, candidateIds: [candidate.id] });
+
+  await assert.rejects(groups.applyAction("owner", { action: "leaveGroup", groupId }), failsWith("OWNER_CANNOT_LEAVE"));
+  await assert.rejects(
+    groups.applyAction("owner", { action: "removeMember", groupId, memberId: "owner" }),
+    failsWith("OWNER_CANNOT_LEAVE"),
+  );
+  await assert.rejects(groups.applyAction("friend", { action: "removeMember", groupId, memberId: "owner" }), denied);
+  await assert.rejects(groups.applyAction("outsider", { action: "leaveGroup", groupId }), denied);
+
+  await groups.applyAction("friend", { action: "leaveGroup", groupId });
+  await assert.rejects(groups.detail("friend", groupId), denied);
+  await assert.rejects(groups.sharedList("owner", groupId, list.id), denied);
+  const detail = await groups.detail("owner", groupId);
+  assert.equal((await readPoll("owner", pollId)).voterCount, 0);
+  assert.deepEqual(detail.members.map((member) => member.id), ["owner"]);
+  assert.deepEqual(detail.shares.map((share) => share.movieCategory).sort(), ["recommendation", "watched"]);
+  const watched = detail.shares.find((share) => share.movieCategory === "watched");
+  assert.ok(watched);
+  assert.deepEqual(watched.watchers.map((watcher) => watcher.id), ["owner", "friend"]);
+  // The film itself and the list still belong to the person who left.
+  assert.equal((await database.query("SELECT 1 FROM scenelog.film_lists WHERE id = $1", [list.id])).rows.length, 1);
+});
+
+test("the owner sees unanswered invitations and can take them back", async (context) => {
+  const { database, groups, groupId } = await createPollGroup(context);
+  await database.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','outsider','accepted')");
+  await groups.applyAction("owner", { action: "invite", groupId, invitees: ["outsider"] });
+  assert.deepEqual((await groups.detail("owner", groupId)).pendingInvites.map((invitee) => invitee.id), ["outsider"]);
+  assert.deepEqual((await groups.detail("friend", groupId)).pendingInvites, []);
+
+  await groups.applyAction("owner", { action: "removeMember", groupId, memberId: "outsider" });
+  assert.equal((await groups.overview("outsider")).invitations.length, 0);
+  await assert.rejects(groups.applyAction("outsider", { action: "accept", groupId }), denied);
+  await assert.rejects(
+    groups.applyAction("owner", { action: "removeMember", groupId, memberId: "outsider" }),
+    failsWith("MEMBER_NOT_FOUND"),
+  );
+});
+
+test("any member can correct who watched a film, choosing only from the group", async (context) => {
+  const { groups, groupId } = await createPollGroup(context);
+  const film = { action: "movie", groupId, movie: normalizeMovie(movies[0]), note: "", category: "watched" } as const;
+  await assert.rejects(
+    groups.applyAction("owner", { ...film, watcherIds: ["outsider"] }),
+    failsWith("NOT_GROUP_MEMBER"),
+  );
+  assert.equal((await groups.detail("owner", groupId)).shares.length, 0);
+
+  await groups.applyAction("owner", film);
+  const [share] = (await groups.detail("owner", groupId)).shares;
+  assert.deepEqual(share.watchers, []);
+  const choose = { action: "setShareWatchers", groupId, shareId: share.id } as const;
+  await groups.applyAction("friend", { ...choose, watcherIds: ["friend"] });
+  const [updated] = (await groups.detail("owner", groupId)).shares;
+  assert.deepEqual(updated.watchers.map((watcher) => watcher.name), ["친구"]);
+  await assert.rejects(groups.applyAction("outsider", { ...choose, watcherIds: [] }), denied);
+  await assert.rejects(
+    groups.applyAction("friend", { ...choose, watcherIds: ["outsider"] }),
+    failsWith("NOT_GROUP_MEMBER"),
+  );
 });
 
 test("films to watch together and their votes are copied into a poll", async (context) => {

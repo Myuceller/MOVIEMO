@@ -5,8 +5,6 @@
 .root button:disabled { opacity:.45; cursor:default; }
 .root label { display:block; margin:16px 0; font-weight:600; font-size:14px; }
 .root label>input:not([type=checkbox]) { display:block; width:100%; margin-top:7px; padding:12px; background:#f7f7f9; border:1px solid #e7e7ec; border-radius:10px; font:inherit; }
-.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:14px 0; }
-.row span { font-size:13px; color:#777781; }
 .results { display:grid; gap:8px; }
 .results { max-height:300px; overflow:auto; margin-top:12px; }
 .groupPhoto { display:grid; place-items:center; width:64px; height:64px; flex:none; overflow:hidden; border-radius:18px; color:#85858f; background:#eeeef2; }

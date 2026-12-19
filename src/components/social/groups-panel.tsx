@@ -134,6 +134,22 @@ export function GroupsPanel({
     return Boolean(await submitGroupAction(action));
   }
 
+  async function leaveGroup(leftGroupId: string) {
+    setSubmittingGroupAction(true);
+    setError("");
+    try {
+      // Nothing to reload here: the group is no longer readable once the viewer has left it.
+      await applyGroupAction({ userId, action: { action: "leaveGroup", groupId: leftGroupId } });
+      setGroupOverview(null);
+      selectGroup(null);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "요청에 실패했어요.");
+    } finally {
+      setSubmittingGroupAction(false);
+    }
+  }
+
   async function createPoll(action: GroupAction) {
     const response = await submitGroupAction(action);
     return response && "id" in response ? response.id : null;
@@ -243,6 +259,7 @@ export function GroupsPanel({
           onSectionChange={selectSection}
           onBack={() => selectGroup(null)}
           onInvite={() => openInviteSheet("invite")}
+          onLeave={() => void leaveGroup(groupId)}
           onAction={isGroupActionSaved}
           onCreatePoll={createPoll}
           onClearError={() => setError("")}
@@ -254,6 +271,7 @@ export function GroupsPanel({
             userId={userId}
             groupId={groupId}
             memberIds={groupDetail.members.map((member) => member.id)}
+            invitedIds={groupDetail.pendingInvites.map((invitee) => invitee.id)}
             isSaving={isGroupBusy}
             errorMessage={error}
             onAction={isGroupActionSaved}

@@ -70,29 +70,6 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
   </>;
 }
 
-export function GroupWatchedFilms({ shares, onAdd, onMovie, ...menuProps }: {
-  shares: GroupShare[];
-  onAdd: () => void;
-  onMovie: (movie: ArchiveMovie) => void;
-} & Omit<ShareMenuProps, "share">) {
-  const watchedShares = shares.filter((share) => share.movieCategory === "watched");
-
-  return <>
-    <div className={styles.bar}>
-      <span>함께 본 영화 {watchedShares.length}편</span>
-      <button type="button" onClick={onAdd}>＋ 영화 추가</button>
-    </div>
-    <div className={styles.watched}>
-      {watchedShares.map((share) => share.movie && <article key={share.id} className={styles.film}>
-        <FilmPoster movie={share.movie} onMovie={onMovie} />
-        <ShareMenu share={share} {...menuProps} />
-        <strong className={styles.filmTitle}>{share.movie.title}</strong>
-      </article>)}
-    </div>
-    {!watchedShares.length && <p className={styles.empty}>같이 본 영화가 여기에 쌓여요.</p>}
-  </>;
-}
-
 export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
   shares: GroupShare[];
   onAdd: () => void;

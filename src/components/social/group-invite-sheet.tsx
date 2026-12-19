@@ -39,10 +39,11 @@ function useFriendPage(userId: string) {
 }
 
 /** Creates a group, or invites more friends when `groupId` is given. */
-export function GroupInviteSheet({ userId, groupId, memberIds = [], isSaving, errorMessage, onAction, onClose }: {
+export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds = [], isSaving, errorMessage, onAction, onClose }: {
   userId: string;
   groupId?: string;
   memberIds?: string[];
+  invitedIds?: string[];
   isSaving: boolean;
   errorMessage: string;
   onAction: (action: GroupAction) => Promise<boolean>;
@@ -99,14 +100,15 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], isSaving, er
       </p>}
       {currentResult?.friends.map((friend) => {
         const isMember = memberIds.includes(friend.id);
+        const isUnavailable = isMember || invitedIds.includes(friend.id);
         const isChosen = inviteeIds.includes(friend.id);
-        return <button type="button" key={friend.id} className={styles.friendRow} disabled={isMember}
-          aria-pressed={isMember ? undefined : isChosen} onClick={() => toggleInvitee(friend.id)}>
+        return <button type="button" key={friend.id} className={styles.friendRow} disabled={isUnavailable}
+          aria-pressed={isUnavailable ? undefined : isChosen} onClick={() => toggleInvitee(friend.id)}>
           <UserAvatar userId={friend.id} name={friend.displayName} imageUrl={friend.avatarUrl}
             titleId={friend.equippedTitle} />
           <span className={styles.friendName}>{friend.displayName}</span>
-          {isMember
-            ? <small>이미 멤버</small>
+          {isUnavailable
+            ? <small>{isMember ? "이미 멤버" : "초대 보냄"}</small>
             : <span className={styles.check} aria-hidden="true"><Check size={18} strokeWidth={3.5} /></span>}
         </button>;
       })}
