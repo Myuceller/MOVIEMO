@@ -20,9 +20,10 @@ import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
 import { TasteDetail } from "./taste-detail";
 import { TasteRecommendations } from "./taste-recommendations";
+import type { WatchlistControls } from "./recommendation-items";
 import styles from "./taste-hero.module.css";
 
-export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchedMovieIds, onRecord, onOpenMovie, onOpenRecommendedMovie, onDiary }: {
+export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary }: {
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId; isGuest: boolean;
   isSessionChecking: boolean;
   preview?: DiscoveryHero;
@@ -30,10 +31,11 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
   loadFullArchive?: () => Promise<unknown>;
   archiveError?: string | null;
-  /** 추천에서 뺄 이미 기록한 영화. */
-  watchedMovieIds: ReadonlySet<string>;
+  watchlist: WatchlistControls;
   onRecord: () => void; onOpenMovie: (movieId: string) => void; onDiary: () => void;
   onOpenRecommendedMovie: (movie: Movie) => void;
+  /** 취향 페이지로 이동한다. */
+  onSeeRecommendations: () => void;
 }) {
   const month = getTodayInSeoul().slice(0, 7);
   const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
@@ -45,6 +47,7 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   );
   const recommendationGenres = useMemo(() => isGuest ? [] : findRecommendationGenres(details), [isGuest, details]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
+  const latestLogs = useMemo(() => getLatestLogsByMovie(logs, user), [logs, user]);
   const selectedIndex = selection?.id
     ? details?.findIndex(insight => insight.id === selection.id) ?? -1
     : Math.min(selection?.index ?? -1, (details?.length ?? 0) - 1);
@@ -129,7 +132,9 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
         </>
       ) : <ContentSkeleton variant="movie-detail" count={2} label="카드의 영화 기록을 불러오고 있어요" />}
     </Modal>}
-    {isRecommendationOpen && <TasteRecommendations genres={recommendationGenres} watchedMovieIds={watchedMovieIds}
+    {isRecommendationOpen && <TasteRecommendations movies={movies} logs={latestLogs}
+      isArchiveReady={!preview} archiveError={archiveError} onLoadArchive={loadFullArchive}
+      watchlist={watchlist} onSeeAll={onSeeRecommendations}
       onOpenMovie={movie => {
         setIsRecommendationOpen(false);
         onOpenRecommendedMovie(movie);

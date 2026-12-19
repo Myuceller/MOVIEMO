@@ -32,6 +32,7 @@ test("앱 검색은 서버 주소에 검색어와 필터를 붙이고 취소 신
       query: "영화 & 음악",
       year: "2026",
       genreId: "28",
+      sort: "acclaimed",
     });
     assert.equal(options.signal, signal);
     return Response.json(movies);
@@ -43,7 +44,7 @@ test("앱 검색은 서버 주소에 검색어와 필터를 붙이고 취소 신
     page: 2,
     signal,
     scope: "korea",
-    filters: { year: "2026", genreId: 28 },
+    filters: { year: "2026", genreId: 28, sort: "acclaimed" },
   });
   assert.deepEqual(result, movies);
 });

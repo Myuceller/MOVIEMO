@@ -3,7 +3,7 @@
 import { trackFeature } from "@/lib/analytics/events";
 
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
 import { getFigureHeadArea, getFigurePosterHit } from "@/lib/figure-poster-hit";
 import {
@@ -59,7 +59,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   /** 취향을 바탕으로 영화를 추천할 수 있으면 가끔 생각 말풍선을 띄운다. */
   canRecommend?: boolean;
   onOpenRecommendations?: () => void;
-  /** 카드가 없는 기록자에게 말풍선과 버튼이 할 말. */
+  /** 카드가 없는 기록자에게 말풍선이 할 말. */
   speech?: FigureSpeech;
   isSessionChecking: boolean;
 }) {
@@ -238,7 +238,6 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
     </div>
     {!cardsOpen && <button ref={trigger} type="button" className={styles.trigger}
       aria-controls={deckId} aria-expanded={false} onClick={() => setCardsOpen(true)}>머리를 콕 눌러도 돼요. 안 아파요</button>}
-    {!cardsOpen && hasRecommendations && <button type="button" className={styles.recommend} onClick={() => onOpenRecommendations?.()}>오늘 뭐 볼지 골라줄까요?<ArrowRight size={16} aria-hidden="true" /></button>}
     {cardsOpen && cards.length > 0 && <p className={styles.hint}>카드를 누르면 자세히 볼 수 있어요</p>}
     {!cardsOpen && sceneState === "failed" && <p role="status" className={styles.hint}>3D 그림을 표시할 수 없어요.</p>}
   </div>;

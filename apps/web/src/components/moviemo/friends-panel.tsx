@@ -189,7 +189,7 @@ export function FriendsPanel({
                       disabled={saved}
                     >
                       {saved ? <Check size={15} /> : <Plus size={15} />}
-                      {saved ? "관심 목록에 저장됨" : "보고 싶은 영화에 추가"}
+                      {saved ? "보고 싶은 영화에 저장됨" : "보고 싶은 영화에 추가"}
                     </button>
                     <button className={styles.blackButton} onClick={() => openMovie(movie)}>
                       {watched ? "내 기록 보기" : "봤어요 · 기록하기"}

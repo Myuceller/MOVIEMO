@@ -50,6 +50,9 @@ export async function fetchMovies(request: MovieListRequest): Promise<MovieListR
   if (filters?.genreId !== undefined) {
     params.set("genreId", String(filters.genreId));
   }
+  if (filters?.sort) {
+    params.set("sort", filters.sort);
+  }
 
   const response = await fetchMovieResponse(
     request,

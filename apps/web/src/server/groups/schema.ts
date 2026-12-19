@@ -3,11 +3,16 @@ import { z } from "zod";
 import { movie } from "@/server/archive/schema";
 import { groupMovieCategories } from "@/types/group-movie";
 const groupIdSchema = z.uuid();
+const pollIdSchema = z.uuid();
 const groupUserIdSchema = z
   .string()
   .min(1)
   .max(128)
   .regex(/^[a-zA-Z0-9_-]+$/);
+const watcherIdsSchema = z
+  .array(groupUserIdSchema)
+  .max(100)
+  .refine((ids) => new Set(ids).size === ids.length);
 export const groupActionSchema = z.discriminatedUnion("action", [
   z
     .object({
@@ -40,17 +45,7 @@ export const groupActionSchema = z.discriminatedUnion("action", [
       movie,
       note: z.string().trim().max(200),
       category: z.enum(groupMovieCategories).default("recommendation"),
-    })
-    .strict(),
-  z
-    .object({ action: z.literal("vote"), groupId: groupIdSchema, shareId: z.uuid().nullable() })
-    .strict(),
-  z
-    .object({
-      action: z.literal("setMovieCategory"),
-      groupId: groupIdSchema,
-      shareId: z.uuid(),
-      category: z.enum(groupMovieCategories),
+      watcherIds: watcherIdsSchema.optional(),
     })
     .strict(),
   z
@@ -63,5 +58,68 @@ export const groupActionSchema = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({ action: z.literal("removeShare"), groupId: groupIdSchema, shareId: z.uuid() })
+    .strict(),
+  z
+    .object({
+      action: z.literal("setShareWatchers"),
+      groupId: groupIdSchema,
+      shareId: z.uuid(),
+      watcherIds: watcherIdsSchema,
+    })
+    .strict(),
+  z
+    .object({ action: z.literal("removeMember"), groupId: groupIdSchema, memberId: groupUserIdSchema })
+    .strict(),
+  z.object({ action: z.literal("leaveGroup"), groupId: groupIdSchema }).strict(),
+  z
+    .object({
+      action: z.literal("createPoll"),
+      groupId: groupIdSchema,
+      title: z.string().trim().min(1).max(60),
+      closesAt: z.iso.datetime({ offset: true }).nullable(),
+      allowsMultiple: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("addPollCandidate"),
+      groupId: groupIdSchema,
+      pollId: pollIdSchema,
+      movie,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("removePollCandidate"),
+      groupId: groupIdSchema,
+      pollId: pollIdSchema,
+      candidateId: z.uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("savePollVotes"),
+      groupId: groupIdSchema,
+      pollId: pollIdSchema,
+      candidateIds: z
+        .array(z.uuid())
+        .max(100)
+        .refine((ids) => new Set(ids).size === ids.length),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.enum(["closePoll", "markPollWatched", "deletePoll"]),
+      groupId: groupIdSchema,
+      pollId: pollIdSchema,
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("decidePoll"),
+      groupId: groupIdSchema,
+      pollId: pollIdSchema,
+      candidateId: z.uuid().nullable(),
+    })
     .strict(),
 ]);

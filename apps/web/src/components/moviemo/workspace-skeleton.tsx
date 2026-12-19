@@ -7,7 +7,7 @@ type View = "discover" | "diary" | "collection" | "themes" | "friends" | "print"
 const headings = {
   diary: <>달력에 남은 <em>장면들.</em></>,
   collection: <>나의 영화 <em>컬렉션.</em></>,
-  themes: <>좋아하는 데는 <em>이유가 있지.</em></>,
+  themes: <>오늘은 이 영화<br />어때요?</>,
   friends: <>친구들</>,
   print: <>취향을 한 장에. <em>Print it.</em></>,
 };

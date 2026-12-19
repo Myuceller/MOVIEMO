@@ -13,12 +13,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { ArrowRight, ArrowUpRight, Bookmark, BookOpen, CalendarDays, ChartPie, Check, ChevronLeft, ChevronRight, Compass, ImageDown, LibraryBig, List, Users, Plus, Printer, Search, SlidersHorizontal } from "lucide-react";
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
-import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, type FilmLog, type ThemeKey, type SceneState } from "@/lib/scene-store";
+import type { Movie as CatalogMovie } from "@/types/movie";
+import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { readAccountJournals } from "@/lib/account-journals";
 import { isFriendsLocation } from "@/lib/group-navigation";
-import { getPrintItems } from "@/lib/print-sheet";
 import { Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
+import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
 import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
 import { useMovies } from "@/hooks/use-movies";
@@ -27,6 +28,7 @@ import { MainNav } from "./main-nav";
 import { sortLogs } from "@/lib/tier-view";
 import { Segmented } from "./segmented";
 import { TasteHero } from "./taste-hero";
+import { RecommendationPage } from "./recommendation-page";
 import { RecordDialog } from "./record-dialog";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
 import { FilmCalendar, DayRecords } from "./film-calendar";
@@ -204,7 +206,6 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     queueMicrotask(() => { if (isMounted) setCollectionView("tier"); });
     return () => { isMounted = false; };
   }, []);
-  const [theme, setTheme] = useState<ThemeKey>("ost");
   const [libraryMode, setLibraryMode] = useState<LibraryMode>("tmdb");
   const [page, setPage] = useState(1);
   const discoverySectionRef = useRef<HTMLElement>(null);
@@ -307,7 +308,6 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     return movies.filter((movie) => latestLogByMovieId.has(movie.id));
   }, [isShowingLists, movies, latestLogByMovieId]);
   const watchedRatings = useMemo(() => new Map(overview?.watchedRatings ?? myLogs.map(log => [log.movieId, log.rating] as const)), [overview, myLogs]);
-  const watchedMovieIds = useMemo(() => new Set(watchedRatings.keys()), [watchedRatings]);
   const watchlistIds = useMemo(() => new Set(
     overview?.watchlistIds ?? savedMovies?.filter(saved => saved.userId === accountId).map(saved => saved.movieId),
   ), [overview, savedMovies, accountId]);
@@ -493,11 +493,16 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     try {
       const success = await saveWatchlist(movie, shouldSave);
       if (success) trackFeature(shouldSave ? "watchlist_added" : "watchlist_removed");
-      if (success) notify(shouldSave ? "보고 싶은 영화에 담았어요." : `‘${movie.title}’ 북마크를 해제했어요.`);
+      if (success) notify(shouldSave ? "보고 싶은 영화에 담았어요." : `‘${movie.title}’${hasFinalConsonant(movie.title) ? "을" : "를"} 보고 싶은 영화에서 뺐어요.`);
     } finally {
       setPendingBookmark(null);
     }
   }
+  const watchlistControls = {
+    isSaved: (movieId: string) => pendingBookmark?.movieId === movieId ? pendingBookmark.saved : watchlistIds.has(movieId),
+    isBusy: saving || !!pendingBookmark,
+    onToggle: (movie: CatalogMovie) => toggleWatchlist(normalizeMovie(movie)),
+  };
   function chooseFilm(date?: string) { if (requireLogin()) return; setPickerPage(1); setPickerDate(date); setPickerQuery(""); setPicker(true); }
   async function saveLog(log: FilmLog) {
     if (requireLogin()) return;
@@ -539,7 +544,6 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
   function shiftMonth(offset: number) { const [year, m] = month.split("-").map(Number); const d = new Date(year, m - 1 + offset, 1); setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); }
   const sortedLogs = sortLogs(myLogs, "rating");
   const monthLogs = allMyLogs.filter(l => l.watchedOn.startsWith(month));
-  const themeItems = view === "themes" ? getPrintItems(movies, myLogs, theme, "rating") : [];
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
   const year = Number(month.slice(0, 4)); const monthNumber = Number(month.slice(5, 7));
 
@@ -558,7 +562,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
       <div className={styles.viewPane} data-dir={pane.dir} key={view}>
       {view === "discover" && <>
         <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId}
-          isSessionChecking={checkingSession} watchedMovieIds={watchedMovieIds} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
+          isSessionChecking={checkingSession} watchlist={watchlistControls} onSeeRecommendations={() => navigate("themes")} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
           onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))} onDiary={() => navigate("diary")} />
         <div className={styles.archiveStrip}><span className={styles.stripTitle}><span className={styles.liveDot} />{accountName}’s ARCHIVE</span><span><strong>{watchedRatings.size.toString().padStart(2, "0")}</strong>기록한 영화</span><span><strong>{averageRating}</strong>나의 평균 별점</span><span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span><button onClick={() => navigate("friends")}><Users size={19} strokeWidth={1.9} aria-hidden="true" />친구의 추천 <b>{myRecommendations.length}</b><ArrowRight size={17} /></button></div>
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
@@ -609,7 +613,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
                   </button>
                   <div className={styles.movieTitle}>
                     <button onClick={() => openMovie(movie)} title={movie.title}>{movie.title}</button>
-                    <button className={styles.bookmark} aria-label={`${movie.title} ${saved ? "관심 목록에서 제거" : "관심 목록에 추가"}`}
+                    <button className={styles.bookmark} aria-label={`${movie.title} ${saved ? "보고 싶은 영화에서 빼기" : "보고 싶은 영화에 저장"}`}
                       aria-pressed={saved} aria-disabled={saving || !!pendingBookmark} onClick={() => toggleWatchlist(movie)}>
                       <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
                     </button>
@@ -640,7 +644,9 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
         {myLogs.length === 0 && collectionView !== "diary" && collectionView !== "lists" && collectionView !== "tier" && <Empty headingLevel={2} title="아직 비어 있는 컬렉션">첫 영화에 별점을 남겨보세요.</Empty>}
       </section>}
 
-      {view === "themes" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>04 / A DIFFERENT POINT OF VIEW</p><h1>좋아하는 데는 <em>이유가 있지.</em></h1><p>별점과 별개로 음악·장면·이야기·연출에 점수를.</p></div></div><div className={styles.themeCards}>{themes.map((t, i) => <button key={t.key} className={`${styles.themeCard} ${theme === t.key ? styles.activeTheme : ""}`} onClick={() => setTheme(t.key)}><span>0{i + 1} / {t.english}</span><strong>{t.label}</strong><span aria-hidden="true" className={styles.themeSymbol}>{t.symbol}</span><ArrowUpRight size={24} /></button>)}</div><div className={styles.sectionHeading}><h2>나의 {themes.find(t => t.key === theme)?.label} 랭킹 <span>({themeItems.length})</span></h2><button className={styles.textButton} onClick={() => chooseFilm()}>테마 평가 추가 <Plus size={16} /></button></div><div className={styles.themeRankings}>{themeItems.map((item, i) => <button className={styles.themeRank} key={item.movie.id} onClick={() => openMovie(item.movie)}><span className={styles.rankNumber}>{String(i + 1).padStart(2, "0")}</span><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={item.movie.poster} alt="" /><span className={styles.rankName}><strong>{item.movie.title}</strong><small>{item.movie.year ?? "개봉일 미정"} / {item.movie.director ?? item.movie.genres.join(" / ")}</small></span><span className={styles.rankOverall}>전체 별점 {item.log.rating?.toFixed(1) ?? "—"}</span><b>{item.score?.toFixed(1) ?? "—"}</b><ArrowUpRight size={21} /></button>)}</div>{themeItems.length === 0 && <Empty title="이 테마의 첫 영화를 골라보세요">영화 기록에서 ‘테마별로 조금 더 자세히’를 펼쳐 평가할 수 있어요.</Empty>}</section>}
+      {view === "themes" && <section className={styles.pageSection}>
+        <RecommendationPage key={state.userId} movies={movies} logs={myLogs} watchlist={watchlistControls} onOpenMovie={movie => openMovie(normalizeMovie(movie))} onRecord={() => chooseFilm()} />
+      </section>}
 
       {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
@@ -654,6 +660,11 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
         key={`${selectedRecord.movie.id}-${selectedRecord.entry?.id ?? "new"}`}
         readOnly={!user}
         onLogin={requireLogin}
+        watchlist={{
+          saved: watchlistControls.isSaved(selectedRecord.movie.id),
+          busy: watchlistControls.isBusy,
+          onToggle: () => watchlistControls.onToggle(selectedRecord.movie),
+        }}
         beforeClose={abortPendingMovieDetails}
         onClose={closeRecord}
         movie={selectedRecord.movie}

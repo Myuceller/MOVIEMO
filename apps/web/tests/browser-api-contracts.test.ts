@@ -127,7 +127,7 @@ test("group query options preserve encoded identifiers, cancellation, and action
     listId: "list&two",
     signal,
   });
-  const action = { action: "vote" as const, groupId: "group-id", shareId: null };
+  const action = { action: "savePollVotes" as const, groupId: "group-id", pollId: "poll-id", candidateIds: [] };
   await api.applyGroupAction({ userId: "current-user", action, signal });
 
   assert.deepEqual(
