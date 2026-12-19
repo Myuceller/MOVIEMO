@@ -19,6 +19,9 @@ const ROWS_TOP_BORDER = 3;
 /** Room below the rows for the footer. */
 const FEED_BOTTOM = 104;
 const STORY_BOTTOM = 120;
+// With few movies posters grow to fill the image. 200 still keeps four in a line.
+const FEED_MAX_POSTER_WIDTH = 200;
+const STORY_MAX_POSTER_WIDTH = 260;
 
 /** Movies that are on the board, grouped like its rows. Unranked movies are left out of the image. */
 export function getRankedRows({ ranks, items }: TierListContent) {
@@ -126,6 +129,7 @@ export async function createTierImage({ content, userName, style }: TierImageInp
     rows: rows.map(row => ({ name: row.name, movieCount: row.movies.length })),
     contentWidth: CONTENT_WIDTH,
     availableHeight: baseHeight - rowsTop - bottom,
+    maxPosterWidth: style === "story" ? STORY_MAX_POSTER_WIDTH : FEED_MAX_POSTER_WIDTH,
     measure: (text, fontSize) => {
       setFont(measuring.ctx, 800, fontSize);
       return measuring.ctx.measureText(text).width;

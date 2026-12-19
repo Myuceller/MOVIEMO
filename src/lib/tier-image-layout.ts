@@ -5,7 +5,6 @@ export const NAME_PADDING_X = 14;
 export const ROW_BORDER = 2;
 const ROW_PADDING = 8;
 const NAME_LINE_HEIGHT = 1.25;
-const MAX_POSTER_WIDTH = 140;
 const MIN_POSTER_WIDTH = 24;
 const MAX_EMPTY_ROW_HEIGHT = 70;
 const FILMS_INSET = 10;
@@ -92,10 +91,12 @@ export function layoutTierImage(input: {
   rows: TierImageRow[];
   contentWidth: number;
   availableHeight: number;
+  /** How large posters may get when the list has only a few movies. */
+  maxPosterWidth: number;
   measure: MeasureText;
 }): TierImageLayout {
-  const { rows, contentWidth, availableHeight, measure } = input;
-  for (let posterWidth = MAX_POSTER_WIDTH; posterWidth > MIN_POSTER_WIDTH; posterWidth--) {
+  const { rows, contentWidth, availableHeight, maxPosterWidth, measure } = input;
+  for (let posterWidth = maxPosterWidth; posterWidth > MIN_POSTER_WIDTH; posterWidth--) {
     const layout = layoutAt(rows, contentWidth, posterWidth, measure);
     if (layout.height <= availableHeight) return layout;
   }
