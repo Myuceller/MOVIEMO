@@ -1,88 +1,27 @@
 import type { ArchiveMovie } from "./archive-movies";
+import {
+  ACCENT, canvasToPng, CONTENT_WIDTH, createImageCanvas, drawFooter, drawParts, drawPoster, FEED_HEIGHT, fitText,
+  IMAGE_WIDTH, loadPosters, paletteFor, setFont, SIDE, STORY_HEIGHT, type ImageStyle, type Palette,
+} from "./canvas-image";
 import type { MonthSummary } from "./month-summary";
-import { loadUiFont, uiFontFamily } from "./ui-font";
-
-export type MonthImageStyle = "white" | "black" | "story";
+import { loadUiFont } from "./ui-font";
 
 interface MonthImageInput {
   summary: MonthSummary;
   movies: ArchiveMovie[];
   userName: string;
-  style: MonthImageStyle;
+  style: ImageStyle;
 }
 
-// Sizes are image pixels: a 4:5 feed post and a 9:16 story.
-const IMAGE_WIDTH = 1080;
-const FEED_HEIGHT = 1350;
-const STORY_HEIGHT = 1920;
-const SIDE = 48;
 const COLUMN_GAP = 6;
-const CONTENT_WIDTH = IMAGE_WIDTH - SIDE * 2;
 const CELL_WIDTH = (CONTENT_WIDTH - COLUMN_GAP * 6) / 7;
 const MAX_CELL_HEIGHT = 200;
 const MAX_TOP_POSTERS = 4;
-const ACCENT = "#ff4b21";
 const STORY_LEAD_INK = "#66666d";
-
-const PALETTES = {
-  light: { background: "#fff", ink: "#161616", muted: "#8a8a90", day: "#a3a3a8", line: "#e6e6e3" },
-  dark: { background: "#121212", ink: "#fff", muted: "#8a8a90", day: "#6f6f75", line: "#2b2b2b" },
-};
-type Palette = typeof PALETTES.light;
-
-async function loadPosters(movieIds: string[], movies: ArchiveMovie[]) {
-  // Reuse Next.js same-origin poster URLs so remote CORS rules cannot taint the canvas.
-  const { getImageProps } = await import("next/image");
-  const entries = await Promise.all([...new Set(movieIds)].map(async movieId => {
-    const movie = movies.find(candidate => candidate.id === movieId);
-    if (!movie) return null;
-    const poster = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error(`〈${movie.title}〉 포스터를 읽지 못했어요. 다시 시도해 주세요.`));
-      image.src = getImageProps({ src: movie.poster, alt: movie.title, width: 300, height: 450 }).props.src;
-    });
-    return [movieId, poster] as const;
-  }));
-  return new Map(entries.filter(entry => entry !== null));
-}
 
 /** The story headline names the month in English, e.g. "December". */
 function getEnglishMonthName({ year, monthNumber }: MonthSummary) {
   return new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(year, monthNumber - 1, 1));
-}
-
-function setFont(ctx: CanvasRenderingContext2D, weight: number, size: number) {
-  ctx.font = `${weight} ${size}px ${uiFontFamily}`;
-}
-
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let shortened = text;
-  while (shortened && ctx.measureText(`${shortened}…`).width > maxWidth) shortened = shortened.slice(0, -1);
-  return `${shortened}…`;
-}
-
-/** Draws text in several colours on one baseline. */
-function drawParts(ctx: CanvasRenderingContext2D, parts: [string, string][], x: number, y: number) {
-  let nextX = x;
-  for (const [text, color] of parts) {
-    ctx.fillStyle = color;
-    ctx.fillText(text, nextX, y);
-    nextX += ctx.measureText(text).width;
-  }
-}
-
-function drawPoster(ctx: CanvasRenderingContext2D, poster: HTMLImageElement, x: number, y: number, width: number, height: number) {
-  const cropWidth = Math.min(poster.width, poster.height * width / height);
-  const cropHeight = cropWidth * height / width;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, 10);
-  ctx.clip();
-  ctx.drawImage(poster, (poster.width - cropWidth) / 2, (poster.height - cropHeight) / 2, cropWidth, cropHeight, x, y, width, height);
-  ctx.restore();
 }
 
 function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palette: Palette) {
@@ -226,19 +165,14 @@ export async function createMonthImage(input: MonthImageInput): Promise<Blob> {
     ? [...coverMovieIds, ...summary.topMovieIds.slice(0, MAX_TOP_POSTERS)]
     : coverMovieIds;
   const titles = movies.filter(movie => summary.topMovieIds.includes(movie.id)).map(movie => movie.title).join("");
+  const posterMovies = movies.filter(movie => posterMovieIds.includes(movie.id));
   const [posters] = await Promise.all([
-    loadPosters(posterMovieIds, movies),
+    loadPosters(posterMovies, 300),
     loadUiFont(`년월일화수목금토영화편가장 좋았던★+….,@Moviemo0123456789${getEnglishMonthName(summary)}${userName}${titles}`),
   ]);
 
-  const canvas = document.createElement("canvas");
-  canvas.width = IMAGE_WIDTH;
-  canvas.height = style === "story" ? STORY_HEIGHT : FEED_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("이미지 저장을 지원하지 않는 브라우저예요.");
-  const palette = style === "black" ? PALETTES.dark : PALETTES.light;
-  ctx.fillStyle = palette.background;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const palette = paletteFor(style);
+  const { canvas, ctx } = createImageCanvas(style === "story" ? STORY_HEIGHT : FEED_HEIGHT, palette);
 
   const headerBottom = drawHeader(ctx, input, palette);
   const calendarBottom = style === "story" ? 1494 : 1250;
@@ -247,15 +181,7 @@ export async function createMonthImage(input: MonthImageInput): Promise<Blob> {
   drawCalendar(ctx, summary, posters, palette, calendarTop, calendarBottom);
   if (style === "story") drawTopMovies(ctx, summary, movies, posters, palette);
 
-  const footerY = canvas.height - 46;
-  setFont(ctx, 850, 34);
-  ctx.fillStyle = palette.ink;
-  ctx.fillText("Moviemo", SIDE, footerY);
-  setFont(ctx, 500, 28);
-  ctx.fillStyle = palette.muted;
-  ctx.textAlign = "right";
-  ctx.fillText(fitText(ctx, `@${userName}`, CONTENT_WIDTH / 2), IMAGE_WIDTH - SIDE, footerY);
+  drawFooter(ctx, userName, palette);
 
-  return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("이미지를 만들지 못했어요."))), "image/png"));
+  return canvasToPng(canvas);
 }
