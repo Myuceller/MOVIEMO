@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pageRoutes } from './routes.mjs';
@@ -29,8 +29,14 @@ const routes = pageRoutes({
   tierListId: options['tier-list-id'],
 });
 const templatePaths = new Set(routes.map(route => route.template ?? route.path));
-const missingTemplates = globSync('src/app/**/page.{js,jsx,ts,tsx}', { cwd: root })
-  .map(file => '/' + relative('src/app', dirname(file)).replaceAll('\\', '/'))
+const appDirectory = join(root, 'apps/web/src/app');
+const pageFiles = globSync('**/page.{js,jsx,ts,tsx}', { cwd: appDirectory });
+if (!pageFiles.length) throw new Error('No web pages found in ' + appDirectory);
+const missingTemplates = pageFiles
+  .map(file => {
+    const directory = dirname(file);
+    return directory === '.' ? '/' : '/' + directory.replaceAll('\\', '/');
+  })
   .filter(template => !templatePaths.has(template));
 if (missingTemplates.length) throw new Error('Add route states to scripts/quality/routes.mjs for ' + missingTemplates.join(', '));
 
