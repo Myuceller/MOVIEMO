@@ -6,14 +6,17 @@ import type { MovieDetail, MovieListResponse } from "@/types/movie";
 import type { MovieListParams } from "./validation";
 import { getTodayInSeoul } from "@/lib/scene-model";
 
+const MIN_ACCLAIMED_VOTE_COUNT = 500;
+
 export async function getMovies({
   query,
   page,
   scope,
   year,
   genreId,
+  sort,
 }: MovieListParams): Promise<MovieListResponse> {
-  const hasFilters = year !== undefined || genreId !== undefined;
+  const hasFilters = year !== undefined || genreId !== undefined || sort !== undefined;
   const isKoreanCatalog = !query && !hasFilters && scope === "korea";
   const isDiscoverCatalog = !query && (isKoreanCatalog || hasFilters);
   const params: Record<string, string> = { page: String(page) };
@@ -28,6 +31,10 @@ export async function getMovies({
     params.sort_by = "popularity.desc";
     params.include_adult = "false";
     if (genreId !== undefined) params.with_genres = String(genreId);
+    if (sort === "acclaimed") {
+      params.sort_by = "vote_average.desc";
+      params["vote_count.gte"] = String(MIN_ACCLAIMED_VOTE_COUNT);
+    }
     if (isKoreanCatalog) {
       params.region = "KR";
       params["release_date.lte"] = getTodayInSeoul();

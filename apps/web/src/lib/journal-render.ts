@@ -61,7 +61,7 @@ export async function loadJournalMedia(movies: ArchiveMovie[], items: JournalIte
     loadJournalPhotos(items),
     loadJournalFonts(items),
     loadUiFont(
-      "SCENELOG / MY COLLECTION 0123456789.-" +
+      "MOVIEMO / MY COLLECTION 0123456789.-" +
         movies
           .filter((movie) => movieIds.has(movie.id))
           .map((movie) => movie.title)
@@ -312,7 +312,7 @@ function drawItem(
     s.font = `500 6.5px ${sans}`;
     s.fillStyle = "#8c887c";
     s.fillText(
-      "SCENELOG / " + (log?.watchedOn || "MY COLLECTION"),
+      "MOVIEMO / " + (log?.watchedOn || "MY COLLECTION"),
       pad,
       height - 8,
       width - pad * 2,
@@ -350,7 +350,7 @@ export function drawJournalCover(
   ctx.fillStyle = "#fff7df";
   ctx.textAlign = "center";
   ctx.font = `500 ${width * 0.035}px ${sans}`;
-  ctx.fillText("SCENELOG / PRIVATE JOURNAL", width / 2, height * 0.19);
+  ctx.fillText("MOVIEMO / PRIVATE JOURNAL", width / 2, height * 0.19);
   ctx.font = `500 ${width * 0.25}px ${serif}`;
   ctx.fillText(String(book.year), width / 2, height * 0.47);
   ctx.font = `550 ${width * 0.047}px ${sans}`;

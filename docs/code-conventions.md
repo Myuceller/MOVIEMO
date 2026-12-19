@@ -1,4 +1,4 @@
-# SCENELOG 코드 컨벤션
+# MOVIEMO 코드 컨벤션
 
 확정일: 2026-12-08. 적용 대상: 이 저장소의 TypeScript, React, 서버 코드와 테스트.
 
@@ -111,7 +111,7 @@ fetchSharedGroupList({
 - 팀 설명은 한국어를 기본으로 하고, 주석에는 이유·업무 규칙·단위·예외 처리 근거를 쓴다. 코드의 동작을 그대로 번역하는 주석은 줄인다.
 - 오류를 정상적인 빈 목록으로 숨기지 않는다. 실패를 무시해도 되는 기능은 이유를 기록한다.
 - `apps/web` 안에서 서버 구현은 `src/server`, 웹 계약은 `src/types`, 브라우저 API는 `src/lib/api`, 화면은 `src/components`, 훅은 `src/hooks`에 둔다.
-- 모바일은 `apps/mobile`, 웹·모바일 공통 타입은 `packages/types`, 기기와 무관한 규칙은 `packages/domain`, 공통 요청은 `packages/api-client`에 둔다. 공통 코드는 앱 내부를 가져오지 않는다.
+- 공통 타입은 `packages/types`, 공통 요청은 `packages/api-client`, 앱에 독립적인 규칙은 `packages/domain`에 둔다. 공통 패키지에서 앱 내부 코드를 가져오지 않는다.
 - 공유 타입을 가져오기 위해 서버 구현이나 클라이언트 저장소를 경유하지 않는다. `import type`과 직접적인 모듈 경로를 사용한다.
 - 기능 디렉터리를 넘으면 `@/` 별칭을 사용한다. 같은 기능 안에서는 `./` 상대 경로를 허용한다.
 - 샘플 데이터와 로컬 체험 코드는 이름·경로로 실제 계정 기능과 구분한다.
@@ -124,6 +124,6 @@ fetchSharedGroupList({
 2. 포맷 변경과 이름 변경을 나누고, 이름 변경은 선언·참조·테스트를 함께 수정한다.
 3. DB·JSON·localStorage·API 계약과 사용자 화면 문구를 단순 치환 대상으로 삼지 않는다.
 4. 변경한 기능의 기존 테스트, 타입 검사, lint를 실행한다. UI 구조를 바꾸면 해당 사용자 동작과 화면도 확인한다.
-5. PR 전 저장소 검증 기준인 `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run build:mobile`을 루트에서 실행한다. 문서만 바꾼 경우에는 링크·내용·diff를 확인한다.
+5. PR 전 저장소 검증 기준인 `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`를 따른다. 문서만 바꾼 경우에는 링크·내용·diff를 확인한다.
 
 리뷰의 핵심 질문: **“이름만 보고 대상과 동작을 알 수 있는가?”, “정상 흐름이 위에서 아래로 읽히는가?”, “이해하려고 다른 파일을 과하게 열어야 하는가?”**

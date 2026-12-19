@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
+import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -53,7 +54,7 @@ export function AccountSettings({ user }: { user: User }) {
   const emailLogin = user.identities?.some(identity => identity.provider === "email");
 
   return <main id="main" className={styles.page}>
-    <Link href="/app" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />SceneLog</Link>
+    <Link href="/app" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />Moviemo</Link>
     <header className={styles.heading}>
       <span>YOUR ACCOUNT</span>
       <h1>계정 설정</h1>
@@ -70,6 +71,7 @@ export function AccountSettings({ user }: { user: User }) {
       </SocialSettings>
     </section>
     <div className={styles.accountActions}>
+    <AnalyticsPreferences variant="settings" />
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">
       <h2 id="security-heading">보안</h2>
       <div className={styles.security}><div><strong>비밀번호</strong><p>가입한 이메일로 재설정 링크를 받아요.</p></div>

@@ -1,4 +1,4 @@
-import type { KoreanMovieWatchAvailability, WatchProvider } from "@scenelog/types";
+import type { KoreanMovieWatchAvailability, WatchProvider } from "@moviemo/types";
 
 export function getHttpsUrl(value: string | null | undefined): string | null {
   if (!value || !value.startsWith("https://") || /[\s\\]/u.test(value)) {

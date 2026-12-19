@@ -19,11 +19,17 @@
 - `0019_archive_merge.sql`은 이전이 끝난 보관함에 대상 계정 ID를 기록하고 같은 계정으로 재시도할 때 중복 이전을 막습니다.
 - `0020_guest_account_guards.sql`은 구버전 API가 익명 계정의 회원 프로필을 만들거나 이전된 보관함을 다시 수정하지 못하도록 합니다. Supabase Auth가 없는 개발 DB에서도 보관함 보호는 동작합니다.
 
+### 그룹 투표와 함께 본 멤버
+
+`0021_group_polls.sql`은 그룹의 여러 투표(`group_polls`, `group_poll_candidates`, `group_poll_votes`)를 추가하고, 기존 "같이 볼 영화"와 표를 그룹마다 "다음에 볼 영화" 투표로 복사합니다. 옛 행은 지우지 않아 이전 버전 앱은 계속 동작합니다. 다만 적용한 뒤 이전 버전에서 새로 넣은 "같이 볼 영화"와 표는 새 화면에 보이지 않으므로, 운영 DB는 배포 직전에 적용합니다.
+
+`0022_group_share_watchers.sql`은 함께 본 영화를 누가 같이 봤는지 저장하는 `group_share_watchers` 표를 추가합니다. 옛 기록에는 본 사람이 비어 있어 화면에서 직접 남깁니다. 멤버가 그룹을 나가도 이 기록은 남고, 계정을 지우면 함께 지워집니다. 이 파일을 적용하기 전에는 그룹 상세 화면이 오류가 나므로 배포 직전에 0021 다음으로 적용합니다.
+
 ## 테이블
 
 | 테이블 | 내용 |
 | --- | --- |
-| `scenelog.archive_owners` | Supabase 사용자 ID, revision, 수정 시각 |
+| `scenelog.archive_owners` | Supabase 사용자 ID, revision, 수정 시각, 기록을 이전한 대상 계정 ID |
 | `scenelog.archive_movies` | 사용자별 영화 메타데이터 |
 | `scenelog.viewing_logs` | 별점·관람일·리뷰·테마·티어·재관람 기록 |
 | `scenelog.watchlist` | 보고 싶은 영화 |
@@ -31,6 +37,10 @@
 | `scenelog.profiles` | 닉네임(대소문자·앞뒤 공백을 무시하고 고유), 컬렉션 공개 범위(기본 나만 보기) |
 | `scenelog.friendships` | 친구 요청(보낸 사람·받은 사람), 대기/수락 상태 |
 | `scenelog.follows` | 과거 팔로우 테이블, 현재 사용하지 않음 |
+| `scenelog.group_polls` | 그룹별 투표 제목, 마감 시각과 복수 선택 여부 |
+| `scenelog.group_poll_candidates` | 각 투표에 등록한 영화 |
+| `scenelog.group_poll_votes` | 멤버별로 선택한 후보 |
+| `scenelog.group_share_watchers` | 함께 본 영화의 관람 멤버 |
 
 현재 친구 기능은 `0006_collection_visibility.sql`까지 적용 후 사용할 수 있습니다. 기존 기록 소유자에게 이메일과 무관한 기본 닉네임을 만들며, 새 사용자의 프로필은 로그인 후 프로필·친구 정보를 처음 조회할 때 등록합니다. 회원가입에서 입력한 닉네임은 Auth의 display_name 메타데이터에 저장하고 첫 인증 요청에서 profiles에 초기화합니다. 이후 로그인에서는 설정에서 수정한 닉네임을 덮어쓰지 않습니다. 설정에서 닉네임과 컬렉션 공개 범위를 바꿀 수 있습니다. `GET /api/social`은 닉네임 검색·친구 목록·받은/보낸 요청·친구들의 열람 가능한 기록·프로필 조회, `PUT`은 친구 요청·수락·거절·취소·친구 삭제, `PATCH`는 본인 프로필 설정에 사용합니다. 모두 인증이 필요합니다. 다른 회원의 기록과 통계는 서버에서 공개 범위와 친구 수락 여부를 확인한 뒤 조회하며 찜 목록·개인 다이어리 사진·이메일은 반환하지 않습니다. 목록은 서버에서 10개씩 나눠 조회합니다.
 
@@ -89,7 +99,7 @@ DB 검사와 마이그레이션 명령은 실패한 단계(`stage`)와 PostgreSQ
 
 ## 선택 사항: 독립 로컬 DB
 
-네트워크 없이 DB 작업을 하거나 실제 다중 연결 테스트를 할 때만 사용합니다. 기본 협업에는 필요 없습니다. macOS에서는 PostgreSQL 18을 설치한 뒤 `npm run db:local:setup`을 사용할 수 있습니다. **이 명령은 apps/web/.env.local의 DB URL을 로컬로 바꾸므로 공유 DB 개발 중에는 실행하지 마세요.**
+네트워크 없이 DB 작업을 하거나 실제 다중 연결 테스트를 할 때만 사용합니다. 기본 협업에는 필요 없습니다. macOS에서는 PostgreSQL 18을 설치한 뒤 `npm run db:local:setup`을 사용할 수 있습니다. **이 명령은 `apps/web/.env.local`의 DB URL을 로컬로 바꾸므로 공유 DB 개발 중에는 실행하지 마세요.**
 
 `db:start`, `db:stop`, `db:status`는 `.local/postgres`의 로컬 DB만 관리합니다. `db:test`는 `127.0.0.1:55432/scenelog`에서만 실행되며 공용 DB 테스트로 사용하지 않습니다. DB를 종료해도 파일은 유지합니다.
 

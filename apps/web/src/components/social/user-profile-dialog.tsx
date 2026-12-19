@@ -7,7 +7,7 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { SocialCollection } from "@/types/social";
 import { useSocialResource } from "@/hooks/use-social-resource";
 import { UserAvatar } from "@/components/profile/user-avatar";
-import { Modal } from "@/components/scenelog/ui";
+import { Modal } from "@/components/moviemo/ui";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Pagination, RecordCard } from "./social-cards";
 import { FriendshipActions } from "./friendship-actions";

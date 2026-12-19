@@ -1,0 +1,87 @@
+.wrap { position:relative; margin:0 0 4px; }
+.stage {
+  position:relative;
+  container-type:size;
+  height:520px;
+  border-radius:32px;
+  overflow:hidden;
+  isolation:isolate;
+  background:linear-gradient(180deg,#ebe8fb,#cfd5f8);
+}
+@media (min-width:1000px) { .stage { height:640px; } }
+/* 앱의 첫 화면에서 하단 탭이 피규어의 말풍선을 가리지 않게 한다. */
+@media (max-width: 760px) and (orientation: portrait) {
+  [data-native-app] .stage:not([data-cards-open]) {
+    height: clamp(360px, 100svh - 352px, 520px);
+  }
+}
+.poster, .stage > .scene, .deck, .preview { position:absolute; inset:0; }
+.poster {
+  background:center / cover no-repeat url("/glass-figure/resting-portrait.webp");
+}
+@container (aspect-ratio > 21/20) {
+  .poster { background-image:url("/glass-figure/resting-wide.webp"); }
+}
+.scene:not([data-live]) { opacity:0; pointer-events:none; }
+.stage[data-cards-open] .poster { opacity:.48; }
+.scene[hidden], .deck[hidden] { display:none; }
+.close, .railActions button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:44px; border:0; border-radius:999px; background:#fffffff2;
+  box-shadow:0 2px 10px #0000001a; font:inherit; font-size:var(--fs-14);
+  font-weight:700; color:var(--ink); cursor:pointer;
+}
+.close { position:absolute; right:12px; top:12px; z-index:2; padding:0 16px; }
+.close:active, .railActions button:active { transform:scale(.96); }
+.trigger { display:block; min-height:44px; margin:4px auto 0; padding:0 16px; border:0; background:none; color:var(--ink); font:inherit; font-size:var(--fs-14); font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.hint { margin:12px 0 0; text-align:center; font-size:var(--fs-14); font-weight:600; color:var(--muted); }
+.deck { display:grid; align-content:center; background:linear-gradient(150deg,#eeebfa90,#d8e0f6a8); }
+.preview { display:grid; place-items:center; padding:56px 16px 24px; background:linear-gradient(150deg,#eeebfaeb,#d8e0f6eb); }
+.rail {
+  --card-width:clamp(165px,55cqi,300px);
+  position:relative; display:flex; align-items:center; gap:clamp(12px,2cqi,24px);
+  padding:18px calc((100% - var(--card-width)) / 2) 34px;
+  overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory;
+  scrollbar-width:none; cursor:grab; user-select:none;
+}
+.rail::-webkit-scrollbar { display:none; }
+.rail[data-dragging] { scroll-snap-type:none; cursor:grabbing; }
+.card {
+  box-sizing:border-box; flex:0 0 var(--card-width); height:clamp(230px,70cqi,320px);
+  display:flex; flex-direction:column; align-items:stretch; overflow:hidden;
+  padding:clamp(16px,3.5cqi,27px); border:1px solid #fffe; border-radius:20px;
+  background:linear-gradient(155deg,#fffffff0,#eef2ffdf); box-shadow:0 17px 32px -24px #282c8275;
+  color:#0d0f2e; text-align:left; word-break:keep-all; font:inherit; cursor:inherit;
+  scroll-snap-align:center;
+}
+.card small { font-size:var(--fs-14); font-weight:650; color:#595d85; }
+.card strong { margin-top:8px; font-size:clamp(23px,7cqi,39px); letter-spacing:-.04em; font-weight:500; line-height:1.1; }
+.lines { display:grid; gap:4px; margin-top:auto; font-size:var(--fs-14); color:#595d85; }
+.lines > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lines > span::before { content:""; display:inline-block; width:.34em; height:.34em; margin:0 .65em .15em 0; border-radius:50%; background:var(--accent); }
+.lines > span:first-child { color:var(--accent); }
+.railActions { display:flex; justify-content:center; gap:12px; }
+.railActions button { width:44px; }
+@media (prefers-reduced-motion:no-preference) {
+  .poster { transition:opacity .2s ease-out; }
+  .deck:not([hidden]) { animation:deckEnter .2s ease-out; }
+  .preview > article, .rail, .railActions {
+    animation:cardsEnter .32s cubic-bezier(.333,1,.667,1);
+  }
+  @supports (animation-timeline:view(inline)) {
+    .card { animation:turnCard linear both; animation-timeline:view(inline); }
+  }
+}
+@keyframes deckEnter {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@keyframes cardsEnter {
+  from { opacity:0; transform:translateY(46px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes turnCard {
+  from { transform:perspective(800px) rotateY(10deg); }
+  50% { transform:perspective(800px) rotateY(0); }
+  to { transform:perspective(800px) rotateY(-10deg); }
+}

@@ -60,7 +60,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
 
   if (appHref) {
     return <main id="main" tabIndex={-1} className={styles.form} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
-      <h1>SceneLog 앱으로 돌아가기</h1>
+      <h1>Moviemo 앱으로 돌아가기</h1>
       <p>앱이 자동으로 열리지 않으면 아래 버튼을 눌러 주세요.</p>
       <a
         href={appHref}
@@ -68,7 +68,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
         className={styles.primary}
         style={{ display: "grid", placeItems: "center", borderRadius: 14 }}
       >
-        SceneLog 앱 열기
+        Moviemo 앱 열기
       </a>
     </main>;
   }
@@ -80,6 +80,6 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
       <label>새 비밀번호<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
       <button className={styles.primary} disabled={busy}>{busy ? <LoadingIndicator size="small" label="변경 중…" /> : "비밀번호 변경"}</button>
     </form> : !error && <LoadingIndicator label="로그인 중…" />}
-    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "SceneLog로 돌아가기"}</Link></p>
+    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "Moviemo로 돌아가기"}</Link></p>
   </main>;
 }

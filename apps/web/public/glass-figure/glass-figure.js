@@ -500,7 +500,11 @@
       }
       if (deck.open) return;
       var tappedPart = figurePartAt(e.clientX, e.clientY);
-      if (tappedPart === 'glasses') { pushGlasses(performance.now()); return; }
+      if (tappedPart === 'glasses') {
+        pushGlasses(performance.now());
+        if (opts.onGlassesTap) opts.onGlassesTap();
+        return;
+      }
       if (tappedPart === 'head') {
         if (opts.onHeadTap) pendingHeadTapTarget = e.target;
         else setDeckOpen(true);

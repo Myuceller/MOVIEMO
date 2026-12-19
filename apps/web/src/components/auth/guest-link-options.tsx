@@ -48,7 +48,7 @@ export function GuestLinkOptions({ activeAction, error, notice, onLink, onSignIn
       ))}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
-      <div className={styles.socialDivider}>이미 SceneLog에 가입했다면</div>
+      <div className={styles.socialDivider}>이미 Moviemo에 가입했다면</div>
       <button type="button" className={styles.primary} disabled={busy} onClick={onSignIn}>
         기존 계정으로 로그인
       </button>

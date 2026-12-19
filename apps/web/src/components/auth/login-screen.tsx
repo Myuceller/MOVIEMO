@@ -86,7 +86,7 @@ function usePosterWall() {
 }
 
 const mobileLoginErrors = {
-  unsupported: "Expo Go에서는 소셜 로그인을 사용할 수 없어요. SceneLog 개발 빌드에서 시도해 주세요.",
+  unsupported: "Expo Go에서는 소셜 로그인을 사용할 수 없어요. Moviemo 개발 빌드에서 시도해 주세요.",
   insecure: "소셜 로그인에는 HTTPS 연결이 필요해요.",
   timeout: "로그인 대기 시간이 지났어요. 다시 시도해 주세요.",
   error: "소셜 로그인을 완료하지 못했어요. 다시 시도해 주세요.",
@@ -118,8 +118,8 @@ export function LoginScreen({ error, checkingSession = false, guestId }: {
           </div>
         ))}
       </div>
-      <Link href="/" prefetch={false} className={styles.brand} aria-label="SceneLog 홈">
-        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>SceneLog
+      <Link href="/" prefetch={false} className={styles.brand} aria-label="Moviemo 홈">
+        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>Moviemo
       </Link>
       <section className={styles.panel} aria-label="로그인">
         <div className={styles.panelInner}>

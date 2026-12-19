@@ -14,7 +14,7 @@ import {
   WATCHMODE_ATTRIBUTION_URL,
   type KoreanMovieWatchAvailability,
   type WatchProvider,
-} from "@scenelog/types";
+} from "@moviemo/types";
 import {
   fetchWatchAvailability,
   getHttpsUrl,

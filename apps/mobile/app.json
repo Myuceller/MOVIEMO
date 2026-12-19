@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SCENELOG",
+    "name": "Moviemo",
     "slug": "scenelog",
     "scheme": "com.myuceller.scenelog",
     "ios": { "bundleIdentifier": "com.myuceller.scenelog" },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchMovieDetail, fetchMovies } from "@scenelog/api-client";
-import type { MovieDetail, MovieListResponse } from "@scenelog/types";
+import { fetchMovieDetail, fetchMovies } from "@moviemo/api-client";
+import type { MovieDetail, MovieListResponse } from "@moviemo/types";
 
 const movie: MovieDetail = {
   id: "35",
@@ -25,25 +25,26 @@ test("앱 검색은 서버 주소에 검색어와 필터를 붙이고 취소 신
   };
   context.mock.method(globalThis, "fetch", async (input: string, options: RequestInit) => {
     const url = new URL(input);
-    assert.equal(url.origin, "https://scenelog.example");
+    assert.equal(url.origin, "https://moviemo.example");
     assert.equal(url.pathname, "/api/movies");
     assert.deepEqual(Object.fromEntries(url.searchParams), {
       page: "2",
       query: "영화 & 음악",
       year: "2026",
       genreId: "28",
+      sort: "acclaimed",
     });
     assert.equal(options.signal, signal);
     return Response.json(movies);
   });
 
   const result = await fetchMovies({
-    baseUrl: "https://scenelog.example/",
+    baseUrl: "https://moviemo.example/",
     query: "영화 & 음악",
     page: 2,
     signal,
     scope: "korea",
-    filters: { year: "2026", genreId: 28 },
+    filters: { year: "2026", genreId: 28, sort: "acclaimed" },
   });
   assert.deepEqual(result, movies);
 });
@@ -69,12 +70,12 @@ test("웹에서 검색어가 없으면 같은 출처의 한국 영화 목록을 
 
 test("앱 상세 요청은 영화 ID를 경로 한 칸에 인코딩하고 영화 객체를 반환한다", async (context) => {
   context.mock.method(globalThis, "fetch", async (input: string) => {
-    assert.equal(input, "https://scenelog.example/api/movies/id%2F35");
+    assert.equal(input, "https://moviemo.example/api/movies/id%2F35");
     return Response.json({ data: movie });
   });
 
   const detail = await fetchMovieDetail({
-    baseUrl: "https://scenelog.example",
+    baseUrl: "https://moviemo.example",
     id: "id/35",
     signal: new AbortController().signal,
   });
@@ -91,7 +92,7 @@ test("영화 조회가 실패하면 서버가 보낸 오류를 호출자에게 �
 
   await assert.rejects(
     fetchMovies({
-      baseUrl: "https://scenelog.example",
+      baseUrl: "https://moviemo.example",
       query: "",
       page: 0,
       signal: new AbortController().signal,

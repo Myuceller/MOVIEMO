@@ -10,8 +10,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { fetchMovies } from "@scenelog/api-client";
-import type { Movie, MovieListResponse } from "@scenelog/types";
+import { fetchMovies } from "@moviemo/api-client";
+import type { Movie, MovieListResponse } from "@moviemo/types";
 
 type FilmsPageProps = {
   baseUrl: string;

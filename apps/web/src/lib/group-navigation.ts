@@ -1,9 +1,9 @@
 import type { GroupMovieCategory } from "@/types/group-movie";
 
-export type GroupSection = GroupMovieCategory | "lists";
+export type GroupSection = "polls" | GroupMovieCategory | "lists";
 export type GroupLocation = { groupId: string | null; section: GroupSection };
 
-const groupSections: GroupSection[] = ["recommendation", "watchlist", "watched", "lists"];
+const groupSections: GroupSection[] = ["polls", "recommendation", "watched", "lists"];
 const groupIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isFriendsLocation(hash: string) {
@@ -13,9 +13,10 @@ export function isFriendsLocation(hash: string) {
 export function parseGroupLocation(hash: string): GroupLocation | null {
   const parts = hash.replace(/^#/, "").split("/");
   if (parts[0] !== "friends" || parts[1] !== "groups") return null;
-  if (parts.length === 2) return { groupId: null, section: "recommendation" };
+  if (parts.length === 2) return { groupId: null, section: "polls" };
   if (parts.length > 4 || !groupIdPattern.test(parts[2])) return null;
-  const section = parts[3] ?? "recommendation";
+  // Links saved while films to watch together had their own tab now open the polls.
+  const section = parts[3] === "watchlist" ? "polls" : parts[3] ?? "polls";
   if (!groupSections.includes(section as GroupSection)) return null;
   return { groupId: parts[2], section: section as GroupSection };
 }

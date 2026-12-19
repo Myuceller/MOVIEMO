@@ -1,1 +1,1 @@
-export type { ApiErrorResponse } from "@scenelog/types";
+export type { ApiErrorResponse } from "@moviemo/types";

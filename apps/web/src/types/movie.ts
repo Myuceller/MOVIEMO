@@ -4,4 +4,4 @@ export type {
   MovieGenre,
   MovieListResponse,
   MovieSearchFilters,
-} from "@scenelog/types";
+} from "@moviemo/types";

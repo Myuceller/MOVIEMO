@@ -9,11 +9,11 @@ export interface DatabaseClient {
 }
 export interface DatabasePool { connect(): Promise<DatabaseClient> }
 
-const globalDb = globalThis as typeof globalThis & { scenelogPool?: Pool };
+const globalDb = globalThis as typeof globalThis & { moviemoPool?: Pool };
 
 /** Lazy initialization keeps builds independent of database availability. */
 export function getDatabasePool(): Pool {
-  if (globalDb.scenelogPool) return globalDb.scenelogPool;
+  if (globalDb.moviemoPool) return globalDb.moviemoPool;
   const connectionString = process.env.DATABASE_URL?.trim();
   if (!connectionString) throw new ApiError(503, "DATABASE_NOT_CONFIGURED", "기록 저장소 설정이 필요합니다.");
   const pool = new Pool({
@@ -27,6 +27,6 @@ export function getDatabasePool(): Pool {
   });
   // Never log connection URLs or raw credential errors.
   pool.on("error", () => console.error("PostgreSQL idle connection failed."));
-  globalDb.scenelogPool = pool;
+  globalDb.moviemoPool = pool;
   return pool;
 }

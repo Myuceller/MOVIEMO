@@ -1,4 +1,4 @@
-import * as movieApi from "@scenelog/api-client";
+import * as movieApi from "@moviemo/api-client";
 import type { MovieDetail, MovieListResponse, MovieSearchFilters } from "@/types/movie";
 
 /** 브라우저는 같은 도메인의 Next.js API만 호출합니다. */

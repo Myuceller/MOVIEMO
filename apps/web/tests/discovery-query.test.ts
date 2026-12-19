@@ -63,7 +63,7 @@ function discoveryFixture(): PersonalArchive {
   return { catalog: [...catalog, sampleListEntry], logs, watchlist: [catalog[17].id] };
 }
 
-test("발견 요약은 재관람·동점·샘플 영화의 메타데이터와 서울 월말의 달력을 전체 조회와 동일하게 반환한다", async t => {
+test("발견 요약은 재관람·동점·샘플 영화의 메타데이터와 서울 월말의 월간 요약을 전체 조회와 동일하게 반환한다", async t => {
   const { archive, readOverview, queryResultSizes } = await createDiscoveryTestDatabase(t);
   const userId = "calendar-owner";
   const fixture = discoveryFixture();
@@ -78,8 +78,6 @@ test("발견 요약은 재관람·동점·샘플 영화의 메타데이터와 �
   assert.equal(february.firstWatchedMovies[0].director, sampleMovies[0].director);
   assert.equal(february.reviewCount, 2);
   assert.equal(february.hero.monthlyCount, 3);
-  assert.equal(february.features.days[0].poster, sampleMovies[0].poster);
-  assert.equal(february.features.days.at(-1)?.poster, fixture.catalog[8].poster);
   assert.equal(new Map(february.watchedRatings).get(fixture.catalog[8].id), null);
   assert.equal(new Map(february.watchedRatings).get(fixture.catalog[10].id), 0);
   assert.ok(february.hero.insights?.some(card => card.id === "theme"));
@@ -94,7 +92,6 @@ test("발견 요약은 재관람·동점·샘플 영화의 메타데이터와 �
   const march = await readOverview(userId);
   assert.deepEqual(march, buildDiscoveryOverview(userId, snapshot, "2026-03-01"));
   assert.equal(march.hero.monthlyCount, 1);
-  assert.equal(march.features.days.at(-1)?.poster, fixture.catalog[10].poster);
 });
 
 test("같은 버전인 다른 회원의 요약을 구분하고, 첫 저장·감상 수정·찜 해제를 바로 반영한다", async t => {

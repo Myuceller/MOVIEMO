@@ -1,38 +1,23 @@
-# SCENELOG
+# MOVIEMO
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
 guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 같은 영화에 대한 서로 다른 시선을 나누고, 0.1점 단위의 세밀한 평가로 취향을 남깁니다.
 
-**TMDB 영화 조회, Supabase 로그인, 사용자별 Supabase PostgreSQL 기록 저장**을 지원합니다. 개인 별점·리뷰·관람일·테마 점수·찜은 계정에 저장됩니다. 앱은 게스트로 자동 로그인하며 웹에서는 로그인 후 기록을 저장할 수 있습니다. 영화 목록·검색·상세와 공개 기록은 누구나 볼 수 있습니다.
-
-## 웹과 모바일
-
-npm workspaces로 웹과 모바일을 함께 관리합니다. 의존성 설치와 아래 명령은 저장소 루트에서 실행합니다. 앱별 의존성을 추가할 때는 `npm install 패키지명 -w @scenelog/web`처럼 대상을 지정합니다. Expo 모듈은 `apps/mobile`에서 `npx expo install 패키지명`으로 설치합니다. 잠금 파일은 루트의 `package-lock.json` 하나만 사용합니다.
-
-| 경로 | 역할 |
-| --- | --- |
-| `apps/web` | Next.js 웹, API, 서버 전용 코드와 DB 도구 |
-| `apps/mobile` | React Native와 Expo로 만든 iOS·Android 앱. 영화 탐색·상세, 국내 OTT와 3D 피규어를 네이티브로 구현합니다. |
-| `packages/types` | 영화와 API 오류 응답 타입 |
-| `packages/api-client` | 영화 목록·상세 요청. 웹은 같은 출처, 모바일은 설정한 서버 주소를 사용합니다. |
-| `packages/domain` | 개인 별점의 티어 계산과 수동 티어 목록 |
-| `db/migrations` | 기존 SQL 마이그레이션 이력 |
-| `scripts/quality` | 배포된 페이지와 웹 접근성 검사 |
-
-공통 코드는 `@scenelog/*` 패키지로 가져옵니다. 공통 패키지에 Next.js, React Native, 브라우저 저장소 또는 서버 비밀 값을 넣지 않습니다. 웹과 모바일의 React 버전은 각각 Next.js와 Expo의 호환 범위에 맞춥니다.
+**TMDB 영화 조회, Supabase 로그인, 사용자별 Supabase PostgreSQL 기록 저장**을 지원합니다. 개인 별점·리뷰·관람일·테마 점수·찜은 계정에 저장됩니다. 웹과 앱에서 로그인 후 기록을 저장할 수 있습니다. 익명 로그인을 활성화한 환경에서는 앱이 게스트로 자동 로그인합니다. 영화 목록·검색·상세와 공개 기록은 누구나 볼 수 있습니다.
 
 ## 웹에서 할 수 있는 일
 
 - 0.1점 단위 별점·리뷰·관람일·재관람 기록과 스포일러 표시
 - 포스터 달력과 모바일 날짜별 기록 카드
-- 우표·기록 피드·티어 컬렉션, OST·미장센·스토리별 독립적인 평가
-- 예시 계정 간 친구 요청·수락, 추천함, 공통 영화 비교, 그룹별 영화 대화
+- 우표·기록 피드·티어 컬렉션, OST·미장센·스토리·연출별 독립적인 평가
+- 별점과 관람 기록에 따른 영화 추천, 친구 요청·수락, 공통 영화 비교
+- 그룹별 투표·추천·함께 봄·리스트 관리, 투표 마감일과 복수 선택 설정
 - 프린터 출력 애니메이션·완료음과 별점순/티어별 PNG 저장
 - 개인 기록 JSON 백업
 
-로그아웃하면 현재 화면에서 개인 데이터를 지웁니다. 웹은 둘러보기 화면으로 전환되고 앱은 새 게스트 계정을 시작합니다. 이전 버전의 체험 계정·기록은 자동 이전하지 않습니다.
+로그아웃하면 현재 화면에서 개인 데이터를 지웁니다. 기본적으로 둘러보기 화면으로 전환하며, 익명 로그인이 켜진 앱에서는 새 게스트 계정을 시작합니다. 이전 버전의 체험 계정·기록은 자동 이전하지 않습니다.
 
 발견 화면과 기록할 영화 선택은 기본적으로 TMDB API를 사용합니다. **‘예시 영화 체험’을 직접 선택한 경우에만** 기존 영화 6편을 보여줍니다. 토큰 누락이나 API 장애를 샘플로 숨기지 않습니다. 실제 영화의 상세 정보는 열 때 가져오고, 저장한 영화는 검색 페이지가 바뀌거나 새로고침해도 개인 컬렉션에서 유지됩니다.
 
@@ -61,25 +46,38 @@ npm workspaces로 웹과 모바일을 함께 관리합니다. 의존성 설치�
 ## 기술 구성
 
 - Next.js 16 App Router / React 19 / TypeScript strict 모드
-- React Native / Expo SDK 58 (iOS, Android)
 - CSS Modules / Lucide React / ESLint
 - Next.js Route Handler 기반 백엔드
 - TMDB API / Zod 외부 응답 및 입력 검증 / `server-only` 서버 코드 경계
 - Node.js test runner + tsx / npm 및 `package-lock.json`
 
+## 모노레포 구조
+
+npm workspaces로 웹(`@moviemo/web`)과 모바일(`@moviemo/mobile`), 공통 패키지를 함께 관리합니다. 의존성 설치와 아래 명령은 저장소 루트에서 실행합니다. 앱별 의존성을 추가할 때는 `npm install 패키지명 -w @moviemo/web`처럼 대상을 지정합니다. Expo 모듈은 `apps/mobile`에서 `npx expo install 패키지명`으로 설치합니다. 잠금 파일은 루트의 `package-lock.json` 하나만 사용합니다.
+
+| 경로 | 역할 |
+| --- | --- |
+| `apps/web` | Next.js 웹, API, 서버 전용 코드와 DB 도구 |
+| `apps/mobile` | React Native와 Expo로 만든 iOS·Android 앱. 영화 탐색·상세, 국내 OTT와 3D 피규어를 네이티브로 구현합니다. |
+| `packages/types` | 영화와 API 오류 응답 타입 |
+| `packages/api-client` | 영화 목록·상세 요청. 웹은 같은 출처, 모바일은 설정한 서버 주소를 사용합니다. |
+| `packages/domain` | 개인 별점의 티어 계산과 수동 티어 목록 |
+| `db/migrations` | 기존 SQL 마이그레이션 이력 |
+| `scripts/quality` | 배포된 페이지와 웹 접근성 검사 |
+
+공통 코드는 `@moviemo/*` 패키지로 가져옵니다. 공통 패키지에 Next.js, React Native, 브라우저 저장소 또는 서버 비밀 값을 넣지 않습니다. 웹과 모바일의 React 버전은 각각 Next.js와 Expo의 호환 범위에 맞춥니다.
+
 ## 시작하기
 
-Node.js 22 최신 패치를 사용합니다. nvm을 사용한다면 루트에서 `nvm install` 후 `nvm use`를 실행하세요.
+Node.js 22 LTS를 권장합니다. nvm을 사용한다면 `.nvmrc`에 맞춰 `nvm install` 후 `nvm use`를 실행하세요.
 
-```sh
+```bash
 npm ci
 ```
 
-### 웹과 API
+기존 개발 환경에서는 루트의 `.env.local`을 `apps/web/.env.local`로 옮깁니다. 대상 파일이 이미 있으면 덮어쓰지 말고 필요한 항목만 추가하세요. 처음 설정하는 경우에만 아래 예시 파일을 복사합니다. Windows PowerShell에서는 `Copy-Item apps/web/.env.example apps/web/.env.local`을 사용합니다.
 
-기존 단일 앱에서 전환한 경우 루트에 있던 `.env.local`의 값을 `apps/web/.env.local`에 옮깁니다. 새 파일이 이미 있으면 덮어쓰지 말고 필요한 항목을 합칩니다. 처음 설정하는 경우에만 다음 명령으로 예시 파일을 복사합니다. Windows PowerShell에서는 `Copy-Item apps/web/.env.example apps/web/.env.local`을 사용합니다.
-
-```sh
+```bash
 cp -n apps/web/.env.example apps/web/.env.local
 ```
 
@@ -91,7 +89,7 @@ TMDB_READ_ACCESS_TOKEN=발급받은_토큰
 
 - `Bearer ` 접두사 없이 토큰 값만 입력합니다.
 - `NEXT_PUBLIC_` 접두사를 붙이지 않습니다. 토큰은 서버에서만 사용합니다.
-- `.env.local`은 Git에서 제외됩니다. 커밋하거나 채팅에 공유하지 않습니다.
+- `apps/web/.env.local`은 Git에서 제외됩니다. 커밋하거나 채팅에 공유하지 않습니다.
 - 환경변수를 변경했다면 개발 서버를 다시 실행합니다.
 
 ```bash
@@ -117,27 +115,27 @@ npm run dev:mobile
 
 #### 모바일 화면 확인
 
-- 앱을 열면 `/app`의 발견 탭에서 기존 계정을 복원합니다. 세션이 없으면 익명 계정으로 바로 기록할 수 있습니다. 일반 브라우저에서는 기존 소개 페이지를 유지합니다.
+- 앱을 열면 `/app`의 발견 탭에서 기존 계정을 복원합니다. 세션이 없으면 둘러보기와 로그인을 제공합니다. 익명 로그인을 활성화한 경우 게스트로 바로 기록할 수 있습니다. 일반 브라우저에서는 기존 소개 페이지를 유지합니다.
 - 영화 목록에서 제목 검색, 페이지 이동, 상세 정보와 국내 시청처를 확인합니다. 상세에서 목록으로 돌아가면 검색 조건이 유지됩니다.
 - 피규어를 가로로 드래그하거나 안경과 머리를 누릅니다. Expo GL은 미리 생성한 메시를 읽고 시선, 팔 관절, 유리 반사를 실시간으로 계산합니다. 첫 프레임이 준비될 때까지와 스크롤 중에는 포스터를 표시합니다. 탭이 가려지거나 앱이 백그라운드로 가면 렌더링을 멈춥니다.
 - 웹 피규어의 기본 형상을 바꿀 때는 `apps/mobile/scripts/prepare-figure-mesh.mjs`의 형상 계산도 맞춘 뒤 루트에서 `node apps/mobile/scripts/prepare-figure-mesh.mjs`를 실행합니다. 삼각형 방향과 열린 모서리를 검사하고 `figure-mesh.json`을 갱신합니다.
-- 모바일에서는 컬렉션의 다이어리 편집기를 제외합니다. 관람일지 달력과 일반 웹 브라우저의 편집기는 유지합니다. WebView 동작을 확인할 때는 이 브랜치의 웹 서버에 연결하세요.
+- 웹과 앱 모두 관람일지 달력을 제공합니다. 컬렉션의 다이어리 편집기는 현재 두 환경에서 모두 숨겨져 있습니다. WebView 동작을 확인할 때는 이 브랜치의 웹 서버에 연결하세요.
 
 #### 모바일 로그인
 
-처음 저장한 기록은 게스트 계정에 속합니다. 앱 삭제·기기 변경·웹 저장소 초기화 전에 **계정 연동**을 완료하세요. 게스트 세션을 잃으면 기록에 다시 접근하기 어렵습니다.
+익명 로그인으로 저장한 기록은 게스트 계정에 속합니다. 앱 삭제·기기 변경·웹 저장소 초기화 전에 **계정 연동**을 완료하세요. 게스트 세션을 잃으면 기록에 다시 접근하기 어렵습니다.
 
 - 처음 쓰는 Google 계정은 **Google 계정 연동**에서 연결합니다. 게스트의 사용자 ID와 기록을 유지합니다.
 - **카카오 계정 연동**은 이메일 없이 로그인한 뒤 **기록 합치고 로그인**을 선택합니다. 처음 사용하는 카카오 계정도 같은 절차로 기록을 옮깁니다.
 - 이미 사용하던 계정은 **기존 계정으로 로그인**에서 소셜 또는 이메일 인증 후 **기록 합치고 로그인**을 선택합니다. 취소하면 게스트로 남습니다. 승인하면 중복 찜은 한 번만 표시하고 같은 영화의 감상은 각각 보존합니다. 합친 기록은 기존 계정의 공개 범위를 따릅니다.
 - 게스트는 별점·감상·관람일·테마 점수·찜을 저장할 수 있습니다. 프로필, 친구, 공유 리스트와 티어표 작성은 계정 연동 후 이용합니다.
 
-이메일 로그인과 기록 화면은 동일한 출처의 WebView 세션을 사용합니다. Google·카카오 로그인은 앱에서 PKCE 요청을 만들고 시스템 인증 브라우저를 엽니다. 인증이 끝나면 웹의 `/auth/callback`이 일회용 코드와 요청 식별값을 `com.myuceller.scenelog://auth/callback`으로 돌려보냅니다. 요청을 시작한 WebView에서만 검증 키를 사용해 코드를 세션으로 교환합니다. 로그인 도중 앱을 강제로 종료하면 다시 시작해야 합니다.
+앱에서 이메일 로그인과 기록 화면은 동일한 출처의 WebView 세션을 사용합니다. Google·카카오 로그인은 앱에서 PKCE 요청을 만들고 시스템 인증 브라우저를 엽니다. 인증이 끝나면 웹의 `/auth/callback`이 일회용 코드와 요청 식별값을 `com.myuceller.scenelog://auth/callback`으로 돌려보냅니다. 요청을 시작한 WebView에서만 검증 키를 사용해 코드를 세션으로 교환합니다. 로그인 도중 앱을 강제로 종료하면 다시 시작해야 합니다.
 
-1. [Supabase 설정](docs/supabase.md)에 따라 DB에 `0020_guest_account_guards.sql`까지 적용한 후 수동 계정 연동과 두 소셜 제공자를 설정합니다. 익명 로그인은 머지 후 활성화합니다. 비활성 상태에서는 앱이 둘러보기와 로그인 화면을 제공합니다. 이 브랜치의 웹 서버를 HTTPS로 준비하고 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다.
+1. [Supabase 설정](docs/supabase.md)에 따라 DB에 `0020_guest_account_guards.sql`을 포함한 최신 마이그레이션을 적용한 후 수동 계정 연동과 두 소셜 제공자를 설정합니다. 공유 프로젝트의 익명 로그인은 모바일 인증 변경을 머지하고 새 API 배포를 확인한 후 활성화합니다. 비활성 상태에서는 앱이 둘러보기와 로그인 화면을 제공합니다. 이 브랜치의 웹 서버를 HTTPS로 준비하고 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다.
 2. `apps/mobile/.env.local`의 `EXPO_PUBLIC_API_URL`을 해당 HTTPS 서버로 지정합니다. 프로젝트를 고정하거나 사용자 지정 도메인을 쓸 때는 `EXPO_PUBLIC_SUPABASE_URL`도 웹의 공개 Supabase 주소와 같게 설정합니다.
 3. `apps/mobile`에서 `npx expo run:ios` 또는 `npx expo run:android`로 앱을 빌드합니다. 앱 전용 주소를 등록할 수 없는 [Expo Go](https://docs.expo.dev/guides/authentication/)에서는 소셜 로그인을 시도하면 안내가 표시됩니다.
-4. 각 제공자에서 동의 후 앱에 계정이 표시되는지, 앱을 재실행해도 세션이 복원되는지 확인합니다. 인증 브라우저를 닫으면 로그인 버튼을 다시 사용할 수 있어야 합니다. 자동으로 돌아오지 않으면 인증 완료 화면에서 ‘SceneLog 앱 열기’를 누릅니다.
+4. 각 제공자에서 동의 후 앱에 계정이 표시되는지, 앱을 재실행해도 세션이 복원되는지 확인합니다. 인증 브라우저를 닫으면 로그인 버튼을 다시 사용할 수 있어야 합니다. 자동으로 돌아오지 않으면 인증 완료 화면에서 ‘Moviemo 앱 열기’를 누릅니다.
 
 ## 명령어
 
@@ -147,11 +145,12 @@ npm run dev:mobile
 | `npm run dev:web` | dev와 동일하게 Next.js 실행 |
 | `npm run dev:mobile` | Expo 개발 서버 실행 |
 | `npm run build` | 웹 프로덕션 빌드 |
-| `npm run build:mobile` | Expo로 iOS·Android 번들을 `apps/mobile/dist`에 내보내기. 서명된 설치 파일은 생성하지 않습니다. |
+| `npm run build:mobile` | iOS와 Android용 JavaScript 및 자산 번들 생성 |
 | `npm start` | 빌드된 앱 실행 |
-| `npm run typecheck` | 공통 패키지·모바일·웹 타입 검사와 Next.js 타입 생성 |
+| `npm run typecheck` | Next.js 타입 생성, 웹·모바일·공통 패키지의 TypeScript 검사 |
 | `npm run lint` | ESLint 검사 |
-| `npm test` | 공통 모듈, 모바일 화면 이동·피규어 동작, 웹 API와 아카이브 회귀 테스트 |
+| `npm test` | 공통 패키지, 모바일 화면 이동·피규어·로그인, 웹 인증·저장 API 및 DB 회귀 테스트 |
+| `npm run test:shared` | 공통 패키지 테스트 |
 | `npm run db:setup` | 연결된 DB에 마이그레이션 적용 및 연결 확인 |
 | `npm run db:local:setup` | 선택 사항: macOS 로컬 DB 최초 생성 (DATABASE_URL을 로컬로 변경함) |
 | `npm run db:start` | 프로젝트 로컬 DB 시작 |
@@ -162,7 +161,7 @@ npm run dev:mobile
 
 ## 웹 프로젝트 구조
 
-`apps/web` 기준입니다. DB 이력과 로컬 DB 데이터는 저장소 루트의 `db/migrations`와 `.local`에 유지합니다.
+아래 경로는 `apps/web` 기준입니다. DB 마이그레이션과 로컬 DB 데이터는 각각 저장소 루트의 `db/migrations`와 `.local`에 유지합니다. 설정 방법은 [Supabase 가이드](docs/supabase.md)와 [DB 협업 가이드](docs/database.md)에 정리했습니다.
 
 ```text
 src/
@@ -173,6 +172,7 @@ src/
         [id]/route.ts         # GET /api/movies/:id: 상세 조회
       auth/me/route.ts        # Supabase 토큰 검증 및 내 계정 조회
       archive/route.ts        # 내 아카이브 GET/PUT
+      archive/merge/route.ts  # 게스트 기록을 회원 계정으로 이전
     layout.tsx                # 공통 레이아웃, 메타데이터
     page.tsx                  # 메인 페이지 조합
     globals.css               # 전역 스타일 및 색상 변수
@@ -190,9 +190,10 @@ src/
     tmdb/
       client.ts               # 인증, HTTP 통신, 캐시, 타임아웃
       schemas.ts              # TMDB 응답 스키마 및 타입
-      mapper.ts               # TMDB 응답 → SCENELOG 도메인 타입
+      mapper.ts               # TMDB 응답 → MOVIEMO 도메인 타입
   components/
-    scenelog/                 # 기록·달력·컬렉션·테마·친구·프린트룸 UI
+    moviemo/                  # 기록·달력·컬렉션·추천·친구·프린트룸 UI
+    social/                   # 그룹 투표, 영화 공유와 멤버 관리
     layout/                   # 공통 헤더, 푸터
     home/                     # 영화 목록, 검색, 페이지 이동, 오류 상태
     movies/                   # 영화 카드
@@ -224,7 +225,7 @@ next.config.ts                # TMDB 포스터 이미지 호스트 허용
 
 ```text
 웹 → useMovies → lib/api/movies ─┐
-모바일 → FilmsPage·MovieDetailPage ┴→ @scenelog/api-client
+모바일 → FilmsPage·MovieDetailPage ┴→ @moviemo/api-client
                                       ↓ HTTP
 app/api/movies → server/movies → server/tmdb → TMDB
                     ↓                ↓
@@ -234,7 +235,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - `app/api`는 HTTP 입력 검증과 응답 처리만 담당합니다.
 - `server/movies`는 영화 기능의 조회 로직을 담당합니다. Route Handler에서 외부 API를 직접 호출하지 않습니다.
 - `server/tmdb`는 외부 공급자 전용 코드입니다. TMDB 필드와 인증 방식을 UI에 전달하지 않습니다.
-- `types`는 브라우저와 서버가 공유하는 SCENELOG 데이터 계약입니다.
+- `types`는 브라우저와 서버가 공유하는 MOVIEMO 데이터 계약입니다.
 - `server/archive`에서 PostgreSQL에 접근합니다. Supabase Auth로 검증한 사용자의 ID로 데이터 소유자를 정하고, SQL 매개변수·트랜잭션·revision 검사로 사용자별 기록을 저장합니다. 상세 내용은 DB 협업 가이드를 참고하세요.
 - 서버 컴포넌트에서 데이터가 필요하면 내부 HTTP API를 우회해 `server/movies/service.ts`를 직접 호출할 수 있습니다.
 
@@ -250,7 +251,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - `page`: 기본값 1, 허용 범위 1~500. `query`: 앞뒤 공백 제거 후 최대 100자. 비어 있으면 인기 영화 조회.
 - 검색은 TMDB의 원제·번역 제목·대체 제목을 대상으로 합니다. **감독 이름 검색은 지원하지 않습니다.**
 - 목록에서는 작품당 상세 호출을 하지 않습니다. 감독은 상세 API에서만 가져옵니다.
-- 평점은 TMDB의 10점 척도를 5점 척도, 소수점 한 자리로 환산합니다. SCENELOG 이용자 평점이 아닙니다.
+- 평점은 TMDB의 10점 척도를 5점 척도, 소수점 한 자리로 환산합니다. MOVIEMO 이용자 평점이 아닙니다.
 - 평가가 없으면 `rating: null`, 포스터와 개봉일이 없으면 각각 `poster: null`, `year: null`입니다.
 
 목록 응답 구조 (값은 예시):
@@ -314,6 +315,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 npm test
 npm run typecheck
 npm run lint
+npm run build:mobile
 npm run build
 ```
 
@@ -330,7 +332,7 @@ npm run build
 
 주황빛 빨강·흰색·검정·옅은 회색과 [Pretendard v1.3.9](https://github.com/orioncactus/pretendard)를 사용합니다. 폰트와 SIL OFL 라이선스는 `apps/web/public/fonts/`에 포함합니다.
 
-개인 기록·예시 계정·친구 데이터는 `scenelog.archive.v1` 로컬 저장소에 보관합니다. 다른 브라우저나 기기에 동기화되지 않습니다. TMDB 토큰은 기존 서버 전용 경계를 그대로 유지하며 브라우저 저장소에는 넣지 않습니다. PNG 저장은 브라우저에서 생성하고, 외부 포스터를 읽지 못하면 오류를 표시합니다.
+관람 기록과 친구 정보는 계정별로 Supabase에 저장합니다. 이전 체험용 데이터는 `scenelog.archive.v1`에 남아 있으며 계정에 자동으로 이전되지 않습니다. TMDB 토큰은 기존 서버 전용 경계를 그대로 유지하며 브라우저 저장소에는 넣지 않습니다. PNG 저장은 브라우저에서 생성하고, 외부 포스터를 읽지 못하면 오류를 표시합니다.
 
 ### 평가 비교와 컬렉션 보기
 
@@ -340,13 +342,15 @@ npm run build
 
 ### 연도별 영화 다이어리
 
-컬렉션의 우표 보기에서 연도별 한 권의 다이어리를 만듭니다. 표지를 누르면 책이 펼쳐지고, 기록한 영화 우표와 문장을 각 페이지에 붙일 수 있습니다. 마우스·터치 드래그, 방향키 이동(Shift로 크게 이동), 크기·회전·앞으로 가져오기·삭제, 실행 취소/다시 실행, 종이와 표지 변경을 지원합니다. 올해 기록으로 자동 꾸민 뒤 자유롭게 수정할 수도 있습니다.
+현재 웹은 `IS_FILM_JOURNAL_VISIBLE`을 `false`로 설정해 다이어리 탭을 숨겨 두었습니다. 기존 데이터는 브라우저에 남아 있습니다. [숨겨 둔 기능](docs/hidden-features.md)에 다시 표시하는 방법을 정리했습니다. 아래 내용은 웹에서 이 기능을 켰을 때의 동작입니다.
+
+컬렉션에서 연도별 한 권의 다이어리를 만듭니다. 표지를 누르면 책이 펼쳐지고, 기록한 영화 우표와 문장을 각 페이지에 붙일 수 있습니다. 마우스·터치 드래그, 방향키 이동(Shift로 크게 이동), 크기·회전·앞으로 가져오기·삭제, 실행 취소/다시 실행, 종이와 표지 변경을 지원합니다. 올해 기록으로 자동 꾸민 뒤 자유롭게 수정할 수도 있습니다.
 
 다이어리 페이지·조각 배치는 브라우저에 Supabase 사용자 ID별로 분리해서 저장하고 JSON 백업에 함께 포함합니다. 다이어리 꾸미기는 아직 기기 간 동기화되지 않습니다. 우표는 선택한 연도 안의 영화별 최신 관람 기록을 사용하며, '내 모든 관람 기록'을 선택하면 관람일이 없는 영화도 붙일 수 있습니다. 다이어리와 원본 영화 리뷰는 별도로 보존됩니다.
 
 영상 탭에서 편집한 배치 그대로 표지와 페이지 넘김을 MP4(H.264, 30fps)로 만듭니다. 정사각형 1080×1080과 세로 1080×1920을 지원하고, 빈 펼침면만 건너뛰므로 맞은편 페이지는 보존합니다. 화면·마이크 권한이나 서버 업로드 없이 브라우저 안에서 생성합니다. H.264 인코딩을 지원하지 않는 브라우저에는 안내를 표시합니다. 파일 생성 후 미리보기·다운로드가 가능하며 소리와 SNS 자동 게시 기능은 포함하지 않습니다. Mediabunny는 영상 만들기를 실행할 때만 불러옵니다.
 
-### 다이어리 편집 도구
+#### 다이어리 편집 도구
 
 - 펼친 두 페이지를 하나의 작업 공간으로 사용합니다. 우표·문장·사진·그림을 가운데 선을 넘어 옮길 수 있고, 경계에 걸친 조각은 영상에서도 양쪽에 이어집니다.
 - 선택한 조각의 8개 조절점으로 크기를 바꿉니다. 문장은 폭·높이를 따로 조절하고, 우표·사진은 비율을 유지합니다. 문장을 더블클릭하거나 Enter를 누르면 페이지에서 직접 편집합니다. Ctrl+Enter는 적용, Escape는 해당 편집 취소입니다.

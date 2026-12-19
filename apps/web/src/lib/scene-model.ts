@@ -1,8 +1,8 @@
-import type { Tier } from "@scenelog/domain";
+import type { Tier } from "@moviemo/domain";
 import type { FilmJournal } from "./journal-model";
 import type { ArchiveMovie } from "./archive-movies";
 
-export { personalTiers, ratingToTier, type Tier } from "@scenelog/domain";
+export { personalTiers, ratingToTier, type Tier } from "@moviemo/domain";
 
 export const accounts = [
   {
@@ -22,11 +22,12 @@ export const accounts = [
   { id: "momo", name: "momo", initial: "M", color: "#d0d0d0", bio: "좋은 이야기는 두 번씩." },
 ] as const;
 export type AccountId = string;
-export type ThemeKey = "ost" | "visual" | "story";
-export const themes: { key: ThemeKey; label: string; english: string; color: string }[] = [
-  { key: "ost", label: "OST", english: "SOUND & FEELING", color: "#e5c568" },
-  { key: "visual", label: "미장센", english: "IN EVERY FRAME", color: "#bed7df" },
-  { key: "story", label: "스토리", english: "BETWEEN THE LINES", color: "#deb0a3" },
+export type ThemeKey = "ost" | "visual" | "story" | "direction";
+export const themes: { key: ThemeKey; label: string; english: string; color: string; symbol: string }[] = [
+  { key: "ost", label: "OST", english: "SOUND & FEELING", color: "#e5c568", symbol: "♫" },
+  { key: "visual", label: "미장센", english: "IN EVERY FRAME", color: "#bed7df", symbol: "▣" },
+  { key: "story", label: "스토리", english: "BETWEEN THE LINES", color: "#deb0a3", symbol: "Aa" },
+  { key: "direction", label: "연출", english: "BEHIND THE CAMERA", color: "#c5d3ae", symbol: "◉" },
 ];
 export interface FilmLog {
   id: string;

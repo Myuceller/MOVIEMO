@@ -7,4 +7,4 @@ export {
   type WatchlistAvailabilityResponse,
   type WatchProvider,
   type WatchService,
-} from "@scenelog/types";
+} from "@moviemo/types";

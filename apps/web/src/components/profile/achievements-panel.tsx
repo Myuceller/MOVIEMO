@@ -16,7 +16,7 @@ import { fetchAchievements, equipAchievementTitle } from "@/lib/api/achievements
 import { notifyProfileUpdated, fetchOwnProfile } from "@/lib/api/profile";
 import type { OwnProfile } from "@/types/social";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { Modal } from "@/components/scenelog/ui";
+import { Modal } from "@/components/moviemo/ui";
 import { UserAvatar } from "./user-avatar";
 import styles from "./achievements.module.css";
 

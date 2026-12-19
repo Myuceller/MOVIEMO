@@ -35,7 +35,7 @@ export async function makeJournalVideo(
   }
   await Promise.all([
     document.fonts.ready,
-    loadUiFont(book.title + "SCENELOG / PRIVATE JOURNAL A YEAR IN SCENES. 0123456789"),
+    loadUiFont(book.title + "MOVIEMO / PRIVATE JOURNAL A YEAR IN SCENES. 0123456789"),
   ]);
   const images = await loadJournalMedia(
     movies,
@@ -104,7 +104,7 @@ export async function makeJournalVideo(
       ctx.textAlign = "center";
       ctx.fillStyle = "#eee9df";
       ctx.font = `500 20px ${uiFontFamily}`;
-      ctx.fillText("SCENELOG / MY FILM JOURNAL", width / 2, height * 0.12);
+      ctx.fillText("MOVIEMO / MY FILM JOURNAL", width / 2, height * 0.12);
       ctx.font = "500 64px Georgia, serif";
       ctx.fillText(String(book.year), width / 2, height * 0.2);
       ctx.font = `400 22px ${uiFontFamily}`;

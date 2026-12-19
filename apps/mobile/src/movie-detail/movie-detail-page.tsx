@@ -8,8 +8,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { fetchMovieDetail } from "@scenelog/api-client";
-import type { MovieDetail } from "@scenelog/types";
+import { fetchMovieDetail } from "@moviemo/api-client";
+import type { MovieDetail } from "@moviemo/types";
 import { MovieWatchAvailability } from "./movie-watch-availability";
 import { getHttpsUrl } from "./watch-providers";
 

@@ -13,7 +13,7 @@ variable weight axis are preserved. The original OFL is in `apps/web/public/font
 All 14,336 original Unicode characters remain available. Actual transfer depends
 on the text displayed, so 223KB is not a guarantee for every account or page.
 
-Regenerate from the repository root or any directory:
+Run these commands from the repository root to regenerate the subsets.
 
 ```sh
 python3 -m pip install 'fonttools[woff]==4.25.0'

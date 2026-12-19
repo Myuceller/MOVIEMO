@@ -3,6 +3,8 @@ export type MovieGenre = string;
 export interface MovieSearchFilters {
   year?: string;
   genreId?: number;
+  /** 평가가 충분히 모인 영화를 평점 높은 순으로 봅니다. */
+  sort?: "acclaimed";
 }
 
 export interface Movie {

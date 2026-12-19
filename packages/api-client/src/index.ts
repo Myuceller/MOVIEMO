@@ -3,7 +3,7 @@ import type {
   MovieDetail,
   MovieListResponse,
   MovieSearchFilters,
-} from "@scenelog/types";
+} from "@moviemo/types";
 
 interface MovieRequest {
   /** 웹은 빈 문자열로 같은 출처를 사용하고, 앱은 서버 주소를 지정합니다. */
@@ -49,6 +49,9 @@ export async function fetchMovies(request: MovieListRequest): Promise<MovieListR
   }
   if (filters?.genreId !== undefined) {
     params.set("genreId", String(filters.genreId));
+  }
+  if (filters?.sort) {
+    params.set("sort", filters.sort);
   }
 
   const response = await fetchMovieResponse(

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { personalTiers, ratingToTier } from "@scenelog/domain";
+import { personalTiers, ratingToTier } from "@moviemo/domain";
 
 test("별점 경계에서는 해당 티어를 부여하고 경계 직전에는 한 단계 낮춘다", () => {
   assert.equal(ratingToTier(5), "S");

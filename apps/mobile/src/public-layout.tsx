@@ -36,13 +36,13 @@ function PublicHeader({ onNavigate }: PublicHeaderProps) {
   return (
     <View style={[styles.header, isWide && styles.wideHeader]}>
       <Pressable
-        accessibilityLabel="SceneLog 홈"
+        accessibilityLabel="Moviemo 홈"
         accessibilityRole="link"
         style={styles.logo}
         onPress={() => onNavigate(APP_HOME_PATH)}
       >
         <Text style={[styles.mark, isWide && styles.wideLogo]}>▦</Text>
-        <Text style={[styles.wordmark, isWide && styles.wideLogo]}>SceneLog</Text>
+        <Text style={[styles.wordmark, isWide && styles.wideLogo]}>Moviemo</Text>
         <Text style={styles.registered}>®</Text>
       </Pressable>
       <View style={styles.menu}>
@@ -86,7 +86,7 @@ function PublicFooter() {
   const { width } = useWindowDimensions();
   return (
     <View style={[styles.footer, width > 760 && styles.wideFooter, width > 1000 && styles.largeFooter]}>
-      <Text style={styles.footerLogo}>SceneLog®</Text>
+      <Text style={styles.footerLogo}>Moviemo</Text>
       <Text style={styles.tagline}>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</Text>
       <Text style={styles.notice}>
         This product uses the TMDB API but is not endorsed or certified by TMDB.

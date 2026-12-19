@@ -1,5 +1,5 @@
 {
-  "name": "@scenelog/api-client",
+  "name": "@moviemo/api-client",
   "version": "0.1.0",
   "private": true,
   "main": "./src/index.ts",
@@ -8,6 +8,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@scenelog/types": "*"
+    "@moviemo/types": "*"
   }
 }

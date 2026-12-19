@@ -27,7 +27,7 @@ function body(): ArchiveWrite {
     revision: 0,
     archive: {
       catalog: [normalizeMovie(movies[0])], watchlist: [movies[0].id],
-      logs: [{ id: "log-1", movieId: movies[0].id, rating: 0, watchedOn: "2026-11-07", review: "기록", themes: { ost: 4.1 }, spoiler: false, createdAt: "2026-11-07T00:00:00.000Z" }],
+      logs: [{ id: "log-1", movieId: movies[0].id, rating: 0, watchedOn: "2026-11-07", review: "기록", themes: { ost: 4.1, direction: 3.5 }, spoiler: false, createdAt: "2026-11-07T00:00:00.000Z" }],
     },
   };
 }
@@ -524,9 +524,6 @@ test("발견 요약은 전체 회차를 집계하고 영화별 최신 별점과 
   const datedOverview = buildDiscoveryOverview("discovery-user", snapshot, "2026-12-08");
   assert.equal(datedOverview.hero.monthlyCount, 1);
   assert.deepEqual(datedOverview.hero.monthPosters, [{ id: catalog[0].id, poster: catalog[0].poster }]);
-  assert.equal(datedOverview.features.days.length, 14);
-  assert.equal(datedOverview.features.days.find(day => day.date === "2026-12-03")?.poster, catalog[0].poster);
-  assert.deepEqual(datedOverview.features.favourites.map(movie => movie.id), catalog.slice(1, 4).map(movie => movie.id));
   const empty = await readDiscoveryOverview("new-discovery-user", new ServerTiming(), db);
   assert.equal(empty.revision, 0);
   assert.deepEqual(empty.firstWatchedMovies, []);
