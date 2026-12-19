@@ -90,9 +90,9 @@ function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palet
     ctx.fillText(`${summary.year}년 ${summary.monthNumber}월`, SIDE, 132);
     setFont(ctx, 800, 92);
     ctx.fillStyle = palette.ink;
-    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 240);
-    drawParts(ctx, [["영화 ", palette.ink], [countText, ACCENT], [".", palette.ink]], SIDE, 347);
-    return 347;
+    ctx.fillText(isCurrentMonth ? "이번 달," : `${summary.monthNumber}월,`, SIDE, 252);
+    drawParts(ctx, [["영화 ", palette.ink], [countText, ACCENT], [".", palette.ink]], SIDE, 359);
+    return 359;
   }
   setFont(ctx, 800, 108);
   ctx.fillStyle = palette.ink;
@@ -235,8 +235,10 @@ export async function createMonthImage(input: MonthImageInput): Promise<Blob> {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const headerBottom = drawHeader(ctx, input, palette);
-  const calendarBottom = style === "story" ? 1482 : 1250;
-  drawCalendar(ctx, summary, posters, palette, headerBottom + 82, calendarBottom);
+  const calendarBottom = style === "story" ? 1494 : 1250;
+  // The story headline gets a little more room before the calendar.
+  const calendarTop = headerBottom + (style === "story" ? 96 : 82);
+  drawCalendar(ctx, summary, posters, palette, calendarTop, calendarBottom);
   if (style === "story") drawTopMovies(ctx, summary, movies, posters, palette);
 
   const footerY = canvas.height - 46;

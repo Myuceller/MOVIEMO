@@ -498,6 +498,7 @@
 .segThumb { position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px) / var(--count,1)); border-radius:999px; background:#fff; box-shadow:0 2px 8px #0000001a; transform:translateX(calc(var(--index,0) * 100%)); transition:transform .45s var(--ease); }
 .segmented>button { position:relative; z-index:1; min-height:42px; padding:0 18px; border:0; border-radius:999px; background:none; color:var(--muted); font-size:var(--fs-13); font-weight:600; white-space:nowrap; transition:color .3s; }
 .segmented>.selectedSegment { background:none; box-shadow:none; color:var(--ink); }
+.segNote { font-size:12px; font-weight:500; opacity:.65; }
 .bookmark { position:relative; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:var(--soft); color:#55555d; transition:transform .2s var(--ease),background .25s,color .25s; }
 .bookmark::before { content:""; position:absolute; inset:-4px; }
 .bookmark:active { transform:scale(.9); }

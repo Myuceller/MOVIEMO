@@ -11,10 +11,10 @@ import { Segmented } from "./segmented";
 import { Modal } from "./ui";
 import styles from "./month-image-dialog.module.css";
 
-const styleOptions: { id: MonthImageStyle; label: string }[] = [
-  { id: "white", label: "흰색" },
-  { id: "black", label: "검정" },
-  { id: "story", label: "스토리" },
+const styleOptions: { id: MonthImageStyle; label: string; note: string }[] = [
+  { id: "white", label: "흰색", note: "4:5" },
+  { id: "black", label: "검정", note: "4:5" },
+  { id: "story", label: "스토리", note: "9:16" },
 ];
 
 interface MonthImageDialogProps {
