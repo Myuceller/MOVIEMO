@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, ArrowLeft } from "lucide-react";
+import dynamic from "next/dynamic";
+import { Plus, ArrowLeft, ImageDown } from "lucide-react";
 import { trackFeature } from "@/lib/analytics/events";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -17,6 +18,8 @@ import { defaultTierListRanks, type TierList, type TierListContent, type TierLis
 import { FilmListMoviePicker } from "./film-lists";
 import { TierListBoard } from "./tier-list-board";
 import styles from "./topic-tier-lists.module.css";
+
+const TierImageDialog = dynamic(() => import("./tier-image-dialog").then(module => module.TierImageDialog));
 const emptyList = (): TierListContent => ({
   title: "",
   visibility: "private",
@@ -165,6 +168,7 @@ export function TopicTierLists({
   const recentlyOpenedListRef = useRef<RecentlyOpenedTierList | null>(null);
   const [isSaving, setSaving] = useState(false);
   const [isCopied, setCopied] = useState(false);
+  const [isImageDialogOpen, setImageDialogOpen] = useState(false);
   const [reload, setReload] = useState(0);
   const [manualShareLink, setManualShareLink] = useState("");
   const [isDraftStorageUnavailable, setDraftStorageUnavailable] = useState(false);
@@ -498,10 +502,13 @@ export function TopicTierLists({
     if (hasUnsavedChanges && !window.confirm("작성 중인 내용을 버리고 목록으로 돌아갈까요?")) return;
     cancelOpeningList();
     clearCurrentDraft();
+    setImageDialogOpen(false);
     setDraftList(null);
     setActiveList(null);
     setError("");
   }
+
+  const hasRankedMovies = activeList?.items.some(item => item.rankId !== null) ?? false;
 
   if (!activeList && !draftList) {
     const canOpenLists = !userId || (!isLoading && !listLoadError);
@@ -622,6 +629,11 @@ export function TopicTierLists({
         </div>
         <div className={styles.actions} aria-busy={isRefreshingOpenedList}>
           <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={editOpenedList}>편집</button>
+          {hasRankedMovies && (
+            <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={() => setImageDialogOpen(true)}>
+              <ImageDown size={16} aria-hidden="true" />이미지 저장
+            </button>
+          )}
           {activeList.visibility !== "private" && (
             <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={() => void copyShareLink()}>
               {isCopied ? "복사됨" : "링크 복사"}
@@ -639,6 +651,9 @@ export function TopicTierLists({
         <label className={styles.shareLink}>공유 링크<input readOnly value={manualShareLink} onFocus={(event) => event.currentTarget.select()} /></label>
       )}
       <TierListBoard content={activeList} />
+      {isImageDialogOpen && (
+        <TierImageDialog content={activeList} userName={activeList.ownerName} onClose={() => setImageDialogOpen(false)} />
+      )}
     </>}
   </div>;
 }
