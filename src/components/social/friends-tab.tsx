@@ -21,7 +21,7 @@ const menuItems: { id: FriendsMenu; label: string }[] = [
   { id: "friends", label: "친구" },
 ];
 
-const groupListHash = formatGroupLocation({ groupId: null, section: "recommendation" });
+const groupListHash = formatGroupLocation({ groupId: null, section: "polls" });
 
 export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGroupInvitations }: {
   userId: string;
@@ -37,6 +37,8 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
   const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
   const [profileId, setProfileId] = useState<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  // Inside a group the group's own header and tabs take over.
+  const isInsideGroup = Boolean(groupLocation?.groupId);
 
   function selectMenu(menu: FriendsMenu) {
     if (menu === "groups") {
@@ -63,29 +65,31 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
     return <FriendsNews userId={userId} onOpenMovie={onOpenMovie} onOpenProfile={setProfileId} onFindFriends={findFriends} />;
   }
 
-  return <section className={styles.page} aria-labelledby="friends-heading">
-    <div className={styles.titleRow}>
-      <h1 id="friends-heading">친구들의 장면</h1>
-      <Link href="/settings" className={styles.gear} aria-label="프로필 설정"><Settings size={20} aria-hidden="true" /></Link>
-    </div>
-    <div className={styles.menu} role="group" aria-label="친구와 그룹 메뉴">
-      {menuItems.map(item => {
-        const showsRequestCount = item.id === "friends" && incomingRequests > 0;
-        return <button
-          type="button"
-          key={item.id}
-          aria-label={showsRequestCount ? `친구, 받은 요청 ${incomingRequests}개` : undefined}
-          aria-pressed={selectedMenu === item.id}
-          onClick={() => selectMenu(item.id)}
-        >
-          <span className={styles.menuLabel}>
-            {item.label}
-            {showsRequestCount && <RequestBadge count={incomingRequests} />}
-          </span>
-        </button>;
-      })}
-      <i className={styles.menuLine} style={{ "--menu-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-    </div>
+  return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
+    {!isInsideGroup && <>
+      <div className={styles.titleRow}>
+        <h1>친구들의 장면</h1>
+        <Link href="/settings" className={styles.gear} aria-label="프로필 설정"><Settings size={20} aria-hidden="true" /></Link>
+      </div>
+      <div className={styles.menu} role="group" aria-label="친구와 그룹 메뉴">
+        {menuItems.map(item => {
+          const showsRequestCount = item.id === "friends" && incomingRequests > 0;
+          return <button
+            type="button"
+            key={item.id}
+            aria-label={showsRequestCount ? `친구, 받은 요청 ${incomingRequests}개` : undefined}
+            aria-pressed={selectedMenu === item.id}
+            onClick={() => selectMenu(item.id)}
+          >
+            <span className={styles.menuLabel}>
+              {item.label}
+              {showsRequestCount && <RequestBadge count={incomingRequests} />}
+            </span>
+          </button>;
+        })}
+        <i className={styles.menuLine} style={{ "--menu-index": selectedIndex } as CSSProperties} aria-hidden="true" />
+      </div>
+    </>}
     <div aria-live="polite" aria-atomic="true">
       {incomingGroupInvitations > 0 && (!groupLocation || groupLocation.groupId) && (
         <a className={styles.invitationNotice} href={groupListHash}>

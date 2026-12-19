@@ -13,10 +13,21 @@ export type GroupAction =
       note: string;
       category: GroupMovieCategory;
     }
-  | { action: "vote"; groupId: string; shareId: string | null }
-  | { action: "setMovieCategory"; groupId: string; shareId: string; category: GroupMovieCategory }
   | { action: "list"; groupId: string; listId: string; note: string }
-  | { action: "removeShare"; groupId: string; shareId: string };
+  | { action: "removeShare"; groupId: string; shareId: string }
+  | {
+      action: "createPoll";
+      groupId: string;
+      title: string;
+      closesAt: string | null;
+      allowsMultiple: boolean;
+    }
+  | { action: "addPollCandidate"; groupId: string; pollId: string; movie: ArchiveMovie }
+  | { action: "removePollCandidate"; groupId: string; pollId: string; candidateId: string }
+  | { action: "savePollVotes"; groupId: string; pollId: string; candidateIds: string[] }
+  | { action: "closePoll" | "markPollWatched" | "deletePoll"; groupId: string; pollId: string }
+  /** A null candidate asks the server to draw one of the leading films at random. */
+  | { action: "decidePoll"; groupId: string; pollId: string; candidateId: string | null };
 
 export interface GroupShare {
   id: string;
@@ -26,9 +37,39 @@ export interface GroupShare {
   movieCategory: GroupMovieCategory | null;
   listId: string | null;
   listTitle: string | null;
+  listItemCount: number | null;
+  listPosters: string[];
   note: string;
-  voteCount: number;
-  myVote: boolean;
+}
+
+export interface GroupPollCandidate {
+  id: string;
+  movie: ArchiveMovie;
+  addedById: string | null;
+  addedByName: string | null;
+  isMyVote: boolean;
+  /** Null while results are hidden: the viewer has not voted and the poll is still open. */
+  voterIds: string[] | null;
+}
+
+export interface GroupPoll {
+  id: string;
+  title: string;
+  allowsMultiple: boolean;
+  closesAt: string | null;
+  isClosed: boolean;
+  watchedAt: string | null;
+  /** The viewer may end, decide or delete this poll. */
+  canManage: boolean;
+  voterCount: number;
+  decidedCandidateId: string | null;
+  candidates: GroupPollCandidate[];
+}
+
+export interface GroupMember {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
 }
 
 export interface GroupOverview {
@@ -38,6 +79,7 @@ export interface GroupOverview {
 
 export interface GroupDetail {
   group: { id: string; name: string; ownerId: string; hasPhoto: boolean; hasPersonalPhoto: boolean };
-  members: { id: string; name: string }[];
+  members: GroupMember[];
   shares: GroupShare[];
+  polls: GroupPoll[];
 }

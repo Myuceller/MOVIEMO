@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { getDatabasePool, type DatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { inTransaction } from "@/server/db/transaction";
 import { ApiError } from "@/server/http/errors";
+import { avatarUrl } from "@/server/supabase/storage";
 import type { GroupAction } from "@/types/group";
-import { changeGroupMovieCategory, saveGroupMovieVote } from "./movie-actions";
+import { applyGroupPollAction, readGroupPolls } from "./polls";
 
 function groupNotFound() {
   return new ApiError(404, "GROUP_NOT_FOUND", "그룹을 찾을 수 없거나 접근 권한이 없어요.");
@@ -86,24 +87,33 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
           'SELECT g.id,g.name,g.owner_id AS "ownerId",(COALESCE(m.personal_photo,g.default_photo) IS NOT NULL) AS "hasPhoto",(m.personal_photo IS NOT NULL) AS "hasPersonalPhoto" FROM scenelog.friend_groups g JOIN scenelog.group_members m ON m.group_id=g.id WHERE g.id=$1 AND m.user_id=$2',
           [groupId, userId],
         );
-        const members = await client.query(
-          `SELECT p.user_id AS id,p.display_name AS name
+        const members = await client.query<{ id: string; name: string; avatarPath: string | null }>(
+          `SELECT p.user_id AS id,p.display_name AS name,p.avatar_path AS "avatarPath"
         FROM scenelog.group_members m JOIN scenelog.profiles p ON p.user_id=m.user_id
         WHERE m.group_id=$1 AND m.status='member' ORDER BY m.created_at`,
           [groupId],
         );
+        // "watchlist" films were copied into polls; the old rows stay only for older app versions.
         const shares = await client.query(
           `SELECT s.id,s.author_id AS "authorId",p.display_name AS "authorName",
         s.movie,s.movie_category AS "movieCategory",s.list_id AS "listId",l.title AS "listTitle",s.note,
         s.created_at::text AS "createdAt",
-        (SELECT count(*)::int FROM scenelog.group_movie_votes v WHERE v.group_id=s.group_id AND v.share_id=s.id) AS "voteCount",
-        EXISTS (SELECT 1 FROM scenelog.group_movie_votes v WHERE v.group_id=s.group_id AND v.share_id=s.id AND v.user_id=$2) AS "myVote"
+        jsonb_array_length(l.items) AS "listItemCount",
+        ARRAY(SELECT item->'movie'->>'poster' FROM jsonb_array_elements(l.items) AS item
+          WHERE item->'movie'->>'poster' <> '' LIMIT 3) AS "listPosters"
         FROM scenelog.group_shares s JOIN scenelog.profiles p ON p.user_id=s.author_id
         LEFT JOIN scenelog.film_lists l ON l.id=s.list_id
-        WHERE s.group_id=$1 ORDER BY s.created_at DESC,s.id DESC`,
-          [groupId, userId],
+        WHERE s.group_id=$1 AND s.movie_category IS DISTINCT FROM 'watchlist'
+        ORDER BY s.created_at DESC,s.id DESC`,
+          [groupId],
         );
-        return { group: groups.rows[0], members: members.rows, shares: shares.rows };
+        return {
+          group: groups.rows[0],
+          members: members.rows.map(({ avatarPath, ...member }) =>
+            ({ ...member, avatarUrl: avatarUrl(avatarPath) })),
+          shares: shares.rows,
+          polls: await readGroupPolls(client, groupId, userId),
+        };
       }),
     sharedList: (userId: string, groupId: string, listId: string) =>
       runGroupTransaction(async (client) => {
@@ -170,6 +180,9 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
           await client.query("UPDATE scenelog.group_members SET personal_photo=$3 WHERE group_id=$1 AND user_id=$2 AND status='member'", [action.groupId, userId, normalizedPhoto ?? null]);
           return { ok: true };
         }
+        if ("pollId" in action || action.action === "createPoll") {
+          return applyGroupPollAction(client, userId, action);
+        }
         if (action.action === "movie") {
           await client.query(
             `INSERT INTO scenelog.group_shares(id,group_id,author_id,movie,note,movie_category)
@@ -183,12 +196,6 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
               action.category,
             ],
           );
-        }
-        if (action.action === "vote") {
-          await saveGroupMovieVote(client, action.groupId, userId, action.shareId);
-        }
-        if (action.action === "setMovieCategory") {
-          await changeGroupMovieCategory(client, action.groupId, action.shareId, action.category);
         }
         if (action.action === "list") {
           const ownedLists = await client.query(

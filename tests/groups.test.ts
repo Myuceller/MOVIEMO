@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { resolve } from 'node:path';
 import { applyMigrations,loadMigrations } from '../src/server/db/migrate';
@@ -48,53 +48,172 @@ test('group invites require friendship, accept before access, and private list a
  await assert.rejects(groups.detail('other',id),denied);
 });
 
-test('members have one changeable vote per group and moving a film clears its votes', async context => {
- const database = new PGlite();
- context.after(() => database.close());
- const pool: DatabasePool = { async connect() { return {
-  async query<T>(sql: string, values?: unknown[]) {
-   if (values) return database.query<T>(sql, values);
-   const results = await database.exec(sql);
-   return { rows: (results.at(-1)?.rows ?? []) as T[] };
-  },
-  release() {},
- }; } };
- await applyMigrations(pool, await loadMigrations(resolve('db/migrations')));
- await database.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('outsider','다른 사람')");
- await database.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
- const groupRepository = createGroupRepository(() => pool);
- const group = await groupRepository.applyAction('owner', { action:'create', name:'투표 모임', invitees:['friend'] });
- const groupId = (group as { id:string }).id;
- await groupRepository.applyAction('friend', { action:'accept', groupId });
- await groupRepository.applyAction('owner', { action:'movie', groupId, movie:normalizeMovie(movies[0]), note:'', category:'watchlist' });
- await groupRepository.applyAction('friend', { action:'movie', groupId, movie:normalizeMovie(movies[1]), note:'', category:'watchlist' });
- let detail = await groupRepository.detail('owner', groupId);
- const candidates = detail.shares as { id:string; voteCount:number; myVote:boolean; movieCategory:string }[];
- const firstCandidate = candidates[0].id;
- const secondCandidate = candidates[1].id;
- await assert.rejects(groupRepository.applyAction('outsider', { action:'vote', groupId, shareId:firstCandidate }), denied);
- await groupRepository.applyAction('owner', { action:'vote', groupId, shareId:firstCandidate });
- await groupRepository.applyAction('friend', { action:'vote', groupId, shareId:firstCandidate });
- detail = await groupRepository.detail('owner', groupId);
- let first = (detail.shares as typeof candidates).find(share => share.id === firstCandidate);
- assert.equal(first?.voteCount, 2);
- assert.equal(first?.myVote, true);
- await groupRepository.applyAction('owner', { action:'vote', groupId, shareId:secondCandidate });
- detail = await groupRepository.detail('owner', groupId);
- first = (detail.shares as typeof candidates).find(share => share.id === firstCandidate);
- const second = (detail.shares as typeof candidates).find(share => share.id === secondCandidate);
- assert.equal(first?.voteCount, 1);
- assert.equal(first?.myVote, false);
- assert.equal(second?.voteCount, 1);
- assert.equal(second?.myVote, true);
- await groupRepository.applyAction('owner', { action:'vote', groupId, shareId:null });
- await groupRepository.applyAction('friend', { action:'setMovieCategory', groupId, shareId:firstCandidate, category:'watched' });
- detail = await groupRepository.detail('owner', groupId);
- first = (detail.shares as typeof candidates).find(share => share.id === firstCandidate);
- assert.equal(first?.movieCategory, 'watched');
- assert.equal(first?.voteCount, 0);
- await assert.rejects(groupRepository.applyAction('owner', { action:'vote', groupId, shareId:firstCandidate }), denied);
- await assert.rejects(groupRepository.applyAction('outsider', { action:'setMovieCategory', groupId, shareId:secondCandidate, category:'watched' }), denied);
+async function createMigratedDatabase(context: TestContext, lastMigration?: string) {
+  const database = new PGlite();
+  context.after(() => database.close());
+  const pool: DatabasePool = { async connect() { return {
+    async query<T>(sql: string, values?: unknown[]) {
+      if (values) return database.query<T>(sql, values);
+      const results = await database.exec(sql);
+      return { rows: (results.at(-1)?.rows ?? []) as T[] };
+    },
+    release() {},
+  }; } };
+  const migrations = await loadMigrations(resolve("db/migrations"));
+  await applyMigrations(
+    pool,
+    migrations.filter((migration) => !lastMigration || migration.name <= lastMigration),
+  );
+  return { database, pool, migrations };
+}
+
+async function createPollGroup(context: TestContext) {
+  const { database, pool } = await createMigratedDatabase(context);
+  await database.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('outsider','다른 사람')");
+  await database.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
+  const groups = createGroupRepository(() => pool);
+  const group = await groups.applyAction("owner", { action: "create", name: "투표 모임", invitees: ["friend"] });
+  const groupId = (group as { id: string }).id;
+  await groups.applyAction("friend", { action: "accept", groupId });
+
+  async function createPoll(userId: string, title: string, allowsMultiple = true) {
+    const poll = await groups.applyAction(userId, {
+      action: "createPoll", groupId, title, closesAt: null, allowsMultiple,
+    });
+    return (poll as { id: string }).id;
+  }
+  async function addCandidate(userId: string, pollId: string, movieIndex: number) {
+    await groups.applyAction(userId, {
+      action: "addPollCandidate", groupId, pollId, movie: normalizeMovie(movies[movieIndex]),
+    });
+  }
+  async function readPoll(userId: string, pollId: string) {
+    const detail = await groups.detail(userId, groupId);
+    const poll = detail.polls.find((groupPoll) => groupPoll.id === pollId);
+    assert.ok(poll);
+    return poll;
+  }
+  return { database, groups, groupId, createPoll, addCandidate, readPoll };
+}
+
+const failsWith = (code: string) => (error: unknown) => error instanceof ApiError && error.code === code;
+
+test("polls keep separate changeable votes and hide results until the viewer votes", async (context) => {
+  const { groups, groupId, createPoll, addCandidate, readPoll } = await createPollGroup(context);
+  const christmasPollId = await createPoll("owner", "크리스마스에 볼 영화");
+  const singlePollId = await createPoll("friend", "극장에서 고를 영화", false);
+  await addCandidate("owner", christmasPollId, 0);
+  await addCandidate("friend", christmasPollId, 1);
+  await addCandidate("friend", singlePollId, 0);
+  await addCandidate("friend", singlePollId, 1);
+  await assert.rejects(addCandidate("owner", christmasPollId, 0), failsWith("ALREADY_CANDIDATE"));
+
+  const christmasIds = (await readPoll("owner", christmasPollId)).candidates.map((candidate) => candidate.id);
+  const singleIds = (await readPoll("owner", singlePollId)).candidates.map((candidate) => candidate.id);
+  const vote = (userId: string, pollId: string, candidateIds: string[]) =>
+    groups.applyAction(userId, { action: "savePollVotes", groupId, pollId, candidateIds });
+
+  await assert.rejects(vote("outsider", christmasPollId, christmasIds), denied);
+  await assert.rejects(vote("owner", christmasPollId, singleIds), failsWith("CANDIDATE_NOT_FOUND"));
+  await assert.rejects(vote("owner", singlePollId, singleIds), failsWith("SINGLE_CHOICE_POLL"));
+
+  await vote("friend", christmasPollId, christmasIds);
+  let poll = await readPoll("owner", christmasPollId);
+  assert.equal(poll.voterCount, 1);
+  assert.deepEqual(poll.candidates.map((candidate) => candidate.voterIds), [null, null]);
+
+  await vote("owner", christmasPollId, [christmasIds[0]]);
+  poll = await readPoll("owner", christmasPollId);
+  assert.equal(poll.voterCount, 2);
+  assert.deepEqual(poll.candidates.map((candidate) => candidate.voterIds?.length), [2, 1]);
+  assert.deepEqual(poll.candidates.map((candidate) => candidate.isMyVote), [true, false]);
+  assert.equal((await readPoll("owner", singlePollId)).voterCount, 0);
+
+  await vote("owner", christmasPollId, []);
+  poll = await readPoll("owner", christmasPollId);
+  assert.equal(poll.voterCount, 1);
+  assert.equal(poll.candidates[0].voterIds, null);
+
+  // Only the member who added a film can take it out, and its votes go with it.
+  const removal = { action: "removePollCandidate" as const, groupId, pollId: christmasPollId, candidateId: christmasIds[1] };
+  await assert.rejects(groups.applyAction("owner", removal), failsWith("CANDIDATE_NOT_FOUND"));
+  await groups.applyAction("friend", removal);
+  assert.equal((await readPoll("friend", christmasPollId)).candidates.length, 1);
+});
+
+test("a closed tie is settled by the poll creator and the watched film is kept once", async (context) => {
+  const { database, groups, groupId, createPoll, addCandidate, readPoll } = await createPollGroup(context);
+  await assert.rejects(groups.applyAction("owner", {
+    action: "createPoll", groupId, title: "지난 마감", closesAt: "2020-01-01T00:00:00.000Z", allowsMultiple: true,
+  }), failsWith("INVALID_DEADLINE"));
+
+  const pollId = await createPoll("friend", "주말에 볼 영화");
+  await addCandidate("owner", pollId, 0);
+  await addCandidate("friend", pollId, 1);
+  const candidateIds = (await readPoll("owner", pollId)).candidates.map((candidate) => candidate.id);
+  await groups.applyAction("owner", { action: "savePollVotes", groupId, pollId, candidateIds });
+
+  await assert.rejects(groups.applyAction("owner", { action: "closePoll", groupId, pollId }), failsWith("NOT_POLL_MANAGER"));
+  await groups.applyAction("friend", { action: "closePoll", groupId, pollId });
+  await assert.rejects(addCandidate("friend", pollId, 2), failsWith("POLL_CLOSED"));
+  await assert.rejects(
+    groups.applyAction("friend", { action: "savePollVotes", groupId, pollId, candidateIds: [] }),
+    failsWith("POLL_CLOSED"),
+  );
+  await assert.rejects(groups.applyAction("friend", { action: "markPollWatched", groupId, pollId }), failsWith("POLL_NOT_DECIDED"));
+  await assert.rejects(
+    groups.applyAction("owner", { action: "decidePoll", groupId, pollId, candidateId: candidateIds[0] }),
+    failsWith("NOT_POLL_MANAGER"),
+  );
+
+  await groups.applyAction("friend", { action: "decidePoll", groupId, pollId, candidateId: null });
+  const drawnId = (await readPoll("owner", pollId)).decidedCandidateId;
+  assert.ok(drawnId && candidateIds.includes(drawnId));
+  await groups.applyAction("friend", { action: "decidePoll", groupId, pollId, candidateId: null });
+  assert.notEqual((await readPoll("owner", pollId)).decidedCandidateId, drawnId);
+
+  await groups.applyAction("owner", { action: "markPollWatched", groupId, pollId });
+  await groups.applyAction("friend", { action: "markPollWatched", groupId, pollId });
+  assert.ok((await readPoll("owner", pollId)).watchedAt);
+  const watched = (await groups.detail("owner", groupId)).shares.filter((share) => share.movieCategory === "watched");
+  assert.equal(watched.length, 1);
+
+  // The group keeps the poll when its creator is gone, and the owner can then manage it.
+  assert.equal((await readPoll("owner", pollId)).canManage, false);
+  await database.query("DELETE FROM scenelog.profiles WHERE user_id = 'friend'");
+  const orphanedPoll = await readPoll("owner", pollId);
+  assert.equal(orphanedPoll.canManage, true);
+  assert.equal(orphanedPoll.voterCount, 1);
+  await groups.applyAction("owner", { action: "deletePoll", groupId, pollId });
+  assert.equal((await groups.detail("owner", groupId)).polls.length, 0);
+});
+
+test("films to watch together and their votes are copied into a poll", async (context) => {
+  const { database, pool, migrations } = await createMigratedDatabase(context, "0017_unique_profile_display_name.sql");
+  await database.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구')");
+  const groupId = "10000000-0000-4000-8000-000000000001";
+  await database.query("INSERT INTO scenelog.friend_groups(id,name,owner_id) VALUES($1,'영화 모임','owner')", [groupId]);
+  await database.query("INSERT INTO scenelog.group_members(group_id,user_id,status,invited_by) VALUES($1,'owner','member','owner'),($1,'friend','member','owner')", [groupId]);
+  const shareIds = [1, 2, 3].map((number) => `20000000-0000-4000-8000-00000000000${number}`);
+  // The same film was added twice; both votes belong to one candidate afterwards.
+  for (const [index, movieIndex] of [0, 0, 1].entries()) {
+    await database.query(
+      "INSERT INTO scenelog.group_shares(id,group_id,author_id,movie,movie_category,created_at) VALUES($1,$2,'owner',$3::jsonb,'watchlist',$4)",
+      [shareIds[index], groupId, JSON.stringify(normalizeMovie(movies[movieIndex])), `2026-01-0${index + 1}T00:00:00Z`],
+    );
+  }
+  await database.query("INSERT INTO scenelog.group_movie_votes(group_id,user_id,share_id) VALUES($1,'owner',$2),($1,'friend',$3)", [groupId, shareIds[0], shareIds[1]]);
+
+  await applyMigrations(pool, migrations);
+
+  const detail = await createGroupRepository(() => pool).detail("owner", groupId);
+  assert.deepEqual(detail.shares, []);
+  assert.equal(detail.polls.length, 1);
+  assert.equal(detail.polls[0].title, "다음에 볼 영화");
+  assert.equal(detail.polls[0].isClosed, false);
+  assert.deepEqual(detail.polls[0].candidates.map((candidate) => candidate.voterIds?.length), [2, 0]);
+  const oldRows = await database.query("SELECT 1 FROM scenelog.group_shares UNION ALL SELECT 1 FROM scenelog.group_movie_votes");
+  assert.equal(oldRows.rows.length, 5);
 });
 
 test('migration preserves old shares and older clients can still add recommendations', async context => {

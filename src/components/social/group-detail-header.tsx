@@ -1,44 +1,43 @@
-'use client';
-import { ArrowLeft, Clapperboard, ListPlus, UserPlus } from 'lucide-react';
-import type { ReactNode } from 'react';
-import styles from './groups-panel.module.css';
+"use client";
+import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import type { GroupMember } from "@/types/group";
+import { MemberFace } from "./member-face";
+import styles from "./group-detail.module.css";
 
-export function GroupDetailHeader({
-  groupName,
-  photo,
-  memberNames,
-  canInvite,
-  onBack,
-  onInvite,
-  onShareMovie,
-  onShareList,
-}: {
+const SHOWN_FACE_COUNT = 5;
+
+export function GroupDetailHeader({ groupName, photo, members, canInvite, onBack, onInvite }: {
   groupName: string;
   photo: ReactNode;
-  memberNames: string[];
+  members: GroupMember[];
   canInvite: boolean;
   onBack: () => void;
   onInvite: () => void;
-  onShareMovie: () => void;
-  onShareList: () => void;
 }) {
-  return <header className={styles.groupHeader}>
-    <button type="button" className={styles.backButton} onClick={onBack}>
-      <ArrowLeft size={16} aria-hidden="true" /> 내 그룹
-    </button>
-    <div className={styles.groupIdentity}>
-      {photo}
-      <div>
-        <h2>{groupName}</h2>
-        <p>멤버 {memberNames.length}명 · {memberNames.join(', ')}</p>
-      </div>
-      {canInvite && <button type="button" className={styles.inviteButton} onClick={onInvite}>
-        <UserPlus size={16} aria-hidden="true" /> 친구 초대
+  return <header>
+    <div className={styles.top}>
+      <button type="button" className={styles.back} onClick={onBack}>
+        <ArrowLeft size={18} aria-hidden="true" /> 그룹
+      </button>
+      {canInvite && <button type="button" className={styles.invite} onClick={onInvite}>
+        친구 초대
       </button>}
     </div>
-    <div className={styles.shareButtons}>
-      <button type="button" onClick={onShareMovie}><Clapperboard size={17} aria-hidden="true" /> 영화 공유</button>
-      <button type="button" onClick={onShareList}><ListPlus size={17} aria-hidden="true" /> 내 리스트 공유</button>
+    <div className={styles.identity}>
+      {photo}
+      <div className={styles.identityText}>
+        <h1>{groupName}</h1>
+        <div className={styles.members}>
+          <span className={styles.faces} aria-hidden="true">
+            {members.slice(0, SHOWN_FACE_COUNT).map((member) =>
+              <MemberFace key={member.id} member={member} />)}
+          </span>
+          <span className={styles.memberNames}>
+            {members.length}명 · {members.map((member) => member.name).join(", ")}
+          </span>
+        </div>
+      </div>
     </div>
   </header>;
 }
