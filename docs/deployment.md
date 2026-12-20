@@ -6,10 +6,10 @@
 | --- | --- |
 | main/dev 대상 PR | npm ci → lint → typecheck → test → build |
 | dev에 push/merge | 동일 검사와 빌드 |
-| main에 push/merge | 검사 성공 → Vercel Production 설정 다운로드 → 필수 환경변수 및 운영 DB 이력 검사 → 운영 빌드 → 운영 배포 |
+| main에 push/merge | 품질 검사 → Vercel에서 운영 환경변수·DB 이력 검사 및 빌드 → 최신 main 확인 → 도메인 전환 |
 | Actions에서 수동 실행 | main을 선택하면 검사 후 운영 재배포. 다른 브랜치는 검사만 실행 |
 
-운영 빌드는 `vercel build --prod`로 GitHub runner에서 한 번 수행하고, `vercel deploy --prebuilt --prod`로 결과를 배포합니다. PR 검사에는 운영 비밀 값이 전달되지 않습니다. 운영 배포는 동시에 실행되지 않으며, 배포 직전에 최신 main 커밋인지 확인합니다.
+GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 일치할 때만 `vercel promote`로 검증한 배포에 운영 도메인을 연결합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
 
 ## 최초 연결
 
@@ -30,7 +30,9 @@ Vercel **scenelog → Settings → Environment Variables**에서 다음 값의 *
 - `DATABASE_URL` — 원격 Supabase 연결 주소
 - `TMDB_READ_ACCESS_TOKEN`
 
-환경변수가 빠지면 기존 운영 배포를 교체하기 전에 실패합니다. 다음 단계에서 `.vercel/.env.production.local`의 `DATABASE_URL`로 연결해 기본 테이블과 `scenelog.schema_migrations`를 조회합니다. GitHub runner에서 운영 DB에 연결할 수 있어야 합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다. 로컬 `apps/web/.env.local`은 자동 업로드되지 않습니다.
+[Vercel Secret](https://vercel.com/docs/environment-variables/sensitive-environment-variables)은 저장 후 원문을 다시 읽을 수 없습니다. `vercel pull`로 받은 값은 가려질 수 있어 운영 검사에 사용하지 않습니다. DB 연결 문자열과 TMDB 토큰은 Vercel에만 두고, GitHub에는 위의 연결용 Secret 세 개만 등록합니다.
+
+Vercel 빌드 환경에서 운영 DB에 연결할 수 있어야 합니다. `check-deployment`는 기본 테이블과 `scenelog.schema_migrations`를 조회합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다.
 
 Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전에 [Supabase의 로그인 제공자와 리디렉션 주소](supabase.md#google과-카카오-로그인)를 확인합니다.
 
@@ -38,7 +40,7 @@ Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전
 
 Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework Preset은 **Next.js**, Root Directory는 저장소 루트로 유지합니다. 루트에서 `npm run build`를 실행하면 웹 워크스페이스를 빌드합니다. 루트 `vercel.json`의 `outputDirectory`는 `apps/web/.next`입니다.
 
-GitHub Actions는 저장소 루트에서 Vercel CLI를 실행합니다. DB 이력 검사는 `apps/web/tsconfig.json`으로 웹 코드의 경로 별칭을 해석하고 루트의 `db/migrations`를 읽습니다.
+루트 `vercel.json`의 빌드 명령은 `sh scripts/vercel-build.sh`입니다. Vercel 프로젝트에서 [시스템 환경변수](https://vercel.com/docs/environment-variables/system-environment-variables)를 빌드에 노출합니다. `VERCEL_ENV=production`이면 필수 값, PostgreSQL 주소 형식, DB 이력을 차례로 확인한 후 `npm run build`를 실행합니다. DB 검사는 `apps/web/tsconfig.json`으로 웹 코드의 경로 별칭을 해석하고 루트의 `db/migrations`를 읽습니다. Preview와 Development는 운영 DB 검사 없이 빌드합니다. 환경을 판별할 수 없으면 빌드를 중단합니다.
 
 ## 중복 배포와 브랜치 규칙
 
@@ -70,7 +72,8 @@ Supabase Authentication의 Site URL과 Redirect URLs에는 운영 사이트 주�
 
 - **필수 테이블이나 마이그레이션 누락** — 운영 연결 대상을 확인하고, 해당 릴리스의 SQL을 검토해 승인된 운영 마이그레이션 절차로 적용한 뒤 최신 main 워크플로를 다시 실행합니다. 배포 검사는 조회만 수행합니다.
 - **체크섬이나 이력 불일치** — 해당 커밋의 `db/migrations`와 실제 적용한 파일을 대조합니다. 이미 적용한 파일이 수정됐다면 원본을 복구하고 변경 사항은 다음 번호의 파일에 추가합니다.
-- **연결·권한 오류** — Vercel Production의 `DATABASE_URL`, runner의 네트워크 접근과 운영 계정 권한을 확인합니다. 실패 시 현재 서비스 중인 배포가 유지됩니다.
+- **잘못된 URL** — Vercel 빌드 로그에서 실패한 단계를 확인합니다. 구버전 워크플로가 `vercel pull` 후 `ERR_INVALID_URL`을 기록했다면 최신 main으로 실행합니다. 새 빌드에서도 실패하면 Vercel Production의 `DATABASE_URL`이 `postgresql://` 또는 `postgres://` 형식인지 확인합니다. 연결 문자열 원문을 로그에 출력하지 않습니다.
+- **연결·권한 오류** — Vercel 빌드 환경의 DB 접근 가능 여부와 운영 계정 권한을 확인합니다.
 
 이전 앱 버전으로 되돌릴 때는 그 버전이 요구하는 모든 파일과 체크섬이 일치하면 이후에 적용된 마이그레이션을 허용합니다. 새 마이그레이션에서 열을 제거하거나 타입을 바꿨다면 이전 앱이 여전히 동작하는지 별도로 확인해야 합니다. 개발용 `npm run db:check`는 전체 이력의 정확한 일치를 요구합니다. `.vercel` 설정 파일·빌드 결과는 별도 공개 artifact로 업로드하지 않습니다.
 

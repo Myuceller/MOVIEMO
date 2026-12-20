@@ -23,7 +23,7 @@ async function main() {
   let stage: DatabaseStage = "load-environment";
   let pool: ReturnType<typeof getDatabasePool> | undefined;
   try {
-    // Deployment reads only the runner environment populated from the Vercel Production file.
+    // Deployment uses only the environment injected into the Vercel build.
     if (command !== "check-deployment") {
       loadEnvConfig(webDirectory, process.env.NODE_ENV !== "production", { info() {}, error() {} });
     }
