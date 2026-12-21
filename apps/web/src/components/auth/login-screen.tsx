@@ -11,6 +11,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import styles from "./auth.module.css";
 
 type SocialProvider = "google" | "kakao";
@@ -109,6 +110,7 @@ export function LoginScreen({ error, checkingSession = false }: {
         <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <LoginForm onModeChange={setMode} />
+          <AppearancePicker />
         </div>
       </section>
     </main>

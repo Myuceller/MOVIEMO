@@ -11,6 +11,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import type { OwnProfile } from "@/types/social";
 import styles from "./auth.module.css";
@@ -76,6 +77,7 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
         <button type="button" onClick={openCollection}><span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span><span className={styles.statValue}>{stats ? stats.reviews.toLocaleString("ko-KR") : "—"}<span>개</span></span></button>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
+      <AppearancePicker />
       <div className={styles.profileActions}>
         <Link href="/settings" className={styles.settingsButton} onClick={() => setOpen(null)}><Settings size={18} aria-hidden="true" />설정</Link>
         <button type="button" className={styles.logoutButton} onClick={logout} disabled={disabled || busy}>

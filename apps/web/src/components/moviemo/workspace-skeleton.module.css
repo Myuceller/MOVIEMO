@@ -3,7 +3,7 @@
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }
 .titleLine { width:8em; }
 .titleShort { width:5.5em; }
-.figure { background:#f1f1f4; }
+.figure { background:light-dark(#f1f1f4, #28282d); }
 .action { width:200px; background:var(--soft); }
 .month { width:150px; }
 .pendingRows { display:grid; gap:16px; }

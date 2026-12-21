@@ -21,7 +21,7 @@
 .trigger[data-variant="settings"] {
   width: 100%;
   padding: 22px 20px;
-  border: 1px solid #e7e7eb;
+  border: 1px solid light-dark(#e7e7eb,#37373e);
   border-radius: 20px;
   background: var(--surface);
   font-size: 17px;
@@ -35,15 +35,15 @@
   padding: 3px 8px;
   border-radius: 20px;
   background: var(--soft);
-  color: #54545d;
+  color: light-dark(#54545d,#c3c3cc);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.5;
 }
 
 .status[data-enabled="true"] {
-  background: #ffede7;
-  color: #ac3015;
+  background: light-dark(#ffede7,#422b25);
+  color: light-dark(#ac3015,#ff9d82);
 }
 
 .dialog {
@@ -75,13 +75,13 @@
 
 .preferences .dialog p {
   margin: 12px 0 0;
-  color: #54545d;
+  color: light-dark(#54545d,#c3c3cc);
   font-size: 14px;
   letter-spacing: normal;
   line-height: 1.65;
 }
 
-.preferences .dialog p[role="alert"] { color: #b42318; }
+.preferences .dialog p[role="alert"] { color: light-dark(#b42318,#ff998d); }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
 .actions button {
   min-height: 44px;
