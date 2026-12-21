@@ -47,11 +47,11 @@ test("tier lists persist independently and enforce sharing and revision permissi
   assert.equal((await repository.read(second.id, "owner")).items[0].rankId, "good");
   await assert.rejects(repository.read(first.id, null), denied);
   await assert.rejects(repository.update("other", first.id, content, first.revision), denied);
-  await engine.query("INSERT INTO scenelog.profiles(user_id, display_name) VALUES ('friend', '친구')");
-  await engine.query("INSERT INTO scenelog.friendships(requester_id, recipient_id, status) VALUES ('friend', 'owner', 'pending')");
+  await engine.query("INSERT INTO moviemo.profiles(user_id, display_name) VALUES ('friend', '친구')");
+  await engine.query("INSERT INTO moviemo.friendships(requester_id, recipient_id, status) VALUES ('friend', 'owner', 'pending')");
   first = await repository.update("owner", first.id, { ...content, visibility: "friends" }, first.revision);
   await assert.rejects(repository.read(first.id, "friend"), denied);
-  await engine.query("UPDATE scenelog.friendships SET status='accepted'");
+  await engine.query("UPDATE moviemo.friendships SET status='accepted'");
   assert.equal((await repository.read(first.id, "friend")).title, content.title);
   await assert.rejects(repository.read(first.id, null), denied);
   first = await repository.update("owner", first.id, { ...content, visibility: "public", ranks: [{ id: "good", name: "다시 볼 영화" }], items: [{ ...content.items[0], rankId: null }] }, first.revision);
@@ -119,7 +119,7 @@ test("기본 티어표는 계정당 하나만 만들고 기존 편집 내용은 
   assert.equal(ordinary.isDefault, false);
   await repository.remove("owner", ordinary.id, ordinary.revision);
   await assert.rejects(
-    engine.query("INSERT INTO scenelog.tier_lists (id,owner_id,is_default,title,visibility,ranks,items) VALUES ('d4c14734-8a81-4083-952a-928d49f43544','owner',true,'중복','private','[]','[]')"),
+    engine.query("INSERT INTO moviemo.tier_lists (id,owner_id,is_default,title,visibility,ranks,items) VALUES ('d4c14734-8a81-4083-952a-928d49f43544','owner',true,'중복','private','[]','[]')"),
   );
 });
 

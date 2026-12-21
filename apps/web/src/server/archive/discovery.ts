@@ -67,7 +67,7 @@ export async function readDiscoveryOverview(
         revision: number; updatedAt: string;
       }>(
         `SELECT revision::float8 AS revision, updated_at::text AS "updatedAt"
-         FROM scenelog.archive_owners WHERE user_id = $1`,
+         FROM moviemo.archive_owners WHERE user_id = $1`,
         [userId],
       ));
       if (!owner) {

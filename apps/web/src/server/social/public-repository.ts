@@ -44,8 +44,8 @@ export function createPublicReader(getPool: () => DatabasePool = getDatabasePool
           p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", m.metadata AS movie,
           l.rating_tenths / 10.0 AS rating, l.review, l.spoiler,
           to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
-          FROM scenelog.viewing_logs l JOIN scenelog.profiles p ON p.user_id = l.user_id
-          JOIN scenelog.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
+          FROM moviemo.viewing_logs l JOIN moviemo.profiles p ON p.user_id = l.user_id
+          JOIN moviemo.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
           WHERE p.collection_visibility = 'public' AND ($1::text IS NULL OR p.user_id = $1)
           AND strpos(lower(p.display_name), lower($2)) > 0
           ${recordWindow.afterRecord}

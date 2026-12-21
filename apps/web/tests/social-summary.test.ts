@@ -30,9 +30,9 @@ test("친구 탭 알림은 내가 응답하지 않은 그룹 초대와 친구 �
   });
   await applyMigrations(pool, await loadMigrations(migrationsDirectory));
   await database.exec(`
-    INSERT INTO scenelog.profiles (user_id, display_name) VALUES
+    INSERT INTO moviemo.profiles (user_id, display_name) VALUES
       ('owner', '모임장'), ('recipient', '초대받은 친구'), ('other', '다른 친구');
-    INSERT INTO scenelog.friendships (requester_id, recipient_id, status) VALUES
+    INSERT INTO moviemo.friendships (requester_id, recipient_id, status) VALUES
       ('owner', 'recipient', 'accepted'), ('owner', 'other', 'accepted'), ('other', 'recipient', 'pending');
   `);
   const groups = createGroupRepository(() => pool);

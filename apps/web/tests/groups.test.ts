@@ -14,8 +14,8 @@ test('group invites require friendship, accept before access, and private list a
  const db=new PGlite();t.after(()=>db.close());
  const pool:DatabasePool={async connect(){return{async query<T>(sql:string,values?:unknown[]){if(values)return db.query<T>(sql,values);const results=await db.exec(sql);return{rows:(results.at(-1)?.rows??[]) as T[]};},release(){}};}};
  await applyMigrations(pool,await loadMigrations(migrationsDirectory));
- await db.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('other','다른 사람')");
- await db.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
+ await db.query("INSERT INTO moviemo.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('other','다른 사람')");
+ await db.query("INSERT INTO moviemo.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
  const groups=createGroupRepository(()=>pool),lists=createListRepository(()=>pool);
  await assert.rejects(groups.applyAction('owner',{action:'create',name:'잘못된 초대',invitees:['other']}),denied);
  const first=await groups.applyAction('owner',{action:'create',name:'영화 모임',invitees:['friend']});
@@ -43,7 +43,7 @@ test('group invites require friendship, accept before access, and private list a
  await assert.rejects(groups.sharedList('friend',id,list.id),denied);
  await groups.applyAction('friend',{action:'movie',groupId:id,movie:normalizeMovie(movies[0]),note:'좋아요',category:'recommendation'});
  assert.equal((await groups.detail('owner',id)).shares.length,1);
- await db.query('DELETE FROM scenelog.group_members WHERE group_id=$1 AND user_id=$2',[id,'friend']);
+ await db.query('DELETE FROM moviemo.group_members WHERE group_id=$1 AND user_id=$2',[id,'friend']);
  await assert.rejects(groups.detail('friend',id),denied);
  await assert.rejects(groups.detail('other',id),denied);
 });
@@ -69,8 +69,8 @@ async function createMigratedDatabase(context: TestContext, lastMigration?: stri
 
 async function createPollGroup(context: TestContext) {
   const { database, pool } = await createMigratedDatabase(context);
-  await database.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('outsider','다른 사람')");
-  await database.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
+  await database.query("INSERT INTO moviemo.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('outsider','다른 사람')");
+  await database.query("INSERT INTO moviemo.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
   const groups = createGroupRepository(() => pool);
   const group = await groups.applyAction("owner", { action: "create", name: "투표 모임", invitees: ["friend"] });
   const groupId = (group as { id: string }).id;
@@ -181,7 +181,7 @@ test("a closed tie is settled by the poll creator and the watched film is kept o
 
   // The group keeps the poll when its creator is gone, and the owner can then manage it.
   assert.equal((await readPoll("owner", pollId)).canManage, false);
-  await database.query("DELETE FROM scenelog.profiles WHERE user_id = 'friend'");
+  await database.query("DELETE FROM moviemo.profiles WHERE user_id = 'friend'");
   const orphanedPoll = await readPoll("owner", pollId);
   assert.equal(orphanedPoll.canManage, true);
   assert.equal(orphanedPoll.voterCount, 1);
@@ -228,12 +228,12 @@ test("leaving a group takes votes and shared lists but keeps recommendations and
   assert.ok(watched);
   assert.deepEqual(watched.watchers.map((watcher) => watcher.id), ["owner", "friend"]);
   // The film itself and the list still belong to the person who left.
-  assert.equal((await database.query("SELECT 1 FROM scenelog.film_lists WHERE id = $1", [list.id])).rows.length, 1);
+  assert.equal((await database.query("SELECT 1 FROM moviemo.film_lists WHERE id = $1", [list.id])).rows.length, 1);
 });
 
 test("the owner sees unanswered invitations and can take them back", async (context) => {
   const { database, groups, groupId } = await createPollGroup(context);
-  await database.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','outsider','accepted')");
+  await database.query("INSERT INTO moviemo.friendships(requester_id,recipient_id,status) VALUES ('owner','outsider','accepted')");
   await groups.applyAction("owner", { action: "invite", groupId, invitees: ["outsider"] });
   assert.deepEqual((await groups.detail("owner", groupId)).pendingInvites.map((invitee) => invitee.id), ["outsider"]);
   assert.deepEqual((await groups.detail("friend", groupId)).pendingInvites, []);
@@ -294,7 +294,7 @@ test("films to watch together and their votes are copied into a poll", async (co
   assert.equal(detail.polls[0].title, "다음에 볼 영화");
   assert.equal(detail.polls[0].isClosed, false);
   assert.deepEqual(detail.polls[0].candidates.map((candidate) => candidate.voterIds?.length), [2, 0]);
-  const oldRows = await database.query("SELECT 1 FROM scenelog.group_shares UNION ALL SELECT 1 FROM scenelog.group_movie_votes");
+  const oldRows = await database.query("SELECT 1 FROM moviemo.group_shares UNION ALL SELECT 1 FROM moviemo.group_movie_votes");
   assert.equal(oldRows.rows.length, 5);
 });
 
@@ -317,8 +317,8 @@ test('migration preserves old shares and older clients can still add recommendat
  await database.query("INSERT INTO scenelog.group_members(group_id,user_id,status,invited_by) VALUES($1,'owner','member','owner')", [groupId]);
  await database.query("INSERT INTO scenelog.group_shares(id,group_id,author_id,movie) VALUES($1,$2,'owner',$3::jsonb)", ['20000000-0000-4000-8000-000000000001',groupId,JSON.stringify(normalizeMovie(movies[0]))]);
  await applyMigrations(pool, migrations);
- await database.query("INSERT INTO scenelog.group_shares(id,group_id,author_id,movie) VALUES($1,$2,'owner',$3::jsonb)", ['20000000-0000-4000-8000-000000000002',groupId,JSON.stringify(normalizeMovie(movies[1]))]);
- const shares = await database.query<{movie_category:string}>('SELECT movie_category FROM scenelog.group_shares ORDER BY id');
+ await database.query("INSERT INTO moviemo.group_shares(id,group_id,author_id,movie) VALUES($1,$2,'owner',$3::jsonb)", ['20000000-0000-4000-8000-000000000002',groupId,JSON.stringify(normalizeMovie(movies[1]))]);
+ const shares = await database.query<{movie_category:string}>('SELECT movie_category FROM moviemo.group_shares ORDER BY id');
  assert.deepEqual(shares.rows.map(share => share.movie_category), ['recommendation','recommendation']);
 });
 
@@ -334,8 +334,8 @@ test("group photos use a shared default and private per-member overrides", async
     release() {},
   }; } };
   await applyMigrations(pool, await loadMigrations(migrationsDirectory));
-  await database.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('outsider','다른 사람')");
-  await database.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
+  await database.query("INSERT INTO moviemo.profiles(user_id,display_name) VALUES ('owner','그룹장'),('friend','친구'),('outsider','다른 사람')");
+  await database.query("INSERT INTO moviemo.friendships(requester_id,recipient_id,status) VALUES ('owner','friend','accepted')");
   const groups = createGroupRepository(() => pool);
   const defaultPhoto = Buffer.from("shared-photo");
   const personalPhoto = Buffer.from("personal-photo");

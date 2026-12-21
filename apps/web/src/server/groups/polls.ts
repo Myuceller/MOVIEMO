@@ -49,10 +49,10 @@ async function loadPolls(
       (p.closes_at IS NOT NULL AND p.closes_at <= now()) AS "isClosed",
       p.watched_at AS "watchedAt", p.decided_candidate_id AS "decidedCandidateId",
       (COALESCE(p.creator_id = $2, false) OR (g.owner_id = $2 AND NOT EXISTS (
-        SELECT 1 FROM scenelog.group_members m
+        SELECT 1 FROM moviemo.group_members m
         WHERE m.group_id = p.group_id AND m.user_id = p.creator_id AND m.status = 'member'
       ))) AS "canManage"
-    FROM scenelog.group_polls p JOIN scenelog.friend_groups g ON g.id = p.group_id
+    FROM moviemo.group_polls p JOIN moviemo.friend_groups g ON g.id = p.group_id
     WHERE p.group_id = $1 AND ($3::uuid IS NULL OR p.id = $3::uuid)
     ORDER BY p.created_at, p.id`,
     [groupId, userId, pollId],
@@ -60,10 +60,10 @@ async function loadPolls(
   const candidates = await client.query<CandidateRow>(
     `SELECT c.id, c.poll_id AS "pollId", c.movie, c.added_by AS "addedById",
       author.display_name AS "addedByName",
-      ARRAY(SELECT v.user_id FROM scenelog.group_poll_votes v
+      ARRAY(SELECT v.user_id FROM moviemo.group_poll_votes v
         WHERE v.candidate_id = c.id ORDER BY v.created_at, v.user_id) AS "voterIds"
-    FROM scenelog.group_poll_candidates c
-    LEFT JOIN scenelog.profiles author ON author.user_id = c.added_by
+    FROM moviemo.group_poll_candidates c
+    LEFT JOIN moviemo.profiles author ON author.user_id = c.added_by
     WHERE c.group_id = $1 AND ($2::uuid IS NULL OR c.poll_id = $2::uuid)
     ORDER BY c.created_at, c.id`,
     [groupId, pollId],
@@ -131,7 +131,7 @@ async function createPoll(
   }
   const pollId = randomUUID();
   await client.query(
-    `INSERT INTO scenelog.group_polls(id, group_id, creator_id, title, allows_multiple, closes_at)
+    `INSERT INTO moviemo.group_polls(id, group_id, creator_id, title, allows_multiple, closes_at)
     VALUES ($1, $2, $3, $4, $5, $6)`,
     [pollId, action.groupId, userId, action.title, action.allowsMultiple, action.closesAt],
   );
@@ -144,7 +144,7 @@ async function addCandidate(
   action: Extract<GroupPollAction, { action: "addPollCandidate" }>,
 ) {
   const inserted = await client.query(
-    `INSERT INTO scenelog.group_poll_candidates(id, group_id, poll_id, added_by, movie)
+    `INSERT INTO moviemo.group_poll_candidates(id, group_id, poll_id, added_by, movie)
     VALUES ($1, $2, $3, $4, $5::jsonb) ON CONFLICT DO NOTHING RETURNING id`,
     [randomUUID(), action.groupId, action.pollId, userId, JSON.stringify(action.movie)],
   );
@@ -167,12 +167,12 @@ async function replaceVotes(
     throw candidateNotFound();
   }
   await client.query(
-    "DELETE FROM scenelog.group_poll_votes WHERE poll_id = $1 AND user_id = $2",
+    "DELETE FROM moviemo.group_poll_votes WHERE poll_id = $1 AND user_id = $2",
     [poll.id, userId],
   );
   for (const candidateId of action.candidateIds) {
     await client.query(
-      `INSERT INTO scenelog.group_poll_votes(group_id, poll_id, candidate_id, user_id)
+      `INSERT INTO moviemo.group_poll_votes(group_id, poll_id, candidate_id, user_id)
       VALUES ($1, $2, $3, $4)`,
       [action.groupId, poll.id, candidateId, userId],
     );
@@ -193,7 +193,7 @@ async function decideFilm(client: DatabaseClient, poll: StoredPoll, candidateId:
   }
   if (!chosen) throw candidateNotFound();
   await client.query(
-    "UPDATE scenelog.group_polls SET decided_candidate_id = $2 WHERE id = $1",
+    "UPDATE moviemo.group_polls SET decided_candidate_id = $2 WHERE id = $1",
     [poll.id, chosen.id],
   );
 }
@@ -210,23 +210,23 @@ async function markWatched(
     throw new ApiError(409, "POLL_NOT_DECIDED", "볼 영화를 먼저 정해 주세요.");
   }
   await client.query(
-    "UPDATE scenelog.group_polls SET watched_at = now(), decided_candidate_id = $2 WHERE id = $1",
+    "UPDATE moviemo.group_polls SET watched_at = now(), decided_candidate_id = $2 WHERE id = $1",
     [poll.id, winner.id],
   );
   // A new record starts with every member; anyone in the group can correct it afterwards.
   await client.query(
     `WITH added AS (
-      INSERT INTO scenelog.group_shares(id, group_id, author_id, movie, movie_category)
+      INSERT INTO moviemo.group_shares(id, group_id, author_id, movie, movie_category)
       SELECT $1, $2, $3, $4::jsonb, 'watched'
       WHERE NOT EXISTS (
-        SELECT 1 FROM scenelog.group_shares
+        SELECT 1 FROM moviemo.group_shares
         WHERE group_id = $2 AND movie_category = 'watched' AND movie->>'id' = $4::jsonb->>'id'
       )
       RETURNING id
     )
-    INSERT INTO scenelog.group_share_watchers(share_id, user_id)
+    INSERT INTO moviemo.group_share_watchers(share_id, user_id)
     SELECT added.id, m.user_id FROM added
-    JOIN scenelog.group_members m ON m.group_id = $2 AND m.status = 'member'`,
+    JOIN moviemo.group_members m ON m.group_id = $2 AND m.status = 'member'`,
     [randomUUID(), groupId, userId, JSON.stringify(winner.movie)],
   );
 }
@@ -238,7 +238,7 @@ export async function applyGroupPollAction(
   action: GroupPollAction,
 ): Promise<{ id: string } | { ok: true }> {
   // One change at a time per group, so a vote cannot land on a poll that is just closing.
-  await client.query("SELECT id FROM scenelog.friend_groups WHERE id = $1 FOR UPDATE", [
+  await client.query("SELECT id FROM moviemo.friend_groups WHERE id = $1 FOR UPDATE", [
     action.groupId,
   ]);
   if (action.action === "createPoll") {
@@ -254,7 +254,7 @@ export async function applyGroupPollAction(
     case "removePollCandidate": {
       requireOpenPoll(poll);
       const removed = await client.query(
-        `DELETE FROM scenelog.group_poll_candidates
+        `DELETE FROM moviemo.group_poll_candidates
         WHERE id = $1 AND poll_id = $2 AND added_by = $3 RETURNING id`,
         [action.candidateId, poll.id, userId],
       );
@@ -268,7 +268,7 @@ export async function applyGroupPollAction(
     case "closePoll":
       requirePollManager(poll);
       requireOpenPoll(poll);
-      await client.query("UPDATE scenelog.group_polls SET closes_at = now() WHERE id = $1", [
+      await client.query("UPDATE moviemo.group_polls SET closes_at = now() WHERE id = $1", [
         poll.id,
       ]);
       break;
@@ -281,7 +281,7 @@ export async function applyGroupPollAction(
       break;
     case "deletePoll":
       requirePollManager(poll);
-      await client.query("DELETE FROM scenelog.group_polls WHERE id = $1", [poll.id]);
+      await client.query("DELETE FROM moviemo.group_polls WHERE id = $1", [poll.id]);
       break;
   }
   return { ok: true };

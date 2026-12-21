@@ -119,7 +119,7 @@ test("닉네임과 공개 설정을 반영하고 탈퇴 후 같은 ID로 재가�
   ]);
   // 같은 ID·revision이 재생성되는 경우 두 소유자 행의 저장 시각만 1마이크로초 차이 나게 한다.
   const setOwnerTimestamp = (timestamp: string) => database.query(
-    "UPDATE scenelog.archive_owners SET updated_at = $2 WHERE user_id = $1", [userId, timestamp],
+    "UPDATE moviemo.archive_owners SET updated_at = $2 WHERE user_id = $1", [userId, timestamp],
   );
   await setOwnerTimestamp("2026-12-01T00:00:00.123456Z");
   assert.equal((await readFeed({ q: "" })).profiles[0].ratedCount, 1);
@@ -180,7 +180,7 @@ test("DB 풀이 바뀌면 회원 ID와 아카이브 버전이 같아도 각 DB�
       activePool = pool;
       await saveSocialProfile(userId, "관객", "public");
       await archive.write(userId, { revision: 0, archive: archiveWithLogs([fixture.log]) });
-      await database.query("UPDATE scenelog.archive_owners SET updated_at = '2026-12-01T00:00:00.123456Z' WHERE user_id = $1", [userId]);
+      await database.query("UPDATE moviemo.archive_owners SET updated_at = '2026-12-01T00:00:00.123456Z' WHERE user_id = $1", [userId]);
       const { profiles } = await readFeed({ q: "", profile: userId });
       assert.deepEqual(profiles, [{ id: userId, displayName: "관객", ratedCount: fixture.ratedCount, reviewCount: fixture.reviewCount }]);
     });

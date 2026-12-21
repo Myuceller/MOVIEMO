@@ -52,7 +52,8 @@ async function memoryDb(t: TestContext) {
     };
   } };
   const migrations = await loadMigrations(migrationsDirectory);
-  await applyMigrations(db, migrations.slice(0, -1));
+  const beforeAchievements = migrations.filter(migration => migration.name < "0007_achievements.sql");
+  await applyMigrations(db, beforeAchievements);
   await engine.query("INSERT INTO scenelog.profiles (user_id, display_name) VALUES ('existing', '기존 회원')");
   await applyMigrations(db, migrations);
   return { engine, db };
@@ -61,16 +62,16 @@ async function memoryDb(t: TestContext) {
 test("migration grants old/new members a default; earned titles survive edits and remain account-scoped", async t => {
   const { db, engine } = await memoryDb(t);
   const repo = createAchievementRepository(() => db);
-  assert.deepEqual((await engine.query("SELECT equipped_title FROM scenelog.profiles WHERE user_id = 'existing'")).rows, [{ equipped_title: "first-seat" }]);
+  assert.deepEqual((await engine.query("SELECT equipped_title FROM moviemo.profiles WHERE user_id = 'existing'")).rows, [{ equipped_title: "first-seat" }]);
   const starter = await repo.read("new-member");
   assert.equal(starter.equippedTitle, "first-seat");
   assert.equal(starter.achievements.filter(item => item.unlockedAt).length, 1);
-  assert.equal((await engine.query("SELECT title_id FROM scenelog.user_achievements WHERE user_id = 'existing'")).rows.length, 1);
-  await engine.query("INSERT INTO scenelog.archive_owners (user_id) VALUES ('new-member')");
+  assert.equal((await engine.query("SELECT title_id FROM moviemo.user_achievements WHERE user_id = 'existing'")).rows.length, 1);
+  await engine.query("INSERT INTO moviemo.archive_owners (user_id) VALUES ('new-member')");
   for (let i = 0; i < 10; i++) {
-    await engine.query("INSERT INTO scenelog.archive_movies (user_id, movie_id, position, metadata) VALUES ($1,$2,$3,$4)",
+    await engine.query("INSERT INTO moviemo.archive_movies (user_id, movie_id, position, metadata) VALUES ($1,$2,$3,$4)",
       ["new-member", `m${i}`, i, JSON.stringify({ id: `m${i}`, genres: ["코미디", "SF"] })]);
-    await engine.query(`INSERT INTO scenelog.viewing_logs (user_id,id,movie_id,position,watched_on,review,themes,spoiler,created_at)
+    await engine.query(`INSERT INTO moviemo.viewing_logs (user_id,id,movie_id,position,watched_on,review,themes,spoiler,created_at)
       VALUES ($1,$2,$3,$4,'2026-01-01',$5,$6,false,now())`,
       ["new-member", `log${i}`, `m${i}`, i, i === 0 ? " \n\t\r " : "좋았어요", JSON.stringify({ ost: 0, visual: 0, story: 0 })]);
   }
@@ -82,14 +83,14 @@ test("migration grants old/new members a default; earned titles survive edits an
   assert.equal(selected.equippedTitle, "comedy-10");
   await assert.rejects(repo.equip("existing", "comedy-10"), (error: unknown) => error instanceof ApiError && error.status === 403);
   assert.equal((await repo.read("existing")).equippedTitle, "first-seat");
-  await engine.query("DELETE FROM scenelog.viewing_logs WHERE user_id = 'new-member'");
+  await engine.query("DELETE FROM moviemo.viewing_logs WHERE user_id = 'new-member'");
   const retained = await repo.read("new-member");
   assert.equal(retained.equippedTitle, "comedy-10");
   assert.ok(retained.achievements.find(item => item.id === "comedy-10")?.unlockedAt);
   assert.equal(retained.achievements.find(item => item.id === "comedy-10")?.current, 0);
   assert.equal((await repo.equip("new-member", "first-seat")).equippedTitle, "first-seat");
   await Promise.all([repo.read("new-member"), repo.read("new-member")]);
-  assert.equal((await engine.query("SELECT * FROM scenelog.user_achievements WHERE user_id = 'new-member' AND title_id = 'comedy-10'")).rows.length, 1);
+  assert.equal((await engine.query("SELECT * FROM moviemo.user_achievements WHERE user_id = 'new-member' AND title_id = 'comedy-10'")).rows.length, 1);
 });
 
 test("achievement API rejects forged identities, unknown/locked titles, oversized bodies and unauthenticated requests", async t => {
@@ -151,7 +152,7 @@ test("ownership aggregates all profiles and permanent unlocks, never equipment o
   const { db, engine } = await memoryDb(t);
   const repo = createAchievementRepository(() => db);
   await repo.read("other");
-  await engine.query("INSERT INTO scenelog.user_achievements (user_id, title_id) VALUES ('existing', 'comedy-10')");
+  await engine.query("INSERT INTO moviemo.user_achievements (user_id, title_id) VALUES ('existing', 'comedy-10')");
   const result = await repo.read("reader");
   assert.equal(result.population.totalMembers, 3);
   assert.ok(Number.isFinite(Date.parse(result.population.calculatedAt)));
@@ -164,7 +165,7 @@ test("ownership aggregates all profiles and permanent unlocks, never equipment o
   await repo.equip("existing", "comedy-10");
   const equipped = await repo.read("reader");
   assert.equal(equipped.achievements.find(item => item.id === "comedy-10")?.holderCount, 1);
-  await engine.query("DELETE FROM scenelog.profiles WHERE user_id = 'existing'");
+  await engine.query("DELETE FROM moviemo.profiles WHERE user_id = 'existing'");
   const deleted = await repo.read("reader");
   assert.equal(deleted.population.totalMembers, 2);
   assert.equal(deleted.achievements.find(item => item.id === "comedy-10")?.holderCount, 0);
