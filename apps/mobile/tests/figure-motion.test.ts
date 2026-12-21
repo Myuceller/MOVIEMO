@@ -86,7 +86,7 @@ test("머리는 터치 방향을 따라가고 프레임 간격이 달라도 같�
   const slow = createFigureMotion();
   for (const motion of [fast, slow]) {
     motion.sample(0, false);
-    motion.lookAt(1.3, 1.4);
+    motion.lookAt(1.3, 1.4, 0);
   }
   for (let timeMs = 10; timeMs < 200; timeMs += 10) {
     fast.sample(timeMs, false);
@@ -100,7 +100,7 @@ test("머리는 터치 방향을 따라가고 프레임 간격이 달라도 같�
     const held = motion.sample(2200, false);
     assertClose(held.yaw, 0.85);
     assertClose(held.pitch, -0.5);
-    motion.release();
+    motion.release(2200);
   }
   for (let timeMs = 2220; timeMs < 2400; timeMs += 20) {
     fast.sample(timeMs, false);
@@ -110,6 +110,49 @@ test("머리는 터치 방향을 따라가고 프레임 간격이 달라도 같�
   assertClose(fastFrame.pulse, slowFrame.pulse);
   assertClose(fast.sample(4300, false).yaw, 0);
   assertClose(fastFrame.pitch, 0);
+});
+
+test("오래 멈춰 있어도 드래그를 시작한 순간부터 고개가 서서히 돌아간다", () => {
+  const motion = createFigureMotion();
+  motion.sample(0, true);
+  motion.lookAt(1, 1, 5000);
+  const start = motion.sample(5000, true);
+  assert.equal(start.yaw, 0);
+  assert.equal(start.pitch, 0);
+  const next = motion.sample(5016, true);
+  assert.ok(next.yaw > 0 && next.yaw < 0.85);
+  assert.ok(next.pitch < 0 && next.pitch > -0.5);
+});
+
+test("프레임 사이에 드래그 방향을 바꾸고 놓아도 각 입력 시점에 그렸을 때와 자세가 같다", () => {
+  const frequent = createFigureMotion();
+  const sparse = createFigureMotion();
+  for (const motion of [frequent, sparse]) {
+    motion.sample(0, false);
+    motion.lookAt(1, 0, 0);
+  }
+  frequent.sample(8, false);
+  frequent.lookAt(0, 1, 8);
+  sparse.lookAt(0, 1, 8);
+  frequent.sample(16, false);
+  frequent.release(16);
+  sparse.release(16);
+
+  const expected = frequent.sample(32, false);
+  const actual = sparse.sample(32, false);
+  assert.ok(actual.yaw > 0 && actual.pitch < 0);
+  assertClose(actual.yaw, expected.yaw);
+  assertClose(actual.pitch, expected.pitch);
+  assertClose(actual.pulse, expected.pulse);
+});
+
+test("안경을 올리는 동안은 시선을 고정하고 동작이 끝난 직후부터 드래그를 받는다", () => {
+  const motion = createFigureMotion();
+  motion.tapGlasses(0);
+  motion.lookAt(1, 0, 500);
+  assert.equal(motion.sample(1200, false).yaw, 0);
+  motion.lookAt(-1, 0, 1250);
+  assert.ok(motion.sample(1300, false).yaw < 0);
 });
 
 test("동작 줄이기는 호흡과 빛의 맥동, 안경 반동을 없애고 필요한 손동작은 유지한다", () => {
@@ -134,11 +177,11 @@ test("정지한 피규어는 입력 즉시 깨어나고 손과 시선이 멈추�
   const unsubscribe = motion.onInput(() => { wakeCount++; });
   motion.sample(0, false);
   assert.equal(motion.isMoving(), false);
-  motion.lookAt(0.8, 0.3);
+  motion.lookAt(0.8, 0.3, 0);
   assert.equal(wakeCount, 1);
   assert.equal(motion.isMoving(), true);
   motion.sample(250, false);
-  motion.release();
+  motion.release(250);
   assert.equal(wakeCount, 2);
   motion.sample(4000, false);
   assert.equal(motion.isMoving(), false);
@@ -148,6 +191,6 @@ test("정지한 피규어는 입력 즉시 깨어나고 손과 시선이 멈추�
   motion.sample(10_000, true);
   assert.equal(motion.isMoving(), false);
   unsubscribe();
-  motion.lookAt(1, 0);
+  motion.lookAt(1, 0, 10_000);
   assert.equal(wakeCount, 3);
 });

@@ -169,10 +169,10 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
     if (event.id !== stage?.id) return;
     switch (event.type) {
       case "look":
-        motion.lookAt(event.x, event.y);
+        motion.lookAt(event.x, event.y, performance.now());
         break;
       case "release":
-        motion.release();
+        motion.release(performance.now());
         break;
       case "glasses":
         motion.tapGlasses(performance.now());

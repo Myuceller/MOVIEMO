@@ -3,6 +3,10 @@ export const stageScript = String.raw`
 (function () {
   if (window.sceneLogFigureInstalled || !window.ReactNativeWebView) return;
   window.sceneLogFigureInstalled = true;
+  const EYE_HEIGHT_RATIO = 0.315;
+  // 웹의 포스터 탭 허용 거리와 일치시킨다.
+  const TAP_SLOP_PX = 8;
+
   function send(message) {
     window.ReactNativeWebView.postMessage(JSON.stringify(message));
   }
@@ -18,18 +22,34 @@ export const stageScript = String.raw`
     let scrollTimer;
     let pendingFrame;
     let active = false;
+    let drag = null;
+    let lookFrame;
     const background = document.body.style.backgroundColor;
     scene.style.pointerEvents = 'none';
     poster.style.touchAction = 'pan-y';
+    poster.style.userSelect = 'none';
+    poster.style.webkitUserSelect = 'none';
+    poster.style.webkitTouchCallout = 'none';
     poster.style.transition = 'none';
 
+    // WebView는 첫 이동 전에 스크롤 방향을 정한다. 머리 위에서만 양방향을 미리 확보한다.
+    const headZone = document.createElement('span');
+    Object.assign(headZone.style, {
+      position: 'absolute', left: '50%', top: EYE_HEIGHT_RATIO * 100 + '%',
+      transform: 'translate(-50%, -50%)', height: '50%', aspectRatio: '0.92',
+      maxWidth: '70%', borderRadius: '50%', touchAction: 'none', pointerEvents: 'none'
+    });
+    poster.appendChild(headZone);
+
     function showPoster() {
+      headZone.style.pointerEvents = 'none';
       stage.style.background = '';
       poster.style.opacity = '';
       document.body.style.backgroundColor = background;
     }
 
     function pause() {
+      release();
       active = false;
       showPoster();
       send({ type: 'pause', id });
@@ -54,6 +74,9 @@ export const stageScript = String.raw`
     }
 
     function scheduleSync() {
+      if (drag && (scene.hidden || document.hidden || document.querySelector('dialog[open]'))) {
+        release();
+      }
       if (pendingFrame === undefined) pendingFrame = requestAnimationFrame(syncStage);
     }
 
@@ -70,17 +93,92 @@ export const stageScript = String.raw`
       }, 90);
     }
 
-    function follow(event) {
-      if (!active || !event.isPrimary) return;
-      const bounds = stage.getBoundingClientRect();
+    function sendLook() {
+      lookFrame = undefined;
+      if (!drag) return;
+      const { bounds, x, y } = drag;
       send({
         type: 'look', id,
-        x: (event.clientX - bounds.left) / bounds.width * 2 - 1,
-        y: (event.clientY - bounds.top) / bounds.height * 2 - 0.63
+        x: (x - bounds.left) / bounds.width * 2 - 1,
+        y: ((y - bounds.top) / bounds.height - EYE_HEIGHT_RATIO) * 2
       });
     }
 
-    function release() { send({ type: 'release', id }); }
+    function startDrag(point) {
+      if (!active || drag) return;
+      const bounds = stage.getBoundingClientRect();
+      const { clientX: x, clientY: y } = point;
+      drag = {
+        bounds, startX: x, startY: y, x, y,
+        pointerId: point.pointerId, touchId: point.identifier,
+        startsOnHead: point.target === headZone, hasMoved: false
+      };
+      sendLook();
+    }
+
+    function moveDrag(point) {
+      drag.x = point.clientX;
+      drag.y = point.clientY;
+      // 한 화면을 그리는 동안 들어온 좌표 중 마지막 값만 네이티브에 전달한다.
+      if (lookFrame === undefined) lookFrame = requestAnimationFrame(sendLook);
+    }
+
+    function release() {
+      if (!drag) return;
+      if (lookFrame !== undefined) cancelAnimationFrame(lookFrame);
+      lookFrame = undefined;
+      drag = null;
+      send({ type: 'release', id });
+    }
+
+    function startTouch(event) {
+      if (event.touches.length !== 1) return;
+      startDrag(event.touches[0]);
+    }
+
+    function findActiveTouch(event) {
+      if (!drag || drag.touchId === undefined) return;
+      return Array.from(event.changedTouches).find(touch => touch.identifier === drag.touchId);
+    }
+
+    function moveTouch(event) {
+      const touch = findActiveTouch(event);
+      if (!touch) return;
+      if (!drag.hasMoved) {
+        const dx = touch.clientX - drag.startX;
+        const dy = touch.clientY - drag.startY;
+        if (Math.hypot(dx, dy) <= TAP_SLOP_PX) return;
+        // 여백에서 세로로 시작한 동작만 페이지 스크롤에 맡긴다.
+        if (!drag.startsOnHead && Math.abs(dy) > Math.abs(dx)) {
+          release();
+          return;
+        }
+        drag.hasMoved = true;
+      }
+      if (event.cancelable) event.preventDefault();
+      moveDrag(touch);
+    }
+
+    function endTouch(event) {
+      if (!findActiveTouch(event)) return;
+      // 드래그 후 원래 자리로 돌아와도 머리나 안경 탭으로 처리하지 않는다.
+      if (drag.hasMoved && event.cancelable) event.preventDefault();
+      release();
+    }
+
+    function startPointer(event) {
+      // 같은 손가락의 TouchEvent와 PointerEvent를 중복 처리하지 않는다.
+      if (event.pointerType === 'touch' && window.TouchEvent) return;
+      if (event.isPrimary && event.button === 0) startDrag(event);
+    }
+
+    function movePointer(event) {
+      if (drag && drag.pointerId === event.pointerId) moveDrag(event);
+    }
+
+    function endPointer(event) {
+      if (drag && drag.pointerId === event.pointerId) release();
+    }
 
     function handleFrame(event) {
       if (event.detail !== id || disposed || !active) return;
@@ -89,6 +187,7 @@ export const stageScript = String.raw`
       document.body.style.backgroundColor = 'transparent';
       stage.style.background = 'transparent';
       poster.style.opacity = '0';
+      headZone.style.pointerEvents = 'auto';
     }
 
     function handleFailure(event) {
@@ -116,14 +215,20 @@ export const stageScript = String.raw`
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', scheduleSync);
     document.addEventListener('visibilitychange', scheduleSync);
-    stage.addEventListener('pointermove', follow);
-    stage.addEventListener('pointerdown', follow);
-    stage.addEventListener('pointercancel', release);
-    stage.addEventListener('pointerup', release);
+    poster.addEventListener('touchstart', startTouch, { passive: true });
+    poster.addEventListener('touchmove', moveTouch, { passive: false });
+    poster.addEventListener('touchend', endTouch);
+    poster.addEventListener('touchcancel', endTouch);
+    poster.addEventListener('pointerdown', startPointer);
+    poster.addEventListener('pointermove', movePointer);
+    poster.addEventListener('pointerup', endPointer);
+    poster.addEventListener('pointercancel', endPointer);
+    poster.addEventListener('lostpointercapture', endPointer);
     scheduleSync();
     return {
       tapGlasses: function () { send({ type: 'glasses', id }); },
       destroy: function () {
+        release();
         disposed = true;
         clearTimeout(scrollTimer);
         if (pendingFrame !== undefined) cancelAnimationFrame(pendingFrame);
@@ -138,13 +243,22 @@ export const stageScript = String.raw`
         window.removeEventListener('scroll', handleScroll);
         window.removeEventListener('resize', scheduleSync);
         document.removeEventListener('visibilitychange', scheduleSync);
-        stage.removeEventListener('pointermove', follow);
-        stage.removeEventListener('pointerdown', follow);
-        stage.removeEventListener('pointercancel', release);
-        stage.removeEventListener('pointerup', release);
+        poster.removeEventListener('touchstart', startTouch);
+        poster.removeEventListener('touchmove', moveTouch);
+        poster.removeEventListener('touchend', endTouch);
+        poster.removeEventListener('touchcancel', endTouch);
+        poster.removeEventListener('pointerdown', startPointer);
+        poster.removeEventListener('pointermove', movePointer);
+        poster.removeEventListener('pointerup', endPointer);
+        poster.removeEventListener('pointercancel', endPointer);
+        poster.removeEventListener('lostpointercapture', endPointer);
         showPoster();
+        headZone.remove();
         poster.style.transition = '';
         poster.style.touchAction = '';
+        poster.style.userSelect = '';
+        poster.style.webkitUserSelect = '';
+        poster.style.webkitTouchCallout = '';
         scene.style.pointerEvents = '';
         send({ type: 'dispose', id });
       }

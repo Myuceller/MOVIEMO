@@ -62,7 +62,9 @@ export function createFigureMotion() {
       Math.abs(yawVelocity) + Math.abs(pitchVelocity) > 0.01;
   }
 
-  function lookAt(x: number, y: number) {
+  // 입력 전까지는 이전 목표를 따라가야 대기 시간이 새 방향의 회전에 더해지지 않습니다.
+  function lookAt(x: number, y: number, nowMs: number) {
+    advanceClock(nowMs);
     if (gestureStartMs !== null) {
       return;
     }
@@ -71,7 +73,8 @@ export function createFigureMotion() {
     wake?.();
   }
 
-  function release() {
+  function release(nowMs: number) {
+    advanceClock(nowMs);
     if (gestureStartMs !== null) {
       return;
     }

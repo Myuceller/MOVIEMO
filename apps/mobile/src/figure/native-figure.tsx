@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, AppState, PixelRatio, Platform, View } from "react-native";
 import { File } from "expo-file-system";
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
@@ -23,13 +23,23 @@ interface NativeFigureProps {
 }
 
 // 기기 배율과 무관하게 안경 테두리에 충분한 해상도를 유지하고 큰 화면의 비용을 제한한다.
-const MAX_RENDER_PIXELS = Platform.OS === "android" ? 160_000 : 320_000;
-const ACTIVE_FRAME_MS = 1000 / 60;
+const HARDWARE_RENDERING = {
+  maxPixels: Platform.OS === "android" ? 160_000 : 320_000,
+  activeFrameMs: 1000 / 60,
+  waitForPreviousFrame: false,
+};
+const SOFTWARE_RENDERING = {
+  maxPixels: 100_000,
+  activeFrameMs: 1000 / 30,
+  waitForPreviousFrame: true,
+};
+const SOFTWARE_RENDERER_NAME = /software renderer|swiftshader|llvmpipe/i;
 const IDLE_FRAME_MS = 1000 / 15;
 
 export function NativeFigure({ stage, motion, onReady, onFailure }: NativeFigureProps) {
   const animation = useRef<ReturnType<typeof startRenderer> | null>(null);
-  const scale = Math.min(PixelRatio.get(), Math.sqrt(MAX_RENDER_PIXELS / (stage.width * stage.height)));
+  const [rendering, setRendering] = useState(HARDWARE_RENDERING);
+  const scale = Math.min(PixelRatio.get(), Math.sqrt(rendering.maxPixels / (stage.width * stage.height)));
   const magnification = PixelRatio.get() / scale;
   const { id, visible } = stage;
 
@@ -46,12 +56,17 @@ export function NativeFigure({ stage, motion, onReady, onFailure }: NativeFigure
     animation.current?.dispose();
     animation.current = null;
     try {
-      animation.current = startRenderer(gl, motion, { id, visible }, onReady, onFailure);
+      // GLView는 생성할 때 버퍼 크기가 정해진다. 소프트웨어 렌더러에서만 메시 업로드 전에 줄인다.
+      if (rendering === HARDWARE_RENDERING && SOFTWARE_RENDERER_NAME.test(gl.getParameter(gl.RENDERER))) {
+        setRendering(SOFTWARE_RENDERING);
+        return;
+      }
+      animation.current = startRenderer(gl, motion, { id, visible }, rendering, onReady, onFailure);
     } catch (error) {
       if (__DEV__) console.info("3D initialization failed", error);
       onFailure(id);
     }
-  }, [id, motion, onFailure, onReady, visible]);
+  }, [id, motion, onFailure, onReady, rendering, visible]);
 
   return (
     <View
@@ -70,6 +85,7 @@ export function NativeFigure({ stage, motion, onReady, onFailure }: NativeFigure
       }}
     >
       <GLView
+        key={rendering.maxPixels}
         msaaSamples={0}
         onContextCreate={start}
         style={{
@@ -97,6 +113,7 @@ function startRenderer(
   gl: ExpoWebGLRenderingContext,
   motion: FigureMotion,
   initialStage: Pick<Stage, "id" | "visible">,
+  { activeFrameMs, waitForPreviousFrame }: typeof HARDWARE_RENDERING,
   onFirstFrame: (id: string) => void,
   onFailure: (id: string) => void,
 ) {
@@ -150,7 +167,9 @@ function startRenderer(
     if (disposed || !active || !visible) return;
     if (nowMs + 0.5 >= nextFrameMs) {
       try {
-        renderer.draw(motion.sample(nowMs, reducedMotion));
+        // CPU로 그릴 때 이전 프레임이 쌓이면 손을 뗀 뒤에도 과거 좌표가 뒤늦게 표시된다.
+        if (waitForPreviousFrame && ready) gl.flushEXP();
+        renderer.draw(motion.sample(performance.now(), reducedMotion));
         gl.endFrameEXP();
         if (needsWarmup) {
           needsWarmup = false;
@@ -166,11 +185,11 @@ function startRenderer(
         if (!motion.isMoving()) {
           if (!reducedMotion) {
             nextFrameMs = nowMs + IDLE_FRAME_MS;
-            idleTimer = setTimeout(requestFrame, IDLE_FRAME_MS - ACTIVE_FRAME_MS);
+            idleTimer = setTimeout(requestFrame, IDLE_FRAME_MS - activeFrameMs);
           }
           return;
         }
-        nextFrameMs = Math.max(nextFrameMs + ACTIVE_FRAME_MS, nowMs + ACTIVE_FRAME_MS / 2);
+        nextFrameMs = Math.max(nextFrameMs + activeFrameMs, nowMs + activeFrameMs / 2);
       } catch (error) {
         handleError(error);
         return;

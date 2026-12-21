@@ -50,7 +50,7 @@ test("머리 회전과 안경 동작 중 메시를 다시 전송하지 않고, �
   assert.ok(usage.uploads.every(size => size > 0));
 
   renderer.draw(motion.sample(0, false));
-  motion.lookAt(0.5, -0.2);
+  motion.lookAt(0.5, -0.2, 0);
   renderer.draw(motion.sample(120, false));
   assert.equal(usage.poses.length, 1);
   motion.tapGlasses(200);
