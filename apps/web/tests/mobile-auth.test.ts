@@ -122,7 +122,7 @@ test("검증 키를 평문으로 담은 로그인 링크를 앱에 전송하지 
 
 test("취소, 오류, Expo Go, 잘못된 코드에는 로그인하지 않고 다음 시도를 준비한다", async () => {
   const states = new Set<string>();
-  for (const status of ["cancel", "error", "unsupported", "success"]) {
+  for (const status of ["cancel", "error", "unsupported", "timeout", "success"]) {
     const login = startLogin("google");
     const request = JSON.parse(await login.posted);
     assert.equal(states.has(request.state), false);
@@ -132,6 +132,16 @@ test("취소, 오류, Expo Go, 잘못된 코드에는 로그인하지 않고 다
     assert.equal(getEventListeners(login.eventTarget, eventName).length, 0);
     assert.equal(login.exchanges.length, 0);
   }
+});
+
+test("웹 타이머가 멈춘 동안 만료된 로그인 코드를 교환하지 않는다", async (context) => {
+  context.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
+  const login = startLogin("google");
+  const request = JSON.parse(await login.posted);
+  context.mock.timers.setTime(Date.now() + 300_000);
+  login.reply({ status: "success", state: request.state, code });
+  assert.equal(await login.result, "timeout");
+  assert.equal(login.exchanges.length, 0);
 });
 
 test("화면을 닫거나 대기 시간이 지나면 뒤늦은 인증 응답을 무시한다", async (context) => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { expo } from "../app.json";
-import { loginResultScript, openSocialLogin, readLoginRequest } from "../src/social-login";
+import { loginResultScript, openSocialLogin, readLoginRequest, startLoginAttempt } from "../src/social-login";
 
 const origin = "https://scenelog.example";
 const project = "https://scenelog-test.supabase.co";
@@ -19,6 +19,62 @@ function authorizationUrl(provider = "google") {
   if (provider === "kakao") login.searchParams.set("scope", "profile_nickname,profile_image");
   return login;
 }
+
+function startPendingLogin() {
+  const browser = Promise.withResolvers<{ type: string; url?: string }>();
+  const replies: unknown[] = [];
+  let dismissals = 0;
+  const attempt = startLoginAttempt({ state, url: authorizationUrl().href }, {
+    origin,
+    openBrowser: () => browser.promise,
+    dismissBrowser: () => { dismissals++; },
+    onResult: (result) => replies.push(result),
+  });
+  async function completeLogin() {
+    browser.resolve({ type: "success", url: `${appCallback}?state=${state}&code=${code}` });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  return { attempt, replies, completeLogin, dismissals: () => dismissals };
+}
+
+test("5분이 지나면 인증 창을 한 번 닫고 늦은 성공 응답을 무시한다", async (context) => {
+  context.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const login = startPendingLogin();
+  context.mock.timers.tick(299_999);
+  login.attempt.checkExpiration();
+  assert.equal(login.dismissals(), 0);
+  context.mock.timers.tick(1);
+  login.attempt.checkExpiration();
+  await login.completeLogin();
+  assert.equal(login.dismissals(), 1);
+  assert.deepEqual(login.replies, [{ state, status: "timeout" }]);
+});
+
+test("화면을 떠난 요청의 타이머와 응답이 새 로그인에 영향을 주지 않는다", async (context) => {
+  context.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const previous = startPendingLogin();
+  previous.attempt.cancel();
+  const retry = startPendingLogin();
+  await previous.completeLogin();
+  await retry.completeLogin();
+  context.mock.timers.tick(300_000);
+  assert.equal(previous.dismissals(), 1);
+  assert.deepEqual(previous.replies, []);
+  assert.equal(retry.dismissals(), 0);
+  assert.deepEqual(retry.replies, [{ state, status: "success", code }]);
+});
+
+test("앱 복귀 시 타이머가 밀렸어도 만료된 인증 창과 응답을 처리한다", async (context) => {
+  context.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const resumed = startPendingLogin();
+  const late = startPendingLogin();
+  context.mock.timers.setTime(301_000);
+  resumed.attempt.checkExpiration();
+  await late.completeLogin();
+  assert.equal(resumed.dismissals(), 1);
+  assert.deepEqual(resumed.replies, [{ state, status: "timeout" }]);
+  assert.deepEqual(late.replies, [{ state, status: "timeout" }]);
+});
 
 function identityLinkUrl(provider: "google" | "kakao") {
   const consent = new URL(provider === "google"

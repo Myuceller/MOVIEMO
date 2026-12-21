@@ -2,13 +2,13 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useIsFocused } from "@react-navigation/native";
 import { isRunningInExpoGo } from "expo";
 import * as WebBrowser from "expo-web-browser";
-import { ActivityIndicator, Alert, BackHandler, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { createFigureMotion } from "./figure/figure-motion";
 import { NativeFigure, type Stage } from "./figure/native-figure";
 import { stageScript } from "./figure/stage-script";
 import { isWorkspaceSource, publicLinkScript, publicPath, readFigureEvent, readPublicLink, resolveLink } from "./navigation";
-import { loginResultScript, openSocialLogin, readLoginRequest, type LoginRequest } from "./social-login";
+import { loginResultScript, readLoginRequest, startLoginAttempt, type LoginRequest } from "./social-login";
 import { transformSessionValue } from "./session-crypto";
 import { readSessionStorageRequest, sessionStorageReply, type SessionStorageRequest } from "./session-storage";
 
@@ -50,7 +50,7 @@ function openExternal(url: URL) {
 export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
   const webView = useRef<WebView<unknown>>(null);
   const documentVersion = useRef(0);
-  const pendingLogin = useRef<string | null>(null);
+  const pendingLogin = useRef<ReturnType<typeof startLoginAttempt> | null>(null);
   const width = useRef(0);
   const canGoBack = useRef(false);
   const [motion] = useState(createFigureMotion);
@@ -66,16 +66,21 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
 
   useFocusEffect(useCallback(() => {
     const currentView = webView.current;
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") pendingLogin.current?.checkExpiration();
+    });
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       if (!webView.current || failed) return false;
       webView.current.injectJavaScript(backScript(canGoBack.current));
       return true;
     });
     return () => {
-      const state = pendingLogin.current;
-      if (state) {
+      appState.remove();
+      const login = pendingLogin.current;
+      if (login) {
+        login.cancel();
         pendingLogin.current = null;
-        currentView?.injectJavaScript(loginResultScript(origin, { state, status: "cancel" }));
+        currentView?.injectJavaScript(loginResultScript(origin, { state: login.state, status: "cancel" }));
       }
       back.remove();
     };
@@ -93,20 +98,25 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
     setStage((current) => current?.id === id ? null : current);
   }, [notifyFigure]);
 
-  async function signIn(request: LoginRequest) {
+  function signIn(request: LoginRequest) {
     const sender = webView.current;
     if (!sender || !isFocused) return;
     if (pendingLogin.current) {
-      if (pendingLogin.current !== request.state) {
+      if (pendingLogin.current.state !== request.state) {
         sender.injectJavaScript(loginResultScript(origin, { state: request.state, status: "error" }));
       }
       return;
     }
-    pendingLogin.current = request.state;
-    const result = await openSocialLogin(request, origin, openAuthSession, process.env.EXPO_PUBLIC_SUPABASE_URL);
-    if (pendingLogin.current !== request.state || sender !== webView.current) return;
-    pendingLogin.current = null;
-    sender.injectJavaScript(loginResultScript(origin, result));
+    pendingLogin.current = startLoginAttempt(request, {
+      origin,
+      supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
+      openBrowser: openAuthSession,
+      dismissBrowser: Platform.OS === "ios" ? WebBrowser.dismissAuthSession : undefined,
+      onResult(result) {
+        pendingLogin.current = null;
+        if (sender === webView.current) sender.injectJavaScript(loginResultScript(origin, result));
+      },
+    });
   }
 
   async function handleStorageRequest(request: SessionStorageRequest) {
@@ -125,7 +135,7 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
     }
     const login = readLoginRequest(nativeEvent.data);
     if (login) {
-      void signIn(login);
+      signIn(login);
       return;
     }
     if (nativeEvent.data === "social-login") {
@@ -225,6 +235,7 @@ export function Workspace({ origin, url, onExit, onNavigate }: WorkspaceProps) {
         source={source}
         onLoadStart={() => {
           documentVersion.current++;
+          pendingLogin.current?.cancel();
           pendingLogin.current = null;
         }}
         cacheMode={__DEV__ ? "LOAD_NO_CACHE" : "LOAD_DEFAULT"}

@@ -1,3 +1,4 @@
+import { MOBILE_LOGIN_TIMEOUT_MS } from "@moviemo/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type SocialProvider = "google" | "kakao";
@@ -19,7 +20,6 @@ type MobileLoginStatus = MobileLoginReply["status"] | "insecure";
 
 const kakaoProfileScope = "profile_nickname,profile_image";
 const mobileLoginEvent = "scenelog-auth-result";
-const mobileLoginTimeoutMs = 5 * 60_000;
 const statePattern = /^[a-f0-9]{32}$/;
 const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
 
@@ -52,7 +52,9 @@ export async function createSocialLoginRequest(
 function readMobileLoginReply(detail: unknown, state: string): MobileLoginReply | null {
   if (!detail || typeof detail !== "object" || !("state" in detail) || detail.state !== state) return null;
   if (!("status" in detail)) return { status: "error" };
-  if (detail.status === "cancel" || detail.status === "unsupported") return { status: detail.status };
+  if (detail.status === "cancel" || detail.status === "unsupported" || detail.status === "timeout") {
+    return { status: detail.status };
+  }
   if (detail.status !== "success" || !("code" in detail)) return { status: "error" };
   if (typeof detail.code !== "string" || !codePattern.test(detail.code)) {
     return { status: "error" };
@@ -66,7 +68,8 @@ function openMobileLogin(
   state: string,
 ): Promise<MobileLoginReply> {
   return new Promise((resolve) => {
-    const timeout = setTimeout(() => finish({ status: "timeout" }), mobileLoginTimeoutMs);
+    const expiresAtMs = Date.now() + MOBILE_LOGIN_TIMEOUT_MS;
+    const timeout = setTimeout(() => finish({ status: "timeout" }), MOBILE_LOGIN_TIMEOUT_MS);
 
     function finish(reply: MobileLoginReply) {
       clearTimeout(timeout);
@@ -82,7 +85,9 @@ function openMobileLogin(
     function receiveReply(event: Event) {
       if (!(event instanceof CustomEvent)) return;
       const reply = readMobileLoginReply(event.detail, state);
-      if (reply) finish(reply);
+      if (!reply) return;
+      // 백그라운드에서 타이머가 밀리면 만료된 응답이 먼저 도착할 수 있다.
+      finish(Date.now() >= expiresAtMs ? { status: "timeout" } : reply);
     }
 
     signal.addEventListener("abort", cancel);

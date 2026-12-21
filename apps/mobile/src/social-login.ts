@@ -1,3 +1,5 @@
+import { MOBILE_LOGIN_TIMEOUT_MS } from "@moviemo/types";
+
 const appCallback = "com.myuceller.scenelog://auth/callback";
 const statePattern = /^[a-f0-9]{32}$/;
 const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
@@ -6,7 +8,7 @@ const challengePattern = /^[A-Za-z0-9_-]{43}$/;
 export type LoginRequest = { state: string; url: string; linkProvider?: "google" | "kakao" };
 type LoginResult =
   | { state: string; status: "success"; code: string }
-  | { state: string; status: "error" | "cancel" | "unsupported" };
+  | { state: string; status: "error" | "cancel" | "unsupported" | "timeout" };
 type OpenBrowser = (url: string, redirect: string) => Promise<{ type: string; url?: string }>;
 
 export function readLoginRequest(data: string): LoginRequest | null {
@@ -97,6 +99,53 @@ export async function openSocialLogin(
     // 브라우저 오류에 인증 주소와 코드가 포함될 수 있어 원문은 전달하지 않는다.
   }
   return { state, status: "error" };
+}
+
+type LoginAttemptOptions = {
+  origin: string;
+  supabaseUrl?: string;
+  openBrowser: OpenBrowser | null;
+  dismissBrowser?: () => void;
+  onResult: (result: LoginResult) => void;
+};
+
+// WebView가 대기를 끝낸 뒤에도 iOS 인증 창이 남으면 만료된 요청으로 계속 로그인하게 된다.
+export function startLoginAttempt(request: LoginRequest, options: LoginAttemptOptions) {
+  const { state } = request;
+  const expiresAtMs = Date.now() + MOBILE_LOGIN_TIMEOUT_MS;
+  let pending = true;
+  const timeout = setTimeout(expire, MOBILE_LOGIN_TIMEOUT_MS);
+
+  function cancel() {
+    if (!pending) return;
+    pending = false;
+    clearTimeout(timeout);
+    try {
+      options.dismissBrowser?.();
+    } catch {
+      // 인증 창이 이미 닫혔더라도 만료 처리는 계속한다.
+    }
+  }
+
+  function expire() {
+    if (!pending) return;
+    cancel();
+    options.onResult({ state, status: "timeout" });
+  }
+
+  function checkExpiration() {
+    if (Date.now() >= expiresAtMs) expire();
+  }
+
+  const login = openSocialLogin(request, options.origin, options.openBrowser, options.supabaseUrl);
+  void login.then((result) => {
+    if (!pending) return;
+    pending = false;
+    clearTimeout(timeout);
+    options.onResult(Date.now() >= expiresAtMs ? { state, status: "timeout" } : result);
+  });
+
+  return { state, cancel, checkExpiration };
 }
 
 export function loginResultScript(origin: string, result: LoginResult) {

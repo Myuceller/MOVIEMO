@@ -1,4 +1,5 @@
 export type { ApiErrorResponse } from "./api";
+export const MOBILE_LOGIN_TIMEOUT_MS = 5 * 60_000;
 export type {
   Movie,
   MovieDetail,
