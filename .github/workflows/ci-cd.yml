@@ -94,5 +94,5 @@ jobs:
           DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}
         shell: bash
         run: |
-          vercel promote "$DEPLOYMENT_URL" --yes --token="$VERCEL_TOKEN"
+          node scripts/promote-vercel.mjs
           printf 'Production deployment: %s\nCommit: %s\n' "$DEPLOYMENT_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
