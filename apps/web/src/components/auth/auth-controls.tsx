@@ -89,5 +89,5 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
 }
 
 function LoginDialog({ onClose }: { onClose: () => void }) {
-  return <Modal title="Moviemo 로그인" onClose={onClose}><LoginForm onSuccess={onClose} /></Modal>;
+  return <Modal title="무비모 로그인" onClose={onClose}><LoginForm onSuccess={onClose} /></Modal>;
 }

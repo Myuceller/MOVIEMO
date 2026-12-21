@@ -1,7 +1,7 @@
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { OwnProfile } from "@/types/social";
 
-export const PROFILE_UPDATED = "scenelog:profile-updated";
+export const PROFILE_UPDATED = "moviemo:profile-updated";
 export function notifyProfileUpdated(profile: OwnProfile) {
   window.dispatchEvent(new CustomEvent(PROFILE_UPDATED, { detail: profile }));
 }

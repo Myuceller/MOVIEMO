@@ -43,7 +43,7 @@ export function SharedTierList({
   const current = result?.key === key ? result : null;
   return (
     <main id="main" className={styles.root} style={{ maxWidth: 1000, margin: "0 auto", padding: 24 }}>
-      <Link href="/">MOVIEMO · 홈으로</Link>
+      <Link href="/">무비모 · 홈으로</Link>
       {!current && (
         <ContentSkeleton variant="group-detail" count={5} label="티어리스트를 불러오는 중" />
       )}

@@ -84,7 +84,7 @@ test("operational logs contain fixed service events and no request trace or priv
   const records = await inspectOperationalRecords(context, validEnvironment);
   assert.equal(records.length, 2);
   assert.deepEqual(records.map(({ body, attributes, severityText }) => ({ body, attributes, severityText })), [
-    { body: "scenelog server started", attributes: { category: "server_started" }, severityText: "INFO" },
+    { body: "moviemo server started", attributes: { category: "server_started" }, severityText: "INFO" },
     { body: "unhandled api error", attributes: { category: "unexpected_api_error" }, severityText: "ERROR" },
   ]);
   for (const record of records) {

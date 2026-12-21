@@ -102,8 +102,8 @@ export function LoginScreen({ error, checkingSession = false }: {
           </div>
         ))}
       </div>
-      <Link href="/" prefetch={false} className={styles.brand} aria-label="Moviemo 홈">
-        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>Moviemo
+      <Link href="/" prefetch={false} className={styles.brand} aria-label="무비모 홈">
+        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>무비모
       </Link>
       <section className={styles.panel} aria-label="로그인">
         <div className={styles.panelInner}>

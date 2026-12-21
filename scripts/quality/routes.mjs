@@ -38,6 +38,6 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
     })),
     { id: 'callback-invalid-link', path: '/auth/callback', selector: 'main [role="alert"]', heading: '로그인 확인', noindex: true },
     { id: 'reset-invalid-link', path: '/auth/reset-password', selector: 'main [role="alert"]', heading: '비밀번호 재설정', noindex: true },
-    { id: 'not-found', template: 'not-found', path: '/__scenelog_quality_missing__', selector: 'main h1', heading: '기록되지 않은', status: 404, diagnostic: true },
+    { id: 'not-found', template: 'not-found', path: '/__moviemo_quality_missing__', selector: 'main h1', heading: '기록되지 않은', status: 404, diagnostic: true },
   ];
 }
