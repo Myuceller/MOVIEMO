@@ -19,12 +19,6 @@
 .passwordInput input { padding-right: 48px; }
 .form .visibilityButton { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: light-dark(#666,#b4b4bb); }
 .notice { margin: 0; padding: 12px; background: light-dark(#f5f3ee,#302c26); font-size: 13px; line-height: 1.6; }
-.confirmation { padding-top: 24px; }
-.confirmation strong { overflow-wrap: anywhere; }
-.confirmation > svg { color: light-dark(#28734a,#8bd6ad); }
-.confirmationActions { margin-top: 8px; gap: 8px; }
-.confirmationActions .links { justify-content: center; gap: 0 16px; }
-.confirmationActions .links button { min-height: 44px; }
 
 .sessionLoading { width: min(680px, calc(100% - 40px)); margin: 36px auto; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 .title { margin: 16px 0; font-size: clamp(24px, 5vw, 30px); letter-spacing: -1px; line-height: 1.3; }

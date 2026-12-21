@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type RefObject } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { PeopleList, usePeoplePage } from "./people-list";
 import styles from "./friends-tab.module.css";
@@ -8,12 +8,12 @@ import styles from "./friends-tab.module.css";
 type ProfileOpener = (profileId: string) => void;
 
 /** The "친구" page: search, then incoming requests, friends and sent requests. */
-export function FriendsDirectory({ userId, incomingRequests, searchInputRef, onOpenProfile }: {
+export function FriendsDirectory({ userId, incomingRequests, onOpenProfile }: {
   userId: string;
   incomingRequests: number;
-  searchInputRef: RefObject<HTMLInputElement | null>;
   onOpenProfile: ProfileOpener;
 }) {
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState({ query: "", attempt: 0 });
 
