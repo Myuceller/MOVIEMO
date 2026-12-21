@@ -21,7 +21,7 @@ const READ_DISCOVERY_PROJECTION = `
       btrim(review, $2) <> '' AS has_review,
       first_value(position) OVER movie_order AS first_position,
       last_value(position) OVER movie_order AS last_position
-    FROM scenelog.viewing_logs WHERE user_id = $1
+    FROM moviemo.viewing_logs WHERE user_id = $1
     WINDOW movie_order AS (PARTITION BY movie_id
       ORDER BY date_trunc('milliseconds', created_at), position
       ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
@@ -29,7 +29,7 @@ const READ_DISCOVERY_PROJECTION = `
     SELECT movie.movie_id, movie.metadata,
       row_number() OVER (ORDER BY array_position($3::text[], movie.movie_id) NULLS LAST,
                                   movie.position, movie.movie_id) AS display_position
-    FROM scenelog.archive_movies movie
+    FROM moviemo.archive_movies movie
     JOIN (SELECT DISTINCT movie_id FROM history) watched USING (movie_id)
     WHERE movie.user_id = $1
   )
@@ -42,10 +42,10 @@ const READ_DISCOVERY_PROJECTION = `
       CROSS JOIN LATERAL jsonb_to_record(metadata) AS details(title jsonb, poster jsonb, year jsonb,
         genres jsonb, rating jsonb, director jsonb, runtime jsonb, source jsonb, "detailLoaded" jsonb)
     ) AS catalog,
-    (SELECT coalesce(json_agg(movie_id ORDER BY position), '[]') FROM scenelog.watchlist
+    (SELECT coalesce(json_agg(movie_id ORDER BY position), '[]') FROM moviemo.watchlist
       WHERE user_id = owner.user_id) AS watchlist,
     compact_history.logs, compact_history.review_count AS "reviewCount"
-  FROM scenelog.archive_owners owner
+  FROM moviemo.archive_owners owner
   CROSS JOIN (
     SELECT coalesce(json_agg(json_build_array(id, movie_id, rating_tenths,
       to_char(watched_on, 'YYYY-MM-DD'), floor(extract(epoch FROM created_at) * 1000), themes)

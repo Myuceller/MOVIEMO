@@ -26,16 +26,16 @@ const READ_PUBLIC_PROFILES = `SELECT directory.user_id AS id, directory.display_
       FROM (
         SELECT rating_tenths, btrim(review) <> '' AS has_review,
           row_number() OVER (PARTITION BY movie_id ORDER BY created_at DESC, position DESC) AS movie_rank
-        FROM scenelog.viewing_logs WHERE user_id = directory.user_id
+        FROM moviemo.viewing_logs WHERE user_id = directory.user_id
       ) AS movie_history
     )) AS counts
   FROM (
-    SELECT user_id, display_name FROM scenelog.profiles
+    SELECT user_id, display_name FROM moviemo.profiles
     WHERE collection_visibility = 'public' AND ($1::text IS NULL OR user_id = $1)
       AND strpos(lower(display_name), lower($2)) > 0
     ORDER BY display_name, user_id LIMIT 10
   ) AS directory
-  LEFT JOIN scenelog.archive_owners AS owner ON owner.user_id = directory.user_id
+  LEFT JOIN moviemo.archive_owners AS owner ON owner.user_id = directory.user_id
   LEFT JOIN jsonb_to_recordset($3::jsonb)
     AS cached(id text, revision bigint, "updatedAt" timestamptz, counts jsonb)
     ON cached.id = directory.user_id AND cached.revision IS NOT DISTINCT FROM owner.revision

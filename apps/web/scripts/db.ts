@@ -1,8 +1,24 @@
 import { loadEnvConfig } from "@next/env";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { migrationsDirectory, webDirectory } from "./workspace-paths";
-import { getDatabasePool } from "../src/server/db/pool";
-import { applyMigrations, findDatabaseSchemaProblem, loadMigrations } from "../src/server/db/migrate";
+import { getDatabasePool, type DatabasePool } from "../src/server/db/pool";
+import { applyMigrations, applyMigrationsInTransaction, findDatabaseSchemaProblem, loadMigrations, type Migration } from "../src/server/db/migrate";
+import { inTransaction } from "../src/server/db/transaction";
 import { formatDatabaseFailure, type DatabaseStage } from "./db-diagnostics";
+
+async function migrateDuringSchemaRollout(pool: DatabasePool, migrations: Migration[]) {
+  const views = await readFile(join(migrationsDirectory, "../operations/0023_open_legacy_views.sql"), "utf8");
+  return inTransaction(pool, async client => {
+    await client.query("SET LOCAL lock_timeout = '3s'");
+    const completed = await applyMigrationsInTransaction(client, migrations);
+    if (completed.length !== 1 || completed[0] !== "0023_rename_moviemo_schema.sql") {
+      throw new Error("The rolling upgrade requires an existing 0022 database and only migration 0023.");
+    }
+    await client.query(views);
+    return completed;
+  });
+}
 
 function reportDatabaseFailure(stage: DatabaseStage, error: unknown) {
   for (const line of formatDatabaseFailure(stage, error)) {
@@ -13,7 +29,8 @@ function reportDatabaseFailure(stage: DatabaseStage, error: unknown) {
 
 async function main() {
   const command = process.argv[2];
-  if (command !== "check" && command !== "check-deployment" && command !== "migrate") {
+  const isRollingUpgrade = command === "migrate" && process.argv[3] === "--keep-legacy-views" && process.argv.length === 4;
+  if (!isRollingUpgrade && (process.argv.length !== 3 || !["check", "check-deployment", "migrate"].includes(command))) {
     console.error("DB 작업 실패 [stage=command-validation, code=INVALID_COMMAND]");
     console.error("check, check-deployment, migrate 중 하나를 사용하세요.");
     process.exitCode = 1;
@@ -53,7 +70,9 @@ async function main() {
 
     if (command === "migrate") {
       stage = "apply-migrations";
-      const completed = await applyMigrations(pool, migrations);
+      const completed = isRollingUpgrade
+        ? await migrateDuringSchemaRollout(pool, migrations)
+        : await applyMigrations(pool, migrations);
       console.log(
         completed.length ? `마이그레이션 완료: ${completed.join(", ")}` : "DB 스키마가 최신입니다.",
       );

@@ -83,10 +83,10 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
     headers: { authorization: `Bearer ${userId}-token`, ...(body ? { "content-type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  await database.query("INSERT INTO scenelog.profiles(user_id, display_name) VALUES ('friend', '친구')");
-  await database.query("INSERT INTO scenelog.friendships(requester_id, recipient_id, status) VALUES ('friend', 'owner', 'pending')");
+  await database.query("INSERT INTO moviemo.profiles(user_id, display_name) VALUES ('friend', '친구')");
+  await database.query("INSERT INTO moviemo.friendships(requester_id, recipient_id, status) VALUES ('friend', 'owner', 'pending')");
   assert.equal((await getTierList(authenticatedRequest("friend"), forId(friendsList.id))).status, 404);
-  await database.query("UPDATE scenelog.friendships SET status = 'accepted'");
+  await database.query("UPDATE moviemo.friendships SET status = 'accepted'");
   assert.equal((await getTierList(authenticatedRequest("friend"), forId(friendsList.id))).status, 200);
   assert.equal((await getTierList(authenticatedRequest("stranger"), forId(friendsList.id))).status, 404);
   assert.equal((await getTierList(authenticatedRequest("invalid"), forId(publicList.id))).status, 401);
