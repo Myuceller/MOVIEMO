@@ -3,7 +3,7 @@ export function authMessage(error: unknown): string {
   const messages: Record<string, string> = {
     supabase_not_configured: "Supabase 연결 설정이 필요합니다.",
     invalid_credentials: "이메일 또는 비밀번호를 확인해 주세요.",
-    email_not_confirmed: "이메일의 가입 확인 링크를 먼저 눌러 주세요.",
+    email_not_confirmed: "메일로 받은 인증번호를 입력해 주세요.",
     user_already_exists: "이미 가입한 이메일입니다. 로그인해 주세요.",
     email_exists: "이미 가입한 이메일입니다. 로그인해 주세요.",
     weak_password: "더 안전한 비밀번호를 입력해 주세요.",

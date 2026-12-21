@@ -3,18 +3,20 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Eye, EyeOff, MailCheck } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { validateAuthForm, validateEmail, type AuthField, type AuthMode } from "@/lib/supabase/auth-form";
 import { fetchMovies } from "@/lib/api/movies";
 import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { SignupConfirmation } from "./signup-confirmation";
 import styles from "./auth.module.css";
 
 type SocialProvider = "google" | "kakao";
-type AuthAction = SocialProvider | "email" | "password-reset" | "confirmation-resend";
+type AuthAction = SocialProvider | "email" | "password-reset";
 type AuthFormError = { action: AuthAction; message: string };
 
 const socialSignInOptions = [
@@ -76,7 +78,6 @@ function usePosterWall() {
 }
 
 const kakaoProfileScope = "profile_nickname,profile_image";
-const confirmationResendDelayMs = 60_000;
 
 export function LoginScreen({ error, checkingSession = false }: {
   error: string | null;
@@ -129,9 +130,8 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   const [notice, setNotice] = useState("");
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
   const [confirmationResendCooldown, setConfirmationResendCooldown] =
-    useState<{ email: string } | null>(null);
+    useState<{ email: string; availableAtMs: number } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const confirmationHeadingRef = useRef<HTMLHeadingElement>(null);
   const shouldFocusEmail = useRef(false);
   const id = useId();
   const signup = mode === "signup";
@@ -144,9 +144,10 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   const nicknameStatus = !signup || errors.nickname || !trimmedNickname
     ? "idle"
     : nicknameCheck?.name === trimmedNickname ? nicknameCheck.result : "checking";
-  const isConfirmationResendCoolingDown =
-    confirmationResendCooldown !== null &&
-    confirmationResendCooldown.email === confirmationEmail?.toLowerCase();
+  const resendAvailableAtMs =
+    confirmationResendCooldown && confirmationResendCooldown.email === confirmationEmail?.toLowerCase()
+      ? confirmationResendCooldown.availableAtMs
+      : 0;
 
   useEffect(() => {
     function restoreSocialButtons(event: PageTransitionEvent) {
@@ -176,17 +177,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }, [signup, errors.nickname, trimmedNickname, nicknameCheck]);
 
   useEffect(() => {
-    if (!confirmationResendCooldown) return;
-    const timeoutId = window.setTimeout(() => {
-      setConfirmationResendCooldown(null);
-    }, confirmationResendDelayMs);
-    return () => window.clearTimeout(timeoutId);
-  }, [confirmationResendCooldown]);
-
-  useEffect(() => {
-    if (confirmationEmail) {
-      confirmationHeadingRef.current?.focus();
-    } else if (shouldFocusEmail.current) {
+    if (!confirmationEmail && shouldFocusEmail.current) {
       shouldFocusEmail.current = false;
       formRef.current?.querySelector<HTMLInputElement>('input[name="email"]')?.focus();
     }
@@ -230,8 +221,11 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     changeMode(next);
   }
 
-  function startConfirmationResendCooldown(emailAddress: string) {
-    setConfirmationResendCooldown({ email: emailAddress.toLowerCase() });
+  function showSignupConfirmation(emailAddress: string) {
+    clearPasswordFields();
+    setConfirmationEmail(emailAddress);
+    // 미인증 로그인도 가입 확인 레이아웃을 쓰되, 수정하면 원래 폼으로 돌아간다.
+    onModeChange?.("signup");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -271,44 +265,19 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
         })
         : await auth.signInWithPassword({ email: emailAddress, password });
       if (!signup && error?.code === "email_not_confirmed") {
-        clearPasswordFields();
-        setConfirmationEmail(emailAddress);
+        showSignupConfirmation(emailAddress);
         return;
       }
       if (error) throw error;
-      clearPasswordFields();
       if (data.session) {
+        clearPasswordFields();
         onSuccess?.();
-      } else {
-        startConfirmationResendCooldown(emailAddress);
-        setConfirmationEmail(emailAddress);
+        return;
       }
+      setConfirmationResendCooldown(createSignupCooldown(emailAddress));
+      showSignupConfirmation(emailAddress);
     } catch (error) {
       setError({ action: "email", message: authMessage(error) });
-    } finally {
-      finishAction();
-    }
-  }
-
-  async function resendConfirmationEmail() {
-    if (!confirmationEmail || pendingAction.current || isConfirmationResendCoolingDown) return;
-    beginAction("confirmation-resend");
-
-    try {
-      const { error } = await getSupabaseClient().auth.resend({
-        type: "signup",
-        email: confirmationEmail,
-        options: { emailRedirectTo: authCallbackUrl(new URL(window.location.href)) },
-      });
-      if (error?.code === "over_email_send_rate_limit" || error?.code === "over_request_rate_limit") {
-        startConfirmationResendCooldown(confirmationEmail);
-      }
-      if (error) throw error;
-
-      startConfirmationResendCooldown(confirmationEmail);
-      setNotice("가입 확인이 필요한 주소라면 새 메일이 도착합니다.");
-    } catch (error) {
-      setError({ action: "confirmation-resend", message: authMessage(error) });
     } finally {
       finishAction();
     }
@@ -354,43 +323,14 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }
   if (confirmationEmail) {
     return (
-      <div className={styles.confirmation}>
-        <MailCheck size={32} aria-hidden="true" />
-        <h1 ref={confirmationHeadingRef} tabIndex={-1} className={styles.title}>이메일을 확인해 주세요</h1>
-        <p className={styles.description}>
-          <strong>{confirmationEmail}</strong>의 가장 최근 가입 확인 메일을 찾아
-          이 브라우저에서 링크를 열어 주세요.
-        </p>
-        <p className={styles.hint}>메일이 보이지 않으면 스팸함을 확인해 주세요.</p>
-        <div className={`${styles.form} ${styles.confirmationActions}`}>
-          {error && <p role="alert" className={styles.error}>{error.message}</p>}
-          {notice && <p role="status" className={styles.notice}>{notice}</p>}
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={busy || isConfirmationResendCoolingDown}
-            aria-describedby={isConfirmationResendCoolingDown ? `${id}-resend-wait` : undefined}
-            onClick={resendConfirmationEmail}
-          >
-            {activeAction === "confirmation-resend"
-              ? <LoadingIndicator label="인증 메일을 요청하는 중…" />
-              : "인증 메일 다시 보내기"}
-          </button>
-          {isConfirmationResendCoolingDown && (
-            <p id={`${id}-resend-wait`} className={styles.hint}>잠시 후 메일을 다시 보낼 수 있어요.</p>
-          )}
-          <div className={styles.links}>
-            <button type="button" disabled={busy} onClick={() => returnToEmailForm(mode)}>
-              {signup ? "이메일 주소 수정" : "로그인으로 돌아가기"}
-            </button>
-            {signup && (
-              <button type="button" disabled={busy} onClick={() => returnToEmailForm("login")}>
-                로그인으로 돌아가기
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <SignupConfirmation
+        email={confirmationEmail}
+        mode={mode}
+        resendAvailableAtMs={resendAvailableAtMs}
+        onStartCooldown={() => setConfirmationResendCooldown(createSignupCooldown(confirmationEmail))}
+        onReturnToForm={returnToEmailForm}
+        onVerified={onSuccess}
+      />
     );
   }
 
@@ -442,7 +382,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       <div className={styles.field}>
         <label htmlFor={`${id}-email`}>이메일</label>
         <input id={`${id}-email`} name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" required maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setError(null); setNotice(""); }} onBlur={() => touch("email")} disabled={busy} aria-invalid={!!fieldError("email")} aria-describedby={fieldError("email") ? `${id}-email-error` : signup ? `${id}-email-hint` : undefined} />
-        {fieldError("email") ? <p id={`${id}-email-error`} className={styles.fieldError}>{fieldError("email")}</p> : signup && <p id={`${id}-email-hint`} className={styles.hint}>가입 확인 메일을 받을 수 있는 주소를 입력해 주세요.</p>}
+        {fieldError("email") ? <p id={`${id}-email-error`} className={styles.fieldError}>{fieldError("email")}</p> : signup && <p id={`${id}-email-hint`} className={styles.hint}>인증번호를 받을 이메일 주소를 입력해 주세요.</p>}
       </div>
       <PasswordField key={`${mode}-password`} name="password" label="비밀번호" value={password} onChange={value => { setPassword(value); setError(null); }} onBlur={() => touch("password")} disabled={busy} signup={signup} error={fieldError("password")} hint={signup ? "8자 이상으로 입력해 주세요." : undefined} />
       {signup && <PasswordField key="password-confirm" name="passwordConfirm" label="비밀번호 확인" value={passwordConfirm} onChange={value => { setPasswordConfirm(value); setError(null); }} onBlur={() => touch("passwordConfirm")} disabled={busy} signup error={fieldError("passwordConfirm")} matched={passwordConfirm.length > 0 && password === passwordConfirm && !errors.password} />}

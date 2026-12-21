@@ -22,17 +22,32 @@ Session pooler는 IPv4에서도 연결할 수 있어 로컬 개발 기본값으�
 
 ## 2. 로그인 설정
 
-Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태에서 가입자는 확인 메일을 받습니다. 가입 화면이나 인증을 완료하지 않은 계정으로 로그인했을 때 메일을 다시 요청할 수 있습니다. 가장 최근 메일의 확인 링크를 요청한 브라우저에서 열어 주세요.
+Authentication에서 Email과 이메일 확인(Confirm email)을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일로 가입할 때는 메일의 **6자리 인증번호**를 무비모에 입력합니다. 다른 기기에서 메일을 읽어도 가입을 시작한 화면에 번호를 입력할 수 있습니다. 기존 회원은 계속 이메일과 비밀번호로 로그인합니다.
 
 운영 프로젝트의 Authentication → URL Configuration에서 Site URL을 `https://moviemo-app.vercel.app`으로 설정하고 아래 주소를 Redirect URLs에 등록합니다.
 
-| 환경 | 로그인과 이메일 확인 | 비밀번호 재설정 |
+| 환경 | 소셜 로그인과 기존 가입 링크 | 비밀번호 재설정 |
 | --- | --- | --- |
 | 무비모 | `https://moviemo-app.vercel.app/auth/callback` | `https://moviemo-app.vercel.app/auth/reset-password` |
 | 기존 주소 | `https://scenelog-nine.vercel.app/auth/callback` | `https://scenelog-nine.vercel.app/auth/reset-password` |
 | 로컬 | `http://localhost:3000/auth/callback` | `http://localhost:3000/auth/reset-password` |
 
-로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. PKCE 검증값은 브라우저와 출처별로 저장되므로 인증 링크는 가입·재설정을 요청한 브라우저와 주소에서 엽니다.
+로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. 소셜 로그인, 비밀번호 재설정, 전환 전에 받은 가입 링크는 PKCE를 사용하므로 요청한 브라우저와 주소에서 엽니다.
+
+### 회원가입 인증번호 설정
+
+가입 요청(`signUp`) 후 세션이 없으면 사용자가 입력하거나 붙여넣은 여섯 자리를 [`verifyOtp({ email, token, type: "email" })`](https://supabase.com/docs/reference/javascript/auth-verifyotp)로 확인합니다. 앞자리 0이 사라지지 않도록 `token`은 문자열로 전달합니다.
+
+인증하지 않은 계정으로 로그인해도 번호를 입력하거나 메일을 다시 받을 수 있습니다. 재전송은 `resend({ type: "signup", email })`을 사용합니다. 화면의 **60초**는 다시 보내기까지 남은 시간입니다. 인증번호의 유효기간은 Supabase의 Email OTP Expiration 설정을 따릅니다.
+
+Supabase의 메일 설정은 같은 프로젝트를 사용하는 모든 환경에 적용됩니다. 웹 배포만으로는 메일 내용이 바뀌지 않습니다.
+
+1. 전환 전에 기존 가입 메일 제목·본문과 Email OTP Length 값을 보관합니다. 먼저 인증번호 입력 화면과 기존 링크 처리 경로가 모두 있는 웹을 배포합니다.
+2. **Authentication → Sign In / Providers → Email**에서 **Email OTP Length**를 `6`으로 맞춥니다. 이 값은 다른 이메일 OTP에도 적용되므로 같은 프로젝트를 쓰는 클라이언트의 입력 길이도 확인합니다.
+3. **Authentication → Emails → Templates → Confirm sign up**의 제목에 `[무비모] 회원가입 인증번호`, 본문에 [가입 메일 HTML](supabase/confirm-signup.html) 전체를 넣습니다. [Supabase 템플릿 변수](https://supabase.com/docs/guides/auth/auth-email-templates) `{{ .Token }}`이 본문에 한 번 들어갑니다. Reset password와 Magic Link 템플릿은 그대로 둡니다.
+4. 테스트 계정으로 가입해 번호 입력 후 로그인과 원래 화면 복귀를 확인합니다. 60초 뒤 다시 보낸 경우 가장 최근 메일의 번호로 확인합니다. 이전 화면에 입력칸이 없으면 새로고침하고 미인증 계정으로 로그인합니다. 실제 인증번호는 로그나 이슈에 남기지 않습니다.
+
+문제가 생기면 **먼저 기존 가입 메일 템플릿과 번호 길이를 복원**하고 필요할 때 웹 배포를 되돌립니다. 이미 받은 메일의 내용은 바뀌지 않으므로, 화면과 메일의 방식이 다르면 최신 화면에서 다시 보내기를 사용합니다.
 
 ### 가입 확인 메일 발송
 
