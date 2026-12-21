@@ -1,4 +1,6 @@
-# MOVIEMO
+# 무비모 (Moviemo)
+
+[운영 사이트](https://moviemo-app.vercel.app) · [GitHub](https://github.com/Myuceller/MOVIEMO)
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
@@ -149,7 +151,7 @@ src/
       schemas.ts              # TMDB 응답 스키마 및 타입
       mapper.ts               # TMDB 응답 → MOVIEMO 도메인 타입
   components/
-    scenelog/                 # 기록·달력·컬렉션·테마·친구·프린트룸 UI
+    moviemo/                 # 기록·달력·컬렉션·테마·친구·프린트룸 UI
     layout/                   # 공통 헤더, 푸터
     home/                     # 영화 목록, 검색, 페이지 이동, 오류 상태
     movies/                   # 영화 카드
@@ -286,7 +288,7 @@ npm run build
 
 주황빛 빨강·흰색·검정·옅은 회색과 [Pretendard v1.3.9](https://github.com/orioncactus/pretendard)를 사용합니다. 폰트와 SIL OFL 라이선스는 `apps/web/public/fonts/`에 포함합니다.
 
-개인 기록·예시 계정·친구 데이터는 `scenelog.archive.v1` 로컬 저장소에 보관합니다. 다른 브라우저나 기기에 동기화되지 않습니다. TMDB 토큰은 기존 서버 전용 경계를 그대로 유지하며 브라우저 저장소에는 넣지 않습니다. PNG 저장은 브라우저에서 생성하고, 외부 포스터를 읽지 못하면 오류를 표시합니다.
+개인 기록·예시 계정·친구 데이터는 `moviemo.archive.v1` 로컬 저장소에 보관합니다. 다른 브라우저나 기기에 동기화되지 않습니다. TMDB 토큰은 기존 서버 전용 경계를 그대로 유지하며 브라우저 저장소에는 넣지 않습니다. PNG 저장은 브라우저에서 생성하고, 외부 포스터를 읽지 못하면 오류를 표시합니다.
 
 ### 평가 비교와 컬렉션 보기
 

@@ -5,7 +5,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { completeAuthReturn } from "../src/lib/supabase/complete-auth-return";
 import { loginHref } from "../src/lib/supabase/auth-return-path";
 
-const origin = "https://scenelog.example";
+const origin = "https://moviemo.example";
 const user: User = {
   id: "fixture-user",
   aud: "authenticated",

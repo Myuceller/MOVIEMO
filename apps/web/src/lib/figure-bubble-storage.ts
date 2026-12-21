@@ -1,5 +1,7 @@
-const SPEECH_SEEN_KEY = "scenelog.figure-speech-seen";
-const THOUGHT_SEEN_KEY = "scenelog.figure-thought-seen";
+import { legacyStorageKey, readStoredValue } from "./browser-storage";
+
+const SPEECH_SEEN_KEY = "moviemo.figure-speech-seen";
+const THOUGHT_SEEN_KEY = "moviemo.figure-thought-seen";
 const FNV1A_OFFSET_BASIS = 2166136261;
 const FNV1A_PRIME = 16777619;
 
@@ -23,7 +25,7 @@ export function getFigureSpeechSignature(cardCount: number, speechText = ""): st
 
 export function readFigureBubbleSeen(key: string): string {
   try {
-    return window.localStorage.getItem(key) ?? "";
+    return readStoredValue(window.localStorage, key) ?? "";
   } catch {
     return "";
   }
@@ -40,8 +42,8 @@ export function saveFigureBubbleSeen(key: string, value: string) {
 export function removeLegacyFigureBubbleSeen() {
   try {
     // 어느 계정의 기록인지 알 수 없어 새 계정별 키로 옮기지 않는다.
-    window.localStorage.removeItem(SPEECH_SEEN_KEY);
-    window.localStorage.removeItem(THOUGHT_SEEN_KEY);
+    window.localStorage.removeItem(legacyStorageKey(SPEECH_SEEN_KEY));
+    window.localStorage.removeItem(legacyStorageKey(THOUGHT_SEEN_KEY));
   } catch {
     // 저장소에 접근할 수 없는 경우에는 정리도 할 수 없다.
   }

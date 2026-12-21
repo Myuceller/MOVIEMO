@@ -122,7 +122,7 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         navigate("discover");
-      }} aria-label="Moviemo 홈"><span className={styles.logoMark}><i /><i /><i /><i /></span>Moviemo</a>
+      }} aria-label="무비모 홈"><span className={styles.logoMark}><i /><i /><i /><i /></span>무비모</a>
       <MainNav items={views} view={view} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? <>
         <RequestBadge count={notificationCount} />
         {incomingRequests > 0 && <span className="sr-only">받은 친구 요청 {incomingRequests}개</span>}
@@ -549,7 +549,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
 
   return <div className={styles.app}>
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} onGuestLogin={prepareGuestTierLogin} />
-    {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">Moviemo 소개 ↗</Link></p>}
+    {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">무비모 소개 ↗</Link></p>}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
     {isOpeningRecord && (

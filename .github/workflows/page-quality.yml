@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: scenelog-production-page-quality
+  group: moviemo-production-page-quality
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
-      AUDIT_ORIGIN: https://scenelog-nine.vercel.app
+      AUDIT_ORIGIN: https://moviemo-app.vercel.app
       PUBLIC_PERSON_ID: ${{ vars.QUALITY_PUBLIC_PERSON_ID }}
       PUBLIC_LIST_ID: ${{ vars.QUALITY_PUBLIC_LIST_ID }}
       PUBLIC_TIER_LIST_ID: ${{ vars.QUALITY_PUBLIC_TIER_LIST_ID }}

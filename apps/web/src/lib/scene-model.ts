@@ -83,7 +83,7 @@ export interface SceneState {
   groups: FilmGroup[];
   comments: FilmComment[];
 }
-export const STORAGE_KEY = "scenelog.archive.v1";
+export const STORAGE_KEY = "moviemo.archive.v1";
 export function getTodayInSeoul() {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",

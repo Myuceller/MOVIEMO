@@ -108,6 +108,7 @@ test("statistics stay disabled until opt-in, after revocation and when storage i
     localStorage: {
       getItem: (key: string) => entries.get(key) ?? null,
       setItem: (key: string, value: string) => entries.set(key, value),
+      removeItem: (key: string) => entries.delete(key),
     },
   });
   try {
@@ -116,14 +117,27 @@ test("statistics stay disabled until opt-in, after revocation and when storage i
     Object.defineProperty(globalThis, "window", { value: browser, configurable: true });
     const { hasAnalyticsConsent, setAnalyticsConsent } = await import("../src/lib/analytics/consent");
     assert.equal(hasAnalyticsConsent(), false);
+    const previousKey = "scenelog:analytics:v1:phc_test";
+    const currentKey = "moviemo:analytics:v1:phc_test";
+    entries.set(previousKey, "allowed");
+    assert.equal(hasAnalyticsConsent(), true);
+    assert.equal(setAnalyticsConsent(false), true);
+    assert.equal(entries.has(previousKey), false);
+    assert.equal(entries.get(currentKey), "denied");
+    entries.set(previousKey, "allowed");
+    assert.equal(hasAnalyticsConsent(), false);
     assert.equal(setAnalyticsConsent(true), true);
     assert.equal(hasAnalyticsConsent(), true);
+    entries.set(previousKey, "denied");
+    assert.equal(hasAnalyticsConsent(), false);
     assert.equal(setAnalyticsConsent(false), true);
     assert.equal(hasAnalyticsConsent(), false);
     setAnalyticsConsent(true);
     browser.localStorage.setItem = () => { throw new Error("Storage unavailable"); };
     assert.equal(setAnalyticsConsent(false), false);
     assert.equal(hasAnalyticsConsent(), false);
+    assert.equal(entries.has(previousKey), false);
+    assert.equal(entries.has(currentKey), false);
   } finally {
     if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
     else Reflect.deleteProperty(globalThis, "window");

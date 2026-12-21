@@ -3,7 +3,7 @@
 ## UI font
 
 The UI uses self-hosted subsets of the original `apps/web/public/fonts/PretendardVariable.woff2`.
-The derivative's internal and CSS family is `SceneLog Sans` to respect the OFL
+The derivative's internal and CSS family is `Moviemo Sans` to respect the OFL
 Reserved Font Name; character outlines, advance widths, line metrics and the
 variable weight axis are preserved. The original OFL is in `apps/web/public/fonts/OFL.txt`.
 

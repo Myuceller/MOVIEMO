@@ -26,7 +26,7 @@ test("canvas exports await font ranges for actual user text, including rare char
     await Promise.resolve();
     assert.equal(finished, false);
     assert.equal(calls.length, 2);
-    assert.ok(calls.some(call => call.font.includes("SceneLog Sans") && call.text.includes("뷁龘") && call.text.includes("힣")));
+    assert.ok(calls.some(call => call.font.includes("Moviemo Sans") && call.text.includes("뷁龘") && call.text.includes("힣")));
     assert.ok(calls.some(call => call.font.includes("Journal Gowun") && call.text === "나의 기록"));
     pending.forEach(resolve => resolve());
     await loading;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authCallbackUrl, loginHref, safeAuthReturnPath } from "../src/lib/supabase/auth-return-path";
 
-const origin = "https://scenelog.example";
+const origin = "https://moviemo.example";
 const listPath = "/lists/72b2cb82-e96c-44ee-a869-6717032326db";
 const tierListPath = "/tier-lists/72b2cb82-e96c-44ee-a869-6717032326db";
 const guestTierDraftPath = "/app?collection=tier&guestDraft=72b2cb82-e96c-44ee-a869-6717032326db#collection";

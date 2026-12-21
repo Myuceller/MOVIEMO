@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "public/fonts/PretendardVariable.woff2"
 OUT = ROOT / "public/fonts/ui"
 CSS = ROOT / "src/app/ui-font.css"
-FAMILY = "SceneLog Sans"
+FAMILY = "Moviemo Sans"
 
 
 def unicode_ranges(points):
@@ -60,7 +60,7 @@ def build():
         subsetter.populate(unicodes=points)
         subsetter.subset(font)
         for name in font["name"].names:
-            replacements = {1: FAMILY, 3: "SceneLogSans-Subset-1", 4: FAMILY, 6: "SceneLogSans-Regular", 16: FAMILY, 25: "SceneLogSans"}
+            replacements = {1: FAMILY, 3: "MoviemoSans-Subset-1", 4: FAMILY, 6: "MoviemoSans-Regular", 16: FAMILY, 25: "MoviemoSans"}
             if name.nameID in replacements:
                 name.string = replacements[name.nameID].encode(name.getEncoding())
         font.flavor = "woff2"
@@ -79,7 +79,7 @@ def build():
         rules.append(f'@font-face {{ font-family:"{FAMILY}"; src:url("/fonts/ui/{filename}") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; unicode-range:{ranges}; }}')
         if label == "core":
             # Film titles use the core glyphs plus the device font for rare characters.
-            rules.append(f'@font-face {{ font-family:"SceneLog Catalog"; src:url("/fonts/ui/{filename}") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; }}')
+            rules.append(f'@font-face {{ font-family:"Moviemo Catalog"; src:url("/fonts/ui/{filename}") format("woff2"); font-weight:100 900; font-style:normal; font-display:swap; }}')
         manifest["subsets"].append({"file": filename, "bytes": len(data), "unicodeRange": ranges, "codepoints": len(points)})
     assert union == covered
     CSS.write_text("\n".join(rules) + "\n")

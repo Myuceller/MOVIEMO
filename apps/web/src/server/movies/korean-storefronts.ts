@@ -1,6 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
+import { siteUrl } from "@/lib/site-url";
 import { tmdbRequest } from "@/server/tmdb/client";
 import type { WatchProvider } from "@/types/watch-providers";
 import { readTvingPointShopPurchase } from "./tving-purchases";
@@ -84,7 +85,7 @@ async function findAppleTrackIds(movieId: number) {
     formatversion: "2",
   }).toString();
   const response = await fetch(url, {
-    headers: { "User-Agent": "Moviemo/1.0 (https://scenelog-nine.vercel.app)", Accept: "application/json" },
+    headers: { "User-Agent": `Moviemo/1.0 (${siteUrl})`, Accept: "application/json" },
     next: { revalidate: IDENTIFIER_CACHE_SECONDS },
     redirect: "error",
     signal: AbortSignal.timeout(STORE_TIMEOUT_MS),

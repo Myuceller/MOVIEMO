@@ -20,6 +20,28 @@ test("journals ignore demo storage and remain isolated across sign-ins", () => {
   assert.equal(signedBackIn.getSnapshot().books[2026].year, 2026);
 });
 
+test("기존 일지에 새 연도를 추가해도 계정별 기록이 보존되고 최신 키를 먼저 읽는다", () => {
+  const storage = memoryStorage();
+  const previousKey = "scenelog.journals.v1:account-one";
+  const currentKey = "moviemo.journals.v1:account-one";
+  const previousBooks = { 2025: createJournal(2025) };
+  storage.setItem(previousKey, JSON.stringify(previousBooks));
+  const journals = createAccountJournalStore("account-one", () => storage);
+  assert.deepEqual(journals.getSnapshot().books, previousBooks);
+  assert.equal(storage.getItem(currentKey), null);
+  assert.deepEqual(createAccountJournalStore("other", () => storage).getSnapshot().books, {});
+  assert.equal(journals.save(createJournal(2026)), true);
+  assert.ok(storage.getItem(currentKey));
+  journals.refresh();
+  assert.deepEqual(Object.keys(journals.getSnapshot().books), ["2025", "2026"]);
+
+  storage.setItem(currentKey, "broken");
+  journals.refresh();
+  assert.equal(journals.getSnapshot().storageError, true);
+  assert.equal(journals.save(createJournal(2027)), false);
+  assert.equal(storage.getItem(previousKey), JSON.stringify(previousBooks));
+});
+
 test("unreadable journals and failed writes do not report successful persistence", () => {
   const storage = memoryStorage();
   storage.setItem(journalStorageKey("account-one"), "broken");

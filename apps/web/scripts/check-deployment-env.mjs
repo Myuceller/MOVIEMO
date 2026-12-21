@@ -10,4 +10,10 @@ if (missing.length) {
   console.error(`Missing Vercel Production environment variables: ${missing.join(", ")}`);
   process.exit(1);
 }
+
+const databaseUrl = URL.parse(process.env.DATABASE_URL.trim());
+if (!databaseUrl?.hostname || !["postgres:", "postgresql:"].includes(databaseUrl.protocol)) {
+  console.error("Invalid DATABASE_URL. Check the PostgreSQL URL inside the Vercel Production build.");
+  process.exit(1);
+}
 console.log("Required production environment variables are configured.");
