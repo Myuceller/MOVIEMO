@@ -5,8 +5,9 @@ import { siteUrl } from "@/lib/site-url";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  openGraph: { siteName: "Moviemo", locale: "ko_KR", type: "website" },
-  title: { default: "Moviemo — A life in scenes.", template: "%s | Moviemo" },
+  applicationName: "무비모",
+  openGraph: { siteName: "무비모", locale: "ko_KR", type: "website" },
+  title: { default: "무비모 Moviemo — A life in scenes.", template: "%s | 무비모" },
   description: "0.1점에 담긴 취향. 영화 기록, 포스터 달력, 친구의 추천과 나만의 영화 아카이브.",
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,4 +1,4 @@
-:global(body):has(.landing) { font-family:"SceneLog Landing","SceneLog Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+:global(body):has(.landing) { font-family:"Moviemo Landing","Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 :global(body):has(.catalogPage) {
   --catalog-font:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   font-family:var(--catalog-font);

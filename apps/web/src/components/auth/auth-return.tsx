@@ -57,6 +57,6 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
       <label>새 비밀번호<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
       <button className={styles.primary} disabled={busy}>{busy ? <LoadingIndicator size="small" label="변경 중…" /> : "비밀번호 변경"}</button>
     </form> : !error && <LoadingIndicator label="로그인 중…" />}
-    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "Moviemo로 돌아가기"}</Link></p>
+    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "무비모로 돌아가기"}</Link></p>
   </main>;
 }

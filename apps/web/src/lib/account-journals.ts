@@ -1,11 +1,12 @@
+import { legacyStorageKey, readStoredValue } from "./browser-storage";
 import { isFilmJournal, type FilmJournal } from "./journal-model";
 
 export type JournalBooks = Record<string, FilmJournal>;
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
-export const journalStorageKey = (userId: string) => `scenelog.journals.v1:${userId}`;
+export const journalStorageKey = (userId: string) => `moviemo.journals.v1:${userId}`;
 
 export function readAccountJournals(storage: Storage, userId: string): JournalBooks {
-  const raw = storage.getItem(journalStorageKey(userId));
+  const raw = readStoredValue(storage, journalStorageKey(userId));
   if (!raw) return {};
   const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid journals");
@@ -29,6 +30,7 @@ export function createAccountJournalStore(userId: string, storage: () => Storage
   };
   return {
     key: journalStorageKey(userId),
+    legacyKey: legacyStorageKey(journalStorageKey(userId)),
     getSnapshot,
     getServerSnapshot: () => empty,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },

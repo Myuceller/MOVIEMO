@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { movies } from "../src/data/movies";
 import { normalizeMovie } from "../src/lib/archive-movies";
+import { listStoredKeys, readStoredValue, removeStoredValue } from "../src/lib/browser-storage";
 import { defaultListContainsGuestDraft, guestTierDraftReturnPath, isGuestTierDraftId, readGuestTierDraft, removeGuestTierDraft, saveGuestTierDraft } from "../src/lib/tier-guest-draft";
 import { loginHref, safeAuthReturnPath } from "../src/lib/supabase/auth-return-path";
 import type { TierList, TierListContent } from "../src/types/tier-list";
@@ -35,6 +36,34 @@ test("게스트 초안은 작성 중인 빈 이름과 영화, 등급을 다른 �
   assert.deepEqual(readGuestTierDraft(storage, secondDraftId), anotherDraft);
 });
 
+test("기존 초안을 수정하고 삭제하면 이전 버전의 초안도 다시 나타나지 않는다", () => {
+  const storage = createMemoryStorage();
+  const previousKey = `scenelog:tier-guest-draft:${firstDraftId}`;
+  const updatedDraft = { ...draft, title: "새 제목" };
+  storage.setItem(previousKey, JSON.stringify(draft));
+  assert.deepEqual(readGuestTierDraft(storage, firstDraftId), draft);
+  assert.equal(saveGuestTierDraft(storage, firstDraftId, updatedDraft), true);
+  assert.deepEqual(readGuestTierDraft(storage, firstDraftId), updatedDraft);
+  assert.equal(removeGuestTierDraft(storage, firstDraftId), true);
+  assert.equal(storage.getItem(previousKey), null);
+  assert.equal(readGuestTierDraft(storage, firstDraftId), null);
+});
+
+test("세션의 구버전과 신규 초안을 계정별로 하나씩만 불러온다", () => {
+  const storage = createMemoryStorage();
+  const prefix = "moviemo:tier-list-draft:one";
+  const previous = "scenelog:tier-list-draft:one";
+  const other = "scenelog:tier-list-draft:one-more";
+  const keys = [previous, other, `${previous}:new:1`, `${prefix}:new:1`, `${previous}:two`];
+  for (const key of keys) storage.setItem(key, key);
+  assert.deepEqual(listStoredKeys(keys, prefix), [prefix, `${prefix}:new:1`, `${prefix}:two`]);
+  assert.equal(readStoredValue(storage, prefix), previous);
+  assert.equal(readStoredValue(storage, `${prefix}:new:1`), `${prefix}:new:1`);
+  removeStoredValue(storage, `${prefix}:new:1`);
+  assert.equal(readStoredValue(storage, `${prefix}:new:1`), null);
+  assert.equal(storage.getItem(other), other);
+});
+
 test("손상된 초안과 잘못된 식별자를 거부하며 원본을 지우지 않는다", () => {
   const storage = createMemoryStorage();
   const key = `scenelog:tier-guest-draft:${firstDraftId}`;
@@ -65,9 +94,9 @@ test("브라우저 저장소가 차단되거나 가득 차도 예외 대신 실�
 test("로그인 복귀 주소는 같은 초안과 티어표 탭을 보존한다", () => {
   const returnPath = guestTierDraftReturnPath(firstDraftId);
   assert.ok(returnPath);
-  const login = new URL(loginHref(returnPath), "https://scenelog.example");
+  const login = new URL(loginHref(returnPath), "https://moviemo.example");
   assert.equal(safeAuthReturnPath(login.searchParams.get("next")), returnPath);
-  const returnUrl = new URL(returnPath, "https://scenelog.example");
+  const returnUrl = new URL(returnPath, "https://moviemo.example");
   assert.equal(returnUrl.searchParams.get("collection"), "tier");
   assert.equal(returnUrl.searchParams.get("guestDraft"), firstDraftId);
   assert.equal(guestTierDraftReturnPath("../invalid"), null);

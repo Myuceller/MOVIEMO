@@ -54,6 +54,17 @@ test("두 계정과 비로그인 상태에서 말풍선 열람 기록을 독립�
   assert.equal(readFigureBubbleSeen(accountBKeys.thought), "2026-12-20");
 });
 
+test("기존 계정의 열람 기록을 보존하며 새 기록을 우선한다", context => {
+  const storedValues = mockBrowserStorage(context);
+  const { speech } = getFigureBubbleStorageKeys("account-a");
+  storedValues.set("scenelog.figure-speech-seen:account:account-a", "old");
+  assert.equal(readFigureBubbleSeen(speech), "old");
+  assert.equal(readFigureBubbleSeen(getFigureBubbleStorageKeys(null).speech), "");
+  saveFigureBubbleSeen(speech, "new");
+  assert.equal(storedValues.get("moviemo.figure-speech-seen:account:account-a"), "new");
+  assert.equal(readFigureBubbleSeen(speech), "new");
+});
+
 test("기존 공용 키를 삭제할 때 그 값을 계정에 옮기거나 다른 저장 데이터를 지우지 않는다", context => {
   const storedValues = mockBrowserStorage(context);
   const accountKeys = getFigureBubbleStorageKeys("account-a");

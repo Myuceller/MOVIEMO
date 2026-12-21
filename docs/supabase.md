@@ -24,13 +24,15 @@ Session pooler는 IPv4에서도 연결할 수 있어 로컬 개발 기본값으�
 
 Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태에서 가입자는 확인 메일을 받습니다. 가입 화면이나 인증을 완료하지 않은 계정으로 로그인했을 때 메일을 다시 요청할 수 있습니다. 가장 최근 메일의 확인 링크를 요청한 브라우저에서 열어 주세요.
 
-Authentication → URL Configuration:
+운영 프로젝트의 Authentication → URL Configuration에서 Site URL을 `https://moviemo-app.vercel.app`으로 설정하고 아래 주소를 Redirect URLs에 등록합니다.
 
-- Site URL: `http://localhost:3000`
-- Redirect URLs: `http://localhost:3000/auth/callback`
-- Redirect URLs: `http://localhost:3000/auth/reset-password`
+| 환경 | 로그인과 이메일 확인 | 비밀번호 재설정 |
+| --- | --- | --- |
+| 무비모 | `https://moviemo-app.vercel.app/auth/callback` | `https://moviemo-app.vercel.app/auth/reset-password` |
+| 기존 주소 | `https://scenelog-nine.vercel.app/auth/callback` | `https://scenelog-nine.vercel.app/auth/reset-password` |
+| 로컬 | `http://localhost:3000/auth/callback` | `http://localhost:3000/auth/reset-password` |
 
-다른 포트나 배포 도메인을 쓰면 같은 두 경로를 등록하고 운영 Site URL도 맞춥니다. 인증 링크는 가입·재설정을 요청한 브라우저에서 엽니다(PKCE의 브라우저별 검증값 사용).
+로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. PKCE 검증값은 브라우저와 출처별로 저장되므로 인증 링크는 가입·재설정을 요청한 브라우저와 주소에서 엽니다.
 
 ### 가입 확인 메일 발송
 

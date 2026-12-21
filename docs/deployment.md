@@ -2,6 +2,10 @@
 
 `.github/workflows/ci-cd.yml`에서 검사와 운영 배포를 관리합니다.
 
+저장소는 [Myuceller/MOVIEMO](https://github.com/Myuceller/MOVIEMO), Vercel 프로젝트는 `moviemo`, 대표 주소는 [무비모](https://moviemo-app.vercel.app)입니다. `NEXT_PUBLIC_SITE_URL`을 직접 설정한 환경에서도 같은 주소를 사용합니다. 로그인에 필요한 주소는 [Supabase 설정](supabase.md#2-로그인-설정)을 따릅니다.
+
+기존 주소 `https://scenelog-nine.vercel.app`도 같은 배포를 제공합니다. 일지·사진과 티어표 초안은 브라우저에서 도메인별로 보관하므로 이전 주소를 강제 전환하지 않습니다. 이전 주소에서 저장한 자료는 그 주소에서 열고 백업할 수 있습니다.
+
 | 이벤트 | 동작 |
 | --- | --- |
 | main/dev 대상 PR | npm ci → lint → typecheck → test → build |
@@ -17,13 +21,13 @@ GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 �
 
 | Secret | 위치 |
 | --- | --- |
-| `VERCEL_TOKEN` | [Vercel Account Settings → Tokens](https://vercel.com/account/settings/tokens)에서 scenelog가 속한 팀에 접근 가능한 토큰 발급 |
+| `VERCEL_TOKEN` | [Vercel Account Settings → Tokens](https://vercel.com/account/settings/tokens)에서 moviemo가 속한 팀에 접근 가능한 토큰 발급 |
 | `VERCEL_ORG_ID` | Vercel 팀 Settings의 Team ID. 팀 이름이나 slug가 아니라 실제 ID |
-| `VERCEL_PROJECT_ID` | scenelog → Settings → General → Project ID |
+| `VERCEL_PROJECT_ID` | moviemo → Settings → General → Project ID |
 
 `vercel link`를 실행했다면 로컬 `.vercel/project.json`의 `orgId`, `projectId`로도 확인할 수 있습니다. 토큰이나 `.vercel` 폴더는 커밋하지 않습니다. 토큰 만료 전에 GitHub secret을 갱신합니다.
 
-Vercel **scenelog → Settings → Environment Variables**에서 다음 값의 **Production** 적용을 확인합니다.
+Vercel **moviemo → Settings → Environment Variables**에서 다음 값의 **Production** 적용을 확인합니다.
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
@@ -48,7 +52,7 @@ Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework 
 
 main은 PR로 변경합니다. main 브랜치 규칙에서 **Quality checks**를 필수 검사로 지정하면 검사 실패 PR의 병합도 막을 수 있습니다. 이 워크플로 파일 자체는 브랜치 보호 규칙을 변경하지 않습니다.
 
-GitHub `scenelogenv` Environment에 별도 승인자가 설정되어 있다면 배포가 승인을 기다립니다. 현재 승인 규칙은 없습니다.
+GitHub Environment 이름 `scenelogenv`는 기존 배포용 Secrets가 연결된 식별자입니다. 이름을 바꾸려면 새 Environment에 동일한 연결 설정과 보호 규칙을 먼저 준비합니다. 별도 승인자가 설정되어 있다면 배포가 승인을 기다립니다.
 
 CI/CD 변경을 main에 먼저 병합했다면 dev에도 main을 병합해 워크플로와 설정을 공유합니다. 현재 저장소 기본 브랜치가 dev인 경우 수동 실행 버튼은 워크플로가 dev에도 반영된 뒤 표시됩니다.
 

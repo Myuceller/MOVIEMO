@@ -5,7 +5,7 @@ import type {
   WatchService,
 } from "@/types/watch-providers";
 
-export const WATCH_AVAILABILITY_UPDATED = "scenelog:watch-availability-updated";
+export const WATCH_AVAILABILITY_UPDATED = "moviemo:watch-availability-updated";
 
 export interface WatchAvailabilityUpdate {
   movieId: string;

@@ -15,7 +15,7 @@ npm run quality:pages -- --base=http://127.0.0.1:3046 --routes=landing,films,mov
 공개 티어표는 `--tier-list-id`로 지정한다. 생략하면 잘못된 공유 링크의 안내 화면을 확인한다.
 
 ```sh
-npm run quality:pages -- --base=https://scenelog-nine.vercel.app \
+npm run quality:pages -- --base=https://moviemo-app.vercel.app \
   --person-id=PUBLIC_PROFILE_ID --list-id=PUBLIC_LIST_ID --runs=3 --check
 ```
 

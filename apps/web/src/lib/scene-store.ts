@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { legacyStorageKey, readStoredValue } from "./browser-storage";
 import {
   createSeedState,
   isValidSampleSceneState,
@@ -19,7 +20,7 @@ function getSnapshot(): Snapshot {
     return snapshot;
   }
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = readStoredValue(localStorage, STORAGE_KEY);
     const parsed: unknown = saved ? JSON.parse(saved) : null;
     snapshot = {
       state: isValidSampleSceneState(parsed) ? parsed : createSeedState(),
@@ -32,7 +33,7 @@ function getSnapshot(): Snapshot {
 }
 
 function onStorage(event: StorageEvent) {
-  if (event.key !== STORAGE_KEY && event.key !== null) {
+  if (event.key !== STORAGE_KEY && event.key !== legacyStorageKey(STORAGE_KEY) && event.key !== null) {
     return;
   }
   snapshot = serverSnapshot;

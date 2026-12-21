@@ -1,4 +1,4 @@
-# SceneLog 패치노트
+# 무비모 패치노트
 
 2026년 12월 8일부터 `dev`에 병합된 변경을 기록합니다. 날짜는 한국 시간 기준입니다.
 
@@ -12,7 +12,7 @@
 - 영화 후보는 포스터 격자에서 고를 수 있어요. **내가 본 영화**와 **전체 검색**에서 개봉 연도와 장르로 좁혀 보고, 아래로 스크롤하면 다음 후보가 이어집니다. 포스터를 누르면 선택한 등급에 바로 담기며, 기본 위치는 **미분류**예요.
 - 로그인 전에 만든 티어표는 같은 브라우저에서 로그인한 뒤 이어서 저장할 수 있어요. 저장한 티어표는 공개 범위를 정하고 공유 링크를 복사할 수 있습니다.
 
-관련 변경은 [티어표 PR #34](https://github.com/Myuceller/SCENELOG/pull/34)에서 확인할 수 있습니다.
+관련 변경은 [티어표 PR #34](https://github.com/Myuceller/MOVIEMO/pull/34)에서 확인할 수 있습니다.
 
 ## 2026년 12월 9일
 
@@ -31,7 +31,7 @@
 - 작성 중인 관람 기록을 닫거나 재관람 기록으로 전환하면 변경을 버릴지 먼저 확인해요. 영화 상세나 공유 리스트에서 로그인하면 보던 화면으로 돌아갈 수 있습니다.
 - 계정 설정에서 프로필 사진, 공개 닉네임, 컬렉션 공개 범위를 관리할 수 있어요. 비밀번호 재설정 메일과 로그아웃 메뉴도 찾기 쉽게 배치했습니다. 내 프로필을 열면 도전과제를 미리 불러옵니다.
 
-관련 변경은 [첫 화면·기록 PR #28](https://github.com/Myuceller/SCENELOG/pull/28), [친구 그룹·계정 PR #29](https://github.com/Myuceller/SCENELOG/pull/29), [관람 영화 PR #30](https://github.com/Myuceller/SCENELOG/pull/30), [국내 영화 PR #31](https://github.com/Myuceller/SCENELOG/pull/31)에서 확인할 수 있습니다.
+관련 변경은 [첫 화면·기록 PR #28](https://github.com/Myuceller/MOVIEMO/pull/28), [친구 그룹·계정 PR #29](https://github.com/Myuceller/MOVIEMO/pull/29), [관람 영화 PR #30](https://github.com/Myuceller/MOVIEMO/pull/30), [국내 영화 PR #31](https://github.com/Myuceller/MOVIEMO/pull/31)에서 확인할 수 있습니다.
 
 ## 2026년 12월 8일
 
@@ -46,4 +46,4 @@
 
 - 로그인 없이 서비스 소개, 영화 목록·검색·상세, 공개 컬렉션을 둘러볼 수 있어요.
 
-관련 변경은 [내 리스트 PR #25](https://github.com/Myuceller/SCENELOG/pull/25)와 [공개 둘러보기 PR #26](https://github.com/Myuceller/SCENELOG/pull/26)에서 확인할 수 있습니다.
+관련 변경은 [내 리스트 PR #25](https://github.com/Myuceller/MOVIEMO/pull/25)와 [공개 둘러보기 PR #26](https://github.com/Myuceller/MOVIEMO/pull/26)에서 확인할 수 있습니다.

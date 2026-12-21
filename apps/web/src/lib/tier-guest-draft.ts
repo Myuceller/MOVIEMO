@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { readStoredValue, removeStoredValue } from "./browser-storage";
 import type { TierList, TierListContent } from "@/types/tier-list";
 
 type GuestDraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const guestDraftPrefix = "scenelog:tier-guest-draft:";
+const guestDraftPrefix = "moviemo:tier-guest-draft:";
 const uuidV4Pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Drafts may have blank titles or tier names while the user is still editing.
@@ -69,7 +70,7 @@ export function readGuestTierDraft(storage: GuestDraftStorage, draftId: string):
   const key = guestDraftKey(draftId);
   if (!key) return null;
   try {
-    const storedDraft = storage.getItem(key);
+    const storedDraft = readStoredValue(storage, key);
     if (storedDraft === null) return null;
     const parsed = guestDraftSchema.safeParse(JSON.parse(storedDraft));
     return parsed.success ? parsed.data : null;
@@ -82,7 +83,7 @@ export function removeGuestTierDraft(storage: GuestDraftStorage, draftId: string
   const key = guestDraftKey(draftId);
   if (!key) return false;
   try {
-    storage.removeItem(key);
+    removeStoredValue(storage, key);
     return true;
   } catch {
     return false;

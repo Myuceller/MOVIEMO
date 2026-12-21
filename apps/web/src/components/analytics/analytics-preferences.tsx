@@ -60,7 +60,7 @@ function ConsentControl({ variant = "footer" }: AnalyticsPreferencesProps) {
         <div id={descriptionId}>
           <p>
             동의하면 서비스 개선을 위해 기능 사용 내역과 기기 유형, 무작위로 만든 임시 ID를
-            PostHog에 보내요. 클릭 위치는 공개된 Moviemo 소개 페이지에서만 보내요.
+            PostHog에 보내요. 클릭 위치는 공개된 무비모 소개 페이지에서만 보내요.
           </p>
           <p>
             이메일, 이름, 계정 ID, 검색어, 별점, 감상평은 보내지 않고 화면도 녹화하지 않아요.
