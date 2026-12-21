@@ -57,7 +57,7 @@ test("read-only deployment check requires the release history and accepts later 
 test("only main stages a production build and rechecks the commit before promoting it", async () => {
   const workflow = await readFile(join(repositoryRoot, ".github/workflows/ci-cd.yml"), "utf8");
   const [checks, deploy] = workflow.split("\n  deploy:\n");
-  assert.doesNotMatch(checks, /check-deployment\b|vercel deploy|vercel promote/);
+  assert.doesNotMatch(checks, /check-deployment\b|vercel deploy|vercel promote|promote-vercel/);
   assert.match(deploy, /needs: checks/);
   assert.match(deploy, /if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'/);
   const commands = [
@@ -67,7 +67,7 @@ test("only main stages a production build and rechecks the commit before promoti
     'if [ "$latest_sha" != "$GITHUB_SHA" ]',
     "exit 1",
     "DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}",
-    'vercel promote "$DEPLOYMENT_URL"',
+    "node scripts/promote-vercel.mjs",
   ];
   let previousIndex = -1;
   for (const command of commands) {
@@ -75,7 +75,7 @@ test("only main stages a production build and rechecks the commit before promoti
     assert.ok(index > previousIndex, `Missing or out of order: ${command}`);
     previousIndex = index;
   }
-  assert.doesNotMatch(deploy, /continue-on-error: true|db:migrate|vercel pull|--prebuilt|--no-wait/);
+  assert.doesNotMatch(deploy, /continue-on-error: true|db:migrate|vercel pull|vercel promote|--prebuilt|--no-wait/);
 });
 
 test("deployment command fails closed without the runtime DATABASE_URL and keeps credentials private", () => {

@@ -13,7 +13,9 @@
 | main에 push/merge | 품질 검사 → Vercel에서 운영 환경변수·DB 이력 검사 및 빌드 → 최신 main 확인 → 도메인 전환 |
 | Actions에서 수동 실행 | main을 선택하면 검사 후 운영 재배포. 다른 브랜치는 검사만 실행 |
 
-GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 일치할 때만 `vercel promote`로 검증한 배포에 운영 도메인을 연결합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
+GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
+
+커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo-app.vercel.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
 
 ## 최초 연결
 
