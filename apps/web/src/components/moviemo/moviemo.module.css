@@ -1,4 +1,9 @@
-.app { min-height:100vh; }
+.app {
+  min-height:100vh;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+}
 .topLine { max-width:1440px; margin:auto; padding:11px 44px; display:flex; justify-content:space-between; gap:12px; font-size:9px; font-weight:600; letter-spacing:1.3px; border-bottom:1px solid var(--border); }
 .topLine>span:last-child { display:flex; align-items:center; gap:7px; }
 .topLine i,.liveDot { width:6px; height:6px; background:var(--accent); border-radius:50%; display:inline-block; }
@@ -21,7 +26,7 @@
 .avatar i { position:absolute; width:6px; height:6px; background:#161616; bottom:9px; right:9px; border-radius:50%; }
 .smallAvatar { width:30px; height:30px; font-size:var(--fs-14); }
 .smallAvatar i { width:3px; height:3px; bottom:4px; right:5px; }
-.main { width:min(1280px,calc(100% - 88px)); margin:auto; }
+.main { width:min(1280px,calc(100% - 88px)); margin:0 auto; flex:1 0 auto; }
 .hero { display:grid; grid-template-columns:1fr 1fr; margin-top:32px; min-height:405px; }
 .heroCopy { position:relative; padding:32px 30px 23px 0; display:flex; flex-direction:column; justify-content:center; }
 .issueLabel { font-size:10px; letter-spacing:1px; display:flex; gap:20px; align-items:center; margin-bottom:25px; font-weight:600; }
@@ -104,7 +109,7 @@
 .helper { font-size:var(--fs-12); color:var(--muted); line-height:1.8; }
 .saveMonthButton { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:52px; margin-top:18px; border:1px solid light-dark(#161616, #676771); border-radius:999px; background:none; color:var(--foreground); font-size:var(--fs-14); font-weight:700; cursor:pointer; }
 @media(min-width:700px) { .saveMonthButton { width:auto; padding:0 28px; margin-left:auto; } }
-.pageSection { padding:50px 0 75px; min-height:calc(100vh - 310px); }
+.pageSection { padding:50px 0 75px; }
 .pageHeading { display:flex; gap:25px; align-items:flex-end; justify-content:space-between; margin-bottom:40px; }
 .pageHeading .eyebrow { margin:0 0 15px; }
 .pageHeading h1 { font-size:42px; line-height:1.2; letter-spacing:-1.6px; margin:0; font-weight:780; }
@@ -331,7 +336,7 @@
 .sheetFooter { display:flex; justify-content:space-between; align-items:center; font-size:6px; line-height:1.5; margin-top:25px; }
 .sheetFooter .barcode { width:35px; height:15px; }
 .printStatus { display:flex; align-items:center; justify-content:center; gap:5px; font-size:var(--fs-11); margin:22px 0 0; color:light-dark(#777, #b5b5bf); }
-.footer { width:min(1280px,calc(100% - 88px)); margin:auto; padding:35px 0; border-top:1px solid light-dark(#161616, #676771); display:flex; justify-content:space-between; align-items:center; gap:25px; }
+.footer { width:min(1280px,calc(100% - 88px)); margin:0 auto; flex:none; padding:35px 0; border-top:1px solid light-dark(#161616, #676771); display:flex; justify-content:space-between; align-items:center; gap:25px; }
 .footer>div:first-child>strong { font-size:29px; letter-spacing:-1.4px; font-weight:850; }
 .footer>div:first-child>strong>span { font-size:var(--fs-11); vertical-align:top; margin-left:3px; }
 .footer>div:first-child>p { font-size:var(--fs-8); letter-spacing:.8px; margin:9px 0 0; }
@@ -341,7 +346,7 @@
 .toast { position:fixed; z-index:200; bottom:25px; left:50%; transform:translateX(-50%); max-width:calc(100% - 32px); padding:15px 22px; background:light-dark(#161616, #f0f0f2); color:var(--on-ink); box-shadow:0 5px 25px #0003; font-size:var(--fs-12); display:flex; align-items:center; gap:10px; line-height:1.6; }
 .toast>svg { flex-shrink:0; color:light-dark(var(--accent), #a13013); }
 .storageWarning { background:light-dark(#fff0ea, #432922); color:light-dark(#a13013, #ff8a70); padding:12px; font-size:var(--fs-13); text-align:center; }
-.loading { min-height:100svh; display:grid; place-content:center; justify-items:center; gap:16px; padding:24px; text-align:center; }
+.loading { flex:1 0 auto; display:grid; place-content:center; justify-items:center; gap:16px; padding:24px; text-align:center; }
 .sessionPending { min-height:100svh; display:grid; place-items:center; }
 .loading>strong { font-size:42px; font-weight:850; letter-spacing:-2px; }
 .loading>p { max-width:360px; margin:0; color:light-dark(#888, #b5b5bf); font-size:var(--fs-13); line-height:1.6; }

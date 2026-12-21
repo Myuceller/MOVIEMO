@@ -23,7 +23,7 @@
 .screen .tabs button[aria-pressed=true] { color:var(--ink); }
 .dot { display:inline-block; width:7px; height:7px; margin-left:3px; border-radius:50%; background:var(--accent); vertical-align:10px; }
 .tabLine { position:absolute; bottom:-1px; left:20px; width:calc((100% - 40px) / 4); height:3px; background:var(--ink); transform:translateX(calc(var(--tab-index) * 100%)); transition:transform .38s var(--ease); }
-.page { min-height:70vh; animation:rise .3s var(--ease); }
+.page { animation:rise .3s var(--ease); }
 @keyframes rise { from { opacity:0; transform:translateY(8px); } }
 
 .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-bottom:8px; color:light-dark(#77777e,#aaaab3); font-size:15px; }

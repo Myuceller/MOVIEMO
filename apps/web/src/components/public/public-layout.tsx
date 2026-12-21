@@ -34,4 +34,12 @@ export function PublicFooter() {
     </footer>
   );
 }
-export function PublicLayout({ children }: { children: ReactNode }) { return <><PublicHeader />{children}<PublicFooter /></>; }
+export function PublicLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.layout}>
+      <PublicHeader />
+      {children}
+      <PublicFooter />
+    </div>
+  );
+}

@@ -105,8 +105,9 @@ function readView(): View {
   return [...views.map(v => v.id), "print"].includes(hash) ? hash as View : "discover";
 }
 
-function WorkspaceHeader({ user, view, navigate, saving = false, stats, onRequestStats, onOpenMovie, profile, socialSummary, accountLoading = false, onGuestLogin }: {
+function WorkspaceHeader({ user, view, navigate, onOpenCollectionRecords, saving = false, stats, onRequestStats, onOpenMovie, profile, socialSummary, accountLoading = false, onGuestLogin }: {
   user: User | null; view: View; navigate: (view: View) => void; saving?: boolean;
+  onOpenCollectionRecords: () => void;
   stats?: { ratedMovies: number; reviews: number };
   onRequestStats?: () => void;
   onOpenMovie?: (movie: Movie) => void;
@@ -131,7 +132,7 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
       </> : null} />
       <div className={styles.headerActions}><button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label="프린트룸" onClick={() => navigate("print")}><Printer size={17} /><span>프린트룸</span></button>{user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={setProfileId} /> : <Link className={styles.printNav} href="/films" aria-label="영화 검색"><Search size={19} /></Link>}
         <AppearancePicker variant="icon" />
-        {user ? <AuthControls user={user} profile={profile} loading={accountLoading} disabled={saving} stats={stats} onRequestStats={onRequestStats} onOpenCollection={() => navigate("collection")} /> : <Link className={styles.blackButton} href="/login" onClick={(event) => {
+        {user ? <AuthControls user={user} profile={profile} loading={accountLoading} disabled={saving} stats={stats} onRequestStats={onRequestStats} onOpenCollectionRecords={onOpenCollectionRecords} /> : <Link className={styles.blackButton} href="/login" onClick={(event) => {
         const sameTab = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
         const returnPath = onGuestLogin?.(sameTab);
         if (returnPath === null) { event.preventDefault(); return; }
@@ -143,6 +144,26 @@ function WorkspaceHeader({ user, view, navigate, saving = false, stats, onReques
     </div></header>
     {user && profileId && onOpenMovie && <UserProfileDialog key={profileId} userId={user.id} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
   </>;
+}
+
+function WorkspaceFooter({ onDownloadBackup }: { onDownloadBackup?: () => void }) {
+  return (
+    <footer className={styles.footer}>
+      <div>
+        <strong>Moviemo</strong>
+        <p>COLLECT SCENES.<span className={styles.sentenceGap} /> KEEP YOUR POINT OF VIEW.</p>
+      </div>
+      <div>
+        <span>YOUR PERSONAL FILM ARCHIVE</span>
+        <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
+        <AnalyticsPreferences />
+        <AppearancePicker />
+      </div>
+      <button type="button" className={styles.textButton} onClick={onDownloadBackup} disabled={!onDownloadBackup}>
+        기록 백업 ↗
+      </button>
+    </footer>
+  );
 }
 
 export function CloudWorkspace({ user, store }: { user: User; store: WorkspaceStore }) {
@@ -290,6 +311,10 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     // The stylesheet applies smooth scrolling only when motion is enabled.
     window.scrollTo({ top: 0, behavior: "auto" });
   }
+  function openCollectionRecords() {
+    setCollectionView("vhs");
+    navigate("collection");
+  }
   const liveMovies = useMemo(() => catalog.result?.status === "success" ? catalog.result.data.data.map(normalizeMovie) : [], [catalog.result]);
   const pickerMovies = useMemo(() => pickerCatalog.result?.status === "success" ? pickerCatalog.result.data.data.map(normalizeMovie) : [], [pickerCatalog.result]);
   useEffect(() => {
@@ -358,10 +383,11 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
     usesRemoteWatchedPage, watchedResult,
   ]);
   if (!state) return <div className={styles.app}>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} onGuestLogin={prepareGuestTierLogin} />
+    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} onGuestLogin={prepareGuestTierLogin} />
     {error
       ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
       : <WorkspaceSkeleton view={view} />}
+    <WorkspaceFooter />
   </div>;
   const pickerFilms = libraryMode === "sample" ? sampleMovies.filter(m =>     (m.title + " " + m.originalTitle + " " + (m.director ?? "")).toLowerCase().includes(pickerQuery.toLowerCase())) : pickerMovies;
   const allMyLogs = state.logs.filter(l => l.userId === state.userId);
@@ -551,7 +577,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
   const year = Number(month.slice(0, 4)); const monthNumber = Number(month.slice(5, 7));
 
   return <div className={styles.app}>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} onGuestLogin={prepareGuestTierLogin} />
+    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} onGuestLogin={prepareGuestTierLogin} />
     {!user && <p className={styles.guestNotice}>로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요. <Link href="/">무비모 소개 ↗</Link></p>}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
@@ -655,7 +681,7 @@ function MoviemoWorkspace({ store, user, checkingSession = false }: { store: Wor
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
       </div>
     </main>
-    <footer className={styles.footer}><div><strong>Moviemo</strong><p>COLLECT SCENES.<span className={styles.sentenceGap} /> KEEP YOUR POINT OF VIEW.</p></div><div><span>YOUR PERSONAL FILM ARCHIVE</span><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small><AnalyticsPreferences /><AppearancePicker /></div><button className={styles.textButton} onClick={downloadBackup}>기록 백업 ↗</button></footer>
+    <WorkspaceFooter onDownloadBackup={downloadBackup} />
     {toast && <div className={styles.toast} role="status"><Check size={17} />{toast}</div>}
     {picker && <Modal title="어떤 영화를 봤나요?" onClose={() => setPicker(false)}>{libraryMode === "sample" && <CatalogMode mode={libraryMode} onChange={changeLibrary} />}<label className={styles.search}><Search size={18} /><input autoFocus aria-label="기록할 영화 검색" placeholder={libraryMode === "tmdb" ? "영화 제목 검색" : "예시 영화 제목 또는 감독"} maxLength={100} value={pickerQuery} onChange={e => { setPickerQuery(e.target.value); setPickerPage(1); }} /></label>{libraryMode === "tmdb" && <CatalogFeedback result={pickerCatalog.result} onRetry={pickerCatalog.retry} onDemo={() => changeLibrary("sample")} />}<div className={styles.pickerList}>{pickerFilms.map(m => <button key={m.id} onClick={() => { setPicker(false); openMovie(m, undefined, true, pickerDate); }}><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={m.poster} alt="" /><span><strong>{m.title}</strong><small>{m.year ?? "개봉일 미정"} · {m.director}</small></span><Plus size={19} /></button>)}</div>{libraryMode === "tmdb" && <CatalogPagination totalPages={pickerCatalog.result?.status === "success" ? pickerCatalog.result.data.pagination.totalPages : 0} page={pickerPage} onChange={setPickerPage} />}{pickerFilms.length === 0 && (libraryMode === "sample" || pickerCatalog.result?.status === "success") && <p className={styles.helper}>찾는 영화가 없어요. 다른 제목을 입력해 주세요.</p>}</Modal>}
     {isRecordVisible && (
