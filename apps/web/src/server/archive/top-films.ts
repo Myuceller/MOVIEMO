@@ -10,7 +10,7 @@ const READ_REMAINING_TOP_FILMS = `
   SELECT owner.revision::float8 AS revision, CASE WHEN owner.revision = $2::bigint THEN (
     WITH history AS (
       SELECT movie_id, rating_tenths, date_trunc('milliseconds', created_at) AS logged_at, position
-      FROM scenelog.viewing_logs WHERE user_id = owner.user_id
+      FROM moviemo.viewing_logs WHERE user_id = owner.user_id
     ), latest AS (
       SELECT DISTINCT ON (movie_id) movie_id, rating_tenths, logged_at,
         first_value(logged_at) OVER first_viewing AS first_at,
@@ -26,10 +26,10 @@ const READ_REMAINING_TOP_FILMS = `
     )
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', remaining.movie_id, 'title', movie.metadata->>'title')
         ORDER BY remaining.logged_at DESC, remaining.first_at, remaining.first_position), '[]'::jsonb)
-    FROM remaining JOIN scenelog.archive_movies movie
+    FROM remaining JOIN moviemo.archive_movies movie
       ON movie.user_id = owner.user_id AND movie.movie_id = remaining.movie_id
   ) ELSE '[]'::jsonb END AS films
-  FROM scenelog.archive_owners owner WHERE owner.user_id = $1`;
+  FROM moviemo.archive_owners owner WHERE owner.user_id = $1`;
 
 export async function readRemainingTopFilms(
   userId: string,

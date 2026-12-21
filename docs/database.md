@@ -17,18 +17,31 @@
 
 이미 적용한 SQL 파일은 수정하지 않고 새 파일을 추가합니다. 체크섬이 변경되거나 DB가 현재 코드보다 앞선 경우 실행을 중단합니다. 마이그레이션은 트랜잭션과 잠금으로 순서를 보장합니다. 공용 DB 구조를 바꾸면 팀원에게 알려 최신 코드를 받게 합니다.
 
+## 0023 스키마 이름 변경
+
+`0023_rename_moviemo_schema.sql`이 같은 데이터베이스 안에서 `scenelog`를 `moviemo`로 바꾸고, 프로필 생성 시 실행되는 두 함수를 갱신합니다. 연결 주소, 로컬 DB 이름, 브라우저 저장소는 유지합니다. 0001~0022는 기존 체크섬 검사용으로 보존합니다. 빈 DB와 개발용 DB는 기존처럼 `npm run db:setup`으로 준비합니다.
+
+### 구버전과 신버전을 함께 운영하는 동안
+
+1. 기존 DB가 0022까지 적용됐고 `moviemo`가 비어 있는지 확인합니다. PostgreSQL 15 이상에서 마이그레이션 계정과 서버가 같은 소유자 권한으로 연결될 때 사용하는 절차입니다.
+2. `npm run db:migrate -- --keep-legacy-views`로 0023과 [임시 뷰](../db/operations/0023_open_legacy_views.sql)를 한 트랜잭션에서 적용합니다. 구버전과 신버전이 같은 테이블을 사용합니다. 두 스키마 모두 Supabase Data API에 공개하지 않습니다.
+3. `npm run db:check`와 구버전 API 응답을 확인하고 새 버전을 배포합니다. 전환 중에는 추가 마이그레이션이 차단됩니다. 배포가 실패하면 임시 뷰를 그대로 두고 구버전을 유지합니다.
+4. 구버전 요청 처리가 끝나고 새 배포와 회원 기록 접근을 확인한 뒤 [임시 뷰 정리 SQL](../db/operations/0023_close_legacy_views.sql)을 단일 트랜잭션으로 실행합니다. 다른 객체가 남아 있으면 삭제가 중단됩니다. 다시 `npm run db:check`로 이력을 확인합니다.
+
+정리 후 0022 버전 웹으로 긴급 복귀하려면 먼저 임시 뷰 생성 SQL을 한 트랜잭션으로 다시 실행하고 구버전 앱의 조회를 확인합니다. 오래된 체크아웃에서 `db:migrate`를 실행하면 독립된 구 스키마가 다시 만들어질 수 있으므로 최신 코드를 사용합니다.
+
 ## 테이블
 
 | 테이블 | 내용 |
 | --- | --- |
-| `scenelog.archive_owners` | Supabase 사용자 ID, revision, 수정 시각 |
-| `scenelog.archive_movies` | 사용자별 영화 메타데이터 |
-| `scenelog.viewing_logs` | 별점·관람일·리뷰·테마·티어·재관람 기록 |
-| `scenelog.watchlist` | 보고 싶은 영화 |
-| `scenelog.schema_migrations` | 적용한 SQL 파일과 체크섬 |
-| `scenelog.profiles` | 닉네임(대소문자·앞뒤 공백을 무시하고 고유), 컬렉션 공개 범위(기본 나만 보기) |
-| `scenelog.friendships` | 친구 요청(보낸 사람·받은 사람), 대기/수락 상태 |
-| `scenelog.follows` | 과거 팔로우 테이블, 현재 사용하지 않음 |
+| `moviemo.archive_owners` | Supabase 사용자 ID, revision, 수정 시각 |
+| `moviemo.archive_movies` | 사용자별 영화 메타데이터 |
+| `moviemo.viewing_logs` | 별점·관람일·리뷰·테마·티어·재관람 기록 |
+| `moviemo.watchlist` | 보고 싶은 영화 |
+| `moviemo.schema_migrations` | 적용한 SQL 파일과 체크섬 |
+| `moviemo.profiles` | 닉네임(대소문자·앞뒤 공백을 무시하고 고유), 컬렉션 공개 범위(기본 나만 보기) |
+| `moviemo.friendships` | 친구 요청(보낸 사람·받은 사람), 대기/수락 상태 |
+| `moviemo.follows` | 과거 팔로우 테이블, 현재 사용하지 않음 |
 
 현재 친구 기능은 `0006_collection_visibility.sql`까지 적용 후 사용할 수 있습니다. 기존 기록 소유자에게 이메일과 무관한 기본 닉네임을 만들며, 새 사용자의 프로필은 로그인 후 프로필·친구 정보를 처음 조회할 때 등록합니다. 회원가입에서 입력한 닉네임은 Auth의 display_name 메타데이터에 저장하고 첫 인증 요청에서 profiles에 초기화합니다. 이후 로그인에서는 설정에서 수정한 닉네임을 덮어쓰지 않습니다. 설정에서 닉네임과 컬렉션 공개 범위를 바꿀 수 있습니다. `GET /api/social`은 닉네임 검색·친구 목록·받은/보낸 요청·친구들의 열람 가능한 기록·프로필 조회, `PUT`은 친구 요청·수락·거절·취소·친구 삭제, `PATCH`는 본인 프로필 설정에 사용합니다. 모두 인증이 필요합니다. 다른 회원의 기록과 통계는 서버에서 공개 범위와 친구 수락 여부를 확인한 뒤 조회하며 찜 목록·개인 다이어리 사진·이메일은 반환하지 않습니다. 목록은 서버에서 10개씩 나눠 조회합니다.
 
@@ -51,7 +64,7 @@ Next.js가 인증된 ID로 SQL의 소유자를 제한합니다. 공유 DB에서 
 ## 탈퇴 계정 정리
 
 1. 탈퇴 요청에 해당하는 프로젝트와 사용자 UUID를 확인해 둡니다. 운영자가 Supabase Authentication에서 탈퇴를 처리하고, 이미 진행 중이던 요청이 끝난 뒤 정리를 실행합니다. Auth 삭제와 앱 정리 사이에는 기존 공개 링크가 열릴 수 있습니다.
-2. 같은 프로젝트의 `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`을 운영자 환경에 설정합니다. DB 연결에는 `auth.users`의 `id`·`deleted_at` 조회 권한과 대상 `scenelog` 테이블 전체에 대한 조회·정리 권한이 필요합니다. CLI는 Supabase 관리자 API와 대상 DB 양쪽에서 탈퇴를 확인합니다.
+2. 같은 프로젝트의 `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`을 운영자 환경에 설정합니다. DB 연결에는 `auth.users`의 `id`·`deleted_at` 조회 권한과 대상 `moviemo` 테이블 전체에 대한 조회·정리 권한이 필요합니다. CLI는 Supabase 관리자 API와 대상 DB 양쪽에서 탈퇴를 확인합니다.
 3. 저장소 루트에서 아래 명령을 차례로 실행합니다. `USER_UUID`에는 탈퇴한 계정의 실제 UUID를 넣습니다. 미리보기에서 관람 기록, 영화 리스트, 티어표, 프로필 사진의 수와 그룹별 승계자 UUID(폐쇄 시 `null`)를 확인합니다. 티어표 수에는 기본 티어표와 직접 만든 티어표가 모두 포함됩니다. 적용 시점에 다시 조회한 회원 상태로 승계자를 결정합니다.
 
 ```sh

@@ -51,19 +51,19 @@ test('lists persist independently and enforce owner, friendship, public and revi
   await assert.rejects(repo.read(list.id,'friend'),denied);
   await assert.rejects(repo.update('other',list.id,content,0),denied);
   await assert.rejects(repo.remove('other',list.id,0),denied);
-  await engine.query("INSERT INTO scenelog.profiles(user_id,display_name) VALUES ('friend','친구')");
-  await engine.query("INSERT INTO scenelog.friendships(requester_id,recipient_id,status) VALUES ('friend','owner','pending')");
+  await engine.query("INSERT INTO moviemo.profiles(user_id,display_name) VALUES ('friend','친구')");
+  await engine.query("INSERT INTO moviemo.friendships(requester_id,recipient_id,status) VALUES ('friend','owner','pending')");
   list=await repo.update('owner',list.id,{...content,visibility:'friends'},list.revision);
   await assert.rejects(repo.read(list.id,'friend'),denied);
-  await engine.query("UPDATE scenelog.friendships SET status='accepted'");
+  await engine.query("UPDATE moviemo.friendships SET status='accepted'");
   assert.equal((await repo.read(list.id,'friend')).id,list.id);
   await assert.rejects(repo.read(list.id,null),denied);
-  await engine.query('DELETE FROM scenelog.friendships');
+  await engine.query('DELETE FROM moviemo.friendships');
   await assert.rejects(repo.read(list.id,'friend'),denied);
   list=await repo.update('owner',list.id,{...content,visibility:'public'},list.revision);
   assert.equal((await repo.read(list.id,null)).title,content.title);
   await assert.rejects(repo.update('owner',list.id,content,0),denied);
-  await engine.query("DELETE FROM scenelog.archive_movies WHERE user_id='owner'");
+  await engine.query("DELETE FROM moviemo.archive_movies WHERE user_id='owner'");
   assert.equal((await repo.read(list.id,null)).items.length,1);
   const second={movie:normalizeMovie(movies[1]),note:'두 번째'};
   list=await repo.update('owner',list.id,{...content,items:[second,...content.items]},list.revision);
@@ -87,7 +87,7 @@ test("owner reads list choices, cover summaries and consistent poster pages with
   const largeList = await repo.create("owner", { ...content, items, visibility: "public" });
   const emptyList = await repo.create("owner", { ...content, title: "빈 리스트", items: [] });
   await repo.create("other", content);
-  await engine.query("UPDATE scenelog.film_lists SET updated_at = '2026-01-01' WHERE id = $1", [emptyList.id]);
+  await engine.query("UPDATE moviemo.film_lists SET updated_at = '2026-01-01' WHERE id = $1", [emptyList.id]);
 
   const choices = [
     { id: largeList.id, title: content.title, itemCount: 1000 },

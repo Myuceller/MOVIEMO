@@ -131,11 +131,11 @@ test("캐시한 아카이브가 삭제되거나 같은 버전으로 새로 생�
   const log = fixture.logs[0];
   await archive.write(userId, { revision: 0, archive: { catalog, logs: [log], watchlist: [] } });
   // 복원 시각을 구분할 수 있도록 기존 소유자 행의 수정 시각을 명시적으로 고정한다.
-  await engine.query("UPDATE scenelog.archive_owners SET updated_at = '2020-01-01' WHERE user_id = $1", [userId]);
+  await engine.query("UPDATE moviemo.archive_owners SET updated_at = '2020-01-01' WHERE user_id = $1", [userId]);
   const first = await readOverview(userId);
   assert.deepEqual(first.watchedRatings, [[log.movieId, 5]]);
 
-  const deleteOwner = () => engine.query("DELETE FROM scenelog.archive_owners WHERE user_id = $1", [userId]);
+  const deleteOwner = () => engine.query("DELETE FROM moviemo.archive_owners WHERE user_id = $1", [userId]);
   await deleteOwner();
   await archive.write(userId, {
     revision: 0, archive: { catalog, logs: [{ ...log, rating: 2 }], watchlist: [] },

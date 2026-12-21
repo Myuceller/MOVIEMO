@@ -10,7 +10,7 @@ export function createNicknameChecker(getPool: () => DatabasePool = getDatabaseP
     const client = await getPool().connect();
     try {
       const { rows } = await client.query(
-        "SELECT 1 FROM scenelog.profiles WHERE lower(btrim(display_name)) = lower(btrim($1)) LIMIT 1",
+        "SELECT 1 FROM moviemo.profiles WHERE lower(btrim(display_name)) = lower(btrim($1)) LIMIT 1",
         [nickname],
       );
       return rows.length === 0;

@@ -15,7 +15,8 @@ test("parallel default creation, synchronization and edits remain consistent", {
   const pool = new Pool({ host: socketDirectory, database: "scenelog_tier_test", max: 8 });
   context.after(() => pool.end());
   const { rows } = await pool.query<{ schemaExists: boolean }>(
-    "SELECT to_regnamespace('scenelog') IS NOT NULL AS \"schemaExists\"",
+    `SELECT to_regnamespace('scenelog') IS NOT NULL
+         OR to_regnamespace('moviemo') IS NOT NULL AS "schemaExists"`,
   );
   assert.equal(rows[0].schemaExists, false, "test database must be empty");
   await applyMigrations(pool, await loadMigrations(migrationsDirectory));

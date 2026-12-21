@@ -30,7 +30,7 @@ export function createAchievementRepository(getDb: () => DatabasePool = getDatab
         } = await client.query<{ equipped_title: string; facts: AchievementFact[] }>(
           `
           WITH profile AS (
-            INSERT INTO scenelog.profiles (user_id, display_name) VALUES ($1, $2)
+            INSERT INTO moviemo.profiles (user_id, display_name) VALUES ($1, $2)
             ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id RETURNING equipped_title
           )
           SELECT profile.equipped_title, COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -38,7 +38,7 @@ export function createAchievementRepository(getDb: () => DatabasePool = getDatab
             'reviewed', btrim(l.review, E' \\t\\n\\r') <> '',
             'detailed', l.themes ? 'ost' AND l.themes ? 'visual' AND l.themes ? 'story',
             'genres', COALESCE(m.metadata->'genres', '[]'::jsonb)))
-            FROM scenelog.viewing_logs l JOIN scenelog.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
+            FROM moviemo.viewing_logs l JOIN moviemo.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
             WHERE l.user_id = $1), '[]'::jsonb) AS facts FROM profile`,
           [
             uid,
@@ -65,24 +65,24 @@ export function createAchievementRepository(getDb: () => DatabasePool = getDatab
         }>(
           `
           WITH granted AS (
-            INSERT INTO scenelog.user_achievements (user_id, title_id)
+            INSERT INTO moviemo.user_achievements (user_id, title_id)
             SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING RETURNING user_id, title_id, unlocked_at
           ), owned AS (
-            SELECT title_id, unlocked_at FROM scenelog.user_achievements WHERE user_id = $1
+            SELECT title_id, unlocked_at FROM moviemo.user_achievements WHERE user_id = $1
             UNION ALL SELECT title_id, unlocked_at FROM granted
           ), equipped AS (
-            UPDATE scenelog.profiles SET equipped_title = $3, updated_at = now()
+            UPDATE moviemo.profiles SET equipped_title = $3, updated_at = now()
             WHERE user_id = $1 AND $3::text IS NOT NULL AND EXISTS (SELECT 1 FROM owned WHERE title_id = $3)
             RETURNING user_id
           ), holdings AS (
             SELECT title_id, count(*)::float8 AS holder_count FROM (
-              SELECT title_id FROM scenelog.user_achievements UNION ALL SELECT title_id FROM granted
+              SELECT title_id FROM moviemo.user_achievements UNION ALL SELECT title_id FROM granted
             ) titles GROUP BY title_id
           )
           SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('title_id', title_id, 'unlocked_at',
             to_char(unlocked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))) FROM owned), '[]'::jsonb) AS unlocked,
             EXISTS (SELECT 1 FROM equipped) AS equipped,
-            (SELECT count(*)::float8 FROM scenelog.profiles) AS total_members,
+            (SELECT count(*)::float8 FROM moviemo.profiles) AS total_members,
             to_char(statement_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS calculated_at,
             COALESCE((SELECT jsonb_agg(to_jsonb(holdings)) FROM holdings), '[]'::jsonb) AS holders`,
           [uid, earned, equipped ?? null],
