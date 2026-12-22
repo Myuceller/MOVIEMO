@@ -38,12 +38,17 @@ export async function checkDiscoveryEntry(page, base) {
       performance.getEntriesByType("resource").some(entry => entry.name.includes("/glass-figure/"))
     ), false, "A direct friends visit should not initialize the figure");
 
+    // Changing only the fragment reuses the already hydrated friends document.
+    await page.goto("about:blank");
     directEntry = true;
     const earlyPoster = page.waitForResponse(response => matchPoster.test(new URL(response.url()).pathname));
     await page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" });
     assert.ok((await earlyPoster).ok(), "The poster loads before hydration");
     const expected = page.viewport().isMobile ? "portrait" : "wide";
     assert.deepEqual(posters, [expected]);
+    const guestLink = 'p[data-pending] a[href="/"]';
+    await page.waitForSelector(guestLink, { visible: true });
+    assert.ok(await page.$eval(guestLink, link => link.parentElement.textContent.includes("로그인 없이")));
     const loadingTop = await readPosterTop(page);
     scripts.resolve();
     await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });

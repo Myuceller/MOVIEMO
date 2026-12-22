@@ -5,14 +5,17 @@ import styles from "@/components/moviemo/workspace-skeleton.module.css";
 
 export const metadata = { title: "둘러보기", robots: { index: false, follow: true } };
 
-// Only size the placeholder here. Supabase still resolves the session before we show account data.
+// This hint only affects the first paint. Supabase resolves the actual session.
 const markInitialLayout = `(() => {
   const entry = document.currentScript.dataset;
   if (location.hash && location.hash !== "#discover") entry.otherTab = "";
+  if (location.hash === "#themes") entry.themes = "";
   try {
-    if (entry.storageKey && localStorage.getItem(entry.storageKey)) entry.savedSession = "";
+    const stored = entry.storageKey && localStorage.getItem(entry.storageKey);
+    const session = stored && JSON.parse(stored);
+    if (session?.access_token && session.refresh_token && session.expires_at) entry.savedSession = "";
   } catch {
-    // Storage may be unavailable in a private browsing context.
+    // Unavailable storage or invalid JSON leaves the guest layout in place.
   }
 })();`;
 

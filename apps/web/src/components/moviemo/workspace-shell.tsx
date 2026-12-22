@@ -145,7 +145,7 @@ export function WorkspaceHeader({
 
 export function GuestNotice({ pending = false }: { pending?: boolean }) {
   return (
-    <p className={styles.guestNotice} aria-hidden={pending || undefined}>
+    <p className={styles.guestNotice} data-pending={pending || undefined}>
       로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요.{" "}
       <Link href="/" prefetch={false}>무비모 소개 ↗</Link>
     </p>

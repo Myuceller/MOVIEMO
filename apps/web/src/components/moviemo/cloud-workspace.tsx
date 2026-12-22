@@ -352,10 +352,12 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     usesRemoteWatchedPage, watchedResult,
   ]);
   if (!state) return <div className={styles.app}>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
-    {error
-      ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
-      : <WorkspaceSkeleton view={view} />}
+    <div className={styles.viewportFrame}>
+      <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={!error || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
+      {error
+        ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
+        : <WorkspaceSkeleton view={view} />}
+    </div>
     <WorkspaceFooter />
   </div>;
   const pickerFilms = libraryMode === "sample" ? sampleMovies.filter(m =>     (m.title + " " + m.originalTitle + " " + (m.director ?? "")).toLowerCase().includes(pickerQuery.toLowerCase())) : pickerMovies;

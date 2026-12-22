@@ -1,18 +1,20 @@
 {
   "sourceSha256": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
   "fontToolsVersion": "4.25.0",
-  "file": "workspace-50ee142514b7.woff2",
-  "bytes": 103132,
-  "codepoints": 463,
+  "file": "workspace-3334c596ec29.woff2",
+  "bytes": 59384,
+  "codepoints": 291,
   "sourceFiles": [
     "src/app/layout.tsx",
-    "src/components/analytics/analytics-preferences.tsx",
     "src/components/appearance/appearance-picker.tsx",
     "src/components/auth/login-screen.tsx",
     "src/components/profile/settings-session.tsx",
     "src/components/moviemo/workspace-shell.tsx",
-    "src/components/moviemo/workspace-skeleton.tsx",
     "src/components/moviemo/workspace-navigation.ts",
+    "src/components/public/public-community.tsx",
+    "src/components/ui/loading-indicator.tsx",
+    "src/components/analytics/analytics-preferences.tsx",
+    "src/components/moviemo/workspace-skeleton.tsx",
     "src/components/moviemo/taste-hero.tsx",
     "src/components/moviemo/figure-bubbles.tsx",
     "src/components/moviemo/glass-figure.tsx",
@@ -24,8 +26,11 @@
     "src/components/moviemo/collection-views.tsx",
     "src/components/moviemo/film-calendar.tsx",
     "src/components/moviemo/cloud-workspace.tsx",
-    "src/components/public/public-community.tsx",
-    "src/components/ui/loading-indicator.tsx",
     "src/lib/scene-model.ts"
-  ]
+  ],
+  "extra": {
+    "file": "workspace-extra-86744a2e2d34.woff2",
+    "bytes": 37048,
+    "codepoints": 172
+  }
 }

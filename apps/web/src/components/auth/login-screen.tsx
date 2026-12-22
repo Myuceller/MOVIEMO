@@ -13,7 +13,7 @@ import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { AuthPosterImage } from "./auth-poster-image";
-import { loginPosters, postersPerColumn, selectLoginPosters, type AuthPoster } from "./auth-posters";
+import { loginPosters, loginPosterSize, postersPerColumn, selectLoginPosters, type AuthPoster } from "./auth-posters";
 import { SignupConfirmation } from "./signup-confirmation";
 import styles from "./auth.module.css";
 
@@ -115,9 +115,7 @@ export function LoginScreen({ error }: { error: string | null }) {
                 <AuthPosterImage
                   key={rowIndex}
                   poster={poster}
-                  width={160}
-                  height={240}
-                  sizes="(min-width:900px) 14vw, 112px"
+                  {...loginPosterSize}
                   isLeadingPoster={columnIndex === 0 && rowIndex === 0}
                 />
               );

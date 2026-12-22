@@ -9,11 +9,13 @@ import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkGuestFriendsLayout } from '../../apps/web/tests/friends-layout.browser.mjs';
+import { checkDelayedMemberDirectory } from '../../apps/web/tests/member-directory.browser.mjs';
 import { checkMovieProvidersLayout } from '../../apps/web/tests/movie-providers.browser.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const { values: options } = parseArgs({ options: {
   base: { type: 'string' }, tools: { type: 'string' }, devices: { type: 'string', default: 'desktop,mobile' },
+  'member-fixture': { type: 'boolean' },
 } });
 if (!options.base) throw new Error('Pass --base=http://127.0.0.1:3046 or the production origin.');
 const base = new URL(options.base);
@@ -263,6 +265,18 @@ try {
       }
     }
     await context.close();
+    if (options['member-fixture']) {
+      const memberContext = await browser.createBrowserContext();
+      try {
+        const page = await memberContext.newPage();
+        const mobile = device === 'mobile';
+        await page.setViewport({ width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile });
+        const positions = await checkDelayedMemberDirectory(page, base);
+        console.log('PASS', device, 'Delayed member requests and group invitations', positions);
+      } finally {
+        await memberContext.close();
+      }
+    }
   }
 } finally {
   await browser.close();

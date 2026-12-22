@@ -595,9 +595,8 @@
 .workspaceFrame { display:contents; }
 /* Count the header and notice toward the viewport, keeping the footer below a short feed. */
 .viewportFrame { min-block-size:100svh; }
-.guestNotice[aria-hidden] { visibility:hidden; }
-/* Reserve the guest notice only for visitors without a saved session. */
-script[data-saved-session] ~ div .guestNotice[aria-hidden] { display:none; }
+/* The themes tab places this notice after its content. Members don't see it. */
+script:is([data-saved-session], [data-themes]) ~ div .guestNotice[data-pending] { display:none; }
 .guestNotice { margin:0; padding:16px 24px; background:light-dark(#f0eee9, #28282d); color:light-dark(#4e493f, #c8c8d0); text-align:center; font-size:14px; line-height:1.8; }
 .guestNotice a { text-decoration:underline; margin-left:10px; }
 

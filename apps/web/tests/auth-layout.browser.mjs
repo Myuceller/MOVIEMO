@@ -22,6 +22,7 @@ async function readSettingsLayout(page) {
 export async function checkGuestSettingsLayout(page, base) {
   const scripts = Promise.withResolvers();
   const posterList = Promise.withResolvers();
+  const posterRequests = [];
   const posters = Array.from({ length: 20 }, (_, index) => ({
     movieId: 800000 + index,
     title: `영화 ${index}`,
@@ -36,6 +37,7 @@ export async function checkGuestSettingsLayout(page, base) {
       return request.respond({ contentType: "application/json", body: JSON.stringify({ posters }) });
     }
     const image = url.searchParams.get("url");
+    if (url.pathname === "/_next/image" && image) posterRequests.push(request.url());
     if (url.pathname === "/_next/image" && image?.startsWith("https://image.tmdb.org/")) {
       return request.respond({
         contentType: "image/svg+xml",
@@ -66,6 +68,12 @@ export async function checkGuestSettingsLayout(page, base) {
     assert.equal(loading.left, 0);
     assert.ok(loading.height >= loading.viewportHeight - 1);
     assert.equal(loading.emailTop, undefined);
+    const hasSessionKey = await page.$eval('script[data-src-set]', script => !!script.dataset.storageKey);
+    if (hasSessionKey) {
+      await page.waitForFunction(() => performance.getEntriesByType("resource")
+        .some(entry => entry.initiatorType === "link" && new URL(entry.name).pathname === "/_next/image"));
+    }
+    const earlyRequests = posterRequests.slice();
 
     scripts.resolve();
     await page.waitForSelector('form input[autocomplete="current-password"]', { visible: true });
@@ -83,6 +91,9 @@ export async function checkGuestSettingsLayout(page, base) {
     const shiftSum = await shifts.evaluate(readSum => readSum());
     console.log("AUTH_LAYOUT", JSON.stringify({ loading, fallback, updated, shiftSum }));
     assert.equal(updated.leadingPoster, fallback.leadingPoster);
+    const leadingImage = await page.$eval(posterSelector, image => image.currentSrc);
+    if (hasSessionKey) assert.deepEqual(earlyRequests, [leadingImage], "Only the first poster loads before hydration");
+    assert.equal(posterRequests.filter(url => url === leadingImage).length, 1, "Reuse the leading poster");
     assert.ok(Math.abs(updated.emailTop - fallback.emailTop) <= 1);
     assert.ok(shiftSum <= 0.05);
 

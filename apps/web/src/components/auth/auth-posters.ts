@@ -5,6 +5,8 @@ export type AuthPoster = LoginPosterCandidate & {
   fallbackSrc: string;
 };
 
+export const loginPosterSize = { width: 160, height: 240, sizes: "(min-width:900px) 14vw, 112px" };
+
 const localPoster = {
   interstellar: "/images/interstellar.jpg",
   pastLives: "/images/past-lives.jpg",

@@ -32,6 +32,13 @@ A single new glyph can otherwise fetch an additional font. User text still uses
 the existing fallback families. Film list and detail pages share a three-glyph
 wordmark subset. Generate it again if the public header brand changes.
 
+The workspace command builds two files from the same variable typeface.
+Only the shared entry text in `ENTRY_SOURCES` is preloaded. A second face
+with a disjoint Unicode range supplies the remaining workspace characters
+on demand. Keep both files, the CSS, URL export and manifest in sync.
+Check login and the empty public feed in a fresh browser context after
+copy changes. Neither should need the extra workspace file.
+
 ```sh
 python3 apps/web/scripts/subset-landing-font.py
 python3 apps/web/scripts/subset-landing-font.py --workspace
