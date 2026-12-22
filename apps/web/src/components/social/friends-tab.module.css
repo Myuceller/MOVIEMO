@@ -7,8 +7,8 @@
 .heading h1 { margin:12px 0 0; font-size:clamp(28px,4vw,42px); letter-spacing:-1.6px; font-weight:650; }
 .heading em { font-style:normal; color:var(--accent); }
 /* The signed-in friends screen. The signed-out community page shares .heading and .eyebrow above. */
-.titleRow { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
-.titleRow h1 { margin:0; font-size:clamp(32px,4vw,42px); font-weight:800; letter-spacing:-1.4px; }
+.titleRow { min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.titleRow h1 { margin:0; line-height:1.2; font-size:clamp(32px,4vw,42px); font-weight:800; letter-spacing:-1.4px; }
 .gear { display:grid; place-items:center; flex:none; width:44px; height:44px; border:1px solid #ebebe8; border-radius:50%; background:#fff; color:var(--ink); }
 .toolbar { display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; margin-bottom:24px; }
 .menu { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:20px; border-bottom:1px solid #dcdcd8; }
@@ -87,3 +87,12 @@
 .gear { border-color:light-dark(#ebebe8,#36363c); background:var(--surface); }
 .menu { border-bottom-color:light-dark(#dcdcd8,#3a3a41); }
 .menu button { color:light-dark(#8a8a92,#aaaab4); }
+
+/* Fetch in parallel, then display the lists in order so a late request cannot push the next section down. */
+.directoryLists > [aria-busy=true] ~ section { display:none; }
+.pendingTitle, .pendingMenu { display:block; background:var(--soft); border-radius:8px; }
+.pendingTitle { width:5em; height:1lh; }
+.pendingMenu { height:52px; margin-bottom:20px; }
+.pendingSearch { height:48px; }
+.workspaceHeading { margin-bottom:28px; }
+.workspaceHeading > a { font-size:14px; }

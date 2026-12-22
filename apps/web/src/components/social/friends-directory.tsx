@@ -1,21 +1,38 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronRight, Search } from "lucide-react";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { PeopleList, usePeoplePage } from "./people-list";
 import styles from "./friends-tab.module.css";
 
 type ProfileOpener = (profileId: string) => void;
+const INITIAL_DIRECTORY_WAIT_MS = 3_000;
 
 /** The "친구" page: search, then incoming requests, friends and sent requests. */
-export function FriendsDirectory({ userId, incomingRequests, onOpenProfile }: {
+export function FriendsDirectory({
+  userId,
+  incomingRequests,
+  isSummaryPending,
+  invitationNotice,
+  onOpenProfile,
+}: {
   userId: string;
   incomingRequests: number;
+  isSummaryPending: boolean;
+  invitationNotice: ReactNode;
   onOpenProfile: ProfileOpener;
 }) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState({ query: "", attempt: 0 });
+  const [revealInOrder, setRevealInOrder] = useState(true);
+
+  useEffect(() => {
+    // Don't hold back usable lists if a preceding request stalls.
+    const deadline = window.setTimeout(() => setRevealInOrder(false), INITIAL_DIRECTORY_WAIT_MS);
+    return () => window.clearTimeout(deadline);
+  }, []);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -40,13 +57,25 @@ export function FriendsDirectory({ userId, incomingRequests, onOpenProfile }: {
         <button type="submit">검색</button>
       </form>
     </div>
+    {invitationNotice}
     {search.query ? (
       <SearchResults key={`${search.query}:${search.attempt}`} userId={userId} query={search.query} onClose={closeSearch} onOpenProfile={onOpenProfile} />
-    ) : <>
-      {incomingRequests > 0 && <IncomingRequests userId={userId} requestCount={incomingRequests} onOpenProfile={onOpenProfile} />}
-      <FriendList userId={userId} onFindFriends={() => searchInputRef.current?.focus()} onOpenProfile={onOpenProfile} />
-      <SentRequests userId={userId} onOpenProfile={onOpenProfile} />
-    </>}
+    ) : (
+      <div className={revealInOrder ? styles.directoryLists : undefined}>
+        {isSummaryPending && revealInOrder && (
+          <ContentSkeleton variant="people" count={2} label="친구 요청과 초대를 확인하는 중" />
+        )}
+        {incomingRequests > 0 && (
+          <IncomingRequests userId={userId} requestCount={incomingRequests} onOpenProfile={onOpenProfile} />
+        )}
+        <FriendList
+          userId={userId}
+          onFindFriends={() => searchInputRef.current?.focus()}
+          onOpenProfile={onOpenProfile}
+        />
+        <SentRequests userId={userId} onOpenProfile={onOpenProfile} />
+      </div>
+    )}
   </>;
 }
 
@@ -72,7 +101,7 @@ function IncomingRequests({ userId, requestCount, onOpenProfile }: {
   onOpenProfile: ProfileOpener;
 }) {
   const requests = usePeoplePage(userId, "incoming", { revision: requestCount });
-  return <section className={styles.requestList}>
+  return <section className={styles.requestList} aria-busy={requests.list.loading}>
     <h2 className={styles.sectionLabel}>받은 요청 <span>{requestCount}</span></h2>
     <PeopleList userId={userId} people={requests} loadingCount={1} emptyContent={<p>받은 친구 요청이 없어요.</p>} onOpenProfile={onOpenProfile} />
   </section>;
@@ -87,7 +116,7 @@ function FriendList({ userId, onFindFriends, onOpenProfile }: {
   const { data } = friends.list;
   // The list is paged, so the total is only known when everyone fits on the first page.
   const isWholeList = data !== undefined && friends.page === 1 && !data.hasNext;
-  return <section>
+  return <section aria-busy={friends.list.loading}>
     <h2 className={styles.sectionLabel}>친구 {isWholeList && <span>{data.users.length}</span>}</h2>
     <PeopleList
       userId={userId}

@@ -1,0 +1,10 @@
+.line, .pendingMonth, .shortLine, .printer, .sheet {
+  display: inline-block;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.line { width: min(180px, 75%); height: 1em; }
+.shortLine { width: min(70px, 80%); height: .85em; }
+.printer { width: min(490px, 100%); height: 175px; margin-top: 52px; background: var(--surface); }
+.sheet { width: min(390px, 82%); height: 300px; }
+.pendingMonth { width: 110px; height: 1lh; }

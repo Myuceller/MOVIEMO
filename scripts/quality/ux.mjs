@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { checkWorkspaceLayout } from '../../apps/web/tests/workspace-layout.browser.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const { values: options } = parseArgs({ options: {
@@ -218,6 +219,7 @@ try {
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back and Forward through workspace tabs', checkNavigation],
+      ['Stable print and collection loading layouts', page => checkWorkspaceLayout(page, base)],
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],
     ]) {
       const page = await context.newPage();

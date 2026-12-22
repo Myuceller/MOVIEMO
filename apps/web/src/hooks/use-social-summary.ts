@@ -7,7 +7,7 @@ import type { SocialSummary } from "@/types/social";
 
 const emptySummary: SocialSummary = { incomingRequests: 0, incomingGroupInvitations: 0 };
 
-export function useSocialSummary(userId?: string): SocialSummary {
+export function useSocialSummary(userId?: string) {
   const [result, setResult] = useState<{ userId: string; summary: SocialSummary } | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -27,7 +27,13 @@ export function useSocialSummary(userId?: string): SocialSummary {
             previous.summary.incomingGroupInvitations === incomingGroupInvitations) return previous;
           return { userId: accountId, summary: { incomingRequests, incomingGroupInvitations } };
         });
-      }).catch(() => { /* 일시적인 네트워크 오류에는 마지막으로 확인한 개수를 표시한다. */ });
+      }).catch(() => {
+        if (!active || controller.signal.aborted) return;
+        // Settle the first load on failure. A later refresh failure keeps the last known counts.
+        setResult(previous => previous?.userId === accountId
+          ? previous
+          : { userId: accountId, summary: emptySummary });
+      });
     }
     function updated(event: Event) {
       if ((event as CustomEvent<{ userId: string }>).detail?.userId === userId) refresh();
@@ -51,5 +57,6 @@ export function useSocialSummary(userId?: string): SocialSummary {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [userId]);
-  return result && result.userId === userId ? result.summary : emptySummary;
+  const summary = result && result.userId === userId ? result.summary : null;
+  return { ...(summary ?? emptySummary), isSummaryPending: Boolean(userId && !summary) };
 }

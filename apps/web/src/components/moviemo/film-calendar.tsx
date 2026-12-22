@@ -9,7 +9,12 @@ import styles from "./film-calendar.module.css";
 
 interface CalendarData { logs: FilmLog[]; movies: ArchiveMovie[]; user: AccountId; covers?: Record<string, string> }
 
-export function FilmCalendar({ month, logs, movies, user, covers, onDay }: CalendarData & { month: string; onDay: (day: string) => void }) {
+type FilmCalendarProps =
+  | { month: string; pending: true }
+  | (CalendarData & { month: string; pending?: false; onDay: (day: string) => void });
+
+export function FilmCalendar(props: FilmCalendarProps) {
+  const { month } = props;
   const calendarId = useId();
   const [year, number] = month.split("-").map(Number);
   const firstDay = new Date(year, number - 1, 1).getDay();
@@ -22,6 +27,10 @@ export function FilmCalendar({ month, logs, movies, user, covers, onDay }: Calen
         const day = index - firstDay + 1;
         if (day < 1 || day > days) return <div className={styles.empty} key={index} />;
         const date = `${month}-${String(day).padStart(2, "0")}`;
+        if (props.pending) {
+          return <div key={date} className={styles.day}><span className={styles.number}>{day}</span></div>;
+        }
+        const { logs, movies, user, covers, onDay } = props;
         const entries = logs.filter(log => log.userId === user && log.watchedOn === date);
         const cover = getDayCover(logs, user, date, covers?.[date]);
         const movie = movies.find(movie => movie.id === cover?.movieId);

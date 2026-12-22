@@ -37,7 +37,7 @@ export function WorkspaceHeader({
   collectionView = "vhs", diaryMonth, onGuestLogin,
 }: {
   user: User | null;
-  view: View;
+  view: View | null;
   navigate: (view: View) => void;
   saving?: boolean;
   collectionView?: string;
@@ -97,7 +97,7 @@ export function WorkspaceHeader({
           }}>
             <span className={styles.logoMark}><i /><i /><i /><i /></span>무비모
           </a>
-          <MainNav items={views} view={view} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? (
+          <MainNav items={views} view={view ?? ""} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? (
             <>
               <RequestBadge count={notificationCount} />
               {incomingRequests > 0 && <span className="sr-only">받은 친구 요청 {incomingRequests}개</span>}
@@ -110,21 +110,23 @@ export function WorkspaceHeader({
             </button>
             {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={setProfileId} /> : <MovieSearchLink />}
             <AppearancePicker variant="icon" />
-            {user || accountLoading ? (
-              <AuthControls
-                user={user}
-                profile={profile}
-                loading={accountLoading}
-                disabled={saving}
-                stats={stats}
-                onRequestStats={onRequestStats}
-                onOpenCollectionRecords={onOpenCollectionRecords}
-              />
-            ) : (
-              <Link className={styles.blackButton} href={guestLoginHref} onClick={handleGuestLogin} onAuxClick={handleGuestLogin}>
-                로그인
-              </Link>
-            )}
+            <div className={styles.accountSlot}>
+              {user || accountLoading ? (
+                <AuthControls
+                  user={user}
+                  profile={profile}
+                  loading={accountLoading}
+                  disabled={saving}
+                  stats={stats}
+                  onRequestStats={onRequestStats}
+                  onOpenCollectionRecords={onOpenCollectionRecords}
+                />
+              ) : (
+                <Link className={styles.blackButton} href={guestLoginHref} onClick={handleGuestLogin} onAuxClick={handleGuestLogin}>
+                  로그인
+                </Link>
+              )}
+            </div>
           </div>
         </div>
       </header>

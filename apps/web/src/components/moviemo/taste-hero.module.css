@@ -7,7 +7,7 @@
 .primary { border:0; background:var(--ink); color:var(--on-ink); display:flex; align-items:center; justify-content:center; gap:8px; height:56px; padding:0 28px; font-weight:700; font-size:var(--fs-17); border-radius:999px; transition:background .2s,transform .2s var(--ease); }
 .primary:hover { background:var(--accent); }
 .primary:active { transform:scale(.96); }
-.monthLink { display:flex; align-items:center; gap:10px; background:none; border:0; padding:8px 0; min-height:44px; font-size:var(--fs-14); color:light-dark(#6d6d6d, #c8c8d0); }
+.monthLink { display:flex; align-items:center; gap:10px; background:none; border:0; padding:8px 0; min-height:47px; font-size:var(--fs-14); color:light-dark(#6d6d6d, #c8c8d0); }
 .monthLink strong { color:light-dark(#222, #f0f0f2); margin-left:4px; font-weight:650; }
 .miniShelf { display:flex; margin-left:3px; padding-right:3px; }
 .miniShelf>img { width:22px; height:31px; object-fit:cover; margin-left:-4px; border:2px solid light-dark(#fafafa, #3a3a41); border-radius:4px; transition:transform .3s; }
