@@ -1,7 +1,11 @@
 .page { --line:light-dark(#e6e6e3,#38383e); max-width:640px; margin:0 auto; padding-bottom:40px; }
-.top { display:flex; align-items:center; justify-content:space-between; min-height:44px; margin-bottom:6px; }
+.top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; min-height:56px; margin:0 -20px 6px; padding:0 20px; border-bottom:1px solid transparent; background:var(--background,#fafafa); transition:border-color .2s; }
+.top[data-collapsed="true"] { border-bottom-color:var(--line); }
+.pinnedName { display:flex; align-items:center; flex:1; gap:10px; min-width:0; opacity:0; transform:translateY(6px); transition:opacity .2s var(--ease), transform .2s var(--ease); pointer-events:none; }
+.top[data-collapsed="true"] .pinnedName { opacity:1; transform:none; }
+.pinnedName b { overflow:hidden; font-size:17px; font-weight:800; letter-spacing:-.4px; text-overflow:ellipsis; white-space:nowrap; }
 .page .back { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:6px 0; border:0; background:none; color:light-dark(#66666d,#b1b1ba); font-size:16px; font-weight:700; }
-.page .menuButton { display:grid; place-items:center; width:40px; height:40px; padding:0; border:0; border-radius:50%; background:var(--soft); color:var(--ink); font-size:20px; font-weight:800; letter-spacing:1px; }
+.page .menuButton { margin-left:auto; display:grid; place-items:center; width:40px; height:40px; padding:0; border:0; border-radius:50%; background:var(--soft); color:var(--ink); font-size:20px; font-weight:800; letter-spacing:1px; }
 
 .who { display:flex; flex-direction:column; align-items:center; padding:8px 0 20px; text-align:center; }
 .who h1 { margin:14px 0 0; font-size:26px; font-weight:800; letter-spacing:-1px; overflow-wrap:anywhere; }
@@ -56,3 +60,4 @@
 .error { margin:16px 0; color:light-dark(#b42318,#ff998d); font-size:14px; line-height:1.7; }
 .error button { margin-left:8px; padding:8px 12px; border:0; border-radius:99px; background:var(--soft); color:var(--ink); }
 .page button:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+@media (prefers-reduced-motion: reduce) { .top, .pinnedName { transition:none; } }
