@@ -1,12 +1,11 @@
 import { PolicyDocument } from "@/components/policies/policy-document";
 import { policyContact } from "@/components/policies/operator";
-import { signupPolicy } from "@/lib/signup-policy";
 
 export const metadata = {
   title: "개인정보 처리방침",
   description: "무비모의 회원 정보와 영화 기록 처리, 공개 범위, 보유기간 및 개인정보 권리 행사 방법입니다.",
   alternates: { canonical: "/privacy" },
-  robots: { index: !signupPolicy.draft, follow: true },
+  robots: { index: false, follow: true },
 };
 
 const sections = [
@@ -111,8 +110,7 @@ export default function PrivacyPage() {
       currentPolicy="privacy"
       title="개인정보 처리방침"
       summary="무비모가 가입 정보와 영화 기록을 어떻게 처리하는지, 공유 범위와 사용 통계를 어떻게 바꿀 수 있는지 안내합니다."
-      version={signupPolicy.privacyVersion}
-      draft={signupPolicy.draft}
+      documentDate="2026-12-22"
       sections={sections}
     />
   );
