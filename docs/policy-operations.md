@@ -4,9 +4,9 @@
 
 ## 공개할 운영자 정보 설정
 
-로컬에서는 `apps/web/.env.local`에, 배포할 때는 Vercel의 해당 환경에 `POLICY_OPERATOR_NAME`(운영자 이름), `POLICY_CONTACT_EMAIL`(문의 이메일), `POLICY_CONTACT_PHONE`(문의 전화번호)을 설정한다. 실제 값은 Git에 올리지 않는다.
+로컬에서는 `apps/web/.env.local`에, 운영 배포 시에는 Vercel Production에 `POLICY_OPERATOR_NAME`(운영자 이름)과 `POLICY_CONTACT_EMAIL`(문의 이메일)을 설정한다. 실제 값은 Git에 올리지 않는다.
 
-세 값은 빌드 시 `/terms`와 `/privacy`에 공개된다. 하나라도 비어 있으면 전체 연락처 대신 확인 중이라는 안내가 나온다. 값을 변경한 뒤에는 다시 빌드하고 공개 전에 두 페이지 하단의 문의처를 확인한다.
+`/terms`와 `/privacy`에는 운영자 이름과 문의 이메일만 표시한다. 하나라도 비어 있으면 운영 빌드는 중단되고 로컬과 미리보기에서는 확인 중이라는 안내가 나온다. 값을 변경한 뒤에는 다시 빌드하고 두 페이지 하단의 문의처를 확인한다.
 
 ## 1. 운영 프로젝트부터 구분하기
 

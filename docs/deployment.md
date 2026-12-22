@@ -33,6 +33,7 @@ Vercel **moviemo → Settings → Environment Variables**에서 다음 값의 **
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `POLICY_OPERATOR_NAME`, `POLICY_CONTACT_EMAIL` — [약관과 개인정보 처리방침에 공개할 이름과 이메일](policy-operations.md#공개할-운영자-정보-설정)
 - `DATABASE_URL` — 원격 Supabase 연결 주소
 - `TMDB_READ_ACCESS_TOKEN`
 
