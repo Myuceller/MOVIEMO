@@ -1,19 +1,43 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
 import app from "./moviemo.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";
+import { WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
+import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
 
-type View = "discover" | "diary" | "collection" | "themes" | "friends" | "print";
 const headings = {
   diary: <>달력에 남은 <em>장면들.</em></>,
   collection: <>나의 영화 <em>컬렉션.</em></>,
   themes: <>오늘은 이 영화<br />어때요?</>,
-  friends: <>친구들</>,
+  friends: <>친구들의 장면</>,
   print: <>취향을 한 장에. <em>Print it.</em></>,
 };
 
+/** Session and workspace module loading share the same geometry as the ready screen. */
+export function WorkspaceLoading() {
+  const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
+  return (
+    <div className={app.app}>
+      <WorkspaceHeader
+        user={null}
+        view={view}
+        navigate={navigateWorkspace}
+        onOpenCollectionRecords={() => navigateWorkspace("collection")}
+        socialSummary={{ incomingRequests: 0, incomingGroupInvitations: 0 }}
+        accountLoading
+      />
+      <WorkspaceSkeleton view={view} />
+      <WorkspaceFooter />
+    </div>
+  );
+}
+
 /** Reuse the real page geometry; only pending content is a placeholder. */
 export function WorkspaceSkeleton({ view }: { view: View }) {
+  const hasArchiveHeading = view === "diary" || view === "collection" || view === "print";
   return <main id="main" className={app.main} aria-busy="true">
     <p className="sr-only" role="status">기록을 불러오는 중입니다.</p>
     {view === "discover" ? <section className={hero.hero} aria-hidden="true">
@@ -27,7 +51,13 @@ export function WorkspaceSkeleton({ view }: { view: View }) {
         <span className={hero.monthLink + " " + styles.month} />
       </div>
     </section> : <section className={app.pageSection}>
-      <div className={app.pageHeading}><h1>{headings[view]}</h1></div>
+      <div className={app.pageHeading}>
+        <div>
+          {hasArchiveHeading && <p className={app.eyebrow} aria-hidden="true"><span className={styles.eyebrow} /></p>}
+          <h1>{headings[view]}</h1>
+          {hasArchiveHeading && <p aria-hidden="true"><span className={styles.headingDescription} /></p>}
+        </div>
+      </div>
       <div className={styles.pendingRows} aria-hidden="true"><span /><span /></div>
     </section>}
   </main>;

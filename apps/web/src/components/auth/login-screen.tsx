@@ -5,13 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { validateAuthForm, validateEmail, type AuthField, type AuthMode } from "@/lib/supabase/auth-form";
-import { fetchMovies } from "@/lib/api/movies";
 import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { AppearancePicker } from "@/components/appearance/appearance-picker";
+import { AuthPosterImage } from "./auth-poster-image";
+import { loginPosters, selectLoginPosters, type AuthPoster } from "./auth-posters";
 import { SignupConfirmation } from "./signup-confirmation";
 import styles from "./auth.module.css";
 
@@ -34,47 +36,48 @@ const socialSignInOptions = [
   },
 ] as const;
 
-/** 포스터를 불러오기 전과, 불러오지 못했을 때 보여주는 기본 포스터. */
-const samplePosters = ["past-lives", "whiplash", "perfect-days", "grand-budapest", "interstellar", "lalaland-backdrop"]
-  .map(name => `/images/${name}.jpg`);
 const posterColumnCount = 4;
 const postersPerColumn = 5;
-/** 이 수보다 적게 불러오면 벽이 허전해서 기본 포스터를 그대로 둔다. */
-const minimumLivePosters = 8;
+const loginPosterTimeoutMs = 10_000;
 
-/** 포스터를 열마다 다른 자리부터 이어 붙여, 같은 줄이 나란히 보이지 않게 나눈다. */
-function splitIntoColumns(posters: string[]): string[][] {
-  return Array.from({ length: posterColumnCount }, (_, column) =>
-    Array.from({ length: postersPerColumn }, (_, row) => posters[(column * postersPerColumn + row) % posters.length]));
-}
-
-function shuffle<Item>(items: Item[]): Item[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index--) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
-
-/** 올해(가끔 작년) 인기 영화 중 무작위 페이지에서 포스터를 가져온다. 실패하면 기본 포스터를 쓴다. */
-function usePosterWall() {
-  const [wall, setWall] = useState(() => ({ columns: splitIntoColumns(samplePosters), isLive: false }));
+function useLoginPosters(checkingSession: boolean) {
+  const [posters, setPosters] = useState<readonly AuthPoster[]>(loginPosters);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const releaseYear = new Date().getFullYear() - (Math.random() < 0.3 ? 1 : 0);
-    const catalogPage = 1 + Math.floor(Math.random() * 3);
-    fetchMovies("", catalogPage, controller.signal, undefined, { year: String(releaseYear) })
-      .then(({ data }) => {
-        const posters = data.flatMap(movie => movie.poster ? [movie.poster] : []);
-        if (posters.length >= minimumLivePosters) setWall({ columns: splitIntoColumns(shuffle(posters)), isLive: true });
-      })
-      .catch(() => { /* 불러오지 못해도 기본 포스터로 충분하다. */ });
-    return () => controller.abort();
-  }, []);
+    if (checkingSession) return;
 
-  return wall;
+    const controller = new AbortController();
+    let isCurrentRequest = true;
+    const timeout = window.setTimeout(() => controller.abort(), loginPosterTimeoutMs);
+
+    async function fetchLoginPosters() {
+      let posterResponse: unknown;
+      try {
+        const response = await fetch("/api/movies/login-posters", {
+          signal: controller.signal,
+        });
+        if (response.ok) posterResponse = await response.json();
+      } catch {
+        // 조회가 실패해도 미리 검토한 영화의 배치를 바꿔 보여준다.
+      } finally {
+        window.clearTimeout(timeout);
+      }
+
+      if (isCurrentRequest) {
+        const currentResponse = controller.signal.aborted ? undefined : posterResponse;
+        setPosters(selectLoginPosters(currentResponse));
+      }
+    }
+
+    void fetchLoginPosters();
+    return () => {
+      isCurrentRequest = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [checkingSession]);
+
+  return posters;
 }
 
 const kakaoProfileScope = "profile_nickname,profile_image";
@@ -83,8 +86,8 @@ export function LoginScreen({ error, checkingSession = false }: {
   error: string | null;
   checkingSession?: boolean;
 }) {
-  const posterWall = usePosterWall();
   const [mode, setMode] = useState<AuthMode>("login");
+  const posters = useLoginPosters(checkingSession);
   if (checkingSession) {
     return (
       <main id="main" className={styles.sessionLoading}>
@@ -93,13 +96,26 @@ export function LoginScreen({ error, checkingSession = false }: {
     );
   }
 
+  const posterColumns = Array.from({ length: posterColumnCount }, (_, columnIndex) => {
+    const startIndex = columnIndex * postersPerColumn;
+    return posters.slice(startIndex, startIndex + postersPerColumn);
+  });
+
   return (
     <main id="main" className={styles.page} data-mode={mode}>
       {mode === "signup" && <p className={styles.signupLabel}>회원가입</p>}
-      <div className={styles.collage} data-live={posterWall.isLive || undefined} aria-hidden="true">
-        {posterWall.columns.map((column, columnIndex) => (
+      <div className={styles.collage} aria-hidden="true">
+        {posterColumns.map((column, columnIndex) => (
           <div className={styles.collageColumn} key={columnIndex}>
-            {column.map((poster, rowIndex) => <Image key={`${rowIndex}-${poster}`} src={poster} width={160} height={240} sizes="160px" alt="" />)}
+            {column.map(poster => (
+              <AuthPosterImage
+                key={`${poster.movieId}-${poster.src}`}
+                poster={poster}
+                width={160}
+                height={240}
+                sizes="(min-width:900px) 14vw, 112px"
+              />
+            ))}
           </div>
         ))}
       </div>
@@ -110,6 +126,7 @@ export function LoginScreen({ error, checkingSession = false }: {
         <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <LoginForm onModeChange={setMode} />
+          <AppearancePicker />
         </div>
       </section>
     </main>

@@ -1,22 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { flushSync } from "react-dom";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ArrowRight, Mail, Settings } from "lucide-react";
 import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { FriendsDirectory } from "./friends-directory";
-import { FriendsNews } from "./friends-news";
 import { GroupsPanel } from "./groups-panel";
 import { RequestBadge } from "./request-badge";
 import { UserProfileDialog } from "./user-profile-dialog";
 import styles from "./friends-tab.module.css";
 
-type FriendsMenu = "news" | "groups" | "friends";
+type FriendsMenu = "groups" | "friends";
 
 const menuItems: { id: FriendsMenu; label: string }[] = [
-  { id: "news", label: "소식" },
   { id: "groups", label: "그룹" },
   { id: "friends", label: "친구" },
 ];
@@ -31,38 +28,14 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
 }) {
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
-  // Groups live in the address so they can be linked to; the other two pages are only state.
-  const [pageOutsideGroups, setPageOutsideGroups] = useState<"news" | "friends">("news");
-  const selectedMenu: FriendsMenu = groupLocation ? "groups" : pageOutsideGroups;
+  const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
   const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
   const [profileId, setProfileId] = useState<string | null>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
   // Inside a group the group's own header and tabs take over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
 
   function selectMenu(menu: FriendsMenu) {
-    if (menu === "groups") {
-      navigateToHash(groupListHash);
-      return;
-    }
-    if (groupLocation) navigateToHash("#friends");
-    setPageOutsideGroups(menu);
-  }
-
-  function findFriends() {
-    // The search box has to be on screen before it can take focus.
-    flushSync(() => selectMenu("friends"));
-    searchInput.current?.focus();
-  }
-
-  function renderPage() {
-    if (groupLocation) {
-      return <GroupsPanel key={groupLocation.groupId ?? "group-list"} userId={userId} onMovie={onOpenMovie} groupLocation={groupLocation} />;
-    }
-    if (pageOutsideGroups === "friends") {
-      return <FriendsDirectory userId={userId} incomingRequests={incomingRequests} searchInputRef={searchInput} onOpenProfile={setProfileId} />;
-    }
-    return <FriendsNews userId={userId} onOpenMovie={onOpenMovie} onOpenProfile={setProfileId} onFindFriends={findFriends} />;
+    navigateToHash(menu === "groups" ? groupListHash : "#friends");
   }
 
   return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
@@ -98,7 +71,20 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
         </a>
       )}
     </div>
-    {renderPage()}
+    {groupLocation ? (
+      <GroupsPanel
+        key={groupLocation.groupId ?? "group-list"}
+        userId={userId}
+        onMovie={onOpenMovie}
+        groupLocation={groupLocation}
+      />
+    ) : (
+      <FriendsDirectory
+        userId={userId}
+        incomingRequests={incomingRequests}
+        onOpenProfile={setProfileId}
+      />
+    )}
     {profileId && <UserProfileDialog key={profileId} userId={userId} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
   </section>;
 }

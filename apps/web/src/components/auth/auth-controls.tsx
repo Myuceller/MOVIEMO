@@ -11,19 +11,20 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import type { OwnProfile } from "@/types/social";
 import styles from "./auth.module.css";
 
 const AchievementsPanel = dynamic(() => import("@/components/profile/achievements-panel").then(module => module.AchievementsPanel), { loading: () => <LoadingIndicator label="도전과제를 준비하고 있어요…" /> });
 
-export function AuthControls({ user, disabled = false, loading = false, stats, onRequestStats, onOpenCollection, profile }: {
+export function AuthControls({ user, disabled = false, loading = false, stats, onRequestStats, onOpenCollectionRecords, profile }: {
   user: User | null;
   disabled?: boolean;
   loading?: boolean;
   stats?: { ratedMovies: number; reviews: number };
   onRequestStats?: () => void;
-  onOpenCollection: () => void;
+  onOpenCollectionRecords: () => void;
   profile?: OwnProfile;
 }) {
   const [open, setOpen] = useState<"login" | "profile" | null>(null);
@@ -37,9 +38,9 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
     setProfileTab("profile");
     setOpen("profile");
   }
-  function openCollection() {
+  function openCollectionRecords() {
     setOpen(null);
-    onOpenCollection();
+    onOpenCollectionRecords();
   }
   async function logout() {
     setBusy(true); setError("");
@@ -72,10 +73,11 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
         <span className={styles.profileTitle}>{findAchievement(profile?.equippedTitle).title}</span>
       </div>
       <div className={styles.profileStats}>
-        <button type="button" onClick={openCollection}><span className={styles.statLabel}><Star size={17} aria-hidden="true" />평가한 영화</span><span className={styles.statValue}>{stats ? stats.ratedMovies.toLocaleString("ko-KR") : "—"}<span>편</span></span></button>
-        <button type="button" onClick={openCollection}><span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span><span className={styles.statValue}>{stats ? stats.reviews.toLocaleString("ko-KR") : "—"}<span>개</span></span></button>
+        <button type="button" onClick={openCollectionRecords}><span className={styles.statLabel}><Star size={17} aria-hidden="true" />평가한 영화</span><span className={styles.statValue}>{stats ? stats.ratedMovies.toLocaleString("ko-KR") : "—"}<span>편</span></span></button>
+        <button type="button" onClick={openCollectionRecords}><span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span><span className={styles.statValue}>{stats ? stats.reviews.toLocaleString("ko-KR") : "—"}<span>개</span></span></button>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
+      <AppearancePicker />
       <div className={styles.profileActions}>
         <Link href="/settings" className={styles.settingsButton} onClick={() => setOpen(null)}><Settings size={18} aria-hidden="true" />설정</Link>
         <button type="button" className={styles.logoutButton} onClick={logout} disabled={disabled || busy}>

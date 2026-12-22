@@ -1,9 +1,9 @@
 .availability {
   margin-block: 16px;
   padding: 14px 16px;
-  border: 1px solid var(--line, #e6e6ea);
+  border: 1px solid var(--line, light-dark(#e6e6ea,#38383f));
   border-radius: 12px;
-  background: var(--paper, #fff);
+  background: var(--paper, var(--surface));
   color: var(--ink, #202024);
 }
 
@@ -40,13 +40,13 @@
   gap: 4px;
   padding: 0 6px;
   border-radius: 6px;
-  color: #55555e;
+  color: light-dark(#55555e,#c3c3cc);
   font-size: 12px;
   text-decoration: none;
 }
 
 .searchLink:hover {
-  background: #f7f7f9;
+  background: light-dark(#f7f7f9,#292930);
   text-decoration: underline;
 }
 
@@ -68,7 +68,7 @@
   display: flex;
   min-height: 44px;
   align-items: center;
-  color: #55555e;
+  color: light-dark(#55555e,#c3c3cc);
   font-weight: 600;
 }
 
@@ -95,8 +95,8 @@
 }
 
 a.provider:hover {
-  border-color: var(--line, #e6e6ea);
-  background: #f7f7f9;
+  border-color: var(--line, light-dark(#e6e6ea,#38383f));
+  background: light-dark(#f7f7f9,#292930);
 }
 
 .providerLogo {
@@ -116,12 +116,13 @@ a.provider:hover {
 }
 
 .providerInitials {
+  color: light-dark(#111,#202024);
   font-size: 12px;
   font-weight: 650;
 }
 
 .price {
-  color: #51515b;
+  color: light-dark(#51515b,#c3c3cc);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -151,8 +152,13 @@ a.provider:hover {
   min-height: 24px;
   place-items: center;
   padding-inline: 4px;
-  color: #55555e;
+  color: light-dark(#55555e,#c3c3cc);
   font-size: 11px;
+}
+
+.attribution:has(img) {
+  background: light-dark(transparent,#e7e7eb);
+  border-radius: 4px;
 }
 
 .attribution img {
@@ -165,9 +171,9 @@ a.provider:hover {
   height: 36px;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line, #e6e6ea);
+  border: 1px solid var(--line, light-dark(#e6e6ea,#38383f));
   border-radius: 8px;
-  background: #f7f7f9;
+  background: light-dark(#f7f7f9,#292930);
   color: inherit;
   cursor: pointer;
 }
@@ -178,6 +184,6 @@ a.provider:hover {
 }
 
 .availability :is(a, button):focus-visible {
-  outline: 2px solid #e84b29;
+  outline: 2px solid light-dark(#e84b29,#ff7454);
   outline-offset: 3px;
 }

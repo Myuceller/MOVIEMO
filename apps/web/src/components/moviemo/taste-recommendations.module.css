@@ -1,2 +1,2 @@
 .actions { display:grid; justify-items:center; gap:14px; margin-top:20px; }
-.actions .seeAll { width:100%; min-height:50px; border:0; border-radius:99px; background:#161616; color:#fff; font-size:15px; font-weight:700; text-align:center; }
+.actions .seeAll { width:100%; min-height:50px; border:0; border-radius:99px; background:light-dark(#161616, #f0f0f2); color:var(--on-ink); font-size:15px; font-weight:700; text-align:center; }
