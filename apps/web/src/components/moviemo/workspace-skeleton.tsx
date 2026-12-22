@@ -5,13 +5,13 @@ import app from "./moviemo.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";
+import { RecommendationPageSkeleton } from "./recommendation-layout";
 import { WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
 
 const headings = {
   diary: <>달력에 남은 <em>장면들.</em></>,
   collection: <>나의 영화 <em>컬렉션.</em></>,
-  themes: <>오늘은 이 영화<br />어때요?</>,
   friends: <>친구들의 장면</>,
   print: <>취향을 한 장에. <em>Print it.</em></>,
 };
@@ -37,6 +37,14 @@ export function WorkspaceLoading() {
 
 /** Reuse the real page geometry; only pending content is a placeholder. */
 export function WorkspaceSkeleton({ view }: { view: View }) {
+  if (view === "themes") {
+    return <main id="main" className={app.main} aria-busy="true">
+      <section className={app.pageSection}>
+        <RecommendationPageSkeleton />
+      </section>
+    </main>;
+  }
+
   const hasArchiveHeading = view === "diary" || view === "collection" || view === "print";
   return <main id="main" className={app.main} aria-busy="true">
     <p className="sr-only" role="status">기록을 불러오는 중입니다.</p>
