@@ -61,6 +61,12 @@ Authentication → URL Configuration:
 2. **카카오**는 Kakao Developers에서 카카오 로그인을 켜고, REST API 키의 리디렉션 URI에 Supabase가 Kakao 제공자 화면에서 표시하는 콜백 URL을 등록합니다. 카카오 로그인 Client Secret을 발급·활성화한 뒤 Supabase **Authentication → Sign In / Providers → Kakao**에 REST API 키와 Client Secret을 입력합니다. Moviemo는 닉네임과 프로필 사진만 동의 항목으로 요청합니다. 카카오 개발자 콘솔에 두 항목을 설정하고, Supabase Kakao 설정에서 **Allow users without an email**을 켭니다. [Supabase 카카오 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-kakao)
 3. Supabase **Authentication → URL Configuration**에 위의 Moviemo `/auth/callback` 주소를 등록합니다. 제공자 콘솔에는 **Supabase 콜백**, Supabase의 Redirect URLs에는 **Moviemo 콜백**을 넣습니다. [Supabase 리디렉션 URL 설정](https://supabase.com/docs/guides/auth/redirect-urls)
 
+### 후속 작업 — 서비스 표시 이름을 무비모로 통일
+
+- [ ] 앱과 웹에서 사용자에게 보이는 ‘신록’, ‘신로그’, ‘SCENELOG’를 ‘무비모’(영문 ‘Moviemo’)로 통일합니다. 패키지명, 번들 ID, URL 스킴, 리디렉션 URI는 일괄 변경하지 않습니다.
+- [ ] Android에서 카카오 로그인 중 보인 이전 이름의 출처를 확인합니다. Kakao Developers와 Google Cloud의 앱 표시 이름이 로그인·동의 화면에 쓰이는지 확인하고, 이전 이름이 남아 있으면 수정합니다.
+- [ ] Android와 iOS에서 Google과 카카오로 각각 로그인해 로그인·동의 화면부터 앱 복귀까지 서비스 이름이 일관되게 표시되는지 확인합니다.
+
 ## 3. 테이블 생성과 실행
 
 ```bash
