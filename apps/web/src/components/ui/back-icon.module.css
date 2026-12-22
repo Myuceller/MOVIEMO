@@ -1,0 +1,2 @@
+/* The chevron has empty space inside its box; the margins pull it flush with the label. */
+.icon { flex:none; margin-left:-12px; margin-right:-9px; }

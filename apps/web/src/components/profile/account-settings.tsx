@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -55,7 +56,7 @@ export function AccountSettings({ user }: { user: User }) {
   const emailLogin = user.identities?.some(identity => identity.provider === "email");
 
   return <main id="main" className={styles.page}>
-    <Link href="/app" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />무비모</Link>
+    <Link href="/app" className={styles.back}><BackIcon />무비모</Link>
     <header className={styles.heading}>
       <span>YOUR ACCOUNT</span>
       <h1>계정 설정</h1>

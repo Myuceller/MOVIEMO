@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { periodChip, periodLabel, type Period, type TierSort } from "@/lib/tier-view";
 import styles from "./tier-board.module.css";
 import strip from "./tool-strip.module.css";
@@ -29,7 +30,7 @@ function PeriodPanel({ period, years, counts, onPick }: { period: Period; years:
     <button type="button" data-current={period.mode === "month" || undefined} onClick={() => setLevel("month")}>월 기준<span><small>{period.mode === "month" ? `${period.year}년 ${period.month}월` : ""}</small><ChevronRight size={16} aria-hidden="true" /></span></button>
   </div>;
 
-  const back = <button type="button" className={strip.back} onClick={() => setLevel("root")}><ChevronLeft size={16} aria-hidden="true" />{level === "year" ? "연도 기준" : "월 기준"}</button>;
+  const back = <button type="button" className={strip.back} onClick={() => setLevel("root")}><BackIcon />{level === "year" ? "연도 기준" : "월 기준"}</button>;
   if (level === "year") return <div className={strip.list}>{back}
     {years.map(value => <button type="button" key={value} data-current={(period.mode === "year" && period.year === value) || undefined} onClick={() => onPick({ mode: "year", year: value })}>{value}년<small>{count(String(value))}편</small></button>)}
   </div>;

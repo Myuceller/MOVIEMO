@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { Modal } from "@/components/moviemo/ui";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import {
@@ -252,7 +253,7 @@ function AddCandidateView({ groupId, poll, isSaving, suggestions, onAction, onBa
 
   return <>
     <button type="button" className={styles.backToVote} onClick={onBack}>
-      <ArrowLeft size={16} aria-hidden="true" /> 투표로
+      <BackIcon /> 투표로
     </button>
     {unusedSuggestions.length > 0 && <>
       <span className={styles.label}>그룹에서 추천한 영화</span>

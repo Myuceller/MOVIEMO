@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { ArrowLeft, Check, LockKeyhole } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { Modal } from "@/components/moviemo/ui";
+import { BackIcon } from "@/components/ui/back-icon";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { useSocialResource } from "@/hooks/use-social-resource";
@@ -55,7 +56,7 @@ export function FriendProfilePage({ userId, profileId, onBack, onMovie }: Friend
   return <div className={styles.page}>
     {/* Stays at the top while scrolling; the friend's name appears in it once the big header has scrolled away. */}
     <div className={styles.top} data-collapsed={isNameCollapsed}>
-      <button type="button" className={styles.back} onClick={onBack}><ArrowLeft size={18} aria-hidden="true" /> 친구</button>
+      <button type="button" className={styles.back} onClick={onBack}><BackIcon /> 친구</button>
       {data && <span className={styles.pinnedName} aria-hidden="true">
         <UserAvatar userId={data.profile.id} name={data.profile.displayName} imageUrl={data.profile.avatarUrl} titleId={data.profile.equippedTitle} />
         <b>{data.profile.displayName}</b>
