@@ -7,7 +7,20 @@ const groupSections: GroupSection[] = ["polls", "recommendation", "watched", "li
 const groupIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isFriendsLocation(hash: string) {
-  return hash === "#friends" || hash === "#friends/groups" || hash.startsWith("#friends/groups/");
+  return hash === "#friends" || hash === "#friends/groups" || hash.startsWith("#friends/groups/") || parseProfileLocation(hash) !== null;
+}
+
+const profileIdPattern = /^[a-zA-Z0-9_-]{1,128}$/;
+
+/** The person whose profile screen the address shows, for example "#friends/user/abc". */
+export function parseProfileLocation(hash: string): string | null {
+  const parts = hash.replace(/^#/, "").split("/");
+  if (parts.length !== 3 || parts[0] !== "friends" || parts[1] !== "user") return null;
+  return profileIdPattern.test(parts[2]) ? parts[2] : null;
+}
+
+export function formatProfileLocation(profileId: string): string {
+  return `#friends/user/${profileId}`;
 }
 
 export function parseGroupLocation(hash: string): GroupLocation | null {

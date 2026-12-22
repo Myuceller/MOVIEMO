@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { ArrowRight, Mail, Settings } from "lucide-react";
-import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
+import {
+  formatGroupLocation, formatProfileLocation, navigateToHash, parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation,
+} from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
+import { FriendProfilePage } from "./friend-profile-page";
 import { FriendsDirectory } from "./friends-directory";
 import { GroupsPanel } from "./groups-panel";
 import { RequestBadge } from "./request-badge";
-import { UserProfileDialog } from "./user-profile-dialog";
 import styles from "./friends-tab.module.css";
 
 type FriendsMenu = "groups" | "friends";
@@ -28,18 +30,27 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
 }) {
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
+  const profileId = parseProfileLocation(locationHash);
   const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
   const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
-  const [profileId, setProfileId] = useState<string | null>(null);
-  // Inside a group the group's own header and tabs take over.
+  // Inside a group or a friend's profile, that screen's own header takes over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
+  const hasOwnHeader = isInsideGroup || profileId !== null;
 
   function selectMenu(menu: FriendsMenu) {
     navigateToHash(menu === "groups" ? groupListHash : "#friends");
   }
 
+  function openProfile(selectedProfileId: string) {
+    navigateToHash(formatProfileLocation(selectedProfileId));
+  }
+
+  function leaveProfile() {
+    navigateToHash("#friends");
+  }
+
   return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
-    {!isInsideGroup && <>
+    {!hasOwnHeader && <>
       <div className={styles.titleRow}>
         <h1>친구들의 장면</h1>
         <Link href="/settings" className={styles.gear} aria-label="프로필 설정"><Settings size={20} aria-hidden="true" /></Link>
@@ -64,14 +75,16 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
       </div>
     </>}
     <div aria-live="polite" aria-atomic="true">
-      {incomingGroupInvitations > 0 && (!groupLocation || groupLocation.groupId) && (
+      {incomingGroupInvitations > 0 && !profileId && (!groupLocation || groupLocation.groupId) && (
         <a className={styles.invitationNotice} href={groupListHash}>
           <span><Mail size={18} aria-hidden="true" />받은 그룹 초대 {incomingGroupInvitations}개</span>
           <span>초대 확인 <ArrowRight size={15} aria-hidden="true" /></span>
         </a>
       )}
     </div>
-    {groupLocation ? (
+    {profileId ? (
+      <FriendProfilePage key={profileId} userId={userId} profileId={profileId} onBack={leaveProfile} onMovie={onOpenMovie} />
+    ) : groupLocation ? (
       <GroupsPanel
         key={groupLocation.groupId ?? "group-list"}
         userId={userId}
@@ -82,9 +95,8 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
       <FriendsDirectory
         userId={userId}
         incomingRequests={incomingRequests}
-        onOpenProfile={setProfileId}
+        onOpenProfile={openProfile}
       />
     )}
-    {profileId && <UserProfileDialog key={profileId} userId={userId} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
   </section>;
 }

@@ -9,6 +9,7 @@ import type { ServerTiming } from "@/server/http/server-timing";
 import type { CollectionVisibility, SocialSummary, FriendshipAction, FriendshipState, OwnProfile, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialTab } from "@/types/social";
 import { avatarUrl } from "@/server/supabase/storage";
 import { inTransaction } from "@/server/db/transaction";
+import { readTasteSummary } from "./taste-summary";
 
 type WithAvatarPath<T> = Omit<T, "avatarUrl"> & { avatarPath: string | null };
 function withAvatar<T extends { avatarPath: string | null; equippedTitle: string }>(row: T) {
@@ -75,7 +76,8 @@ export function readSocialProfile(actor: SocialActor, target = actorId(actor), p
       JOIN moviemo.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
       WHERE ${CAN_VIEW}
       ORDER BY l.created_at DESC, l.id DESC LIMIT $3 OFFSET $4`, [uid, target, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE]);
-    return { profile: withAvatar(profile), records: rows.slice(0, PAGE_SIZE).map(numericRating), page, hasNext: rows.length > PAGE_SIZE };
+    const taste = profile.canViewCollection ? await readTasteSummary(client, uid, target) : null;
+    return { profile: withAvatar(profile), records: rows.slice(0, PAGE_SIZE).map(numericRating), taste, page, hasNext: rows.length > PAGE_SIZE };
   });
 }
 
