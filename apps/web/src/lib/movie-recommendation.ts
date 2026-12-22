@@ -189,6 +189,35 @@ export function rankRecommendations(input: {
   return spreadByPerson(ranked);
 }
 
+/** How many of the best films are mixed each day; the rest of the list keeps its order behind them. */
+const DAILY_POOL_SIZE = 24;
+
+/** A repeatable random number generator: the same seed always gives the same sequence. */
+function createSeededRandom(seed: string) {
+  let state = 2166136261;
+  for (const character of seed) state = Math.imul(state ^ character.charCodeAt(0), 16777619);
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Mixes the best films in a different order each day, so the first pick is not the same every visit.
+ * `dayKey` is the date (for example "2026-12-22"); within one day the order never changes.
+ */
+export function mixRecommendationsForDay(recommendations: Recommendation[], dayKey: string): Recommendation[] {
+  const random = createSeededRandom(dayKey);
+  const mixed = recommendations.slice(0, DAILY_POOL_SIZE);
+  for (let index = mixed.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [mixed[index], mixed[swapIndex]] = [mixed[swapIndex], mixed[index]];
+  }
+  return [...spreadByPerson(mixed), ...recommendations.slice(DAILY_POOL_SIZE)];
+}
+
 /** The `page`-th group of `count` items, wrapping around at the end. */
 export function takePage<T>(items: T[], page: number, count: number): T[] {
   if (items.length <= count) return items;
