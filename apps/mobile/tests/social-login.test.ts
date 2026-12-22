@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runInNewContext } from "node:vm";
 import { expo } from "../app.json";
-import { loginResultScript, openSocialLogin, readLoginRequest, startLoginAttempt } from "../src/social-login";
+import { openSocialLogin, startLoginAttempt } from "../src/social-login";
 
 const origin = "https://scenelog.example";
 const project = "https://scenelog-test.supabase.co";
@@ -90,9 +89,7 @@ function identityLinkUrl(provider: "google" | "kakao") {
 for (const linkProvider of ["google", "kakao"] as const) {
   test(`${linkProvider} 계정 연결 동의 화면을 열고 앱 복귀 시 일회용 코드를 받는다`, async () => {
     const url = identityLinkUrl(linkProvider).href;
-    const request = readLoginRequest(JSON.stringify({ type: "social-login", state, url, linkProvider }));
-    assert.ok(request);
-    assert.equal(request.linkProvider, linkProvider);
+    const request = { state, url, linkProvider };
     const result = await openSocialLogin(request, origin, async (address, callback) => {
       assert.equal(address, url);
       assert.equal(callback, appCallback);
@@ -123,34 +120,15 @@ for (const linkProvider of ["google", "kakao"] as const) {
 for (const provider of ["google", "kakao"]) {
   test(`${provider} 인증 후 로그인 요청을 보낸 서버에만 일회용 코드를 전달한다`, async () => {
     const url = authorizationUrl(provider).href;
-    const request = readLoginRequest(JSON.stringify({ type: "social-login", state, url }));
-    assert.ok(request);
+    const request = { state, url };
     const result = await openSocialLogin(request, origin, async (address, callback) => {
       assert.equal(address, url);
       assert.equal(callback, appCallback);
       return { type: "success", url: `${callback}?state=${state}&code=${code}` };
     }, project);
     assert.deepEqual(result, { state, code, status: "success" });
-
-    const window = new EventTarget();
-    const received: string[] = [];
-    window.addEventListener("scenelog-auth-result", event => received.push((event as CustomEvent).detail.code));
-    const script = loginResultScript(origin, result);
-    runInNewContext(script, { window, CustomEvent, location: new URL("https://other.example") });
-    assert.deepEqual(received, []);
-    runInNewContext(script, { window, CustomEvent, location: new URL(origin) });
-    assert.deepEqual(received, [code]);
   });
 }
-
-test("다른 메시지와 잘못된 상태값, 과도하게 긴 요청은 로그인으로 처리하지 않는다", () => {
-  const url = authorizationUrl().href;
-  assert.equal(readLoginRequest("social-login"), null);
-  assert.equal(readLoginRequest(JSON.stringify({ type: "stage", state, url })), null);
-  assert.equal(readLoginRequest(JSON.stringify({ type: "social-login", state, url, linkProvider: "other" })), null);
-  assert.equal(readLoginRequest(JSON.stringify({ type: "social-login", state: "?", url })), null);
-  assert.equal(readLoginRequest(JSON.stringify({ type: "social-login", state, url: url.repeat(80) })), null);
-});
 
 test("서버, 제공자, 복귀 주소나 PKCE가 다르면 시스템 브라우저를 열지 않는다", async () => {
   const valid = authorizationUrl().href;
@@ -179,7 +157,7 @@ test("서버, 제공자, 복귀 주소나 PKCE가 다르면 시스템 브라우�
   assert.equal(opened, false);
 });
 
-test("다른 앱이나 요청의 응답, 중복된 코드, 토큰, 오류는 WebView에 전달하지 않는다", async () => {
+test("다른 앱이나 요청의 응답, 중복된 코드, 토큰, 오류로는 세션 교환을 시작하지 않는다", async () => {
   const request = { state, url: authorizationUrl().href };
   const success = `${appCallback}?state=${state}&code=${code}`;
   for (const url of [

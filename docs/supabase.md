@@ -1,6 +1,6 @@
 # Supabase 연결
 
-Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
+Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 웹과 React Native 앱은 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
@@ -30,7 +30,7 @@ Authentication → URL Configuration:
 - Redirect URLs: `http://localhost:3000/auth/callback`
 - Redirect URLs: `http://localhost:3000/auth/reset-password`
 
-다른 포트나 배포 도메인을 쓰면 같은 두 경로를 등록하고 운영 Site URL도 맞춥니다. 인증 링크는 가입·재설정을 요청한 브라우저에서 엽니다(PKCE의 브라우저별 검증값 사용).
+다른 포트나 배포 도메인을 쓰면 같은 두 경로를 등록하고 운영 Site URL도 맞춥니다. 웹에서 요청한 인증 링크는 가입·재설정을 요청한 브라우저에서 엽니다. 앱에서 요청한 메일은 아래 모바일 인증 절차를 따릅니다.
 
 ### 가입 확인 메일 발송
 
@@ -39,15 +39,25 @@ Authentication → URL Configuration:
 - Supabase **Authentication → Emails → SMTP Settings**에서 발송 서비스를 확인합니다. 개발용 기본 발송은 프로젝트 팀 주소와 발송 빈도에 제한이 있습니다. Gmail SMTP를 쓰는 경우 동일한 Gmail 발신 주소를 유지하고, 받는 쪽의 Gmail **원본 보기**에서 SPF·DKIM·DMARC 결과와 실제 받은편지함 도착 여부를 확인합니다. [Supabase 발송 설정](https://supabase.com/docs/guides/auth/auth-smtp) · [Gmail 원본 보기](https://support.google.com/mail/answer/29436)
 - 발송 서비스를 바꿀 때는 DNS를 관리할 수 있는 발신 도메인의 SPF·DKIM을 설정하고 DMARC 정렬을 확인합니다. 인증 링크의 주소가 바뀌지 않도록 발송 서비스의 클릭 추적을 끕니다. [Gmail 발신자 가이드](https://support.google.com/mail/answer/81126) · [Supabase 이메일 템플릿](https://supabase.com/docs/guides/auth/auth-email-templates)
 
+### React Native 앱 연결
+
+앱은 자체 화면에서 Supabase Auth와 통신하고 세션의 액세스 토큰을 Next.js API에 보냅니다. 서버는 요청마다 토큰을 검증합니다. 앱 화면을 표시할 때 웹 HTML을 불러오지 않습니다.
+
+- `apps/mobile/.env.local`의 `EXPO_PUBLIC_API_URL`에 앱과 같은 버전의 API가 있는 HTTPS 서버 주소를 지정합니다. 끝에 `/api`를 붙이지 않습니다. 개발 빌드는 루프백 HTTP도 허용합니다. [실기기 빌드와 Android 로컬 연결](../README.md#모바일)을 참고하세요.
+- 앱을 열면 `GET /api/auth/mobile-config`에서 웹 서버의 HTTPS 프로젝트 주소와 `sb_publishable_` 공개 키를 읽습니다. 프로젝트를 고정하려면 `EXPO_PUBLIC_SUPABASE_URL`을 설정하세요. `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`도 지정하면 두 값을 직접 사용합니다. 현재 서버와 같은 프로젝트인지 확인하세요. 앱에는 서버 전용 키나 DB 연결 정보를 넣지 않습니다.
+- Google·카카오 로그인은 앱이 PKCE 검증값을 만들고 시스템 인증 브라우저를 엽니다. Supabase에 허용한 `https://호스트/auth/callback`이 일회용 코드와 요청 식별값을 `com.myuceller.scenelog://auth/callback`으로 전달합니다. 앱은 요청과 응답이 일치하면 코드로 세션을 받습니다. 로그인 취소와 5분 만료 뒤에는 이전 응답을 쓰지 않습니다. 중간에 앱이 종료되면 처음부터 다시 인증합니다.
+- 이메일 가입과 비밀번호 재설정은 앱에서 메일을 요청하고 인증 화면을 열어 둡니다. 메일에 인증번호가 있으면 앱에 입력합니다. 확인 링크가 있으면 같은 기기에서 눌러 시스템 브라우저를 거쳐 앱으로 돌아옵니다. 웹에서 요청한 비밀번호 재설정은 기존 `/auth/reset-password`를 사용합니다.
+- 앱은 기기 식별자를 수집하지 않습니다. 세션과 미완료 기록 이전 정보는 AES-GCM으로 암호화해 앱 파일로 보관합니다. API 서버 주소와 Supabase 프로젝트별로 키를 분리해 SecureStore에 보관합니다. 연결할 계정의 세션은 사용자가 이전을 승인하기 전까지 메모리에만 둡니다.
+
+**구버전에서 업데이트할 때** 기존 WebView 저장소와 새 앱의 세션 저장소는 분리됩니다. 기존 회원은 첫 실행 후 같은 계정으로 한 번 다시 로그인하면 서버 기록을 조회할 수 있습니다. **게스트는 업데이트·앱 삭제·기기 변경·서버 주소 변경 전에 기존 앱에서 계정 연동을 완료하고 다른 기기에서 기록을 확인하세요.** 새 앱은 이전 저장소의 게스트를 자동으로 찾지 못합니다. 웹 코드에 남아 있는 앱 메시지 처리 경로는 구버전 호환용입니다.
+
 ### 앱의 익명 로그인과 기록 연동
 
-1. 대상 DB를 확인하고 저장소 루트에서 `npm run db:setup`으로 `0020_guest_account_guards.sql`을 포함한 최신 마이그레이션을 적용합니다. 구버전 API를 함께 사용하는 동안에도 DB에서 게스트의 회원 프로필 생성과 이전된 보관함의 지연 저장을 차단합니다. 익명 로그인을 켜기 전에 적용하세요.
-2. Supabase Auth에서 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켭니다. 공유 프로젝트의 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)는 모바일 인증 변경을 머지하고 새 API 배포를 확인한 후 켭니다. 그전에는 기존 회원 세션을 복원하고, 비로그인 상태에서는 둘러보기와 일반 로그인을 제공합니다.
-3. 아래 Google·카카오 설정에 따라 HTTPS 웹 콜백을 등록합니다. 앱의 `EXPO_PUBLIC_SUPABASE_URL`은 웹과 같은 프로젝트로 지정합니다. 네이티브 모듈 `expo-crypto`와 `expo-secure-store`가 포함된 iOS·Android 빌드를 사용하세요.
+1. 대상 DB를 확인하고 저장소 루트에서 `npm run db:check`로 `0020_guest_account_guards.sql`을 포함한 마이그레이션 이력을 검사합니다. 이력이 다르면 [DB 협업 가이드](database.md)에 따라 먼저 대상과 누락된 변경을 확인합니다. DB에서 구버전 API의 게스트 회원 프로필 생성과 이전된 보관함의 지연 저장을 차단합니다.
+2. Supabase Auth에서 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켜고 아래 Google·카카오 설정을 확인합니다. **공유 프로젝트의 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)는 dev 머지와 새 API 배포 확인 전까지 꺼 둡니다.** 이 단계에서는 기존 회원 세션을 복원하고, 비로그인 상태에서는 둘러보기와 일반 로그인을 제공합니다.
+3. 새 버전의 로그인·계정별 기록 저장과 조회를 확인한 다음 익명 로그인을 활성화합니다. 앱은 저장된 세션을 먼저 확인하고 세션이 없을 때만 `signInAnonymously()`를 호출합니다. 새 게스트로 기록을 저장하고 앱을 다시 열어 같은 기록이 유지되는지 확인합니다. 일반 브라우저에서는 익명 세션을 만들지 않습니다.
 
 익명 사용자도 `authenticated` 역할을 받습니다. 익명 로그인을 켜기 전에 공개 스키마와 Storage의 회원 전용 RLS 정책에서 `is_anonymous` 조건을 점검하고 익명 가입 요청 제한을 확인하세요. CAPTCHA를 강제하면 앱의 익명 가입에도 검증 토큰 전달이 필요합니다.
-
-앱의 `/app`은 저장된 세션을 먼저 복원하고 없을 때만 `signInAnonymously()`를 호출합니다. 기기 식별자는 수집하지 않습니다. WebView는 세션과 연동 재시도에 필요한 값을 AES-GCM으로 암호화해 저장하고, 앱은 출처와 프로젝트별 키를 SecureStore에 보관합니다. 초기화·삭제·기기 변경으로 세션을 잃기 전에 계정 연동을 마쳐야 합니다. 일반 브라우저에서는 익명 로그인을 시작하지 않습니다.
 
 처음 쓰는 Google 계정은 `linkIdentity()`로 기존 사용자 ID를 유지합니다. [Supabase의 익명 계정 전환](https://github.com/supabase/auth/blob/master/internal/api/identity.go#L185-L207)에는 확인된 이메일이 필요합니다. Moviemo는 카카오에서 이메일을 요청하지 않으므로 카카오는 신규·기존 모두 별도 로그인 후 기록 이전을 확인합니다.
 

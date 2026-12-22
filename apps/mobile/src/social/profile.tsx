@@ -1,0 +1,223 @@
+import { useState } from "react";
+import { File } from "expo-file-system";
+import { Alert, Text, TextInput, View } from "react-native";
+import {
+  achievements, findAchievement, formatOwnershipPercent, summarizeAchievements,
+  type AchievementCollection,
+} from "@moviemo/domain";
+import type { CollectionVisibility, FilmListSummary, OwnProfile, TierListSummary } from "@moviemo/types";
+import { pickPhoto } from "./photo";
+import { Resource, useAccount, useMutation } from "./requests";
+import { Action, Avatar, Choices, confirmAction, Pager, SearchField, styles } from "./ui";
+
+const visibilityLabels: Record<CollectionVisibility, string> = {
+  private: "나만 보기",
+  friends: "친구만",
+  public: "전체 공개",
+};
+
+interface ProfileEditorProps {
+  profile: OwnProfile;
+  showAchievements?: boolean;
+}
+
+export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps) {
+  const [displayName, setDisplayName] = useState(profile.displayName);
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
+  const [visibility, setVisibility] = useState(profile.collectionVisibility);
+  const [savedVisibility, setSavedVisibility] = useState(profile.collectionVisibility);
+  const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
+  const [titlesVisible, setTitlesVisible] = useState(Boolean(showAchievements));
+  const { save, saving } = useMutation();
+
+  async function saveProfile() {
+    const updated = await save<OwnProfile>("/api/social", "PATCH", {
+      displayName: displayName.trim(),
+      collectionVisibility: visibility,
+    });
+    if (!updated) return;
+    setSavedVisibility(updated.collectionVisibility);
+    setDisplayName(updated.displayName);
+    Alert.alert("프로필을 저장했어요.");
+  }
+
+  function confirmSave() {
+    if (visibility === savedVisibility || visibility === "private") {
+      void saveProfile();
+      return;
+    }
+    Alert.alert("기록 공개 범위 변경", "이전에 쓴 별점과 감상에도 새 공개 범위가 적용돼요.", [
+      { text: "취소", style: "cancel" },
+      { text: "저장", onPress: saveProfile },
+    ]);
+  }
+
+  async function changeAvatar() {
+    const photo = await pickPhoto(false);
+    if (!photo) return;
+    const body = new FormData();
+    // Expo fetch는 multipart 본문을 만들 때 파일의 bytes()를 읽는다.
+    body.append("file", new File(photo.uri));
+    const updated = await save<OwnProfile>("/api/profile/avatar", "POST", body);
+    if (updated) setAvatarUrl(updated.avatarUrl);
+  }
+
+  async function removeAvatar() {
+    const updated = await save<OwnProfile>("/api/profile/avatar", "DELETE");
+    if (updated) setAvatarUrl(updated.avatarUrl);
+  }
+
+  return (
+    <>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <Avatar name={displayName || profile.displayName} uri={avatarUrl} />
+          <View style={styles.grow}>
+            <Text style={styles.accent}>{findAchievement(equippedTitle).title}</Text>
+            <Text style={styles.title}>{displayName || profile.displayName}</Text>
+          </View>
+        </View>
+        <View style={styles.wrap}>
+          <Action label="사진 변경" disabled={saving} onPress={changeAvatar} />
+          {!!avatarUrl && (
+            <Action
+              label="사진 삭제"
+              disabled={saving}
+              onPress={() => confirmAction("사진 삭제", "기본 프로필로 돌아갈까요?", removeAvatar)}
+            />
+          )}
+        </View>
+        <Text style={styles.caption}>닉네임</Text>
+        <TextInput
+          style={styles.field}
+          value={displayName}
+          maxLength={30}
+          editable={!saving}
+          onChangeText={setDisplayName}
+          autoCorrect={false}
+          accessibilityLabel="닉네임"
+        />
+        <Text style={styles.label}>별점과 감상을 볼 수 있는 사람</Text>
+        <Choices labels={visibilityLabels} selected={visibility} onSelect={setVisibility} />
+        <Action label="프로필 저장" primary disabled={!displayName.trim() || saving} onPress={confirmSave} />
+      </View>
+      <Action
+        label={titlesVisible ? "도전과제 닫기" : "도전과제 · 칭호 바꾸기"}
+        onPress={() => setTitlesVisible(!titlesVisible)}
+        selected={titlesVisible}
+      />
+      {titlesVisible && (
+        <Resource<AchievementCollection> path="/api/achievements">
+          {collection => <TitleGallery initial={collection} onEquipped={setEquippedTitle} />}
+        </Resource>
+      )}
+      <ProfileLists />
+    </>
+  );
+}
+
+function ProfileLists() {
+  const { onOpenList, onOpenTier } = useAccount();
+  const [open, setOpen] = useState<"lists" | "tiers">();
+  return (
+    <>
+      <View style={styles.wrap}>
+        <Action label="내 리스트" selected={open === "lists"} onPress={() => setOpen(open === "lists" ? undefined : "lists")} />
+        <Action label="내 티어표" selected={open === "tiers"} onPress={() => setOpen(open === "tiers" ? undefined : "tiers")} />
+      </View>
+      {open === "lists" && (
+        <Resource<FilmListSummary[]> path="/api/lists?view=summary">
+          {lists => lists.length
+            ? lists.map(item => (
+              <Action key={item.id} label={item.title + " · " + item.itemCount + "편"} onPress={() => onOpenList(item.id)} />
+            ))
+            : <Text style={styles.caption}>아직 만든 리스트가 없어요.</Text>}
+        </Resource>
+      )}
+      {open === "tiers" && (
+        <Resource<TierListSummary[]> path="/api/tier-lists?summary=1">
+          {tiers => tiers.length
+            ? tiers.map(item => (
+              <Action key={item.id} label={item.title + " · " + item.movieCount + "편"} onPress={() => onOpenTier(item.id)} />
+            ))
+            : <Text style={styles.caption}>아직 만든 티어표가 없어요.</Text>}
+        </Resource>
+      )}
+    </>
+  );
+}
+
+function TitleGallery({ initial, onEquipped }: {
+  initial: AchievementCollection;
+  onEquipped: (id: string) => void;
+}) {
+  const { save, saving } = useMutation();
+  const [collection, setCollection] = useState(initial);
+  const [unlockedOnly, setUnlockedOnly] = useState(true);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const { unlocked, total } = summarizeAchievements(collection);
+  const progressById = new Map(collection.achievements.map(item => [item.id, item]));
+  const matches = achievements.filter(title => {
+    const progress = progressById.get(title.id);
+    if (!progress || (unlockedOnly && !progress.unlockedAt)) return false;
+    return (title.title + " " + title.condition).includes(query);
+  });
+  const pageSize = 12;
+  const end = page * pageSize;
+
+  async function equip(titleId: string) {
+    const response = await save<AchievementCollection>("/api/achievements", "PUT", { titleId });
+    if (response) {
+      setCollection(response);
+      onEquipped(response.equippedTitle);
+    }
+  }
+
+  function search(text: string) {
+    setQuery(text);
+    setPage(1);
+  }
+
+  return (
+    <>
+      <Text style={styles.title}>도전과제 {unlocked} / {total}</Text>
+      <SearchField placeholder="칭호나 조건으로 찾기" onSearch={search} />
+      <Action
+        label="획득한 칭호만"
+        selected={unlockedOnly}
+        onPress={() => {
+          setPage(1);
+          setUnlockedOnly(!unlockedOnly);
+        }}
+      />
+      {!matches.length && <Text style={styles.caption}>조건에 맞는 칭호가 없어요.</Text>}
+      {matches.slice(end - pageSize, end).map(title => {
+        const progress = progressById.get(title.id);
+        if (!progress) return null;
+        const equipped = collection.equippedTitle === progress.id;
+        const percent = formatOwnershipPercent(progress.holderCount, collection.population.totalMembers);
+        return (
+          <View style={styles.card} key={title.id}>
+            <Text style={styles.title}>
+              <Text style={{ color: title.color }}>{title.mark}　</Text>{title.title}
+            </Text>
+            <Text style={styles.note}>{title.condition}</Text>
+            <Text style={styles.caption}>
+              {progress.current} / {progress.target} · 전체 회원 중 {percent} 보유
+            </Text>
+            {!!progress.unlockedAt && (
+              <Action
+                label={equipped ? "장착 중" : "이 칭호 쓰기"}
+                selected={equipped}
+                disabled={saving || equipped}
+                onPress={() => equip(title.id)}
+              />
+            )}
+          </View>
+        );
+      })}
+      <Pager page={page} hasNext={end < matches.length} onPage={setPage} />
+    </>
+  );
+}

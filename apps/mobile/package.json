@@ -5,17 +5,20 @@
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
-    "ios": "expo start --ios",
-    "android": "expo start --android",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
     "export": "expo export --platform ios --platform android",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@moviemo/api-client": "*",
+    "@moviemo/domain": "*",
+    "@moviemo/types": "*",
     "@react-navigation/native": "^7.5.4",
     "@react-navigation/native-stack": "^7.21.3",
-    "@moviemo/api-client": "*",
-    "@moviemo/types": "*",
+    "@supabase/supabase-js": "^2.119.0",
     "base64-js": "^1.5.1",
     "expo": "~58.1.4",
     "expo-constants": "~58.0.16",
@@ -23,14 +26,16 @@
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-gl": "~58.0.4",
+    "expo-image-picker": "~58.0.10",
     "expo-secure-store": "~58.0.4",
+    "expo-sharing": "~58.0.24",
     "expo-status-bar": "~58.0.6",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
-    "react-native-webview": "^14.0.1"
+    "react-native-view-shot": "6.1.1"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

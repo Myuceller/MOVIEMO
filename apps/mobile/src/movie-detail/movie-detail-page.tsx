@@ -16,7 +16,7 @@ import { getHttpsUrl } from "./watch-providers";
 interface MovieDetailPageProps {
   baseUrl: string;
   movieId: string;
-  onNavigate: (path: string) => void;
+  onRecord: (movie: MovieDetail) => void;
   onBackToFilms: () => void;
 }
 
@@ -28,7 +28,7 @@ type MovieRequestState =
 export function MovieDetailPage({
   baseUrl,
   movieId,
-  onNavigate,
+  onRecord,
   onBackToFilms,
 }: MovieDetailPageProps) {
   const { width, height } = useWindowDimensions();
@@ -49,7 +49,7 @@ export function MovieDetailPage({
         baseUrl={baseUrl}
         movieId={movieId}
         isWide={isWide}
-        onNavigate={onNavigate}
+        onRecord={onRecord}
       />
     </View>
   );
@@ -57,7 +57,7 @@ export function MovieDetailPage({
 
 type MovieContentProps = Omit<MovieDetailPageProps, "onBackToFilms"> & { isWide: boolean };
 
-function MovieContent({ baseUrl, movieId, isWide, onNavigate }: MovieContentProps) {
+function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps) {
   const [request, setRequest] = useState<MovieRequestState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
 
@@ -112,7 +112,6 @@ function MovieContent({ baseUrl, movieId, isWide, onNavigate }: MovieContentProp
     { label: "상영 시간", value: movie.runtime ? `${movie.runtime}분` : "정보 없음" },
     { label: "장르", value: movie.genres.join(" / ") || "정보 없음" },
   ];
-  const recordPath = `/app?movie=${encodeURIComponent(movie.id)}&action=record#discover`;
 
   return (
     <View style={isWide ? styles.wideDetail : styles.detail}>
@@ -150,10 +149,10 @@ function MovieContent({ baseUrl, movieId, isWide, onNavigate }: MovieContentProp
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="별점·감상 기록하기"
-            onPress={() => onNavigate(recordPath)}
+            onPress={() => onRecord(movie)}
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           >
-            <Text style={styles.buttonText}>별점·감상 기록하기 ↗</Text>
+            <Text style={styles.buttonText}>별점·감상 기록하기</Text>
           </Pressable>
         </View>
       </View>

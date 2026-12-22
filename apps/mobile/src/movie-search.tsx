@@ -15,8 +15,11 @@ import type { Movie, MovieListResponse } from "@moviemo/types";
 
 type FilmsPageProps = {
   baseUrl: string;
-  path: string;
-  onNavigate: (path: string) => void;
+  query: string;
+  page: number;
+  onSearch: (query: string) => void;
+  onPage: (page: number) => void;
+  onDetails: (id: string) => void;
 };
 
 type CatalogState =
@@ -24,24 +27,9 @@ type CatalogState =
   | { status: "error"; message: string }
   | { status: "ready"; result: MovieListResponse };
 
-function filmsPath(query: string, page?: number) {
-  const params = new URLSearchParams();
-  if (query) {
-    params.set("query", query);
-  }
-  if (page !== undefined) {
-    params.set("page", String(page));
-  }
-  const search = params.toString();
-  return search ? `/films?${search}` : "/films";
-}
-
-export function FilmsPage({ baseUrl, path, onNavigate }: FilmsPageProps) {
+export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails }: FilmsPageProps) {
   const { width, height } = useWindowDimensions();
   const isWide = width > 760;
-  const params = new URLSearchParams(path.slice("/films".length).split("#")[0]);
-  const query = params.get("query")?.trim() ?? "";
-  const page = Number(params.get("page") || "1");
   const [searchInput, setSearchInput] = useState(query);
   const [attempt, setAttempt] = useState(0);
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
@@ -78,12 +66,12 @@ export function FilmsPage({ baseUrl, path, onNavigate }: FilmsPageProps) {
 
   function handleSearch() {
     Keyboard.dismiss();
-    const destination = filmsPath(searchInput.trim());
-    if (destination === path) {
+    const nextQuery = searchInput.trim();
+    if (nextQuery === query && page === 1) {
       handleRetry();
       return;
     }
-    onNavigate(destination);
+    onSearch(nextQuery);
   }
 
   return (
@@ -133,12 +121,12 @@ export function FilmsPage({ baseUrl, path, onNavigate }: FilmsPageProps) {
       )}
       {catalog.status === "ready" && (
         <>
-          <MovieGrid movies={catalog.result.data} onNavigate={onNavigate} />
+          <MovieGrid movies={catalog.result.data} onDetails={onDetails} />
           <View style={styles.pagination} accessibilityLabel="영화 목록 페이지">
             {page > 1 && (
               <Pressable
                 accessibilityRole="link"
-                onPress={() => onNavigate(filmsPath(query, page - 1))}
+                onPress={() => onPage(page - 1)}
                 style={({ pressed }) => [styles.pageLink, pressed && styles.pressed]}
               >
                 <Text style={styles.pageLabel}>이전 페이지</Text>
@@ -150,7 +138,7 @@ export function FilmsPage({ baseUrl, path, onNavigate }: FilmsPageProps) {
             {page < catalog.result.pagination.totalPages && (
               <Pressable
                 accessibilityRole="link"
-                onPress={() => onNavigate(filmsPath(query, page + 1))}
+                onPress={() => onPage(page + 1)}
                 style={({ pressed }) => [styles.pageLink, pressed && styles.pressed]}
               >
                 <Text style={styles.pageLabel}>다음 페이지</Text>
@@ -165,10 +153,10 @@ export function FilmsPage({ baseUrl, path, onNavigate }: FilmsPageProps) {
 
 type MovieGridProps = {
   movies: Movie[];
-  onNavigate: FilmsPageProps["onNavigate"];
+  onDetails: FilmsPageProps["onDetails"];
 };
 
-function MovieGrid({ movies, onNavigate }: MovieGridProps) {
+function MovieGrid({ movies, onDetails }: MovieGridProps) {
   const { width } = useWindowDimensions();
   const isWide = width > 760;
   if (movies.length === 0) {
@@ -185,7 +173,7 @@ function MovieGrid({ movies, onNavigate }: MovieGridProps) {
         <Pressable
           key={movie.id}
           accessibilityRole="link"
-          onPress={() => onNavigate(`/movies/${encodeURIComponent(movie.id)}`)}
+          onPress={() => onDetails(movie.id)}
           style={({ pressed }) => [
             styles.card,
             isWide && styles.wideCard,

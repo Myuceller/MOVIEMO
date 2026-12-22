@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { accent } from "./components";
+
+export function Rating({ label, value, onChange }: {
+  label: string;
+  value: number | null;
+  onChange: (rating: number) => void;
+}) {
+  const [width, setWidth] = useState(0);
+  const rating = value ?? 0;
+
+  function step(delta: number) {
+    onChange(Math.max(0, Math.min(5, Math.round((rating + delta) * 10) / 10)));
+  }
+
+  function select(position: number) {
+    if (width <= 0) return;
+    onChange(Math.max(0, Math.min(5, Math.round(50 * position / width) / 10)));
+  }
+
+  return (
+    <View style={styles.row}>
+      <Pressable
+        accessibilityLabel={label + " 0.1점 낮추기"} accessibilityRole="button"
+        style={styles.step} onPress={() => step(-0.1)}
+      >
+        <Ionicons name="remove" size={19} color="#161616" />
+      </Pressable>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 0, max: 5, now: rating, text: value === null ? "미평가" : rating.toFixed(1) }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={event => step(event.nativeEvent.actionName === "increment" ? 0.1 : -0.1)}
+        style={styles.stars}
+        onLayout={event => setWidth(event.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={event => select(event.nativeEvent.locationX)}
+        onResponderMove={event => select(event.nativeEvent.locationX)}
+        onResponderTerminationRequest={() => false}
+      >
+        {[0, 1, 2, 3, 4].map(index => {
+          const fill = Math.max(0, Math.min(1, rating - index));
+          const size = Math.min(32, width / 5);
+          return (
+            <View pointerEvents="none" key={index} style={styles.star}>
+              <View>
+                <Ionicons name="star" size={size} color="#e6e6e3" />
+                <View style={[styles.fill, { width: size * fill }]}>
+                  <Ionicons name="star" size={size} color={accent} style={{ width: size }} />
+                </View>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+      <Pressable
+        accessibilityLabel={label + " 0.1점 높이기"} accessibilityRole="button"
+        style={styles.step} onPress={() => step(0.1)}
+      >
+        <Ionicons name="add" size={19} color="#161616" />
+      </Pressable>
+      <Text style={styles.value}>{value === null ? "―" : value.toFixed(1)}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 5 },
+  step: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f1ef", alignItems: "center", justifyContent: "center" },
+  stars: { flex: 1, height: 48, flexDirection: "row", alignItems: "center" },
+  star: { flex: 1, alignItems: "center" },
+  fill: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  value: { textAlign: "right", color: "#161616", fontSize: 19, fontWeight: "800", minWidth: 37, fontVariant: ["tabular-nums"] },
+});

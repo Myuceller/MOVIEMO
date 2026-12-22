@@ -6,26 +6,10 @@ const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
 const challengePattern = /^[A-Za-z0-9_-]{43}$/;
 
 export type LoginRequest = { state: string; url: string; linkProvider?: "google" | "kakao" };
-type LoginResult =
+export type LoginResult =
   | { state: string; status: "success"; code: string }
   | { state: string; status: "error" | "cancel" | "unsupported" | "timeout" };
 type OpenBrowser = (url: string, redirect: string) => Promise<{ type: string; url?: string }>;
-
-export function readLoginRequest(data: string): LoginRequest | null {
-  if (data.length > 4096 || !data.includes('"social-login"')) return null;
-  try {
-    const request = JSON.parse(data);
-    if (request?.type !== "social-login" || typeof request.state !== "string") return null;
-    if (!statePattern.test(request.state) || typeof request.url !== "string") return null;
-    if (request.linkProvider !== undefined) {
-      if (request.linkProvider !== "kakao" && request.linkProvider !== "google") return null;
-      return { state: request.state, url: request.url, linkProvider: request.linkProvider };
-    }
-    return { state: request.state, url: request.url };
-  } catch {
-    return null;
-  }
-}
 
 function isAuthServer(address: URL, supabaseUrl?: string) {
   if (address.protocol !== "https:" || address.username || address.password || address.port || address.hash) return false;
@@ -68,7 +52,7 @@ function isAuthorizationUrl(request: LoginRequest, origin: string, supabaseUrl?:
   return Array.from(params.keys()).length === expectedCount;
 }
 
-function readCallbackCode(address: string, state: string) {
+export function readCallbackCode(address: string, state: string) {
   const callback = new URL(address);
   if (address.split("?")[0] !== appCallback || callback.hash) return null;
   const params = callback.searchParams;
@@ -109,7 +93,7 @@ type LoginAttemptOptions = {
   onResult: (result: LoginResult) => void;
 };
 
-// WebView가 대기를 끝낸 뒤에도 iOS 인증 창이 남으면 만료된 요청으로 계속 로그인하게 된다.
+// 앱이 대기를 끝낸 뒤에도 iOS 인증 창이 남으면 만료된 요청으로 계속 로그인하게 된다.
 export function startLoginAttempt(request: LoginRequest, options: LoginAttemptOptions) {
   const { state } = request;
   const expiresAtMs = Date.now() + MOBILE_LOGIN_TIMEOUT_MS;
@@ -146,11 +130,4 @@ export function startLoginAttempt(request: LoginRequest, options: LoginAttemptOp
   });
 
   return { state, cancel, checkExpiration };
-}
-
-export function loginResultScript(origin: string, result: LoginResult) {
-  return `if (location.origin === ${JSON.stringify(origin)}) {
-    window.dispatchEvent(new CustomEvent("scenelog-auth-result", { detail: ${JSON.stringify(result)} }));
-  }
-  true;`;
 }

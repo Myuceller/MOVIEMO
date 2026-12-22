@@ -17,3 +17,13 @@ export {
   type WatchProvider,
   type WatchService,
 } from "./watch-providers";
+export type { ArchiveMovie } from "./archive-movie";
+export * from "./social";
+export * from "./public-social";
+export * from "./group";
+export * from "./group-movie";
+export * from "./film-list";
+export * from "./tier-list";
+export * from "./archive";
+export * from "./tiers";
+export * from "./recommendation";

@@ -1,4 +1,4 @@
-import type { Tier } from "@moviemo/domain";
+import type { AccountId, FilmLog } from "@moviemo/domain";
 import type { FilmJournal } from "./journal-model";
 import type { ArchiveMovie } from "./archive-movies";
 
@@ -21,26 +21,7 @@ export const accounts = [
   },
   { id: "momo", name: "momo", initial: "M", color: "#d0d0d0", bio: "좋은 이야기는 두 번씩." },
 ] as const;
-export type AccountId = string;
-export type ThemeKey = "ost" | "visual" | "story" | "direction";
-export const themes: { key: ThemeKey; label: string; english: string; color: string; symbol: string }[] = [
-  { key: "ost", label: "OST", english: "SOUND & FEELING", color: "#e5c568", symbol: "♫" },
-  { key: "visual", label: "미장센", english: "IN EVERY FRAME", color: "#bed7df", symbol: "▣" },
-  { key: "story", label: "스토리", english: "BETWEEN THE LINES", color: "#deb0a3", symbol: "Aa" },
-  { key: "direction", label: "연출", english: "BEHIND THE CAMERA", color: "#c5d3ae", symbol: "◉" },
-];
-export interface FilmLog {
-  id: string;
-  userId: AccountId;
-  movieId: string;
-  rating: number | null;
-  watchedOn: string;
-  review: string;
-  themes: Partial<Record<ThemeKey, number>>;
-  tier?: Tier;
-  spoiler: boolean;
-  createdAt: string;
-}
+export { themes, getLatestLogsByMovie, type ThemeKey, type AccountId, type FilmLog } from "@moviemo/domain";
 export interface Friendship {
   from: AccountId;
   to: AccountId;
@@ -93,14 +74,6 @@ export function getTodayInSeoul() {
   }).format(new Date());
 }
 export { newId } from "./id";
-export function getLatestLogsByMovie(logs: FilmLog[], userId: AccountId): FilmLog[] {
-  const latestLogsByMovieId = new Map<string, FilmLog>();
-  [...logs]
-    .filter((log) => log.userId === userId)
-    .sort((filmLog, b) => filmLog.createdAt.localeCompare(b.createdAt))
-    .forEach((log) => latestLogsByMovieId.set(log.movieId, log));
-  return [...latestLogsByMovieId.values()];
-}
 export function getAcceptedFriendIds(state: SceneState): AccountId[] {
   return state.friends
     .filter((f) => f.accepted && (f.from === state.userId || f.to === state.userId))

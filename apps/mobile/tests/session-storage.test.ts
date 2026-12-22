@@ -1,67 +1,53 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runInNewContext } from "node:vm";
-import { readSessionStorageRequest, sessionStorageReply, sharePendingKey } from "../src/session-storage";
+import { createSessionStorage } from "../src/session-storage";
 
-const origin = "https://scenelog.example";
-const requestId = "0123456789abcdef0123456789abcdef";
-const request = {
-  requestId,
-  operation: "encrypt",
-  project: "https://movie.supabase.co",
-  key: "sb-movie-auth-token",
-  value: "한글과 이모지 🎬".repeat(500),
-};
+const project = "https://movie.supabase.co";
+const key = "sb-movie-auth-token";
+const text = "한글과 이모지 🎬".repeat(500);
 
-test("Supabase 세션과 계정 연동 대기값만 해당 프로젝트 범위에서 처리한다", () => {
-  const message = { ...request, type: "session-storage" };
-  assert.deepEqual(readSessionStorageRequest(JSON.stringify(message)), request);
-  const pending = { ...message, key: message.key + "-pending-account" };
-  assert.equal(readSessionStorageRequest(JSON.stringify(pending))?.key, pending.key);
-  for (const changes of [
-    { type: "social-login" },
-    { operation: "export" },
-    { project: "https://other.supabase.co" },
-    { project: "https://movie.supabase.co/private" },
-    { key: "sb-movie-auth-token2" },
-    { requestId: "random" },
-    { value: "a".repeat(512 * 1024) },
-  ]) {
-    assert.equal(readSessionStorageRequest(JSON.stringify({ ...message, ...changes })), null);
-  }
+function fixture() {
+  const files = new Map<string, string>();
+  let locked = false;
+  const storage = createSessionStorage(project, {
+    async read(key) { return files.get(key) ?? null; },
+    async replace(key, value) { files.set(key, value); },
+    remove(key) { files.delete(key); },
+  }, async request => {
+    assert.equal(request.project, project);
+    if (locked) throw new Error("잠긴 기기");
+    const prefix = request.key + ":";
+    if (request.operation === "encrypt") return prefix + Buffer.from(request.value).toString("base64");
+    if (!request.value.startsWith(prefix)) return null;
+    return Buffer.from(request.value.slice(prefix.length), "base64").toString("utf8");
+  });
+  return { storage, files, lock() { locked = true; } };
+}
+
+test("긴 세션은 원문 없이 저장하고 키를 바꿔 놓은 항목은 빈 계정으로 취급하지 않는다", async () => {
+  const { storage, files } = fixture();
+  assert.equal(await storage.getItem(key), null);
+  await storage.setItem(key, text);
+  assert.equal(files.get(key)?.includes(text), false);
+  assert.equal(await storage.getItem(key), text);
+  const pending = key + "-pending-account";
+  files.set(pending, files.get(key)!);
+  await assert.rejects(storage.getItem(pending), { code: "session_storage_unavailable" });
+  assert.ok(files.has(pending));
 });
 
-test("출처가 바뀌거나 하위 프레임이면 결과를 전달하지 않고, 본문은 문자열로만 전달한다", () => {
-  const value = "🎬\\\"'); throw 'test'; //\u2028";
-  const script = sessionStorageReply(origin, requestId, value);
-  const target = new EventTarget();
-  const events: string[] = [];
-  target.addEventListener("scenelog-storage-result", event => {
-    const detail = (event as CustomEvent).detail;
-    assert.equal(detail.requestId, requestId);
-    events.push(detail.value);
-  });
-  const window = Object.assign(target, { top: new EventTarget() });
-  runInNewContext(script, { window, CustomEvent, location: { origin } });
-  window.top = target;
-  runInNewContext(script, { window, CustomEvent, location: { origin: origin + ".other" } });
-  assert.deepEqual(events, []);
-  runInNewContext(script, { window, CustomEvent, location: { origin } });
-  assert.deepEqual(events, [value]);
+test("저장 실패 시 이전 내용을 덮어쓰거나 세션 조회 실패를 로그아웃으로 처리하지 않는다", async () => {
+  const { storage, files, lock } = fixture();
+  await storage.setItem(key, text);
+  const previous = files.get(key);
+  lock();
+  await assert.rejects(storage.setItem(key, "new"), { code: "session_storage_unavailable" });
+  await assert.rejects(storage.getItem(key), { code: "session_storage_unavailable" });
+  assert.equal(files.get(key), previous);
 });
 
-test("동시에 열린 WebView는 같은 키 생성을 기다리고 다른 출처는 분리하며 잠금 오류는 재시도한다", async () => {
-  const scopes: string[] = [];
-  const getKey = sharePendingKey(async (scope, canCreate) => {
-    scopes.push(scope);
-    if (!canCreate) throw new Error("locked");
-    return Symbol();
-  });
-  const [first, second, other] = await Promise.all([getKey(origin, true), getKey(origin, true), getKey("other", true)]);
-  assert.equal(first, second);
-  assert.notEqual(first, other);
-  assert.deepEqual(scopes, [origin, "other"]);
-  await assert.rejects(getKey(origin, false), /locked/);
-  await getKey(origin, true);
-  assert.deepEqual(scopes, [origin, "other", origin, origin]);
+test("동시에 요청한 토큰 갱신과 로그아웃은 순서대로 끝나고 세션이 다시 생기지 않는다", async () => {
+  const { storage } = fixture();
+  await Promise.all([storage.setItem(key, "first"), storage.setItem(key, "second"), storage.removeItem(key)]);
+  assert.equal(await storage.getItem(key), null);
 });

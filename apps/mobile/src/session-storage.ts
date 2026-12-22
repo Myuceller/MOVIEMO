@@ -1,51 +1,53 @@
-export type SessionStorageRequest = {
+export interface SessionStorageRequest {
   operation: "encrypt" | "decrypt";
-  requestId: string;
   project: string;
   key: string;
   value: string;
-};
-
-const maxMessageLength = 512 * 1024;
-const requestIdPattern = /^[a-f0-9]{32}$/;
-
-export function readSessionStorageRequest(message: string): SessionStorageRequest | null {
-  if (message.length > maxMessageLength || !message.includes('"session-storage"')) return null;
-  try {
-    const payload = JSON.parse(message);
-    if (payload?.type !== "session-storage") return null;
-    const { requestId, project, key, operation, value } = payload;
-    if (typeof requestId !== "string" || !requestIdPattern.test(requestId)) return null;
-    if (operation !== "encrypt" && operation !== "decrypt") return null;
-    if (typeof value !== "string" || !value.length || typeof project !== "string") return null;
-
-    const address = new URL(project);
-    if (address.origin !== project || !["https:", "http:"].includes(address.protocol)) return null;
-    const sessionKey = `sb-${address.hostname.split(".")[0]}-auth-token`;
-    if (typeof key !== "string" || !/^[a-zA-Z0-9_.-]{1,255}$/.test(key)) return null;
-    if (key !== sessionKey && !key.startsWith(sessionKey + "-")) return null;
-    return { requestId, project, key, operation, value };
-  } catch {
-    return null;
-  }
 }
 
-// 키를 새로 만드는 동안 다른 WebView가 같은 이름에 다른 키를 저장하지 않게 한다.
-export function sharePendingKey<Key>(readKey: (scope: string, canCreate: boolean) => Promise<Key>) {
-  const pending = new Map<string, Promise<Key>>();
-  return function getKey(scope: string, canCreate: boolean) {
-    const current = pending.get(scope);
-    if (current) return current;
-    const request = readKey(scope, canCreate).finally(() => pending.delete(scope));
-    pending.set(scope, request);
-    return request;
-  };
+interface SessionFiles {
+  read(key: string): Promise<string | null>;
+  replace(key: string, encrypted: string): Promise<void>;
+  remove(key: string): void;
 }
 
-export function sessionStorageReply(origin: string, requestId: string, value: string | null) {
-  const detail = JSON.stringify({ requestId, value }).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-  return `if (window === window.top && location.origin === ${JSON.stringify(origin)}) {
-    window.dispatchEvent(new CustomEvent("scenelog-storage-result", { detail: ${detail} }));
+// 세션 갱신과 로그아웃이 겹쳐도 마지막에 요청된 변경이 최종 상태가 된다.
+export function createSessionStorage(
+  project: string,
+  files: SessionFiles,
+  transform: (request: SessionStorageRequest) => Promise<string | null>,
+) {
+  let pending = Promise.resolve();
+
+  function serialize<T>(action: () => Promise<T>) {
+    const result = pending.then(action);
+    pending = result.then(() => undefined, () => undefined);
+    return result.catch(() => {
+      throw Object.assign(new Error("기기 계정 저장소 오류"), { code: "session_storage_unavailable" });
+    });
   }
-  true;`;
+
+  function getItem(key: string) {
+    return serialize(async () => {
+      const value = await files.read(key);
+      if (value === null) return null;
+      const plaintext = await transform({ operation: "decrypt", project, key, value });
+      if (!plaintext) throw new Error("세션을 복원하지 못했어요.");
+      return plaintext;
+    });
+  }
+
+  function setItem(key: string, value: string) {
+    return serialize(async () => {
+      const encrypted = await transform({ operation: "encrypt", project, key, value });
+      if (!encrypted) throw new Error("세션을 암호화하지 못했어요.");
+      await files.replace(key, encrypted);
+    });
+  }
+
+  function removeItem(key: string) {
+    return serialize(async () => files.remove(key));
+  }
+
+  return { getItem, setItem, removeItem };
 }
