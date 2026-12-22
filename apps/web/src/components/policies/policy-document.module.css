@@ -127,6 +127,24 @@
   white-space: pre-line;
 }
 
+.references {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.references a {
+  display: inline-block;
+  font-size: 14px;
+  line-height: 1.8;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .backToTop {
   display: inline-flex;
   align-items: center;

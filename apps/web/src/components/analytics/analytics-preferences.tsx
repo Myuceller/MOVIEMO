@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import {
   isAnalyticsConfigured,
+  postHogConfig,
   setAnalyticsConsent,
   useAnalyticsConsent,
 } from "@/lib/analytics/consent";
@@ -18,6 +19,7 @@ export function AnalyticsPreferences(props: AnalyticsPreferencesProps) {
 
 function ConsentControl({ variant = "footer" }: AnalyticsPreferencesProps) {
   const enabled = useAnalyticsConsent();
+  const processingCountry = postHogConfig?.host === "https://eu.i.posthog.com" ? "독일" : "미국";
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -59,13 +61,16 @@ function ConsentControl({ variant = "footer" }: AnalyticsPreferencesProps) {
         </div>
         <div id={descriptionId}>
           <p>
-            동의하면 서비스 개선을 위해 기능 사용 내역과 기기 유형, 무작위로 만든 임시 ID를
-            PostHog에 보내요. 클릭 위치는 공개된 무비모 소개 페이지에서만 보내요.
+            동의하면 서비스 개선을 위해 화면과 기능을 사용할 때 이용 내역, 시각, 기기 유형과
+            임시 ID를 PostHog의 {processingCountry} 서버로 암호화해 보내요. 클릭 위치와 화면 크기는 공개 소개 페이지에서만 보내요.
           </p>
           <p>
             이메일, 이름, 계정 ID, 검색어, 별점, 감상평은 보내지 않고 화면도 녹화하지 않아요.
-            이 브라우저에서 언제든 설정을 바꿀 수 있어요.
+            거절해도 무비모를 사용할 수 있고 이 브라우저에서 언제든 철회할 수 있어요.
           </p>
+          <a className={styles.privacyLink} href="/privacy#analytics" target="_blank" rel="noopener noreferrer">
+            국외 이전과 보관 기간 보기 (새 창)
+          </a>
         </div>
         {saveFailed && (
           <p role="alert">설정을 저장하지 못했어요. 브라우저의 사이트 데이터 저장 권한을 확인해 주세요.</p>
@@ -75,7 +80,7 @@ function ConsentControl({ variant = "footer" }: AnalyticsPreferencesProps) {
             {enabled ? "동의 철회" : "동의 안 함"}
           </button>
           <button type="button" onClick={() => saveConsent(true)}>
-            {enabled ? "동의 유지" : "동의하기"}
+            {enabled ? "동의 유지" : "통계·국외 이전 동의"}
           </button>
         </div>
       </dialog>
