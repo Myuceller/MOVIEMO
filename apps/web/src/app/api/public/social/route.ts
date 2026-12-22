@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { authenticate } from "@/server/auth/authenticate";
 import { readPublicSocial } from "@/server/social/public-repository";
 import { ApiError, errorResponse } from "@/server/http/errors";
 
@@ -16,6 +17,10 @@ export async function GET(request: Request) {
     if ([...params.keys()].some(key => params.getAll(key).length > 1)) throw new ApiError(400, "INVALID_QUERY", "검색 조건을 확인해 주세요.");
     const parsed = schema.safeParse(Object.fromEntries(params));
     if (!parsed.success) throw new ApiError(400, "INVALID_QUERY", "검색 조건을 확인해 주세요.");
-    return Response.json(await readPublicSocial(parsed.data), { headers: { "Cache-Control": "no-store" } });
+    // 공개 기록과 프로필 링크는 누구나 열 수 있지만 닉네임 검색은 회원만 이용한다.
+    if (parsed.data.q) await authenticate(request);
+    return Response.json(await readPublicSocial(parsed.data), {
+      headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
+    });
   } catch (error) { return errorResponse(error); }
 }

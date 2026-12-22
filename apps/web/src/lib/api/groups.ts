@@ -2,6 +2,12 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import type { FilmList } from "@/types/film-list";
 import type { GroupAction, GroupDetail, GroupOverview } from "@/types/group";
 
+export class GroupRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 type GroupRequestOptions = {
   userId: string;
   groupId?: string;
@@ -47,8 +53,11 @@ async function requestGroups<T>({
   listId,
 }: GroupRequestOptions): Promise<T> {
   const { data, error } = await getSupabaseClient().auth.getSession();
-  if (error || data.session?.user.id !== userId) {
-    throw new Error("다시 로그인해 주세요.");
+  if (error) {
+    throw new Error("로그인 상태를 확인하지 못했어요.");
+  }
+  if (data.session?.user.id !== userId) {
+    throw new GroupRequestError(401, "다시 로그인해 주세요.");
   }
 
   let requestPath = "/api/groups";
@@ -69,11 +78,11 @@ async function requestGroups<T>({
     },
     ...(action ? { body: JSON.stringify(action) } : {}),
   });
-  const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload?.error?.message ?? "그룹을 불러오지 못했어요.");
+    const payload = await response.json().catch(() => null);
+    throw new GroupRequestError(response.status, payload?.error?.message ?? "그룹을 불러오지 못했어요.");
   }
-  return payload;
+  return response.json();
 }
 
 export async function fetchGroupPhoto({ userId, groupId, signal }: {

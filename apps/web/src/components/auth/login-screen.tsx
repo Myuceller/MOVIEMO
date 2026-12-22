@@ -11,10 +11,13 @@ import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { AuthPosterImage } from "./auth-poster-image";
 import { loginPosters, selectLoginPosters, type AuthPoster } from "./auth-posters";
 import { SignupConfirmation } from "./signup-confirmation";
+import { isCurrentSignupConsent } from "@/lib/signup-policy";
+import { prepareSocialCallback, withEmailSignupConsent } from "@/lib/supabase/signup-intent";
+import { emptySignupConsent, SignupAgreements } from "./signup-agreements";
+import agreementStyles from "./signup-agreements.module.css";
 import styles from "./auth.module.css";
 
 type SocialProvider = "google" | "kakao";
@@ -126,7 +129,6 @@ export function LoginScreen({ error, checkingSession = false }: {
         <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <LoginForm onModeChange={setMode} />
-          <AppearancePicker />
         </div>
       </section>
     </main>
@@ -141,6 +143,8 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [touched, setTouched] = useState<Partial<Record<AuthField, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [consent, setConsent] = useState(emptySignupConsent);
+  const [showConsentError, setShowConsentError] = useState(false);
   const [activeAction, setActiveAction] = useState<AuthAction | null>(null);
   const pendingAction = useRef<AuthAction | null>(null);
   const [error, setError] = useState<AuthFormError | null>(null);
@@ -225,6 +229,8 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }
 
   function changeMode(next: AuthMode) {
+    setConsent(emptySignupConsent());
+    setShowConsentError(false);
     setMode(next);
     onModeChange?.(next);
     clearPasswordFields();
@@ -245,6 +251,13 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     onModeChange?.("signup");
   }
 
+  function checkSignupConsent() {
+    if (!signup || isCurrentSignupConsent(consent)) return true;
+    setShowConsentError(true);
+    formRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:checked)')?.focus();
+    return false;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pendingAction.current) return;
@@ -256,6 +269,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       (formRef.current?.elements.namedItem(firstInvalid) as HTMLInputElement | null)?.focus();
       return;
     }
+    if (!checkSignupConsent()) return;
     beginAction("email");
     try {
       if (signup) {
@@ -272,14 +286,14 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       const auth = getSupabaseClient().auth;
       const emailAddress = email.trim();
       const { data, error } = signup
-        ? await auth.signUp({
+        ? await withEmailSignupConsent(emailAddress, consent, () => auth.signUp({
           email: emailAddress,
           password,
           options: {
             emailRedirectTo: authCallbackUrl(new URL(window.location.href)),
             data: { display_name: nickname.trim() },
           },
-        })
+        }))
         : await auth.signInWithPassword({ email: emailAddress, password });
       if (!signup && error?.code === "email_not_confirmed") {
         showSignupConfirmation(emailAddress);
@@ -301,14 +315,14 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }
 
   async function startSocialSignIn(provider: SocialProvider) {
-    if (pendingAction.current) return;
+    if (pendingAction.current || !checkSignupConsent()) return;
     beginAction(provider);
 
     try {
       const { data, error } = await getSupabaseClient().auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: authCallbackUrl(new URL(window.location.href)),
+          redirectTo: prepareSocialCallback(authCallbackUrl(new URL(window.location.href)), signup ? consent : undefined),
           // Supabase의 기본 카카오 범위에는 비즈 앱에서만 사용할 수 있는 이메일이 포함된다.
           queryParams: provider === "kakao" ? { scope: kakaoProfileScope } : undefined,
           skipBrowserRedirect: true,
@@ -343,6 +357,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       <SignupConfirmation
         email={confirmationEmail}
         mode={mode}
+        consent={signup ? consent : undefined}
         resendAvailableAtMs={resendAvailableAtMs}
         onStartCooldown={() => setConfirmationResendCooldown(createSignupCooldown(confirmationEmail))}
         onReturnToForm={returnToEmailForm}
@@ -403,10 +418,26 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       </div>
       <PasswordField key={`${mode}-password`} name="password" label="비밀번호" value={password} onChange={value => { setPassword(value); setError(null); }} onBlur={() => touch("password")} disabled={busy} signup={signup} error={fieldError("password")} hint={signup ? "8자 이상으로 입력해 주세요." : undefined} />
       {signup && <PasswordField key="password-confirm" name="passwordConfirm" label="비밀번호 확인" value={passwordConfirm} onChange={value => { setPasswordConfirm(value); setError(null); }} onBlur={() => touch("passwordConfirm")} disabled={busy} signup error={fieldError("passwordConfirm")} matched={passwordConfirm.length > 0 && password === passwordConfirm && !errors.password} />}
+      {signup && (
+        <SignupAgreements
+          value={consent}
+          onChange={setConsent}
+          disabled={busy}
+          showError={showConsentError && !isCurrentSignupConsent(consent)}
+        />
+      )}
       {error && !socialError && <p role="alert" className={styles.error}>{error.message}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
       {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
+      {!signup && (
+        <p className={agreementStyles.loginNote}>
+          첫 소셜 로그인 시 가입 절차가 시작돼요.<br />
+          <a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>
+          {" · "}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>
+        </p>
+      )}
     </form>
   </>;
 }

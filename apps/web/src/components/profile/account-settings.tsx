@@ -7,6 +7,7 @@ import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
+import { PolicyLinks } from "@/components/policies/policy-links";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -102,5 +103,6 @@ export function AccountSettings({ user }: { user: User }) {
     </section>
     </div>
     </div>
+    <PolicyLinks />
   </main>;
 }

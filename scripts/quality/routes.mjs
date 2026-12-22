@@ -29,6 +29,8 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
       diagnostic: !tierListId,
     },
     { id: 'login', path: '/login', selector: loginForm, noindex: true },
+    { id: 'terms', path: '/terms', selector: 'main article #membership', heading: '서비스 이용약관', noindex: true },
+    { id: 'privacy', path: '/privacy', selector: 'main article #protection', heading: '개인정보 처리방침', noindex: true },
     { id: 'settings-guest', path: '/settings', selector: loginForm, noindex: true },
     { id: 'app', path: '/app', selector: guestCatalog, noindex: true },
     { id: 'discover', template: '/app', path: '/app#discover', selector: guestCatalog, noindex: true },

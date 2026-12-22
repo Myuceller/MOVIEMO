@@ -1,0 +1,79 @@
+.agreements {
+  min-inline-size: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.agreements legend {
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 750;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.agreements .row label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  word-break: keep-all;
+  letter-spacing: -.035em;
+}
+.agreements .row input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.agreements .row input[type="checkbox"]:focus-visible,
+.row a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.row a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 13px;
+  color: light-dark(#55555d, #c3c3cc);
+}
+.agreements p {
+  font-size: 13px;
+  color: light-dark(#ac2c17, #ff9987);
+  margin: 6px 0 0;
+}
+.completion {
+  width: min(440px, calc(100% - 40px));
+  margin: clamp(44px, 12vh, 140px) auto;
+  color: var(--ink);
+}
+.completion h1 { font-size: 28px; letter-spacing: -.045em; }
+.completion > p, .loginNote {
+  color: light-dark(#62626c, #b8b8c2);
+  font-size: 14px;
+  line-height: 1.65;
+  word-break: keep-all;
+}
+.loginNote {
+  text-align: center;
+  font-size: 12px;
+  margin: 6px auto;
+}
+.loginNote a { color: inherit; text-underline-offset: 3px; }

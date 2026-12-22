@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
-import { AppearancePicker } from "@/components/appearance/appearance-picker";
+import { PolicyLinks } from "@/components/policies/policy-links";
 import styles from "./public.module.css";
 
 export function PublicHeader() {
@@ -16,7 +16,6 @@ export function PublicHeader() {
         <Link href="/community">공개 기록</Link>
         <Link prefetch={false} href="/app">둘러보기</Link>
       </nav>
-      <AppearancePicker variant="icon" />
       <Link className={styles.login} prefetch={false} href="/login">
         로그인 <span aria-hidden="true">↗</span>
       </Link>
@@ -28,9 +27,9 @@ export function PublicFooter() {
     <footer className={styles.footer}>
       <strong>무비모</strong>
       <p>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p>
+      <PolicyLinks />
       <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
       <AnalyticsPreferences />
-      <AppearancePicker />
     </footer>
   );
 }

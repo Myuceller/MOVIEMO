@@ -64,9 +64,15 @@ export const groupActionSchema = z.discriminatedUnion("action", [
       action: z.literal("setShareWatchers"),
       groupId: groupIdSchema,
       shareId: z.uuid(),
+      expectedWatcherIds: watcherIdsSchema,
       watcherIds: watcherIdsSchema,
     })
     .strict(),
+  z.object({
+    action: z.literal("removeSelfFromWatchers"),
+    groupId: groupIdSchema,
+    shareId: z.uuid(),
+  }).strict(),
   z
     .object({ action: z.literal("removeMember"), groupId: groupIdSchema, memberId: groupUserIdSchema })
     .strict(),
@@ -78,6 +84,7 @@ export const groupActionSchema = z.discriminatedUnion("action", [
       title: z.string().trim().min(1).max(60),
       closesAt: z.iso.datetime({ offset: true }).nullable(),
       allowsMultiple: z.boolean(),
+      isAnonymous: z.boolean().default(false),
     })
     .strict(),
   z
@@ -109,11 +116,17 @@ export const groupActionSchema = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({
-      action: z.enum(["closePoll", "markPollWatched", "deletePoll"]),
+      action: z.enum(["closePoll", "deletePoll"]),
       groupId: groupIdSchema,
       pollId: pollIdSchema,
     })
     .strict(),
+  z.object({
+    action: z.literal("markPollWatched"),
+    groupId: groupIdSchema,
+    pollId: pollIdSchema,
+    watcherIds: watcherIdsSchema.optional(),
+  }).strict(),
   z
     .object({
       action: z.literal("decidePoll"),

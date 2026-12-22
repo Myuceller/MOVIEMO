@@ -17,7 +17,15 @@ export type GroupAction =
     }
   | { action: "list"; groupId: string; listId: string; note: string }
   | { action: "removeShare"; groupId: string; shareId: string }
-  | { action: "setShareWatchers"; groupId: string; shareId: string; watcherIds: string[] }
+  | {
+      action: "setShareWatchers";
+      groupId: string;
+      shareId: string;
+      /** 편집 중 다른 멤버가 명단에서 빠졌는지 대조할 최초 명단. */
+      expectedWatcherIds: string[];
+      watcherIds: string[];
+    }
+  | { action: "removeSelfFromWatchers"; groupId: string; shareId: string }
   /** The owner takes a member out, or cancels an invitation that has not been answered. */
   | { action: "removeMember"; groupId: string; memberId: string }
   | { action: "leaveGroup"; groupId: string }
@@ -27,11 +35,13 @@ export type GroupAction =
       title: string;
       closesAt: string | null;
       allowsMultiple: boolean;
+      isAnonymous?: boolean;
     }
   | { action: "addPollCandidate"; groupId: string; pollId: string; movie: ArchiveMovie }
   | { action: "removePollCandidate"; groupId: string; pollId: string; candidateId: string }
   | { action: "savePollVotes"; groupId: string; pollId: string; candidateIds: string[] }
-  | { action: "closePoll" | "markPollWatched" | "deletePoll"; groupId: string; pollId: string }
+  | { action: "closePoll" | "deletePoll"; groupId: string; pollId: string }
+  | { action: "markPollWatched"; groupId: string; pollId: string; watcherIds?: string[] }
   /** A null candidate asks the server to draw one of the leading films at random. */
   | { action: "decidePoll"; groupId: string; pollId: string; candidateId: string | null };
 
@@ -57,7 +67,9 @@ export interface GroupPollCandidate {
   addedById: string | null;
   addedByName: string | null;
   isMyVote: boolean;
-  /** Null while results are hidden: the viewer has not voted and the poll is still open. */
+  /** 참여 전에는 마감할 때까지 후보별 득표수를 공개하지 않는다. */
+  voteCount: number | null;
+  /** 익명 투표는 마감 후에도 투표자 ID를 반환하지 않는다. */
   voterIds: string[] | null;
 }
 
@@ -65,6 +77,7 @@ export interface GroupPoll {
   id: string;
   title: string;
   allowsMultiple: boolean;
+  isAnonymous: boolean;
   closesAt: string | null;
   isClosed: boolean;
   watchedAt: string | null;

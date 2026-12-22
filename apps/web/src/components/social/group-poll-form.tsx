@@ -1,8 +1,17 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
 import { deadlineAfterDays, deadlineOnDate, formatPollDeadline } from "@/lib/group-poll";
 import styles from "./group-detail.module.css";
+import pollStyles from "./group-poll.module.css";
+
+export interface PollDraft {
+  title: string;
+  closesAt: string | null;
+  allowsMultiple: boolean;
+  isAnonymous: boolean;
+}
 
 type DeadlineChoice = "threeDays" | "oneWeek" | "date" | "none";
 
@@ -29,26 +38,32 @@ function resolveDeadline(choice: DeadlineChoice, dateValue: string): Date | null
 export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
   isSaving: boolean;
   errorMessage: string;
-  onCreate: (poll: { title: string; closesAt: string | null; allowsMultiple: boolean }) => void;
+  onCreate: (poll: PollDraft) => void;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState("");
   const [deadlineChoice, setDeadlineChoice] = useState<DeadlineChoice>("threeDays");
   const [dateValue, setDateValue] = useState(() => formatDateInput(deadlineAfterDays(7, new Date())));
   const [allowsMultiple, setAllowsMultiple] = useState(true);
+  const [isAnonymous, setAnonymous] = useState(false);
   const deadline = resolveDeadline(deadlineChoice, dateValue);
   const isDeadlineMissing = deadlineChoice !== "none"
     && (!deadline || deadline.getTime() <= new Date().getTime());
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!title.trim() || isDeadlineMissing) return;
-    onCreate({ title: title.trim(), closesAt: deadline?.toISOString() ?? null, allowsMultiple });
+    if (isSaving || !title.trim() || isDeadlineMissing) return;
+    onCreate({
+      title: title.trim(),
+      closesAt: deadline?.toISOString() ?? null,
+      allowsMultiple,
+      isAnonymous,
+    });
   }
 
   return <Modal title="새 투표" onClose={onClose}>
     <form className={styles.sheet} onSubmit={handleSubmit}>
-      <p className={styles.sheetNote}>후보는 만든 뒤에 누구나 넣을 수 있어요.</p>
+      <p className={styles.sheetNote}>투표를 만든 뒤에는 그룹원 누구나 후보를 넣을 수 있어요.</p>
       {errorMessage && <p role="alert" className={styles.alert}>{errorMessage}</p>}
       <label className={styles.field}>
         <span>제목</span>
@@ -56,7 +71,7 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
           onChange={(event) => setTitle(event.target.value)} />
       </label>
       <span className={styles.label}>마감</span>
-      <div className={styles.chips} role="group" aria-label="투표 마감">
+      <div className={`${styles.chips} ${pollStyles.deadlines}`} role="group" aria-label="투표 마감">
         {deadlineChoices.map((choice) =>
           <button type="button" key={choice.id} aria-pressed={deadlineChoice === choice.id}
             onClick={() => setDeadlineChoice(choice.id)}>
@@ -70,6 +85,38 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
           ? "지금보다 뒤의 날짜를 골라 주세요."
           : formatPollDeadline(deadline?.toISOString() ?? null)}
       </div>
+      <fieldset className={pollStyles.visibility} disabled={isSaving}>
+        <legend className={styles.label}>투표 방식</legend>
+        <div className={pollStyles.choices}>
+          <label>
+            <input
+              type="radio"
+              name="voteVisibility"
+              value="public"
+              checked={!isAnonymous}
+              onChange={() => setAnonymous(false)}
+            />
+            <Eye size={17} aria-hidden="true" />
+            공개 투표
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="voteVisibility"
+              value="anonymous"
+              checked={isAnonymous}
+              onChange={() => setAnonymous(true)}
+            />
+            <EyeOff size={17} aria-hidden="true" />
+            익명 투표
+          </label>
+        </div>
+        <p aria-live="polite">
+          {isAnonymous
+            ? "그룹에는 영화별 득표수만 보여요. 마감 후에도 누가 어떤 영화를 골랐는지는 공개되지 않아요."
+            : "투표 중에는 참여한 멤버끼리, 마감 후에는 모든 그룹원이 서로의 선택을 볼 수 있어요."}
+        </p>
+      </fieldset>
       <button type="button" className={styles.switch} aria-pressed={allowsMultiple}
         onClick={() => setAllowsMultiple((value) => !value)}>
         여러 편 고를 수 있게<i />

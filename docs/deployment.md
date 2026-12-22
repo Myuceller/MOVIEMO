@@ -33,6 +33,7 @@ Vercel **moviemo → Settings → Environment Variables**에서 다음 값의 **
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `POLICY_OPERATOR_NAME`, `POLICY_CONTACT_EMAIL` — [약관과 개인정보 처리방침에 공개할 이름과 이메일](policy-operations.md#공개할-운영자-정보-설정)
 - `DATABASE_URL` — 원격 Supabase 연결 주소
 - `TMDB_READ_ACCESS_TOKEN`
 
@@ -42,7 +43,7 @@ Vercel 빌드 환경에서 운영 DB에 연결할 수 있어야 합니다. `chec
 
 Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전에 [Supabase의 로그인 제공자와 리디렉션 주소](supabase.md#google과-카카오-로그인)를 확인합니다.
 
-프로필 사진 업로드에는 서버 전용 `SUPABASE_SECRET_KEY`를 설정합니다. DB 이력 검사는 `DATABASE_URL`만 사용하며, 탈퇴 계정 정리 CLI용 자격 증명은 운영자가 명령을 실행하는 환경에만 제공합니다.
+가입 동의 저장과 프로필 사진 업로드에는 서버 전용 `SUPABASE_SECRET_KEY`를 설정합니다. 배포 전에 [가입 동의의 시행 시각과 버전](supabase.md#무비모-가입-동의)을 확인합니다. DB 이력 검사는 `DATABASE_URL`만 사용하며, 탈퇴 계정 정리 CLI용 자격 증명은 운영자가 명령을 실행하는 환경에만 제공합니다.
 
 Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework Preset은 **Next.js**, Root Directory는 저장소 루트로 유지합니다. 루트에서 `npm run build`를 실행하면 웹 워크스페이스를 빌드합니다. 루트 `vercel.json`의 `outputDirectory`는 `apps/web/.next`입니다.
 
@@ -76,7 +77,7 @@ Supabase Authentication의 Site URL과 Redirect URLs에는 운영 사이트 주�
 
 ### 운영 DB 검사 실패 시
 
-0023의 운영 전환과 구버전 복귀는 [스키마 이름 변경 절차](database.md#0023-스키마-이름-변경)를 따릅니다.
+0023의 운영 전환은 [스키마 이름 변경 절차](database.md#0023-스키마-이름-변경)를 따릅니다. 이번 웹 배포 전에는 [0024 익명 투표 마이그레이션](database.md#0024-그룹-익명-투표)을 적용하고 이력을 확인합니다.
 
 - **필수 테이블이나 마이그레이션 누락** — 운영 연결 대상을 확인하고, 해당 릴리스의 SQL을 검토해 승인된 운영 마이그레이션 절차로 적용한 뒤 최신 main 워크플로를 다시 실행합니다. 배포 검사는 조회만 수행합니다.
 - **체크섬이나 이력 불일치** — 해당 커밋의 `db/migrations`와 실제 적용한 파일을 대조합니다. 이미 적용한 파일이 수정됐다면 원본을 복구하고 변경 사항은 다음 번호의 파일에 추가합니다.

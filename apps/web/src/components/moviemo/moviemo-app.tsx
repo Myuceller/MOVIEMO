@@ -6,6 +6,7 @@ import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import type { User } from "@supabase/supabase-js";
 import { WorkspaceLoading } from "./workspace-skeleton";
+import { SignupCompletion } from "@/components/auth/signup-completion";
 
 const CloudWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.CloudWorkspace), { loading: WorkspaceLoading, ssr: false });
 const GuestWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.GuestWorkspace), { loading: WorkspaceLoading });
@@ -37,6 +38,7 @@ export function MoviemoApp() {
 
   // Keep the workspace shell steady until the session identifies the visitor.
   if (session.loading) return <WorkspaceLoading />;
+  if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   return session.user
     ? <AuthenticatedWorkspace key={session.user.id} user={session.user} />
     : <GuestWorkspace />;
