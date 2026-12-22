@@ -33,8 +33,10 @@ function loadBrowserClient(pathname: string) {
       });
     }
   }
+  const initializedClients: InstanceType<typeof AuthClient>[] = [];
   const dependencies: Record<string, unknown> = {
     "client-only": {},
+    "./auth-ready": { notifyAuthReady: (auth: InstanceType<typeof AuthClient>) => initializedClients.push(auth) },
     "@supabase/supabase-js": { AuthClient: TestAuthClient },
     "./config": {
       getSupabaseConfig: () => ({ url: "https://sample.invalid/project", key: publishableKey }),
@@ -52,6 +54,7 @@ function loadBrowserClient(pathname: string) {
   const client = getSupabaseClient();
   assert.equal(getSupabaseClient(), client);
   assert.ok(client.auth instanceof TestAuthClient);
+  assert.deepEqual(initializedClients, [client.auth]);
   return { auth: client.auth, requests };
 }
 

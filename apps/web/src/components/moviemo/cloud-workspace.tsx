@@ -14,7 +14,6 @@ import type { Movie as CatalogMovie } from "@/types/movie";
 import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collection-navigation";
 import { buildDiaryMonthUrl, readDiaryMonthFromUrl } from "@/lib/diary-navigation";
-import { readAccountJournals } from "@/lib/account-journals";
 import { workspaceViews as views, readView, subscribeView, navigateWorkspace as navigate, type View } from "./workspace-navigation";
 import { Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
@@ -520,7 +519,10 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         notify("기록을 불러오지 못해 백업을 중단했어요.");
         return;
       }
-      const { journalPhotoBackup } = await import("@/lib/journal-assets");
+      const [{ readAccountJournals }, { journalPhotoBackup }] = await Promise.all([
+        import("@/lib/account-journals"),
+        import("@/lib/journal-assets"),
+      ]);
       const books = readAccountJournals(localStorage, archive.userId);
       const assetIds = Object.values(books ?? {}).flatMap(book =>
         book.pages.flatMap(page => page.items.flatMap(item => item.assetId ? [item.assetId] : [])),

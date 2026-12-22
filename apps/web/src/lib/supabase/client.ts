@@ -1,5 +1,6 @@
 import "client-only";
 import { AuthClient } from "@supabase/supabase-js";
+import { notifyAuthReady } from "./auth-ready";
 import { getSupabaseConfig, getSupabaseSessionStorageKey } from "./config";
 
 // The web app reads and writes data through its own API. Only Auth runs in the browser.
@@ -23,5 +24,6 @@ export function getSupabaseClient() {
     detectSessionInUrl: !usesExplicitCodeExchange,
   });
   client = { auth };
+  notifyAuthReady(auth);
   return client;
 }

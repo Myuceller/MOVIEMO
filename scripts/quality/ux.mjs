@@ -10,6 +10,7 @@ import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.brows
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkGuestFriendsLayout } from '../../apps/web/tests/friends-layout.browser.mjs';
 import { checkDelayedMemberDirectory } from '../../apps/web/tests/member-directory.browser.mjs';
+import { checkDeferredWorkspaceAuth } from '../../apps/web/tests/workspace-auth.browser.mjs';
 import { checkMovieProvidersLayout } from '../../apps/web/tests/movie-providers.browser.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -266,11 +267,15 @@ try {
     }
     await context.close();
     if (options['member-fixture']) {
+      const mobile = device === 'mobile';
+      const viewport = { width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile };
+      await checkDeferredWorkspaceAuth(browser, base, viewport);
+      console.log('PASS', device, 'Deferred guest auth, login modal and signup consent across tabs');
+
       const memberContext = await browser.createBrowserContext();
       try {
         const page = await memberContext.newPage();
-        const mobile = device === 'mobile';
-        await page.setViewport({ width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile });
+        await page.setViewport(viewport);
         const positions = await checkDelayedMemberDirectory(page, base);
         console.log('PASS', device, 'Delayed member requests and group invitations', positions);
       } finally {
