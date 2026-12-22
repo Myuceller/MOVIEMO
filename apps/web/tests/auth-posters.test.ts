@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { confirmationPosters, loginPosters, selectLoginPosters } from "../src/components/auth/auth-posters";
+import { isExcludedLoginPosterPath } from "../src/lib/login-poster-moderation";
 
 test("로그인 포스터는 국내 전체·12·15세 관람가로 확인한 서로 다른 영화 20편을 사용한다", () => {
   const allowedRatings = new Set(["ALL", "12", "15"]);
@@ -9,6 +10,7 @@ test("로그인 포스터는 국내 전체·12·15세 관람가로 확인한 서
   assert.equal(new Set(loginPosters.map(poster => poster.movieId)).size, loginPosters.length);
   assert.ok(loginPosters.every(poster => allowedRatings.has(poster.koreanRating)));
   assert.ok(loginPosters.every(poster => poster.movieId !== 120467), "19세 등급 이력이 있는 영화 제외");
+  assert.ok(loginPosters.every(poster => !isExcludedLoginPosterPath(poster.src)));
 });
 
 test("인증번호 화면도 검토한 포스터만 사용하고 이미지 오류 시 로컬 대체 파일을 제공한다", () => {
@@ -54,7 +56,7 @@ test("최근 포스터가 충분하면 검토한 영화와 섞되 새로고침�
   assert.deepEqual(loginPosters.map(poster => poster.movieId), originalReviewedMovieIds);
 });
 
-test("검증되지 않은 영화·등급·이미지 주소와 중복 포스터를 제외하고 기본 포스터로 채운다", () => {
+test("15세 관람가를 허용하고 검증되지 않은 영화·등급·이미지 주소와 중복 포스터를 제외한다", () => {
   const safeCandidate = liveCandidate(800001);
   const duplicateImage = { ...liveCandidate(800002), src: safeCandidate.src };
   const reviewedPoster = loginPosters.find(poster => poster.src.startsWith("https://"));
@@ -80,9 +82,26 @@ test("검증되지 않은 영화·등급·이미지 주소와 중복 포스터�
   const wall = selectLoginPosters(response, () => 0.99);
   const newPosters = wall.filter(poster => !loginPosters.some(reviewed => reviewed.movieId === poster.movieId));
   assert.equal(wall.length, 20);
-  assert.deepEqual(newPosters.map(poster => poster.movieId), [safeCandidate.movieId]);
+  assert.deepEqual(newPosters.map(poster => [poster.movieId, poster.koreanRating]), [
+    [safeCandidate.movieId, "12"],
+    [800005, "15"],
+  ]);
   assert.equal(new Set(wall.map(poster => poster.src)).size, wall.length);
   assert.ok(newPosters.every(poster => existsSync(new URL(`../public${poster.fallbackSrc}`, import.meta.url))));
+});
+
+test("제외한 이미지가 실시간 응답에 포함되어도 같은 영화의 다른 포스터만 선택한다", () => {
+  const allowedPoster = { ...liveCandidate(800001), koreanRating: "15" };
+  const blockedPosters = [
+    { ...allowedPoster, src: "https://image.tmdb.org/t/p/w500/qTXUI63I9pbsZbBRvn1gIXIcwKQ.jpg" },
+    { ...liveCandidate(800002), src: "https://image.tmdb.org/t/p/w500/2wlzy9T4jsaFAqUtPQNwBj41DYN.jpg" },
+  ];
+
+  const wall = selectLoginPosters({ posters: [...blockedPosters, allowedPoster] }, () => 0.99);
+  assert.equal(wall.length, 20);
+  assert.equal(wall.find(poster => poster.movieId === allowedPoster.movieId)?.src, allowedPoster.src);
+  assert.ok(wall.every(poster => !isExcludedLoginPosterPath(poster.src)));
+  assert.ok(wall.every(poster => poster.movieId !== 800002));
 });
 
 test("최근 포스터를 불러오지 못해도 검토한 서로 다른 영화 20편을 새 배치로 표시한다", () => {

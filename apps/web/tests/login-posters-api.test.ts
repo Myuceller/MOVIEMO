@@ -100,11 +100,11 @@ test("국내 최근 극장 개봉과 재개봉작, 인기작을 조회하고 확
   for (const call of discoveryCalls) {
     assert.equal(call.url.searchParams.get("region"), "KR");
     assert.equal(call.url.searchParams.get("certification_country"), "KR");
-    assert.equal(call.url.searchParams.get("certification.lte"), "12");
+    assert.equal(call.url.searchParams.get("certification.lte"), "15");
     assert.equal(call.url.searchParams.get("include_adult"), "false");
     assert.equal(call.url.searchParams.get("include_video"), "false");
     assert.equal(call.url.searchParams.get("with_release_type"), "3|2");
-    assert.equal(call.url.searchParams.get("without_genres"), "27,53,80,10752");
+    assert.equal(call.url.searchParams.has("without_genres"), false);
     assert.equal(call.url.searchParams.get("release_date.lte"), today);
     assert.equal(call.url.searchParams.get("sort_by"), "popularity.desc");
     assert.equal(call.url.searchParams.has("primary_release_year"), false);
@@ -119,7 +119,7 @@ test("국내 최근 극장 개봉과 재개봉작, 인기작을 조회하고 확
   assert.ok(!JSON.stringify(body).includes("poster-test-token"));
 });
 
-test("성인, 장르 제외, 등급 미확인, 국내 극장 미개봉, 상충 등급과 조회 실패는 로그인 화면에서 제외한다", async () => {
+test("장르 제한 없이 15세 관람가까지 허용하고 미확인·청소년 관람불가·미개봉 작품은 제외한다", async () => {
   const movies = [
     movieFixture(1),
     movieFixture(2, { adult: true }),
@@ -132,9 +132,15 @@ test("성인, 장르 제외, 등급 미확인, 국내 극장 미개봉, 상충 �
     movieFixture(9, { genre_ids: [12, 10752] }),
     movieFixture(10, { genre_ids: [] }),
     ...Array.from({ length: 14 }, (_, index) => movieFixture(index + 11)),
+    movieFixture(25, { genre_ids: undefined }),
   ];
   const releaseDatesByMovieId = new Map<number, unknown>([
     [1, koreanReleases(releaseFixture(" All "))],
+    [6, koreanReleases(releaseFixture("15"))],
+    [7, koreanReleases(releaseFixture("12"))],
+    [8, koreanReleases(releaseFixture("ALL"))],
+    [9, koreanReleases(releaseFixture("15"))],
+    [10, koreanReleases(releaseFixture("ALL"))],
     [11, koreanReleases(releaseFixture("12"), releaseFixture("19", oldDate))],
     [12, koreanReleases(releaseFixture("12"), releaseFixture("18", oldDate))],
     [13, koreanReleases(releaseFixture("12"), releaseFixture("15", oldDate))],
@@ -149,14 +155,50 @@ test("성인, 장르 제외, 등급 미확인, 국내 극장 미개봉, 상충 �
     [22, koreanReleases(releaseFixture("ALL"), releaseFixture("NR", oldDate))],
     [23, koreanReleases(releaseFixture("", today), releaseFixture("ALL", today, 4))],
     [24, koreanReleases(releaseFixture("ALL"), releaseFixture("12"))],
+    [25, koreanReleases(releaseFixture("15"))],
   ]);
   const { calls } = mockPosterRequests({ recent: movies, popular: [], releaseDatesByMovieId });
   const response = await loginPosters();
   const body: LoginPosterResponse = await response.json();
-  assert.deepEqual(body.posters.map(poster => [poster.movieId, poster.koreanRating]), [[1, "ALL"], [24, "12"]]);
+  assert.deepEqual(body.posters.map(poster => [poster.movieId, poster.koreanRating]), [
+    [1, "ALL"],
+    [6, "15"],
+    [7, "12"],
+    [8, "ALL"],
+    [9, "15"],
+    [10, "ALL"],
+    [13, "15"],
+    [24, "12"],
+    [25, "15"],
+  ]);
 
   const releaseCalls = calls.filter(call => call.url.pathname.endsWith("/release_dates"));
-  assert.equal(releaseCalls.length, 15, "성인 및 장르 제외 등 목록에서 바로 판별되는 영화는 상세 조회하지 않음");
+  assert.equal(releaseCalls.length, 21, "성인 여부나 잘못된 포스터 주소로 판별되는 영화만 상세 조회하지 않음");
+});
+
+test("제외된 포스터 이미지 경로를 걸러내고 같은 영화의 다른 포스터는 허용한다", async () => {
+  const { calls } = mockPosterRequests({
+    recent: [
+      movieFixture(1, { poster_path: "/qTXUI63I9pbsZbBRvn1gIXIcwKQ.jpg" }),
+      movieFixture(2, { poster_path: "/2wlzy9T4jsaFAqUtPQNwBj41DYN.jpg" }),
+    ],
+    popular: [movieFixture(1)],
+    releaseDatesByMovieId: new Map([
+      [1, koreanReleases(releaseFixture("15"))],
+      [2, koreanReleases(releaseFixture("15"))],
+    ]),
+  });
+
+  const response = await loginPosters();
+  const body: LoginPosterResponse = await response.json();
+  assert.deepEqual(body.posters, [{
+    movieId: 1,
+    title: "영화 1",
+    koreanRating: "15",
+    src: "https://image.tmdb.org/t/p/w500/poster1.jpg",
+  }]);
+  const releaseCalls = calls.filter(call => call.url.pathname.endsWith("/release_dates"));
+  assert.equal(releaseCalls.length, 1);
 });
 
 test("최근 영화 조회가 실패해도 검증된 인기작을 반환하고 전체 실패 시 빈 포스터를 반환한다", async () => {

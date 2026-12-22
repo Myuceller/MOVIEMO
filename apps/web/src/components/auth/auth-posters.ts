@@ -1,3 +1,4 @@
+import { isExcludedLoginPosterPath } from "@/lib/login-poster-moderation";
 import type { LoginPosterCandidate } from "@/types/login-poster";
 
 export type AuthPoster = LoginPosterCandidate & {
@@ -173,9 +174,10 @@ function isSafeLivePosterCandidate(candidate: unknown): candidate is LoginPoster
     typeof poster.movieId === "number" && Number.isSafeInteger(poster.movieId) &&
     poster.movieId > 0 && !previouslyRestrictedMovieIds.has(poster.movieId) &&
     typeof poster.title === "string" && poster.title.trim().length > 0 &&
-    (poster.koreanRating === "ALL" || poster.koreanRating === "12") &&
+    (poster.koreanRating === "ALL" || poster.koreanRating === "12" || poster.koreanRating === "15") &&
     typeof poster.src === "string" &&
-    /^https:\/\/image\.tmdb\.org\/t\/p\/w500\/[a-zA-Z0-9]+\.jpg$/.test(poster.src)
+    /^https:\/\/image\.tmdb\.org\/t\/p\/w500\/[a-zA-Z0-9]+\.jpg$/.test(poster.src) &&
+    !isExcludedLoginPosterPath(poster.src)
   );
 }
 

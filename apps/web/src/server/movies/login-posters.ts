@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { isExcludedLoginPosterPath } from "@/lib/login-poster-moderation";
 import { getTodayInSeoul } from "@/lib/scene-model";
 import { tmdbRequest } from "@/server/tmdb/client";
 import { movieListItemSchema } from "@/server/tmdb/schemas";
@@ -11,10 +12,9 @@ const RECENT_RELEASE_DAYS = 180;
 const DAY_MS = 86_400_000;
 const MAX_CANDIDATES = 28;
 const MAX_CONCURRENT_RELEASE_CHECKS = 7;
-// 공포, 스릴러, 범죄, 전쟁 장르는 로그인 장식 후보에서 제외한다.
-const excludedGenreIds = new Set([27, 53, 80, 10752]);
+const allowedRatingsBySeverity = ["15", "12", "ALL"] as const;
 
-const loginPosterMovieSchema = movieListItemSchema.extend({
+const loginPosterMovieSchema = movieListItemSchema.omit({ genre_ids: true }).extend({
   adult: z.literal(false),
   poster_path: z.string().regex(/^\/[a-zA-Z0-9]+\.jpg$/),
 });
@@ -36,8 +36,8 @@ type KoreanReleaseDate = z.infer<typeof releaseDateSchema>;
 type ReleaseWindow = { today: string; recentFrom: string };
 type ApprovedPoster = { poster: LoginPosterCandidate; hasRecentRelease: boolean };
 
-function isAllowedRating(certification: string): certification is "ALL" | "12" {
-  return certification === "ALL" || certification === "12";
+function isAllowedRating(certification: string): certification is LoginPosterCandidate["koreanRating"] {
+  return allowedRatingsBySeverity.some(rating => rating === certification);
 }
 
 function normalizeCertification(certification: string | null | undefined) {
@@ -48,12 +48,11 @@ async function fetchPosterMovies(today: string, recentFrom?: string): Promise<Lo
   const params: Record<string, string> = {
     region: "KR",
     certification_country: "KR",
-    "certification.lte": "12",
+    "certification.lte": "15",
     include_adult: "false",
     include_video: "false",
     sort_by: "popularity.desc",
     with_release_type: "3|2",
-    without_genres: Array.from(excludedGenreIds).join(","),
     "release_date.lte": today,
     page: "1",
   };
@@ -69,7 +68,7 @@ async function fetchPosterMovies(today: string, recentFrom?: string): Promise<Lo
     const parsed = loginPosterMovieSchema.safeParse(item);
     if (!parsed.success) continue;
     const movie = parsed.data;
-    if (!movie.genre_ids.length || movie.genre_ids.some(genreId => excludedGenreIds.has(genreId))) continue;
+    if (isExcludedLoginPosterPath(movie.poster_path)) continue;
     if (!movie.title.trim() && !movie.original_title.trim()) continue;
     movies.push(movie);
   }
@@ -102,6 +101,8 @@ async function fetchApprovedPoster(
   // 같은 작품의 국내 관람 등급에 서로 다른 이력이 있으면 가장 엄격하게 처리한다.
   const certifications = koreanReleases.map(release => normalizeCertification(release.certification));
   if (certifications.some(certification => certification && !isAllowedRating(certification))) return null;
+  const koreanRating = allowedRatingsBySeverity.find(rating => certifications.includes(rating));
+  if (!koreanRating) return null;
 
   const theatricalDates = koreanReleases.flatMap(release => {
     const date = getReleasedTheatricalDate(release, releaseWindow.today);
@@ -114,7 +115,7 @@ async function fetchApprovedPoster(
     poster: {
       movieId: movie.id,
       title: movie.title.trim() || movie.original_title.trim(),
-      koreanRating: certifications.includes("12") ? "12" : "ALL",
+      koreanRating,
       src: `https://image.tmdb.org/t/p/w500${movie.poster_path}`,
     },
     hasRecentRelease,
