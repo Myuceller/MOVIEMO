@@ -1,8 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useAuth } from "../auth";
 import { useArchive } from "./context";
-import { Action, ArchiveRow, Chip, Empty, LoadNotice, uiStyles } from "./components";
+import { ArchiveRow, Chip, Empty, LoadNotice, uiStyles } from "./components";
 import { collectionRows, matchesQuery, sortLabels, type SortOrder } from "./model";
 
 const filters = {
@@ -13,8 +12,13 @@ const filters = {
 
 type Filter = keyof typeof filters;
 
+const emptyHints: Record<Filter, string> = {
+  all: "발견에서 영화 포스터를 누르고 첫 관람 기록을 남겨 보세요.",
+  repeat: "같은 영화에 재관람 기록을 추가하면 여기에 모여요.",
+  watchlist: "보고 싶은 영화의 하트를 누르면 여기에 모여요.",
+};
+
 export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
-  const { session, openLogin } = useAuth();
   const { origin, archive, error, ready, loading, refresh, openMovie } = useArchive();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -29,7 +33,7 @@ export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
     const movieIds = new Set(archive.logs.map(log => log.movieId));
     return { movies: movieIds.size, logs: archive.logs.length, saved: archive.watchlist.length };
   }, [archive]);
-  const emptyText = query.trim() ? "검색 결과가 없어요." : filters[filter] + "가 없어요.";
+  const emptyText = query.trim() ? "검색 결과가 없어요." : emptyHints[filter];
 
   return (
     <FlatList
@@ -41,7 +45,7 @@ export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshing={ready && loading}
-      onRefresh={session ? refresh : undefined}
+      onRefresh={refresh}
       ListHeaderComponent={(
         <View style={styles.header}>
           <Text style={uiStyles.title}>컬렉션</Text>
@@ -63,12 +67,6 @@ export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
           )}
           {renderTools}
           {(!ready || error) && <LoadNotice loading={loading} error={error} refresh={refresh} />}
-          {!session && !loading && (
-            <>
-              <Empty>로그인하고 내 영화와 찜 목록을 확인해 보세요.</Empty>
-              <Action label="로그인" onPress={openLogin} />
-            </>
-          )}
           {ready && (
             <>
               <View style={uiStyles.wrap}>

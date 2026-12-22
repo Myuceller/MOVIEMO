@@ -8,7 +8,6 @@ import {
 } from "react-native";
 import { MoviePicker } from "../catalog";
 import type { Movie } from "@moviemo/types";
-import { useAuth } from "../auth";
 import { shareImage } from "../share-image";
 import { useArchive } from "./context";
 import { Calendar } from "./calendar";
@@ -32,7 +31,6 @@ function AddViewing({ day }: { day: string }) {
 }
 
 export function DiaryScreen() {
-  const { session, openLogin } = useAuth();
   const { archive, origin, ready, error, loading, refresh, openMovie } = useArchive();
   const [month, setMonth] = useState(() => seoulDate().slice(0, 7));
   const [selected, setSelected] = useState<string | undefined>();
@@ -105,7 +103,7 @@ export function DiaryScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      onRefresh={session ? refresh : undefined}
+      onRefresh={refresh}
       refreshing={ready && loading}
       ListHeaderComponent={(
         <View style={styles.header}>
@@ -125,7 +123,6 @@ export function DiaryScreen() {
             />
           </View>
           {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
-          {!session && !loading && <Action label="로그인하고 관람일지 시작하기" onPress={openLogin} />}
           {ready && (
             <>
               <View style={uiStyles.between}>

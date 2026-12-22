@@ -61,6 +61,28 @@ export async function createDeviceStorage(origin: string, project: string) {
       (expectedProject && new URL(expectedProject).origin !== project)) {
     throw authFailure("supabase_not_configured");
   }
+  const storage = await openEncryptedStorage(origin, project);
+  const sessionKey = "sb-" + new URL(project).hostname.split(".")[0] + "-auth-token";
+  await checkStoredAccount(storage, sessionKey);
+
+  return {
+    ...storage,
+    async requireAvailable() {
+      const key = "check";
+      await storage.setItem(key, "ready");
+      const result = await storage.getItem(key);
+      await storage.removeItem(key);
+      if (result !== "ready") throw authFailure("session_storage_unavailable");
+    },
+  };
+}
+
+// 기기 기록은 인증 설정을 못 읽거나 손상된 세션을 격리하더라도 사용할 수 있어야 한다.
+export function createArchiveStorage(origin: string) {
+  return openEncryptedStorage(origin, "device-archive");
+}
+
+async function openEncryptedStorage(origin: string, project: string) {
   const scope = await storageScope(origin, project);
   const directory = new Directory(Paths.document, sessionDirectoryName(scope));
   directory.create({ idempotent: true });
@@ -80,7 +102,7 @@ export async function createDeviceStorage(origin: string, project: string) {
       .sort((first, second) => Number(second.name.slice(prefix.length)) - Number(first.name.slice(prefix.length)));
   }
 
-  const storage = createSessionStorage(project, {
+  return createSessionStorage(project, {
     async read(key) {
       const [latest] = versions(key);
       return latest ? latest.text() : null;
@@ -99,17 +121,4 @@ export async function createDeviceStorage(origin: string, project: string) {
       for (const file of versions(key).reverse()) file.delete();
     },
   }, request => transformSessionValue(keyName, request));
-  const sessionKey = "sb-" + new URL(project).hostname.split(".")[0] + "-auth-token";
-  await checkStoredAccount(storage, sessionKey);
-
-  return {
-    ...storage,
-    async requireAvailable() {
-      const key = "check";
-      await storage.setItem(key, "ready");
-      const result = await storage.getItem(key);
-      await storage.removeItem(key);
-      if (result !== "ready") throw authFailure("session_storage_unavailable");
-    },
-  };
 }

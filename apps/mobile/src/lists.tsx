@@ -25,18 +25,28 @@ function failureMessage(error: unknown) {
 }
 
 export function ListsScreen(props: Props) {
-  const { session, openLogin } = useAuth();
+  const { session, openLogin, loading } = useAuth();
+  const { saving } = useArchive();
   const { kind, id } = props.route.params;
   const token = session && !session.user.is_anonymous ? session.access_token : undefined;
   const requiresMember = !id || id === "new";
+  if (!token && requiresMember) {
+    const collection = kind === "lists" ? "리스트" : "티어표";
+    return (
+      <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.heading}>나만의 {collection} 만들기</Text>
+          <Text style={styles.muted}>
+            계정을 연결하면 {collection}를 만들고 친구와 공유할 수 있어요. 관람 기록과 찜은 지금도 남길 수 있어요.
+          </Text>
+          <Action label="계정 연결하기" disabled={loading || saving} onPress={openLogin} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
-      {!token && requiresMember
-        ? <View style={styles.content}>
-            <Text style={styles.heading}>계정에 연결하면 {kind === "lists" ? "리스트" : "티어표"}를 만들 수 있어요.</Text>
-            <Action label={session ? "계정 연동" : "로그인"} onPress={openLogin} />
-          </View>
-        : id ? <Board key={id} {...props} token={token} /> : <Directory {...props} token={token} />}
+      {id ? <Board key={id} {...props} token={token} /> : <Directory {...props} token={token} />}
     </SafeAreaView>
   );
 }

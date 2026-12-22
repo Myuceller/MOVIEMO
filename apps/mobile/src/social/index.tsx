@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { BackHandler, Text, View } from "react-native";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
+import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
@@ -25,13 +26,14 @@ function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: 
   );
 }
 
-function LoginPrompt() {
-  const { session, openLogin } = useAuth();
+function ConnectForFriends() {
+  const { openLogin } = useAuth();
+  const { saving } = useArchive();
   return (
     <View style={styles.card}>
       <Text style={styles.title}>친구와 함께 보는 영화</Text>
-      <Text style={styles.note}>계정을 연결하면 친구를 찾고 그룹에서 다음 영화를 투표할 수 있어요.</Text>
-      <Action label={session ? "계정 연동" : "로그인"} primary onPress={openLogin} />
+      <Text style={styles.note}>계정을 연결하면 친구를 찾고 그룹에서 다음에 볼 영화를 투표로 정할 수 있어요.</Text>
+      <Action label="계정 연결하기" primary disabled={saving} onPress={openLogin} />
     </View>
   );
 }
@@ -49,7 +51,7 @@ export function ProfileScreen(props: ProfileProps) {
 function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
   const { userId } = useAccount();
   const { session, signOut } = useAuth();
-  if (!userId) return <Page><LoginPrompt /></Page>;
+  if (!userId) return <Page><ConnectForFriends /></Page>;
   const providers = session?.user.identities?.map(identity => identity.provider) ?? [];
   const methods = [];
   if (providers.includes("google")) methods.push("Google");
@@ -62,13 +64,16 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
         {profile => <ProfileEditor profile={profile} showAchievements={showAchievements} />}
       </Resource>
       <View style={styles.card}>
-        <Text style={styles.label}>연결된 계정</Text>
+        <Text style={styles.label}>연결된 계정과 기록 백업</Text>
         <Text style={styles.note}>{session?.user.email || "연결된 이메일 없음"}</Text>
         {methods.length > 0 && <Text style={styles.caption}>{methods.join(" · ")}</Text>}
+        <Text style={styles.note}>
+          관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
+        </Text>
       </View>
       <Action
-        label="로그아웃"
-        onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃할까요?", signOut)}
+        label="이 기기에서 로그아웃"
+        onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}
       />
     </Page>
   );
@@ -131,7 +136,7 @@ function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
         </View>
         <Action label="새로고침" onPress={refresh} />
       </View>
-      {userId ? (
+      {userId && (
         <>
           <Choices
             labels={{ news: "소식", groups: "그룹", friends: "친구", public: "공개" }}
@@ -154,7 +159,8 @@ function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
             )}
           </Resource>
         </>
-      ) : <LoginPrompt />}
+      )}
+      {!userId && tab !== "public" && <ConnectForFriends />}
       {community && <Community key={revision} onProfile={setProfileId} />}
       {userId && tab === "groups" && (
         <GroupDirectory revision={revision} onChange={refresh} onOpen={setGroupId} />

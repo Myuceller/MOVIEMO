@@ -14,11 +14,11 @@ import { Chip, LoadNotice, Poster } from "./archive/components";
 import { collectionRows, matchesQuery } from "./archive/model";
 import { CatalogStatus, Pager, SearchBox, useCatalog } from "./catalog";
 import { InteractiveFigure } from "./figure/interactive-figure";
+import { useGuide } from "./onboarding";
 import { useTaste } from "./use-taste";
 
 interface DiscoverProps {
   onSearch: () => void;
-  onDetails: (id: string) => void;
   onThemes: () => void;
   onDiary: () => void;
 }
@@ -30,9 +30,12 @@ const filters = [
 ] as const;
 type Filter = typeof filters[number]["key"];
 
-export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: DiscoverProps) {
-  const { session, loginVisible, openLogin } = useAuth();
-  const { archive, origin, openMovie, toggleWatchlist, loading, dialogVisible, saving, refresh, error } = useArchive();
+export function DiscoverScreen({ onSearch, onThemes, onDiary }: DiscoverProps) {
+  const { loginVisible } = useAuth();
+  const { isGuideVisible } = useGuide();
+  const {
+    archive, origin, openMovie, toggleWatchlist, ready, loading, dialogVisible, saving, refresh, error,
+  } = useArchive();
   const { latest, average, insights, ratedCount } = useTaste();
   const [filter, setFilter] = useState<Filter>("all");
   const isCatalog = filter === "all";
@@ -41,6 +44,7 @@ export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: Disco
   const [dragging, setDragging] = useState(false);
   const [figureOnScreen, setFigureOnScreen] = useState(true);
   const focused = useIsFocused();
+  const isFigureActive = focused && figureOnScreen && !dialogVisible && !loginVisible && !isGuideVisible;
   const list = useRef<FlatList<Movie>>(null);
   const sectionTop = useRef(0);
   const { width } = useWindowDimensions();
@@ -56,17 +60,20 @@ export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: Disco
   const totalPages = isCatalog ? result?.data?.pagination.totalPages ?? 0 : Math.ceil(ownMovies.length / 21);
   const data = isCatalog ? result?.data?.data ?? [] : ownMovies.slice((query.page - 1) * 21, query.page * 21);
   const [highlight] = insights;
+  const remaining = Math.max(0, MIN_RATED - ratedCount);
   const teaser = highlight
     ? highlight.rank?.foot || highlight.sentence
-    : "영화 " + Math.max(0, MIN_RATED - ratedCount) + "편에 더 별점을 남기면 취향을 분석해요.";
+    : `영화 ${remaining}편에 별점을 남기면 취향을 분석해요.`;
 
   function selectFilter(next: Filter) {
-    if (!session && next !== "all") {
-      openLogin();
-      return;
-    }
     setFilter(next);
     update({ genreId: undefined, acclaimed: false });
+  }
+
+  function showWatchlist() {
+    setFilter("saved");
+    update({ term: "", genreId: undefined, acclaimed: false });
+    list.current?.scrollToOffset({ offset: sectionTop.current });
   }
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -79,18 +86,13 @@ export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: Disco
     update({ page });
   }
 
-  function selectMovie(movie: Movie) {
-    if (session || !/^\d+$/.test(movie.id)) openMovie(movie);
-    else onDetails(movie.id);
-  }
-
   return (
     <FlatList
       key={columns} ref={list} data={data} numColumns={columns} keyExtractor={movie => movie.id}
       contentContainerStyle={styles.content} columnWrapperStyle={styles.row}
       keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
       scrollEnabled={!dragging} onScroll={handleScroll} scrollEventThrottle={100}
-      onRefresh={session ? () => void refresh() : undefined} refreshing={Boolean(session && loading)}
+      onRefresh={refresh} refreshing={ready && loading}
       removeClippedSubviews={false}
       ListHeaderComponent={
         <View>
@@ -103,7 +105,7 @@ export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: Disco
               <Text style={styles.primaryText}>＋ 기록</Text>
             </Pressable>
           </View>
-          <InteractiveFigure key={size} size={size} active={focused && figureOnScreen && !dialogVisible && !loginVisible} onDrag={setDragging} />
+          <InteractiveFigure key={size} size={size} active={isFigureActive} onDrag={setDragging} />
           <Pressable style={styles.feature} onPress={onThemes} accessibilityRole="button">
             <View style={styles.flex}>
               <Text style={styles.featureTitle}>{highlight?.label ?? "나의 취향 분석"}</Text>
@@ -114,10 +116,7 @@ export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: Disco
           <View style={styles.metrics}>
             <Metric value={String(latest.length)} label="기록한 영화" onPress={onDiary} />
             <Metric value={average?.toFixed(1) ?? "—"} label="평균 별점" onPress={onThemes} />
-            <Metric value={String(savedIds.size)} label="보고 싶은 영화" onPress={() => {
-              selectFilter("saved");
-              if (session) list.current?.scrollToOffset({ offset: sectionTop.current });
-            }} />
+            <Metric value={String(savedIds.size)} label="보고 싶은 영화" onPress={showWatchlist} />
           </View>
           {error && <LoadNotice error={error} loading={loading} refresh={refresh} />}
           <View style={styles.search} onLayout={event => { sectionTop.current = event.nativeEvent.layout.y; }}>
@@ -142,7 +141,7 @@ export function DiscoverScreen({ onSearch, onDetails, onThemes, onDiary }: Disco
       ListEmptyComponent={isCatalog ? <CatalogStatus catalog={catalog} /> : <Text style={styles.muted}>조건에 맞는 영화가 없어요.</Text>}
       renderItem={({ item: movie }) => (
         <View style={{ width: columns === 3 ? "31.5%" : "18%" }}>
-          <Pressable accessibilityRole="button" onPress={() => selectMovie(movie)}>
+          <Pressable accessibilityRole="button" onPress={() => openMovie(movie)}>
             <Poster movie={movie} origin={origin} style={styles.poster} />
             <Text numberOfLines={2} style={styles.movie}>{movie.title}</Text>
             <Text style={styles.muted}>{movie.year ?? "미정"} · ★ {movie.rating?.toFixed(1) ?? "–"}</Text>

@@ -3,7 +3,6 @@ import {
   AccessibilityInfo, Alert, Animated, Keyboard, ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { themes } from "@moviemo/domain";
-import { useAuth } from "./auth";
 import { useArchive } from "./archive";
 import { Action, Chip, Empty, LoadNotice, Poster, accent, uiStyles } from "./archive/components";
 import { printItems, printPage, type Edition, type PrintItem, type PrintTheme } from "./print-items";
@@ -145,7 +144,6 @@ function Receipt({ sheet, title, edition, theme, total, turnPage }: ReceiptProps
 }
 
 export function PrintScreen() {
-  const { session, openLogin } = useAuth();
   const { archive, ready, loading, refresh, error } = useArchive();
   const [edition, setEdition] = useState<Edition>("rating");
   const [theme, setTheme] = useState<PrintTheme>("overall");
@@ -178,12 +176,6 @@ export function PrintScreen() {
       <Text style={styles.caption}>MOVIEMO PRESS   /   MODEL 001</Text>
       <Text style={uiStyles.title}>취향을 한 장에.</Text>
       <LoadNotice loading={loading} error={error} refresh={refresh} />
-      {!session && !loading && (
-        <>
-          <Empty>로그인하고 나만의 관람 기록을 인쇄해 보세요.</Empty>
-          <Action label="로그인" onPress={openLogin} />
-        </>
-      )}
       {ready && (
         <>
           <Text style={uiStyles.subheading}>프린트 제목</Text>

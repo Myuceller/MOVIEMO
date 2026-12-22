@@ -112,6 +112,17 @@ for (const provider of ["google", "kakao"] as const) {
   });
 }
 
+test("기기 기록이 있을 때 익명 가입이 열려도 빈 보관함을 만들지 않고 기존 계정은 복원한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  assert.equal(await account.guests.open({ createAnonymous: false }), null);
+  const member = await account.signInWithProvider("google", state, scenario.consent);
+  await account.acceptSession(member);
+  const restored = await scenario.start().guests.open({ createAnonymous: false });
+  assert.equal(restored?.user.id, "member");
+  assert.equal(scenario.signups, 0);
+});
+
 test("카카오 계정은 승인하기 전까지 기기의 게스트로 남고, 승인 후 통신 오류는 재실행하면 복구한다", async () => {
   const scenario = fixture();
   const account = scenario.start();

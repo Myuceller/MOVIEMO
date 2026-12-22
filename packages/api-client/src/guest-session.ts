@@ -102,7 +102,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     }
   }
 
-  async function openSession() {
+  async function openSession(createAnonymous: boolean) {
     await requireStorage();
     const { data, error } = await auth.getSession();
     if (error) throw error;
@@ -118,7 +118,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
       // 로그아웃하거나 다른 계정으로 전환한 뒤에는 이전 세션을 복원하지 않는다.
       await storage.removeItem(pendingKey);
     }
-    if (session) return session;
+    if (session || !createAnonymous) return session;
     const signup = await auth.signInAnonymously();
     // 익명 가입을 아직 열지 않은 프로젝트에서는 기존 둘러보기와 소셜 로그인을 제공한다.
     if (signup.error?.code === "anonymous_provider_disabled") return null;
@@ -135,8 +135,8 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
   }
 
   return {
-    open() {
-      opening ??= withAccountLock(openSession).finally(() => { opening = undefined; });
+    open({ createAnonymous = true } = {}) {
+      opening ??= withAccountLock(() => openSession(createAnonymous)).finally(() => { opening = undefined; });
       return opening;
     },
     requireLinkableGuest,

@@ -14,6 +14,7 @@ import { FriendsScreen, ProfileScreen } from "./src/social";
 import { MainTabs } from "./src/main-tabs";
 import { ListsScreen } from "./src/lists";
 import { PrintScreen } from "./src/print-screen";
+import { GuideProvider } from "./src/onboarding";
 
 const localHost = Platform.OS === "android" ? "10.0.2.2" : "localhost";
 const developmentHost = __DEV__ ? Constants.expoConfig?.hostUri || localHost : undefined;
@@ -101,7 +102,11 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       {serverOrigin ? (
-        <AuthProvider origin={serverOrigin}><NativeApp origin={serverOrigin} /></AuthProvider>
+        <GuideProvider>
+          <AuthProvider origin={serverOrigin}>
+            <NativeApp origin={serverOrigin} />
+          </AuthProvider>
+        </GuideProvider>
       ) : (
         <SafeAreaView style={styles.screen}>
           <Text style={styles.error}>EXPO_PUBLIC_API_URL에 올바른 서버 주소를 입력해 주세요.</Text>

@@ -9,6 +9,8 @@ import { CollectionScreen, DiaryScreen, useArchive } from "./archive";
 import { FriendsScreen } from "./social";
 import { DiscoverScreen } from "./discover";
 import { ThemesScreen } from "./themes";
+import { useGuide } from "./onboarding";
+import { DeviceBackupNotice } from "./auth/device-backup-notice";
 import type { AppRoutes } from "./navigation";
 
 const tabs = [
@@ -32,7 +34,8 @@ function IconButton({ icon, label, onPress }: { icon: IconName; label: string; o
 
 export function MainTabs({ navigation }: NativeStackScreenProps<AppRoutes, "Home">) {
   const { origin, saving } = useArchive();
-  const { session, loading, openLogin } = useAuth();
+  const { session, openLogin } = useAuth();
+  const { openGuide } = useGuide();
   const [tab, setTab] = useState<HomeTab>("discover");
   const showMovie = (id: string) => navigation.push("Movie", { id });
   const showList = (id?: string) => navigation.push("Lists", { kind: "lists", id });
@@ -62,18 +65,22 @@ export function MainTabs({ navigation }: NativeStackScreenProps<AppRoutes, "Home
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="무비모 홈" style={styles.brand} onPress={() => setTab("discover")}>
           <Ionicons name="film" size={24} color="#ff4b21" />
-          <Text style={styles.title}>Moviemo</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.title}>Moviemo</Text>
         </Pressable>
+        <IconButton icon="help-circle-outline" label="무비모 사용법 다시 보기" onPress={openGuide} />
         <IconButton icon="search-outline" label="영화 검색" onPress={search} />
         <IconButton icon="earth-outline" label="공개 기록" onPress={() => navigation.push("Community")} />
         {member
           ? <IconButton icon="person-circle-outline" label="내 프로필" onPress={() => navigation.push("Profile")} />
-          : <Pressable disabled={loading || saving} onPress={openLogin} style={styles.login}>
-              <Text style={styles.loginText}>{loading ? "연결 중" : session ? "연동" : "로그인"}</Text>
+          : <Pressable accessibilityLabel="계정 연결과 기록 백업" accessibilityRole="button"
+              disabled={saving} onPress={openLogin} style={styles.backup}>
+              <Ionicons name="cloud-upload-outline" size={19} color="#af310d" />
+              <Text style={styles.backupText}>백업</Text>
             </Pressable>}
       </View>
+      {member && <DeviceBackupNotice />}
       <View style={styles.full}>
-        {tab === "discover" && <DiscoverScreen onSearch={search} onDetails={showMovie}
+        {tab === "discover" && <DiscoverScreen onSearch={search}
           onThemes={() => setTab("themes")} onDiary={() => setTab("diary")} />}
         {tab === "diary" && <DiaryScreen />}
         {tab === "collection" && <CollectionScreen renderTools={tools} />}
@@ -110,8 +117,11 @@ const styles = StyleSheet.create({
   pill: { width: 48, height: 30, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   selected: { backgroundColor: "#ffebe4" },
   label: { fontSize: 11, fontWeight: "700" },
-  login: { paddingHorizontal: 11, borderRadius: 22, paddingVertical: 10, backgroundColor: "#161616" },
-  loginText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  backup: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 42,
+    paddingHorizontal: 10, borderRadius: 22, backgroundColor: "#ffebe4",
+  },
+  backupText: { color: "#af310d", fontSize: 13, fontWeight: "700" },
   tools: { flexDirection: "row", gap: 6 },
   tool: { flex: 1, alignItems: "center", justifyContent: "center", borderWidth: 1, borderRadius: 12, paddingVertical: 12, borderColor: "#dedede" },
   toolText: { fontWeight: "700", color: "#181818" },

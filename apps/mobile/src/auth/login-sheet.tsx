@@ -5,6 +5,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import type { Account } from "./account";
 import { authorize, createAuthState } from "./browser";
 import { authFailure } from "./config";
@@ -17,26 +19,28 @@ import { failureCode } from "./recovery";
 
 interface LoginProps {
   account: Account;
+  deviceArchive: LocalArchive;
   guestId?: string;
   onClose: () => void;
   onResumeMerge: () => void;
 }
 
 type Screen =
-  | { type: "link" | "login" | "signup" | "recover" }
+  | { type: "backup" | "link" | "login" | "signup" | "recover" }
   | { type: "verify"; challenge: EmailChallenge }
   | { type: "password"; client: EmailClient }
-  | { type: "merge"; member: Session }
+  | { type: "merge"; member: Session; deviceRevision?: number; summary?: string }
   | { type: "pending" };
 
 const titles: Record<Screen["type"], string> = {
-  link: "기록을 계정에 연결해요",
-  login: "로그인",
+  backup: "기록 백업",
+  link: "기록 백업",
+  login: "기존 계정 연결",
   signup: "이메일로 가입하기",
   verify: "메일을 확인해 주세요",
   recover: "비밀번호 재설정",
   password: "새 비밀번호",
-  merge: "기록을 합칠까요?",
+  merge: "이 계정에 백업할까요?",
   pending: "기록 이전 확인이 필요해요",
 };
 
@@ -58,8 +62,56 @@ function Button({ children, onPress, disabled, tone = "dark" }: {
   );
 }
 
-export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginProps) {
-  const [screen, setScreen] = useState<Screen>({ type: guestId ? "link" : "login" });
+function BackupIntro() {
+  return (
+    <View style={styles.intro}>
+      <View style={styles.cloud}>
+        <Ionicons name="cloud-upload-outline" size={29} color="#ba3813" />
+      </View>
+      <View style={styles.introCopy}>
+        <Text style={styles.introTitle}>휴대폰을 바꿔도 그대로</Text>
+        <Text style={styles.introText}>계정을 연결하면 별점과 감상, 찜을 다른 기기에서도 이어 볼 수 있어요.</Text>
+      </View>
+    </View>
+  );
+}
+
+interface BackupUnavailableProps {
+  loading: boolean;
+  message?: string;
+  onClose: () => void;
+  onRetry: () => void;
+  onRecover?: () => void;
+}
+
+export function BackupUnavailable({ loading, message, onClose, onRetry, onRecover }: BackupUnavailableProps) {
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.fill}>
+        <ScrollView contentContainerStyle={styles.body}>
+          <View style={styles.header}>
+            <Text style={styles.brand}>무비모</Text>
+            <Button tone="text" disabled={false} onPress={onClose}>닫기</Button>
+          </View>
+          <Text style={styles.title} accessibilityRole="header">{titles.backup}</Text>
+          <BackupIntro />
+          {loading ? <ActivityIndicator color="#ff4b21" accessibilityLabel="계정 연결 준비 중" /> : (
+            <>
+              <Text accessibilityRole="alert" style={styles.hint}>{message}</Text>
+              <Button disabled={false} onPress={onRetry}>다시 연결하기</Button>
+              {onRecover && <Button disabled={false} tone="light" onPress={onRecover}>인증 파일 복구 옵션</Button>}
+            </>
+          )}
+          <Button disabled={false} tone="text" onPress={onClose}>나중에 할게요</Button>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeMerge }: LoginProps) {
+  const firstScreen = guestId ? "link" : "backup";
+  const [screen, setScreen] = useState<Screen>({ type: firstScreen });
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
@@ -72,7 +124,8 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
   const isSignup = screen.type === "signup";
   const isLogin = screen.type === "login";
   const canClose = !busy && screen.type !== "pending";
-  const showSocial = isLogin || isLink || isSignup;
+  const isBackup = screen.type === "backup" || isLink;
+  const showSocial = isBackup || (isLogin && Boolean(guestId));
   const showEmail = isLogin || isSignup || screen.type === "recover";
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -109,7 +162,14 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
       show({ type: "merge", member });
       return;
     }
-    await account.acceptSession(member);
+    const device = await deviceArchive.read();
+    if (signal.aborted) return;
+    if (hasDeviceRecords(device)) {
+      const summary = `관람 기록 ${device.archive.logs.length}건과 찜 ${device.archive.watchlist.length}편`;
+      show({ type: "merge", member, deviceRevision: device.revision, summary });
+      return;
+    }
+    await connectDevice(member, device.revision);
     onClose();
   }
 
@@ -198,10 +258,24 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
     });
   }
 
-  function merge(member: Session) {
+  function connectDevice(member: Session, approvedRevision: number) {
+    if (member.user.is_anonymous || !member.user.id) throw authFailure("account_changed");
+    const target = { project: account.project, userId: member.user.id, accessToken: member.access_token };
+    return deviceArchive.connect(target, approvedRevision, async () => {
+      await account.acceptSession(member);
+    });
+  }
+
+  function merge() {
+    if (screen.type !== "merge") return;
     void run(async () => {
-      if (!guestId) throw authFailure("account_changed");
-      await account.acceptSession(member, guestId);
+      if (guestId) {
+        await account.acceptSession(screen.member, guestId);
+      } else if (screen.deviceRevision !== undefined) {
+        await connectDevice(screen.member, screen.deviceRevision);
+      } else {
+        throw authFailure("account_changed");
+      }
       onClose();
     });
   }
@@ -216,12 +290,26 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
               {screen.type !== "pending" && <Button tone="text" disabled={busy} onPress={onClose}>닫기</Button>}
             </View>
             <Text style={styles.title} accessibilityRole="header">{titles[screen.type]}</Text>
-            {isLink && <Text style={styles.hint}>처음 사용하는 Google 계정은 바로 연결돼요. 카카오나 기존 계정은 합치기를 승인하면 게스트 기록이 옮겨져요.</Text>}
+            {isBackup && (
+              <>
+                <BackupIntro />
+                <Text style={styles.hint}>
+                  {isLink
+                    ? "처음 쓰는 Google 계정은 바로 연결돼요. 이미 사용한 계정은 ‘기존 계정 연결’을 선택해 주세요."
+                    : "연결 전에는 이 기기에만 기록이 남아요. 앱을 삭제하기 전에 백업해 주세요."}
+                </Text>
+              </>
+            )}
             {screen.type === "merge" && (
               <>
-                <Text style={styles.hint}>{screen.member.user.email || screen.member.user.user_metadata?.name || "인증한 계정"}에 게스트의 관람 기록과 찜을 옮겨요. 합친 기록에는 그 계정의 공개 범위가 적용돼요.</Text>
-                <Button disabled={busy} onPress={() => merge(screen.member)}>기록 합치고 로그인</Button>
-                <Button disabled={busy} tone="text" onPress={onClose}>게스트로 계속하기</Button>
+                <Text style={styles.introTitle}>
+                  {screen.member.user.email || screen.member.user.user_metadata?.name || "인증한 계정"}
+                </Text>
+                <Text style={styles.hint}>
+                  {screen.summary ?? "관람 기록과 찜"}을 기존 기록에 더해요. 별점과 감상은 이 계정의 공개 설정에 따라 친구나 다른 사람에게 보일 수 있어요.
+                </Text>
+                <Button disabled={busy} onPress={merge}>기록 합치고 백업하기</Button>
+                <Button disabled={busy} tone="text" onPress={onClose}>나중에 할게요</Button>
               </>
             )}
             {screen.type === "pending" && (
@@ -233,12 +321,19 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
             {showSocial && (
               <>
                 <Button tone="light" disabled={busy} onPress={() => social("google")}>
-                  {isLink ? "Google 계정 연동" : "Google로 계속하기"}
+                  Google 계정 연결
                 </Button>
                 <Button tone="kakao" disabled={busy} onPress={() => social("kakao")}>
-                  {isLink ? "카카오 계정 연동" : "카카오로 계속하기"}
+                  카카오 계정 연결
                 </Button>
-                {isLink && <Button disabled={busy} onPress={() => show({ type: "login" })}>기존 계정으로 로그인</Button>}
+                {isBackup && (
+                  <>
+                    <Button disabled={busy} onPress={() => show({ type: "login" })}>
+                      {isLink ? "기존 계정 연결" : "이메일 계정 연결"}
+                    </Button>
+                    <Button disabled={busy} tone="text" onPress={onClose}>나중에 할게요</Button>
+                  </>
+                )}
               </>
             )}
             {showEmail && (
@@ -263,7 +358,7 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
                 accessibilityLabel="비밀번호 확인" placeholder="비밀번호 확인" placeholderTextColor="#727272" editable={!busy} />
             )}
             {(showEmail || screen.type === "password") && (
-              <Button disabled={busy} onPress={submitEmail}>{titles[screen.type]}</Button>
+              <Button disabled={busy} onPress={submitEmail}>{isLogin ? "이메일로 연결하기" : titles[screen.type]}</Button>
             )}
             {screen.type === "verify" && (
               <>
@@ -282,8 +377,10 @@ export function LoginSheet({ account, guestId, onClose, onResumeMerge }: LoginPr
                 <Button disabled={busy} tone="text" onPress={() => show({ type: "recover" })}>비밀번호 찾기</Button>
               </View>
             )}
-            {!isLogin && !isLink && screen.type !== "merge" && screen.type !== "pending" && (
-              <Button disabled={busy} tone="text" onPress={() => show({ type: "login" })}>로그인으로 돌아가기</Button>
+            {!isBackup && screen.type !== "merge" && screen.type !== "pending" && (
+              <Button disabled={busy} tone="text" onPress={() => show({ type: isLogin ? firstScreen : "login" })}>
+                {isLogin ? "백업으로 돌아가기" : "계정 연결로 돌아가기"}
+              </Button>
             )}
           </ScrollView>
         </KeyboardAvoidingView>
@@ -299,6 +396,17 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap" },
   brand: { fontWeight: "900", color: "#ff4b21", fontSize: 24 },
   title: { fontSize: 29, fontWeight: "800", letterSpacing: -1, color: "#161616", marginBottom: 10 },
+  intro: {
+    flexDirection: "row", alignItems: "center", gap: 14, padding: 18,
+    borderRadius: 20, backgroundColor: "#ffede5", marginBottom: 6,
+  },
+  cloud: {
+    width: 48, height: 48, alignItems: "center", justifyContent: "center",
+    backgroundColor: "#fff", borderRadius: 24,
+  },
+  introCopy: { flex: 1 },
+  introTitle: { fontSize: 17, color: "#201510", fontWeight: "800" },
+  introText: { fontSize: 14, lineHeight: 21, color: "#65493d", marginTop: 6 },
   hint: { fontSize: 15, lineHeight: 23, color: "#555", marginBottom: 12 },
   button: { minHeight: 50, borderRadius: 16, justifyContent: "center", alignItems: "center", paddingHorizontal: 15 },
   dark: { backgroundColor: "#161616" },

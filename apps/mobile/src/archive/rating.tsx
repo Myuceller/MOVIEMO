@@ -42,9 +42,10 @@ export function Rating({ label, value, onChange }: {
         onResponderMove={event => select(event.nativeEvent.locationX)}
         onResponderTerminationRequest={() => false}
       >
-        {[0, 1, 2, 3, 4].map(index => {
+        {/* 레이아웃 전 0 크기 아이콘은 Android에서 글꼴 측정 오류가 난다. */}
+        {width > 0 && [0, 1, 2, 3, 4].map(index => {
           const fill = Math.max(0, Math.min(1, rating - index));
-          const size = Math.min(32, width / 5);
+          const size = Math.max(1, Math.min(32, width / 5));
           return (
             <View pointerEvents="none" key={index} style={styles.star}>
               <View>

@@ -23,7 +23,7 @@ export function useAccount() {
 
 function messageForError(error: unknown) {
   if (!(error instanceof ApiError)) return "네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
-  if (error.status === 401) return "로그인 시간이 만료됐어요. 다시 로그인해 주세요.";
+  if (error.status === 401) return "인증 시간이 만료됐어요. 계정을 다시 연결해 주세요.";
   if (error.status === 429) return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
   return error.message;
 }

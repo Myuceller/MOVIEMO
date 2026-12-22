@@ -1,15 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Alert, AppState, type AlertButton } from "react-native";
+import { Alert, AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
-import { createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
+import { createDeviceArchive, hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
+import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
 import { createAccount, type Account } from "./account";
 import { loadPublicConfig } from "./config";
 import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
-import { LoginSheet } from "./login-sheet";
+import { BackupUnavailable, LoginSheet } from "./login-sheet";
 import { recoveryProject } from "./recovery";
 
 interface AuthValue {
+  deviceArchive: LocalArchive;
+  project?: string;
   session: Session | null;
   loading: boolean;
   loginVisible: boolean;
@@ -26,6 +29,7 @@ export function useAuth() {
 }
 
 export function AuthProvider({ origin, children }: { origin: string; children: ReactNode }) {
+  const [deviceArchive] = useState(() => createDeviceArchive(origin, () => createArchiveStorage(origin)));
   const [account, setAccount] = useState<Account | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,13 +52,14 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const current = createAccount(origin, config, storage);
       const { auth, guests } = current;
       disconnect = () => { void auth.dispose(); };
-      const restored = await guests.open().catch(async reason => {
-        await auth.dispose();
-        throw reason;
-      });
+      // 기존 기기 기록이 있으면 익명 가입이 나중에 열려도 새 빈 계정으로 바꾸지 않는다.
+      const canCreateGuest = await deviceArchive.read().then(snapshot => !hasDeviceRecords(snapshot), () => false);
+      if (!active) return;
+      const restored = await guests.open({ createAnonymous: canCreateGuest });
       if (!active) return;
       setAccount(current);
       setSession(restored);
+      if (restored && !restored.user.is_anonymous) setLoginVisible(false);
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
@@ -78,8 +83,8 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     }
     void restore().catch(reason => {
       if (active) {
+        disconnect?.();
         setProblem({ message: authMessage(reason), project: recoveryProject(reason, project) });
-        setLoginVisible(false);
       }
     }).finally(() => {
       if (active) setLoading(false);
@@ -88,7 +93,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       active = false;
       disconnect?.();
     };
-  }, [origin, attempt]);
+  }, [origin, attempt, deviceArchive]);
 
   function retry() {
     setLoading(true);
@@ -100,11 +105,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
 
   function confirmFreshLogin(project: string) {
     Alert.alert(
-      "이 기기에서 새로 로그인할까요?",
-      "현재 서버의 암호화된 로그인 파일을 따로 보관하고 새로 시작해요. 회원은 같은 계정으로 다시 로그인할 수 있어요. 연동하지 않은 게스트는 기존 기록에 영구적으로 접근하지 못할 수 있어요.",
+      "계정 연결을 다시 시작할까요?",
+      "기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요.",
       [
         { text: "취소", style: "cancel" },
-        { text: "새로 로그인", style: "destructive", onPress: () => void startFresh(project) },
+        { text: "새로 연결", style: "destructive", onPress: () => void startFresh(project) },
       ],
     );
   }
@@ -118,24 +123,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       setLoginVisible(true);
     } catch {
       setLoading(false);
-      Alert.alert("기존 파일을 보관하지 못했어요", "새 로그인을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요.");
+      Alert.alert("기존 파일을 보관하지 못했어요", "계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요.");
     }
   }
 
   function openLogin() {
-    if (loading) return;
-    if (!account) {
-      const buttons: AlertButton[] = [
-        { text: "닫기", style: "cancel" },
-        { text: "다시 연결", onPress: retry },
-      ];
-      const project = problem?.project;
-      if (project) {
-        buttons.push({ text: "새 로그인 준비", onPress: () => confirmFreshLogin(project) });
-      }
-      Alert.alert("로그인을 준비하지 못했어요", problem?.message, buttons);
-      return;
-    }
     setLoginVisible(true);
   }
 
@@ -153,12 +145,23 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     }
   }
 
+  const damagedProject = problem?.project;
   return (
-    <AuthContext.Provider value={{ session, loading, loginVisible, openLogin, signOut }}>
+    <AuthContext.Provider value={{ session, loading, loginVisible, openLogin, signOut, deviceArchive, project: account?.project }}>
       {children}
+      {loginVisible && !account && (
+        <BackupUnavailable
+          loading={loading}
+          message={problem?.message}
+          onClose={() => setLoginVisible(false)}
+          onRetry={retry}
+          onRecover={damagedProject ? () => confirmFreshLogin(damagedProject) : undefined}
+        />
+      )}
       {loginVisible && account && (
         <LoginSheet
           account={account}
+          deviceArchive={deviceArchive}
           guestId={session?.user.is_anonymous ? session.user.id : undefined}
           onClose={() => setLoginVisible(false)}
           onResumeMerge={() => {

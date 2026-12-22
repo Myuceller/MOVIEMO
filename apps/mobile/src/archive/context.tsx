@@ -55,48 +55,41 @@ export function ArchiveProvider(props: ArchiveProviderProps) {
 }
 
 function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
-  const { session, loading, openLogin } = useAuth();
+  const { session, loading, deviceArchive } = useAuth();
   const token = session?.access_token;
   const [store] = useState(() => createArchiveStore(
     (path, accessToken, options) => requestJson(origin, path, accessToken, options),
     token,
+    session ? undefined : deviceArchive,
   ));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selection, setSelection] = useState<EditorSelection | null>(null);
 
   useEffect(() => {
-    store.setAccessToken(token);
-  }, [store, token]);
+    if (!loading) store.setAccessToken(token);
+  }, [store, token, loading]);
 
   useEffect(() => {
     const listener = AppState.addEventListener("change", state => {
-      if (state === "active") void store.refresh();
+      if (!loading && state === "active") void store.refresh();
     });
     return () => {
       listener.remove();
       store.stop();
     };
-  }, [store]);
+  }, [store, loading]);
 
   const openMovie = useCallback((movie: Movie, entry?: ArchiveLog) => {
-    if (!token) {
-      openLogin();
-      return;
-    }
     setSelection({ movie, entryId: entry?.id });
-  }, [token, openLogin]);
+  }, []);
 
   const addViewing = useCallback((movie: Movie, initialDate: string) => {
-    if (!token) {
-      openLogin();
-      return;
-    }
     setSelection({ movie, initialDate });
-  }, [token, openLogin]);
+  }, []);
 
   const toggleWatchlist = useCallback(async (movie: Movie) => {
-    if (!token) {
-      openLogin();
+    if (loading) {
+      Alert.alert("기록을 준비하고 있어요", "잠시 후 다시 눌러 주세요.");
       return;
     }
     const current = store.getSnapshot();
@@ -112,7 +105,7 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
       Alert.alert("찜 목록을 확인해 주세요.", store.getSnapshot().error || "변경 사항을 확인할 수 없어요.");
       await store.refresh();
     }
-  }, [store, token, openLogin]);
+  }, [store, loading]);
 
   return (
     <ArchiveContext.Provider value={{

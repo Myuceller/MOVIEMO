@@ -54,12 +54,14 @@ Authentication → URL Configuration:
 ### 앱의 익명 로그인과 기록 연동
 
 1. 대상 DB를 확인하고 저장소 루트에서 `npm run db:check`로 `0020_guest_account_guards.sql`을 포함한 마이그레이션 이력을 검사합니다. 이력이 다르면 [DB 협업 가이드](database.md)에 따라 먼저 대상과 누락된 변경을 확인합니다. DB에서 구버전 API의 게스트 회원 프로필 생성과 이전된 보관함의 지연 저장을 차단합니다.
-2. Supabase Auth에서 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켜고 아래 Google·카카오 설정을 확인합니다. **공유 프로젝트의 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)는 dev 머지와 새 API 배포 확인 전까지 꺼 둡니다.** 이 단계에서는 기존 회원 세션을 복원하고, 비로그인 상태에서는 둘러보기와 일반 로그인을 제공합니다.
-3. 새 버전의 로그인·계정별 기록 저장과 조회를 확인한 다음 익명 로그인을 활성화합니다. 앱은 저장된 세션을 먼저 확인하고 세션이 없을 때만 `signInAnonymously()`를 호출합니다. 새 게스트로 기록을 저장하고 앱을 다시 열어 같은 기록이 유지되는지 확인합니다. 일반 브라우저에서는 익명 세션을 만들지 않습니다.
+2. Supabase Auth에서 [Manual Linking](https://supabase.com/docs/reference/javascript/auth-linkidentity)을 켜고 아래 Google·카카오 설정을 확인합니다. **공유 프로젝트의 [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)는 dev 머지와 새 API 배포 확인 전까지 꺼 둡니다.** 이 단계에서는 기존 세션을 복원하고 세션이 없으면 해당 API 서버 주소 전용 기기 보관함에 기록을 저장합니다.
+3. 새 버전의 로그인·계정별 기록 저장과 조회를 확인한 다음 익명 로그인을 활성화합니다. 앱은 저장된 세션을 먼저 확인하고 세션과 기기 기록이 모두 없을 때만 `signInAnonymously()`를 호출합니다. 새 게스트로 기록을 저장하고 앱을 다시 열어 같은 기록이 유지되는지 확인합니다. 일반 브라우저에서는 익명 세션을 만들지 않습니다.
+
+**기기에만 저장된 기록**은 세션과 별도로 암호화합니다. 앱의 **백업**에서 인증하고 합치기를 승인하면 `GET /api/archive`로 대상 계정의 최신 기록과 버전을 읽고 `PUT /api/archive`로 기존 기록과 합친 내용을 저장합니다. 기존 API의 전체 요청 한도는 4,000,000바이트입니다. 저장 응답과 계정 연결을 확인한 뒤 기기 원본을 정리합니다. 전송 결과가 불확실하면 원본을 보존하고 같은 계정으로만 재시도합니다. 서버에 같은 관람 ID와 내용이 이미 있다면 중복 저장하지 않습니다. 관람 ID는 같은데 내용이 다르면 자동으로 덮어쓰지 않습니다.
 
 익명 사용자도 `authenticated` 역할을 받습니다. 익명 로그인을 켜기 전에 공개 스키마와 Storage의 회원 전용 RLS 정책에서 `is_anonymous` 조건을 점검하고 익명 가입 요청 제한을 확인하세요. CAPTCHA를 강제하면 앱의 익명 가입에도 검증 토큰 전달이 필요합니다.
 
-처음 쓰는 Google 계정은 `linkIdentity()`로 기존 사용자 ID를 유지합니다. [Supabase의 익명 계정 전환](https://github.com/supabase/auth/blob/master/internal/api/identity.go#L185-L207)에는 확인된 이메일이 필요합니다. Moviemo는 카카오에서 이메일을 요청하지 않으므로 카카오는 신규·기존 모두 별도 로그인 후 기록 이전을 확인합니다.
+서버의 익명 세션에서 처음 쓰는 Google 계정은 `linkIdentity()`로 기존 사용자 ID를 유지합니다. [Supabase의 익명 계정 전환](https://github.com/supabase/auth/blob/master/internal/api/identity.go#L185-L207)에는 확인된 이메일이 필요합니다. Moviemo는 카카오에서 이메일을 요청하지 않으므로 카카오는 신규·기존 모두 별도 로그인 후 기록 이전을 확인합니다.
 
 카카오 또는 기존 계정으로 로그인한 후에는 사용자가 합치기를 승인해야 합니다. `POST /api/archive/merge`는 `Authorization`의 회원 토큰과 `X-Anonymous-Authorization`의 게스트 토큰을 모두 Auth 서버에서 검증합니다. 두 헤더 모두 로그에 남기지 마세요. 한 트랜잭션에서 관람 기록과 찜을 옮기고 동일한 두 계정의 재시도는 중복 처리하지 않습니다. 합친 기록에는 기존 계정의 공개 범위가 적용됩니다.
 
