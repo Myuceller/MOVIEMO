@@ -49,7 +49,7 @@ test("로컬 PostgreSQL 다중 연결 저장·충돌·롤백", async (t) => {
   } finally {
     try {
       // Only remove the random identities created by this test, never application users.
-      await pool.query("DELETE FROM scenelog.archive_owners WHERE user_id = ANY($1::text[])", [[uid, other]]);
+      await pool.query("DELETE FROM moviemo.archive_owners WHERE user_id = ANY($1::text[])", [[uid, other]]);
     } finally { await pool.end(); }
   }
 });

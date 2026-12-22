@@ -29,15 +29,15 @@ async function createFeedDatabase(t: TestContext) {
 }
 
 async function addProfile(database: PGlite, userId: string, displayName: string) {
-  await database.query("INSERT INTO scenelog.archive_owners (user_id) VALUES ($1)", [userId]);
-  await database.query(`INSERT INTO scenelog.profiles (user_id, display_name, collection_visibility)
+  await database.query("INSERT INTO moviemo.archive_owners (user_id) VALUES ($1)", [userId]);
+  await database.query(`INSERT INTO moviemo.profiles (user_id, display_name, collection_visibility)
     VALUES ($1, $2, 'public')`, [userId, displayName]);
-  await database.query(`INSERT INTO scenelog.archive_movies (user_id, movie_id, position, metadata)
+  await database.query(`INSERT INTO moviemo.archive_movies (user_id, movie_id, position, metadata)
     VALUES ($1, '1', 0, '{"id":"1","title":"영화"}')`, [userId]);
 }
 
 async function addTimedRecords(database: PGlite, userId: string, count: number, startTime: string) {
-  await database.query(`INSERT INTO scenelog.viewing_logs (user_id, id, movie_id, position, review, spoiler, created_at)
+  await database.query(`INSERT INTO moviemo.viewing_logs (user_id, id, movie_id, position, review, spoiler, created_at)
     SELECT $1, n::text, '1', n, '', false, $3::timestamptz + n * interval '1 second'
     FROM generate_series(1, $2::int) AS n`, [userId, count, startTime]);
 }
@@ -65,7 +65,7 @@ test("새 기록이 끼거나 경계 기록이 삭제되어도 다음 페이지�
   await addProfile(database, "a", "가");
   await addProfile(database, "b", "나");
   await addTimedRecords(database, "a", 9, "2026-12-01T01:00:00Z");
-  await database.exec(`INSERT INTO scenelog.viewing_logs (user_id, id, movie_id, position, review, spoiler, created_at)
+  await database.exec(`INSERT INTO moviemo.viewing_logs (user_id, id, movie_id, position, review, spoiler, created_at)
     VALUES ('a', 'y', '1', 0, '', false, '2026-12-01T00:00:00.123456Z'),
            ('a', 'x', '1', 0, '', false, '2026-12-01T00:00:00.123456Z'),
            ('b', 'y', '1', 0, '', false, '2026-12-01T00:00:00.123456Z'),
@@ -79,7 +79,7 @@ test("새 기록이 끼거나 경계 기록이 삭제되어도 다음 페이지�
   assert.equal(boundary?.userId, "a");
   assert.equal(boundary?.createdAt, "2026-12-01T00:00:00.123Z");
   const continuation = { q: "", page: 2, cursor: requireNextCursor(first) };
-  await database.exec(`INSERT INTO scenelog.viewing_logs (user_id, id, movie_id, position, review, spoiler, created_at)
+  await database.exec(`INSERT INTO moviemo.viewing_logs (user_id, id, movie_id, position, review, spoiler, created_at)
     VALUES ('a', 'new-head', '1', 0, '', false, '2026-12-02T00:00:00Z')`);
 
   const second = await readFeed(continuation);
@@ -88,7 +88,7 @@ test("새 기록이 끼거나 경계 기록이 삭제되어도 다음 페이지�
   ]);
   assert.equal(second.hasNext, false);
   assert.equal(second.nextCursor, null);
-  await database.exec("DELETE FROM scenelog.viewing_logs WHERE user_id = 'a' AND id = 'y'");
+  await database.exec("DELETE FROM moviemo.viewing_logs WHERE user_id = 'a' AND id = 'y'");
   assert.deepEqual((await readFeed(continuation)).records, second.records);
 });
 
@@ -107,11 +107,11 @@ test("닉네임 검색과 프로필 피드는 다음 페이지에서도 현재 �
   assert.deepEqual((await readFeed(searchContinuation)).records.map(record => record.userId), ["a", "b"]);
   assert.deepEqual((await readFeed(profileContinuation)).records.map(record => record.userId), ["a"]);
 
-  await database.exec("UPDATE scenelog.profiles SET collection_visibility = 'friends' WHERE user_id = 'b'");
+  await database.exec("UPDATE moviemo.profiles SET collection_visibility = 'friends' WHERE user_id = 'b'");
   const filtered = await readFeed(searchContinuation);
   assert.deepEqual(filtered.records.map(record => record.userId), ["a"]);
   assert.deepEqual(filtered.profiles.map(person => person.id), ["a"]);
-  await database.exec("UPDATE scenelog.profiles SET collection_visibility = 'private' WHERE user_id = 'a'");
+  await database.exec("UPDATE moviemo.profiles SET collection_visibility = 'private' WHERE user_id = 'a'");
   await assert.rejects(readFeed(profileContinuation), { status: 404, code: "PUBLIC_PROFILE_NOT_FOUND" });
   const empty = await readFeed(searchContinuation);
   assert.deepEqual(empty.records, []);

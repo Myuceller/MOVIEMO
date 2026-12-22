@@ -69,7 +69,7 @@ npm run db:setup
 npm run dev
 ```
 
-`db:setup`은 `apps/web/.env.local`이 가리키는 DB에 SQL 마이그레이션을 적용합니다. 매번 DB를 설치하거나 켤 필요는 없습니다. 테이블은 `public`이 아닌 `scenelog` 스키마에 생성되므로 Table Editor에서 해당 스키마를 선택하세요. **Data API의 exposed schemas에 scenelog를 추가하지 않습니다.** RLS에는 브라우저 접근 정책을 두지 않고, Next.js의 DB 연결에서만 읽고 씁니다.
+`db:setup`은 `apps/web/.env.local`이 가리키는 DB에 SQL 마이그레이션을 적용합니다. 매번 DB를 설치하거나 켤 필요는 없습니다. 테이블은 `public`이 아닌 `moviemo` 스키마에 생성되므로 Table Editor에서 해당 스키마를 선택하세요. **Data API의 exposed schemas에 moviemo를 추가하지 않습니다.** RLS에는 브라우저 접근 정책을 두지 않고, Next.js의 DB 연결에서만 읽고 씁니다.
 
 로그인 UI와 아카이브는 클라이언트 화면입니다. SDK가 브라우저 세션을 유지·갱신하고, Next API 요청에 access token을 Bearer로 보냅니다. 서버는 매 요청마다 `getUser(token)`으로 검증하며 브라우저의 사용자 ID를 신뢰하지 않습니다. 서버 렌더링 인증이 필요한 페이지는 별도 cookie/SSR 연동이 필요합니다. 로그아웃은 현재 브라우저 세션을 종료하며 이미 발급된 access token은 만료 시점까지 유효할 수 있습니다.
 

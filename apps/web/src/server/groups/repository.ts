@@ -20,7 +20,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
 
   async function requireGroupMember(client: DatabaseClient, groupId: string, userId: string) {
     const members = await client.query(
-      "SELECT 1 FROM scenelog.group_members WHERE group_id=$1 AND user_id=$2 AND status='member'",
+      "SELECT 1 FROM moviemo.group_members WHERE group_id=$1 AND user_id=$2 AND status='member'",
       [groupId, userId],
     );
     if (!members.rows.length) {
@@ -30,7 +30,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
 
   async function requireGroupOwner(client: DatabaseClient, groupId: string, userId: string) {
     const groups = await client.query(
-      "SELECT 1 FROM scenelog.friend_groups WHERE id=$1 AND owner_id=$2",
+      "SELECT 1 FROM moviemo.friend_groups WHERE id=$1 AND owner_id=$2",
       [groupId, userId],
     );
     if (!groups.rows.length) {
@@ -46,7 +46,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
   ) {
     for (const inviteeId of inviteeIds) {
       const friendship = await client.query(
-        `SELECT 1 FROM scenelog.friendships WHERE status='accepted' AND
+        `SELECT 1 FROM moviemo.friendships WHERE status='accepted' AND
         ((requester_id=$1 AND recipient_id=$2) OR (requester_id=$2 AND recipient_id=$1))`,
         [inviterId, inviteeId],
       );
@@ -54,7 +54,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         throw new ApiError(400, "NOT_FRIEND", "친구에게만 초대장을 보낼 수 있어요.");
       }
       await client.query(
-        `INSERT INTO scenelog.group_members(group_id,user_id,status,invited_by)
+        `INSERT INTO moviemo.group_members(group_id,user_id,status,invited_by)
         VALUES($1,$2,'invited',$3) ON CONFLICT DO NOTHING`,
         [groupId, inviteeId, inviterId],
       );
@@ -66,17 +66,17 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
       runGroupTransaction(async (client) => {
         const groups = await client.query(
           `SELECT g.id,g.name,g.owner_id AS "ownerId",
-        (SELECT count(*)::int FROM scenelog.group_members m WHERE m.group_id=g.id AND m.status='member') AS "memberCount",
+        (SELECT count(*)::int FROM moviemo.group_members m WHERE m.group_id=g.id AND m.status='member') AS "memberCount",
         (COALESCE(m.personal_photo,g.default_photo) IS NOT NULL) AS "hasPhoto",
         (m.personal_photo IS NOT NULL) AS "hasPersonalPhoto"
-        FROM scenelog.friend_groups g JOIN scenelog.group_members m ON m.group_id=g.id
+        FROM moviemo.friend_groups g JOIN moviemo.group_members m ON m.group_id=g.id
         WHERE m.user_id=$1 AND m.status='member' ORDER BY g.created_at DESC`,
           [userId],
         );
         const invitations = await client.query(
           `SELECT g.id,g.name,p.display_name AS "inviterName"
-        FROM scenelog.group_members m JOIN scenelog.friend_groups g ON g.id=m.group_id
-        JOIN scenelog.profiles p ON p.user_id=m.invited_by
+        FROM moviemo.group_members m JOIN moviemo.friend_groups g ON g.id=m.group_id
+        JOIN moviemo.profiles p ON p.user_id=m.invited_by
         WHERE m.user_id=$1 AND m.status='invited' ORDER BY m.created_at DESC`,
           [userId],
         );
@@ -86,12 +86,12 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
       runGroupTransaction(async (client) => {
         await requireGroupMember(client, groupId, userId);
         const groups = await client.query(
-          'SELECT g.id,g.name,g.owner_id AS "ownerId",(COALESCE(m.personal_photo,g.default_photo) IS NOT NULL) AS "hasPhoto",(m.personal_photo IS NOT NULL) AS "hasPersonalPhoto" FROM scenelog.friend_groups g JOIN scenelog.group_members m ON m.group_id=g.id WHERE g.id=$1 AND m.user_id=$2',
+          'SELECT g.id,g.name,g.owner_id AS "ownerId",(COALESCE(m.personal_photo,g.default_photo) IS NOT NULL) AS "hasPhoto",(m.personal_photo IS NOT NULL) AS "hasPersonalPhoto" FROM moviemo.friend_groups g JOIN moviemo.group_members m ON m.group_id=g.id WHERE g.id=$1 AND m.user_id=$2',
           [groupId, userId],
         );
         const members = await client.query<{ id: string; name: string; avatarPath: string | null }>(
           `SELECT p.user_id AS id,p.display_name AS name,p.avatar_path AS "avatarPath"
-        FROM scenelog.group_members m JOIN scenelog.profiles p ON p.user_id=m.user_id
+        FROM moviemo.group_members m JOIN moviemo.profiles p ON p.user_id=m.user_id
         WHERE m.group_id=$1 AND m.status='member' ORDER BY m.created_at`,
           [groupId],
         );
@@ -103,8 +103,8 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         jsonb_array_length(l.items) AS "listItemCount",
         ARRAY(SELECT item->'movie'->>'poster' FROM jsonb_array_elements(l.items) AS item
           WHERE item->'movie'->>'poster' <> '' LIMIT 3) AS "listPosters"
-        FROM scenelog.group_shares s JOIN scenelog.profiles p ON p.user_id=s.author_id
-        LEFT JOIN scenelog.film_lists l ON l.id=s.list_id
+        FROM moviemo.group_shares s JOIN moviemo.profiles p ON p.user_id=s.author_id
+        LEFT JOIN moviemo.film_lists l ON l.id=s.list_id
         WHERE s.group_id=$1 AND s.movie_category IS DISTINCT FROM 'watchlist'
         ORDER BY s.created_at DESC,s.id DESC`,
           [groupId],
@@ -113,8 +113,8 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         // Only the owner sees who has not answered yet, and can take the invitation back.
         const pendingInvites = await client.query<{ id: string; name: string; avatarPath: string | null }>(
           `SELECT p.user_id AS id,p.display_name AS name,p.avatar_path AS "avatarPath"
-        FROM scenelog.group_members m JOIN scenelog.profiles p ON p.user_id=m.user_id
-        JOIN scenelog.friend_groups g ON g.id=m.group_id
+        FROM moviemo.group_members m JOIN moviemo.profiles p ON p.user_id=m.user_id
+        JOIN moviemo.friend_groups g ON g.id=m.group_id
         WHERE m.group_id=$1 AND m.status='invited' AND g.owner_id=$2 ORDER BY m.created_at`,
           [groupId, userId],
         );
@@ -138,8 +138,8 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         const lists = await client.query(
           `SELECT l.id,l.owner_id AS "ownerId",p.display_name AS "ownerName",
         l.title,l.description,l.visibility,l.items,l.revision,l.updated_at::text AS "updatedAt"
-        FROM scenelog.film_lists l JOIN scenelog.profiles p ON p.user_id=l.owner_id
-        WHERE l.id=$2 AND EXISTS (SELECT 1 FROM scenelog.group_shares s WHERE s.group_id=$1 AND s.list_id=l.id)`,
+        FROM moviemo.film_lists l JOIN moviemo.profiles p ON p.user_id=l.owner_id
+        WHERE l.id=$2 AND EXISTS (SELECT 1 FROM moviemo.group_shares s WHERE s.group_id=$1 AND s.list_id=l.id)`,
           [groupId, listId],
         );
         if (!lists.rows.length) {
@@ -151,7 +151,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
       runGroupTransaction(async (client) => {
         await requireGroupMember(client, groupId, userId);
         const photo = await client.query<{ photo: Buffer | null }>(
-          "SELECT COALESCE(m.personal_photo,g.default_photo) AS photo FROM scenelog.friend_groups g JOIN scenelog.group_members m ON m.group_id=g.id WHERE g.id=$1 AND m.user_id=$2", [groupId, userId],
+          "SELECT COALESCE(m.personal_photo,g.default_photo) AS photo FROM moviemo.friend_groups g JOIN moviemo.group_members m ON m.group_id=g.id WHERE g.id=$1 AND m.user_id=$2", [groupId, userId],
         );
         if (!photo.rows[0]?.photo) throw groupNotFound();
         return photo.rows[0].photo;
@@ -161,11 +161,11 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         if (action.action === "create") {
           const groupId = randomUUID();
           await client.query(
-            "INSERT INTO scenelog.friend_groups(id,name,owner_id,default_photo) VALUES($1,$2,$3,$4)",
+            "INSERT INTO moviemo.friend_groups(id,name,owner_id,default_photo) VALUES($1,$2,$3,$4)",
             [groupId, action.name, userId, normalizedPhoto ?? null],
           );
           await client.query(
-            "INSERT INTO scenelog.group_members(group_id,user_id,status,invited_by) VALUES($1,$2,'member',$2)",
+            "INSERT INTO moviemo.group_members(group_id,user_id,status,invited_by) VALUES($1,$2,'member',$2)",
             [groupId, userId],
           );
           await inviteFriends(client, groupId, userId, action.invitees);
@@ -180,11 +180,11 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
           const invitations =
             action.action === "accept"
               ? await client.query(
-                  "UPDATE scenelog.group_members SET status='member' WHERE group_id=$1 AND user_id=$2 AND status='invited' RETURNING group_id",
+                  "UPDATE moviemo.group_members SET status='member' WHERE group_id=$1 AND user_id=$2 AND status='invited' RETURNING group_id",
                   [action.groupId, userId],
                 )
               : await client.query(
-                  "DELETE FROM scenelog.group_members WHERE group_id=$1 AND user_id=$2 AND status='invited' RETURNING group_id",
+                  "DELETE FROM moviemo.group_members WHERE group_id=$1 AND user_id=$2 AND status='invited' RETURNING group_id",
                   [action.groupId, userId],
                 );
           if (!invitations.rows.length) {
@@ -211,7 +211,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
           return { ok: true };
         }
         if (action.action === "setPersonalPhoto") {
-          await client.query("UPDATE scenelog.group_members SET personal_photo=$3 WHERE group_id=$1 AND user_id=$2 AND status='member'", [action.groupId, userId, normalizedPhoto ?? null]);
+          await client.query("UPDATE moviemo.group_members SET personal_photo=$3 WHERE group_id=$1 AND user_id=$2 AND status='member'", [action.groupId, userId, normalizedPhoto ?? null]);
           return { ok: true };
         }
         if ("pollId" in action || action.action === "createPoll") {
@@ -220,7 +220,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         if (action.action === "movie") {
           const shareId = randomUUID();
           await client.query(
-            `INSERT INTO scenelog.group_shares(id,group_id,author_id,movie,note,movie_category)
+            `INSERT INTO moviemo.group_shares(id,group_id,author_id,movie,note,movie_category)
           VALUES($1,$2,$3,$4::jsonb,$5,$6)`,
             [
               shareId,
@@ -237,14 +237,14 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         }
         if (action.action === "list") {
           const ownedLists = await client.query(
-            "SELECT 1 FROM scenelog.film_lists WHERE id=$1 AND owner_id=$2",
+            "SELECT 1 FROM moviemo.film_lists WHERE id=$1 AND owner_id=$2",
             [action.listId, userId],
           );
           if (!ownedLists.rows.length) {
             throw new ApiError(404, "LIST_NOT_FOUND", "내 리스트를 찾을 수 없어요.");
           }
           const inserted = await client.query(
-            `INSERT INTO scenelog.group_shares(id,group_id,author_id,list_id,note)
+            `INSERT INTO moviemo.group_shares(id,group_id,author_id,list_id,note)
           VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
             [randomUUID(), action.groupId, userId, action.listId, action.note],
           );
@@ -254,7 +254,7 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         }
         if (action.action === "removeShare") {
           const deleted = await client.query(
-            "DELETE FROM scenelog.group_shares WHERE id=$1 AND group_id=$2 AND author_id=$3 RETURNING id",
+            "DELETE FROM moviemo.group_shares WHERE id=$1 AND group_id=$2 AND author_id=$3 RETURNING id",
             [action.shareId, action.groupId, userId],
           );
           if (!deleted.rows.length) {

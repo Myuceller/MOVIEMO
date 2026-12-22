@@ -10,7 +10,7 @@ import type { TierList, TierListContent, TierListItem, TierListSummary } from "@
 
 const TIER_LIST_SELECT_COLUMNS = `l.id, l.owner_id AS "ownerId", p.display_name AS "ownerName", l.is_default AS "isDefault", l.title, l.visibility, l.ranks, l.items, l.revision, l.updated_at::text AS "updatedAt"`;
 const CAN_VIEW_TIER_LIST_SQL = `(l.owner_id = $2 OR l.visibility = 'public' OR (l.visibility = 'friends' AND EXISTS (
-  SELECT 1 FROM scenelog.friendships f WHERE f.status = 'accepted' AND
+  SELECT 1 FROM moviemo.friendships f WHERE f.status = 'accepted' AND
   ((f.requester_id = $2 AND f.recipient_id = l.owner_id) OR (f.recipient_id = $2 AND f.requester_id = l.owner_id)))))`;
 
 const listConflict = () => new ApiError(409, "LIST_CONFLICT", "티어리스트가 변경되었거나 수정 권한이 없어요. 내 티어리스트에서 다시 열어 주세요.");
@@ -26,13 +26,13 @@ type RatedMovie = { movie: ArchiveMovie; ratingTenths: number | null; tier: Tier
 function unseenRatedMoviesSql(ownerIdSql: string, seenMovieIdsSql: string) {
   return `FROM (
     SELECT DISTINCT ON (logs.movie_id) logs.movie_id, logs.rating_tenths, logs.tier
-    FROM scenelog.viewing_logs logs
+    FROM moviemo.viewing_logs logs
     WHERE logs.user_id = ${ownerIdSql} AND NOT EXISTS (
       SELECT 1 FROM (${seenMovieIdsSql}) AS seen(movie_id) WHERE seen.movie_id = logs.movie_id
     )
     ORDER BY logs.movie_id, logs.created_at DESC, logs.position DESC
   ) latest
-  JOIN scenelog.archive_movies m ON m.user_id = ${ownerIdSql} AND m.movie_id = latest.movie_id
+  JOIN moviemo.archive_movies m ON m.user_id = ${ownerIdSql} AND m.movie_id = latest.movie_id
   WHERE latest.rating_tenths IS NOT NULL OR latest.tier IS NOT NULL`;
 }
 
@@ -64,7 +64,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
     });
     const items = [...defaultList.items, ...newItems];
     const { rows: [updated] } = await client.query<Omit<ListSyncUpdate, "items">>(
-      `UPDATE scenelog.tier_lists SET items = $2::jsonb, seen_movie_ids = $3::jsonb,
+      `UPDATE moviemo.tier_lists SET items = $2::jsonb, seen_movie_ids = $3::jsonb,
        revision = revision + 1, updated_at = now() WHERE id = $1
        RETURNING revision, updated_at::text AS "updatedAt"`,
       [defaultList.id, JSON.stringify(items), JSON.stringify([...seenIds, ...newItems.map(({ movie }) => movie.id)])],
@@ -75,7 +75,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
   async function readLockedTierList(client: DatabaseClient, id: string, viewerId: string | null) {
     const { rows: [lockedList] } = await client.query<TierList & Pick<LockedDefaultList, "seenMovieIds">>(
       `SELECT ${TIER_LIST_SELECT_COLUMNS}, l.seen_movie_ids AS "seenMovieIds"
-       FROM scenelog.tier_lists l JOIN scenelog.profiles p ON p.user_id = l.owner_id
+       FROM moviemo.tier_lists l JOIN moviemo.profiles p ON p.user_id = l.owner_id
        WHERE l.id = $1 AND ${CAN_VIEW_TIER_LIST_SQL} FOR UPDATE OF l`,
       [id, viewerId],
     );
@@ -87,7 +87,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
 
     // A friend's access can change while we sync, since the list lock doesn't cover friendships.
     const { rows: [updated] } = await client.query<TierList>(
-      `SELECT ${TIER_LIST_SELECT_COLUMNS} FROM scenelog.tier_lists l JOIN scenelog.profiles p ON p.user_id = l.owner_id WHERE l.id = $1 AND ${CAN_VIEW_TIER_LIST_SQL}`,
+      `SELECT ${TIER_LIST_SELECT_COLUMNS} FROM moviemo.tier_lists l JOIN moviemo.profiles p ON p.user_id = l.owner_id WHERE l.id = $1 AND ${CAN_VIEW_TIER_LIST_SQL}`,
       [id, viewerId],
     );
     if (!updated) throw listNotFound();
@@ -107,7 +107,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
                       SELECT item->'movie'->>'id' FROM jsonb_array_elements(l.items) AS current_items(item)
                     `)}
                   ) ELSE false END AS "needsSync"
-           FROM scenelog.tier_lists l JOIN scenelog.profiles p ON p.user_id = l.owner_id
+           FROM moviemo.tier_lists l JOIN moviemo.profiles p ON p.user_id = l.owner_id
            WHERE l.id = $1 AND ${CAN_VIEW_TIER_LIST_SQL}`,
           [id, viewerId],
         );
@@ -123,7 +123,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
   }
 
   async function ensureProfile(client: DatabaseClient, userId: string) {
-    await client.query("INSERT INTO scenelog.profiles(user_id, display_name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [userId, initialProfileName(userId, undefined)]);
+    await client.query("INSERT INTO moviemo.profiles(user_id, display_name) VALUES ($1,$2) ON CONFLICT DO NOTHING", [userId, initialProfileName(userId, undefined)]);
   }
 
   return {
@@ -134,7 +134,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
           const { rows } = await client.query<TierListSummary>(
             `SELECT id, is_default AS "isDefault", title, visibility, ranks, revision,
                     jsonb_array_length(items) AS "movieCount"
-             FROM scenelog.tier_lists
+             FROM moviemo.tier_lists
              WHERE owner_id = $1
              ORDER BY updated_at DESC, id`,
             [userId],
@@ -151,12 +151,12 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
     mine: (userId: string) => runTierListTransaction(async (client) => {
       const { rows: [defaultList] } = await client.query<LockedDefaultList>(
         `SELECT id, owner_id AS "ownerId", items, ranks, seen_movie_ids AS "seenMovieIds"
-         FROM scenelog.tier_lists WHERE owner_id = $1 AND is_default FOR UPDATE`,
+         FROM moviemo.tier_lists WHERE owner_id = $1 AND is_default FOR UPDATE`,
         [userId],
       );
       if (defaultList) await syncDefaultList(client, defaultList);
       return (await client.query<TierList>(
-        `SELECT ${TIER_LIST_SELECT_COLUMNS} FROM scenelog.tier_lists l JOIN scenelog.profiles p ON p.user_id = l.owner_id WHERE l.owner_id = $1 ORDER BY l.updated_at DESC, l.id`,
+        `SELECT ${TIER_LIST_SELECT_COLUMNS} FROM moviemo.tier_lists l JOIN moviemo.profiles p ON p.user_id = l.owner_id WHERE l.owner_id = $1 ORDER BY l.updated_at DESC, l.id`,
         [userId],
       )).rows;
     }),
@@ -171,7 +171,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
       await ensureProfile(client, userId);
       const id = randomUUID();
       await client.query(
-        "INSERT INTO scenelog.tier_lists(id, owner_id, title, visibility, ranks, items) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb)",
+        "INSERT INTO moviemo.tier_lists(id, owner_id, title, visibility, ranks, items) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb)",
         [id, userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items)],
       );
       return readLockedTierList(client, id, userId);
@@ -179,20 +179,20 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
     createDefault: (userId: string, content: TierListContent) => runTierListTransaction(async (client) => {
       await ensureProfile(client, userId);
       await client.query(
-        `INSERT INTO scenelog.tier_lists(id, owner_id, is_default, title, visibility, ranks, items, seen_movie_ids)
+        `INSERT INTO moviemo.tier_lists(id, owner_id, is_default, title, visibility, ranks, items, seen_movie_ids)
          VALUES ($1,$2,true,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb)
          ON CONFLICT (owner_id) WHERE is_default DO NOTHING`,
         [randomUUID(), userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items), JSON.stringify(content.items.map((item) => item.movie.id))],
       );
       const { rows: [defaultList] } = await client.query<{ id: string }>(
-        "SELECT id FROM scenelog.tier_lists WHERE owner_id = $1 AND is_default", [userId],
+        "SELECT id FROM moviemo.tier_lists WHERE owner_id = $1 AND is_default", [userId],
       );
       if (!defaultList) throw new ApiError(503, "LIST_UNAVAILABLE", "기본 티어표를 불러오지 못했어요. 다시 시도해 주세요.");
       return readLockedTierList(client, defaultList.id, userId);
     }),
     update: (userId: string, id: string, content: TierListContent, revision: number) => runTierListTransaction(async (client) => {
       const { rows: [current] } = await client.query<{ isDefault: boolean; items: TierListItem[]; seenMovieIds: string[] }>(
-        `SELECT is_default AS "isDefault", items, seen_movie_ids AS "seenMovieIds" FROM scenelog.tier_lists
+        `SELECT is_default AS "isDefault", items, seen_movie_ids AS "seenMovieIds" FROM moviemo.tier_lists
          WHERE id=$1 AND owner_id=$2 AND revision=$3 FOR UPDATE`, [id, userId, revision],
       );
       if (!current) throw listConflict();
@@ -200,7 +200,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
         ? [...new Set([...current.seenMovieIds, ...current.items.map((item) => item.movie.id), ...content.items.map((item) => item.movie.id)])]
         : current.seenMovieIds;
       await client.query(
-        `UPDATE scenelog.tier_lists SET title=$3, visibility=$4, ranks=$5::jsonb, items=$6::jsonb,
+        `UPDATE moviemo.tier_lists SET title=$3, visibility=$4, ranks=$5::jsonb, items=$6::jsonb,
          seen_movie_ids=$7::jsonb, revision=revision+1, updated_at=now() WHERE id=$1 AND owner_id=$2`,
         [id, userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items), JSON.stringify(seenIds)],
       );
@@ -208,7 +208,7 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
     }),
     remove: (userId: string, id: string, revision: number) => runTierListTransaction(async (client) => {
       const { rows } = await client.query(
-        "DELETE FROM scenelog.tier_lists WHERE id=$1 AND owner_id=$2 AND revision=$3 AND NOT is_default RETURNING id",
+        "DELETE FROM moviemo.tier_lists WHERE id=$1 AND owner_id=$2 AND revision=$3 AND NOT is_default RETURNING id",
         [id, userId, revision],
       );
       if (!rows.length) throw listConflict();

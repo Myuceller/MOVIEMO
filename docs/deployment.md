@@ -30,7 +30,7 @@ Vercel **scenelog → Settings → Environment Variables**에서 다음 값의 *
 - `DATABASE_URL` — 원격 Supabase 연결 주소
 - `TMDB_READ_ACCESS_TOKEN`
 
-환경변수가 빠지면 기존 운영 배포를 교체하기 전에 실패합니다. 다음 단계에서 `.vercel/.env.production.local`의 `DATABASE_URL`로 연결해 기본 테이블과 `scenelog.schema_migrations`를 조회합니다. GitHub runner에서 운영 DB에 연결할 수 있어야 합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다. 로컬 `apps/web/.env.local`은 자동 업로드되지 않습니다.
+환경변수가 빠지면 기존 운영 배포를 교체하기 전에 실패합니다. 다음 단계에서 `.vercel/.env.production.local`의 `DATABASE_URL`로 연결해 기본 테이블과 `moviemo.schema_migrations`를 조회합니다. GitHub runner에서 운영 DB에 연결할 수 있어야 합니다. 연결 계정에는 해당 스키마의 `USAGE`와 이력 테이블의 `SELECT` 권한이 필요하며, 행 수준 보안(RLS) 적용 후에도 전체 이력을 읽을 수 있어야 합니다. 로컬 `apps/web/.env.local`은 자동 업로드되지 않습니다.
 
 Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전에 [Supabase의 로그인 제공자와 리디렉션 주소](supabase.md#google과-카카오-로그인)를 확인합니다.
 
@@ -69,6 +69,8 @@ API 실행 지역은 루트 `vercel.json`의 `"regions": ["sin1"]`로 지정합�
 Supabase Authentication의 Site URL과 Redirect URLs에는 운영 사이트 주소와 `/auth/callback`, `/auth/reset-password`를 등록합니다.
 
 ### 운영 DB 검사 실패 시
+
+0023의 운영 전환과 구버전 복귀는 [스키마 이름 변경 절차](database.md#0023-스키마-이름-변경)를 따릅니다.
 
 - **필수 테이블이나 마이그레이션 누락** — 운영 연결 대상을 확인하고, 해당 릴리스의 SQL을 검토해 승인된 운영 마이그레이션 절차로 적용한 뒤 최신 main 워크플로를 다시 실행합니다. 배포 검사는 조회만 수행합니다.
 - **체크섬이나 이력 불일치** — 해당 커밋의 `db/migrations`와 실제 적용한 파일을 대조합니다. 이미 적용한 파일이 수정됐다면 원본을 복구하고 변경 사항은 다음 번호의 파일에 추가합니다.

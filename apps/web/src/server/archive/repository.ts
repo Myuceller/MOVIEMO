@@ -18,17 +18,17 @@ import { writeSchema } from "./schema";
 const READ_ARCHIVE = `
   SELECT o.revision::float8 AS revision, jsonb_build_object(
     'catalog', COALESCE((SELECT jsonb_agg(m.metadata ORDER BY m.position)
-      FROM scenelog.archive_movies m WHERE m.user_id = o.user_id), '[]'::jsonb),
+      FROM moviemo.archive_movies m WHERE m.user_id = o.user_id), '[]'::jsonb),
     'watchlist', COALESCE((SELECT jsonb_agg(w.movie_id ORDER BY w.position)
-      FROM scenelog.watchlist w WHERE w.user_id = o.user_id), '[]'::jsonb),
+      FROM moviemo.watchlist w WHERE w.user_id = o.user_id), '[]'::jsonb),
     'logs', COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'id', l.id, 'movieId', l.movie_id, 'rating', l.rating_tenths / 10.0,
       'watchedOn', COALESCE(to_char(l.watched_on, 'YYYY-MM-DD'), ''),
       'review', l.review, 'themes', l.themes, 'spoiler', l.spoiler,
       'createdAt', to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
     ) || CASE WHEN l.tier IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('tier', l.tier) END
-    ORDER BY l.position) FROM scenelog.viewing_logs l WHERE l.user_id = o.user_id), '[]'::jsonb)
-  ) AS archive FROM scenelog.archive_owners o WHERE o.user_id = $1`;
+    ORDER BY l.position) FROM moviemo.viewing_logs l WHERE l.user_id = o.user_id), '[]'::jsonb)
+  ) AS archive FROM moviemo.archive_owners o WHERE o.user_id = $1`;
 
 export async function readStoredArchive(
   client: DatabaseClient,
@@ -73,7 +73,7 @@ async function lockWritableArchive(
   logId?: string,
 ) {
   await client.query(
-    "INSERT INTO scenelog.archive_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
+    "INSERT INTO moviemo.archive_owners (user_id) VALUES ($1) ON CONFLICT DO NOTHING",
     [userId],
   );
   const { rows: [owner] } = await client.query<{
@@ -82,8 +82,8 @@ async function lockWritableArchive(
     logMovieId: string | null;
   }>(
     `SELECT revision::float8 AS revision, merged_into_user_id IS NOT NULL AS merged,
-      (SELECT movie_id FROM scenelog.viewing_logs WHERE user_id = $1 AND id = $2) AS "logMovieId"
-    FROM scenelog.archive_owners WHERE user_id = $1 FOR UPDATE`,
+      (SELECT movie_id FROM moviemo.viewing_logs WHERE user_id = $1 AND id = $2) AS "logMovieId"
+    FROM moviemo.archive_owners WHERE user_id = $1 FOR UPDATE`,
     [userId, logId ?? null],
   );
   if (owner.merged) {
@@ -112,15 +112,15 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
             } = await client.query<{ revision: number }>(
               `
               WITH movie AS (
-                INSERT INTO scenelog.archive_movies (user_id, movie_id, position, metadata)
-                VALUES ($1, $2::jsonb->>'id', (SELECT COALESCE(max(position) + 1, 0) FROM scenelog.archive_movies WHERE user_id = $1), $2::jsonb)
+                INSERT INTO moviemo.archive_movies (user_id, movie_id, position, metadata)
+                VALUES ($1, $2::jsonb->>'id', (SELECT COALESCE(max(position) + 1, 0) FROM moviemo.archive_movies WHERE user_id = $1), $2::jsonb)
                 ON CONFLICT (user_id, movie_id) DO UPDATE SET metadata = EXCLUDED.metadata RETURNING movie_id
               ), saved AS (
-                INSERT INTO scenelog.watchlist (user_id, movie_id, position)
-                SELECT $1, movie_id, (SELECT COALESCE(max(position) + 1, 0) FROM scenelog.watchlist WHERE user_id = $1) FROM movie
+                INSERT INTO moviemo.watchlist (user_id, movie_id, position)
+                SELECT $1, movie_id, (SELECT COALESCE(max(position) + 1, 0) FROM moviemo.watchlist WHERE user_id = $1) FROM movie
                 ON CONFLICT (user_id, movie_id) DO NOTHING
               )
-              UPDATE scenelog.archive_owners SET revision = revision + 1, updated_at = now()
+              UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now()
               WHERE user_id = $1 RETURNING revision::float8 AS revision`,
               [userId, JSON.stringify(body.movie)],
             );
@@ -131,13 +131,13 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
           } = await client.query<{ revision: number; removedMovie: boolean }>(
             `
             WITH removed AS (
-              DELETE FROM scenelog.watchlist WHERE user_id = $1 AND movie_id = $2 RETURNING movie_id
+              DELETE FROM moviemo.watchlist WHERE user_id = $1 AND movie_id = $2 RETURNING movie_id
             ), unused_movie AS (
-              DELETE FROM scenelog.archive_movies WHERE user_id = $1 AND movie_id IN (SELECT movie_id FROM removed)
-                AND NOT EXISTS (SELECT 1 FROM scenelog.viewing_logs WHERE user_id = $1 AND movie_id = $2)
+              DELETE FROM moviemo.archive_movies WHERE user_id = $1 AND movie_id IN (SELECT movie_id FROM removed)
+                AND NOT EXISTS (SELECT 1 FROM moviemo.viewing_logs WHERE user_id = $1 AND movie_id = $2)
               RETURNING movie_id
             )
-            UPDATE scenelog.archive_owners SET revision = revision + 1, updated_at = now()
+            UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now()
             WHERE user_id = $1 RETURNING revision::float8 AS revision, EXISTS (SELECT 1 FROM unused_movie) AS "removedMovie"`,
             [userId, movieId],
           );
@@ -165,16 +165,16 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
           } = await client.query<{ revision: number }>(
             `
             WITH saved_movie AS (
-              INSERT INTO scenelog.archive_movies (user_id, movie_id, position, metadata)
+              INSERT INTO moviemo.archive_movies (user_id, movie_id, position, metadata)
               VALUES ($1, $2::jsonb->>'id',
-                (SELECT COALESCE(max(position) + 1, 0) FROM scenelog.archive_movies WHERE user_id = $1), $2::jsonb)
+                (SELECT COALESCE(max(position) + 1, 0) FROM moviemo.archive_movies WHERE user_id = $1), $2::jsonb)
               ON CONFLICT (user_id, movie_id) DO UPDATE SET metadata = EXCLUDED.metadata
               RETURNING movie_id
             ), saved_log AS (
-              INSERT INTO scenelog.viewing_logs
+              INSERT INTO moviemo.viewing_logs
                 (user_id, id, movie_id, position, rating_tenths, watched_on, review, themes, tier, spoiler, created_at)
               SELECT $1, $3::jsonb->>'id', saved_movie.movie_id,
-                (SELECT COALESCE(max(position) + 1, 0) FROM scenelog.viewing_logs WHERE user_id = $1),
+                (SELECT COALESCE(max(position) + 1, 0) FROM moviemo.viewing_logs WHERE user_id = $1),
                 (($3::jsonb->>'rating')::numeric * 10)::smallint, NULLIF($3::jsonb->>'watchedOn', '')::date,
                 $3::jsonb->>'review', $3::jsonb->'themes', $3::jsonb->>'tier',
                 ($3::jsonb->>'spoiler')::boolean, ($3::jsonb->>'createdAt')::timestamptz
@@ -185,9 +185,9 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
                 spoiler = EXCLUDED.spoiler, created_at = EXCLUDED.created_at
               RETURNING movie_id
             ), removed_watchlist AS (
-              DELETE FROM scenelog.watchlist WHERE user_id = $1 AND movie_id IN (SELECT movie_id FROM saved_log)
+              DELETE FROM moviemo.watchlist WHERE user_id = $1 AND movie_id IN (SELECT movie_id FROM saved_log)
             )
-            UPDATE scenelog.archive_owners SET revision = revision + 1, updated_at = now()
+            UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now()
             WHERE user_id = $1 AND EXISTS (SELECT 1 FROM saved_log)
             RETURNING revision::float8 AS revision`,
             [userId, JSON.stringify(body.movie), JSON.stringify(log)],
@@ -217,15 +217,15 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
           await lockWritableArchive(client, userId, body.revision);
           await readStoredArchive(client, userId);
           // The current API replaces a personal archive. FK cascades remove old logs/watchlist.
-          await client.query("DELETE FROM scenelog.archive_movies WHERE user_id = $1", [userId]);
+          await client.query("DELETE FROM moviemo.archive_movies WHERE user_id = $1", [userId]);
           await client.query(
-            `INSERT INTO scenelog.archive_movies (user_id, movie_id, position, metadata)
+            `INSERT INTO moviemo.archive_movies (user_id, movie_id, position, metadata)
             SELECT $1, item->>'id', ordinality - 1, item
             FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS entries(item, ordinality)`,
             [userId, JSON.stringify(body.archive.catalog)],
           );
           await client.query(
-            `INSERT INTO scenelog.viewing_logs
+            `INSERT INTO moviemo.viewing_logs
             (user_id, id, movie_id, position, rating_tenths, watched_on, review, themes, tier, spoiler, created_at)
             SELECT $1, item->>'id', item->>'movieId', ordinality - 1,
               ((item->>'rating')::numeric * 10)::smallint, NULLIF(item->>'watchedOn', '')::date,
@@ -234,13 +234,13 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
             [userId, JSON.stringify(body.archive.logs)],
           );
           await client.query(
-            `INSERT INTO scenelog.watchlist (user_id, movie_id, position)
+            `INSERT INTO moviemo.watchlist (user_id, movie_id, position)
             SELECT $1, item, ordinality - 1
             FROM jsonb_array_elements_text($2::jsonb) WITH ORDINALITY AS entries(item, ordinality)`,
             [userId, JSON.stringify(body.archive.watchlist)],
           );
           await client.query(
-            "UPDATE scenelog.archive_owners SET revision = revision + 1, updated_at = now() WHERE user_id = $1",
+            "UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now() WHERE user_id = $1",
             [userId],
           );
           return await readStoredArchive(client, userId);

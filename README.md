@@ -307,7 +307,7 @@ app/api/movies → server/movies → server/tmdb → TMDB
 - 서버 코드는 `server-only`를 선언합니다. 클라이언트에서 필요한 타입은 `types`에서 가져옵니다.
 - 상태와 브라우저 이벤트가 필요한 컴포넌트·훅에만 `"use client"`를 선언합니다.
 - 스타일은 컴포넌트 옆 CSS Module에 둡니다.
-- 클라우드 API는 Supabase Auth의 `getUser(token)`으로 검증한 후 사용자별 데이터에 접근합니다. DB 소유권 검사는 Next.js에서 수행하며 `scenelog` 스키마는 Data API에 노출하지 않습니다.
+- 클라우드 API는 Supabase Auth의 `getUser(token)`으로 검증한 후 사용자별 데이터에 접근합니다. DB 소유권 검사는 Next.js에서 수행하며 `moviemo` 스키마는 Data API에 노출하지 않습니다.
 
 ## 검증
 

@@ -113,7 +113,7 @@ test("기록의 사용자 ID는 토큰에서만 가져오며 다른 사용자의
   const saved = await handlers.PUT(request());
   assert.equal(saved.status, 200);
   assert.equal((await saved.json()).revision, 1);
-  assert.deepEqual((await engine.query("SELECT user_id FROM scenelog.archive_owners")).rows, [{ user_id: "actual-user" }]);
+  assert.deepEqual((await engine.query("SELECT user_id FROM moviemo.archive_owners")).rows, [{ user_id: "actual-user" }]);
   assert.equal((await repository.read("victim")).archive.logs.length, 0);
   const response = await handlers.GET(new Request("http://localhost/api/archive"));
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
@@ -142,7 +142,7 @@ test("307편 중 한 건 수정은 해당 행만 갱신하고 나머지 기록·
   await engine.exec(`CREATE TABLE record_audit (operation text, id text);
     CREATE FUNCTION audit_record() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN INSERT INTO record_audit VALUES (TG_OP, COALESCE(NEW.id, OLD.id)); RETURN NULL; END $$;
-    CREATE TRIGGER record_changes AFTER INSERT OR UPDATE OR DELETE ON scenelog.viewing_logs
+    CREATE TRIGGER record_changes AFTER INSERT OR UPDATE OR DELETE ON moviemo.viewing_logs
     FOR EACH ROW EXECUTE FUNCTION audit_record();`);
   queries = 0;
   const payload: RecordWrite = { movie: data.archive.catalog[0], log: { ...data.archive.logs[0], rating: 4.5, review: "수정한 감상" }, revision: 1 };
@@ -193,7 +193,7 @@ test("별점은 유지하면서 수동 E·F 티어를 저장하고 다시 읽는
   assert.equal(savedLog.tier, "F");
   assert.equal(savedLog.rating, 4.5);
   assert.equal((await handler(request({ ...second, revision: 2, log: { ...second.log, tier: "G" } }))).status, 400);
-  await assert.rejects(engine.query("UPDATE scenelog.viewing_logs SET tier = 'G' WHERE user_id = 'owner'"));
+  await assert.rejects(engine.query("UPDATE moviemo.viewing_logs SET tier = 'G' WHERE user_id = 'owner'"));
 });
 
 test("단건과 전체 저장은 같은 revision으로 충돌 검사하며 오래된 요청은 변경하지 않음", async (t) => {
@@ -268,9 +268,9 @@ test("손상된 기존 기록은 덮어쓰지 않음", async (t) => {
   const { db, engine } = await memoryDb(t);
   const repository = createArchiveRepository(() => db);
   await repository.write("user", body());
-  await engine.query("UPDATE scenelog.archive_movies SET metadata = metadata - 'title' WHERE user_id = $1", ["user"]);
+  await engine.query("UPDATE moviemo.archive_movies SET metadata = metadata - 'title' WHERE user_id = $1", ["user"]);
   await assert.rejects(repository.write("user", { ...body(), revision: 1 }), (error: unknown) => error instanceof ApiError && error.code === "ARCHIVE_INVALID");
-  assert.deepEqual((await engine.query("SELECT revision::float8 AS revision FROM scenelog.archive_owners WHERE user_id = $1", ["user"])).rows, [{ revision: 1 }]);
+  assert.deepEqual((await engine.query("SELECT revision::float8 AS revision FROM moviemo.archive_owners WHERE user_id = $1", ["user"])).rows, [{ revision: 1 }]);
 });
 
 test("0점, 미평가, 0.1점, 빈 관람일을 허용", () => {
@@ -367,18 +367,18 @@ test("DB 제약조건 오류로 저장 중 실패하면 기존 기록과 revisio
 test("외래 키는 다른 사용자의 영화 스냅샷을 참조하는 찜을 거부", async (t) => {
   const { db, engine } = await memoryDb(t);
   await createArchiveRepository(() => db).write("owner", body());
-  await engine.query("INSERT INTO scenelog.archive_owners (user_id) VALUES ($1)", ["other"]);
-  await assert.rejects(engine.query("INSERT INTO scenelog.watchlist (user_id, movie_id, position) VALUES ($1, $2, 0)", ["other", movies[0].id]));
+  await engine.query("INSERT INTO moviemo.archive_owners (user_id) VALUES ($1)", ["other"]);
+  await assert.rejects(engine.query("INSERT INTO moviemo.watchlist (user_id, movie_id, position) VALUES ($1, $2, 0)", ["other", movies[0].id]));
 });
 
 test("마이그레이션 재실행은 안전하고 적용 파일 변경·실패한 SQL은 DB를 변경하지 않음", async (t) => {
   const { db, engine, migrations } = await memoryDb(t);
   assert.deepEqual(await applyMigrations(db, migrations), []);
   await assert.rejects(applyMigrations(db, [{ ...migrations[0], sql: migrations[0].sql + "\n-- changed" }, ...migrations.slice(1)]), /modified/);
-  await assert.rejects(applyMigrations(db, [...migrations, { name: "9999_failure.sql", sql: "CREATE TABLE scenelog.rollback_probe (id int); SELECT * FROM scenelog.missing_table;" }]));
-  const probe = await engine.query("SELECT to_regclass('scenelog.rollback_probe') AS name");
+  await assert.rejects(applyMigrations(db, [...migrations, { name: "9999_failure.sql", sql: "CREATE TABLE moviemo.rollback_probe (id int); SELECT * FROM moviemo.missing_table;" }]));
+  const probe = await engine.query("SELECT to_regclass('moviemo.rollback_probe') AS name");
   assert.deepEqual(probe.rows, [{ name: null }]);
-  assert.equal((await engine.query("SELECT * FROM scenelog.schema_migrations")).rows.length, migrations.length);
+  assert.equal((await engine.query("SELECT * FROM moviemo.schema_migrations")).rows.length, migrations.length);
 });
 
 

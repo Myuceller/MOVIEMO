@@ -155,7 +155,7 @@ test("검증된 두 세션의 ID만 사용하고 어느 한쪽이라도 잘못�
 
 test("영화·찜은 중복 없이 합치고 같은 ID의 감상과 재관람을 모두 보존하며 비공개 설정은 유지한다", async t => {
   const { db, repository, merge } = await prepareDatabase(t);
-  await db.exec("INSERT INTO scenelog.profiles (user_id, display_name) VALUES ('member', '기록자')");
+  await db.exec("INSERT INTO moviemo.profiles (user_id, display_name) VALUES ('member', '기록자')");
   const member = await repository.write("member", initialArchive("기존 감상"));
   const guest = initialArchive("기기에서 쓴 감상");
   guest.archive.catalog = [{ ...movie, title: "새 제목" }, extraMovie];
@@ -175,7 +175,7 @@ test("영화·찜은 중복 없이 합치고 같은 ID의 감상과 재관람을
   assert.deepEqual(merged.archive.logs, [
     ...member.archive.logs, { ...guest.archive.logs[0], id: newId }, guest.archive.logs[1],
   ]);
-  const profiles = await db.query("SELECT user_id, collection_visibility FROM scenelog.profiles");
+  const profiles = await db.query("SELECT user_id, collection_visibility FROM moviemo.profiles");
   assert.deepEqual(profiles.rows, [{ user_id: "member", collection_visibility: "private" }]);
   assert.deepEqual(await repository.read("guest"), { archive: emptyArchive(), revision: 2 });
 
@@ -197,11 +197,11 @@ test("이전 마지막 단계에서 실패하면 두 보관함의 원본과 revi
   const { db, repository, merge } = await prepareDatabase(t);
   const guest = await repository.write("guest", initialArchive("원본"));
   const member = await repository.write("member", initialArchive("기존"));
-  await db.exec(`ALTER TABLE scenelog.archive_owners ADD CONSTRAINT fail_transfer CHECK (merged_into_user_id IS NULL)`);
+  await db.exec(`ALTER TABLE moviemo.archive_owners ADD CONSTRAINT fail_transfer CHECK (merged_into_user_id IS NULL)`);
   await assert.rejects(merge(transfer), { code: "ARCHIVE_MERGE_UNAVAILABLE" });
   assert.deepEqual(await repository.read("guest"), guest);
   assert.deepEqual(await repository.read("member"), member);
-  await db.exec("ALTER TABLE scenelog.archive_owners DROP CONSTRAINT fail_transfer");
+  await db.exec("ALTER TABLE moviemo.archive_owners DROP CONSTRAINT fail_transfer");
   await merge(transfer);
   assert.equal((await repository.read("member")).archive.logs.length, 2);
 });

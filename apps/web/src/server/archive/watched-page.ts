@@ -16,11 +16,11 @@ const READ_WATCHED_PAGE = `
     SELECT m.movie_id,
       row_number() OVER (ORDER BY sample.position NULLS LAST, m.position, m.movie_id) AS row_number,
       count(*) OVER () AS total
-    FROM scenelog.archive_movies m
+    FROM moviemo.archive_movies m
     LEFT JOIN jsonb_to_recordset($5::jsonb) AS sample(id text, director text, position int)
       ON sample.id = m.movie_id
     WHERE m.user_id = $1 AND EXISTS (
-      SELECT 1 FROM scenelog.viewing_logs l WHERE l.user_id = m.user_id AND l.movie_id = m.movie_id
+      SELECT 1 FROM moviemo.viewing_logs l WHERE l.user_id = m.user_id AND l.movie_id = m.movie_id
     ) AND ($2 = '' OR strpos(lower(concat_ws(' ', m.metadata->>'title', m.metadata->>'originalTitle',
       CASE WHEN sample.id IS NOT NULL AND m.metadata->>'detailLoaded' = 'false' THEN sample.director
         ELSE m.metadata->>'director' END)), lower($2)) > 0)
@@ -30,7 +30,7 @@ const READ_WATCHED_PAGE = `
   )
   SELECT m.metadata || jsonb_build_object('description', '') AS metadata, p.total::float8 AS total, p.page::int AS page
   FROM paged_movies p
-  JOIN scenelog.archive_movies m ON m.user_id = $1 AND m.movie_id = p.movie_id
+  JOIN moviemo.archive_movies m ON m.user_id = $1 AND m.movie_id = p.movie_id
   WHERE 1 + (p.row_number - 1) / $4::int = p.page
   ORDER BY p.row_number`;
 
