@@ -1,4 +1,3 @@
-import { workspaceFontUrl } from "@/lib/workspace-font";
 import { getSupabaseSessionStorageKey } from "@/lib/supabase/config";
 import { MoviemoApp } from "@/components/moviemo/moviemo-app";
 import styles from "@/components/moviemo/workspace-skeleton.module.css";
@@ -22,7 +21,6 @@ const markInitialLayout = `(() => {
 export default function AppPage() {
   const storageKey = getSupabaseSessionStorageKey(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "");
   return <>
-    <link rel="preload" href={workspaceFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
     <script className={styles.entry} data-storage-key={storageKey} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: markInitialLayout }} />
     <MoviemoApp />
   </>;

@@ -1,3 +1,4 @@
+:global(body):has(.loading) { font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 .eyebrow, .titleLine, .titleShort, .action, .month, .headingDescription, .pendingRows > span { background:var(--soft); border-radius:8px; }
 .eyebrow { display:inline-block; width:180px; height:.8em; }
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 
 async function readPosterTop(page) {
   return page.evaluate(async () => {
-    await document.fonts.ready;
+    // Chrome can wait for the paused scripts before resolving fonts.ready
+    // when the shell uses only system fonts. Wait for a painted frame here.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const poster = Array.from(document.querySelectorAll("main div")).find(element =>
       getComputedStyle(element).backgroundImage.includes("/glass-figure/resting-")
     );
@@ -16,6 +18,8 @@ export async function checkDiscoveryEntry(page, base) {
   const isMobile = page.viewport().isMobile;
   const posters = [];
   const scripts = Promise.withResolvers();
+  const workspaceScripts = Promise.withResolvers();
+  let entryScripts;
   const stylesheets = Promise.withResolvers();
   const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
   let directEntry = false;
@@ -35,7 +39,8 @@ export async function checkDiscoveryEntry(page, base) {
       await stylesheets.promise;
     }
     if (directEntry && request.resourceType() === "script" && path.startsWith("/_next/")) {
-      await scripts.promise;
+      if (entryScripts && !entryScripts.has(request.url())) await workspaceScripts.promise;
+      else await scripts.promise;
     }
     return request.continue();
   }
@@ -66,12 +71,28 @@ export async function checkDiscoveryEntry(page, base) {
     await page.waitForSelector(guestLink, { visible: true });
     assert.ok(await page.$eval(guestLink, link => link.parentElement.textContent.includes("로그인 없이")));
     const loadingTop = await readPosterTop(page);
+    assert.equal(await page.evaluate(() =>
+      performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/workspace/"))
+    ), false, "Placeholder text should not compete with the discovery poster for the workspace font");
+    // Hold the deferred workspace separately. The initial menu should become
+    // interactive without replacing the content that is already on screen.
+    const pendingMain = await page.waitForSelector("main[aria-busy]");
+    entryScripts = new Set(await page.$$eval("script[src]", nodes => nodes.map(node => node.src)));
     scripts.resolve();
+    await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
+    assert.ok(await pendingMain.evaluate(main => main.isConnected), "Hydration preserves the first loading screen");
+    workspaceScripts.resolve();
     await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });
     await page.waitForFunction(() => performance.getEntriesByType("resource")
       .some(entry => entry.name.endsWith("/glass-figure/glass-figure.js")));
     assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
+    await page.evaluate(async () => { await document.fonts.ready; });
     const interactiveTop = await readPosterTop(page);
+    assert.ok(await page.$eval("main h1", heading =>
+      getComputedStyle(heading).fontFamily.includes("Moviemo Workspace") &&
+      document.fonts.check('600 16px "Moviemo Workspace"', "무비모") &&
+      performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/workspace/"))
+    ), "The interactive heading uses the loaded workspace font");
     assert.ok(Math.abs(loadingTop - interactiveTop) <= 1, "The stage stays in place when the session resolves");
 
     const card = 'section[aria-label="영화 목록"] article button';
@@ -89,6 +110,7 @@ export async function checkDiscoveryEntry(page, base) {
   } finally {
     stylesheets.resolve();
     scripts.resolve();
+    workspaceScripts.resolve();
     page.off("request", intercept);
     await page.setRequestInterception(false);
   }

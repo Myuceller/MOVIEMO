@@ -19,6 +19,7 @@ import { Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
+import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
 import { useMovies } from "@/hooks/use-movies";
 import { fetchMovieDetail } from "@/lib/api/movies";
@@ -86,13 +87,16 @@ const collectionTabs = [
   ...(IS_FILM_JOURNAL_VISIBLE ? [{ id: "diary", label: "다이어리", icon: BookOpen }] : []),
   { id: "tier", label: "티어표 만들기", icon: SlidersHorizontal },
 ];
-export function CloudWorkspace({ user, store }: { user: User; store: WorkspaceStore }) {
+
+function AuthenticatedWorkspace({ user }: { user: User }) {
+  const store = useCloudArchive(user);
   return <MoviemoWorkspace store={store} user={user} />;
 }
 const guestState: SceneState = { version: 1, userId: "", logs: [], catalog: [], watchlist: [], friends: [], recommendations: [], groups: [], comments: [] };
 const guestStore: WorkspaceStore = { state: guestState, update: async () => false, saveRecord: async () => false, saveWatchlist: async () => false };
-export function GuestWorkspace() {
-  return <MoviemoWorkspace store={guestStore} user={null} />;
+
+export function Workspace({ user }: { user: User | null }) {
+  return user ? <AuthenticatedWorkspace user={user} /> : <MoviemoWorkspace store={guestStore} user={null} />;
 }
 
 function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User | null }) {

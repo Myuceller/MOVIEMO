@@ -1,5 +1,5 @@
 import { PrintRoomFrame } from "./print-room-frame";
-import app from "./moviemo.module.css";
+import app from "./workspace-shell.module.css";
 import styles from "./archive-skeletons.module.css";
 
 export function PrintRoomSkeleton() {

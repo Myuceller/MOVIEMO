@@ -15,7 +15,7 @@ import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import { loginHref, workspaceAuthReturnPath } from "@/lib/supabase/auth-return-path";
 import { MainNav } from "./main-nav";
 import { workspaceViews as views, type View } from "./workspace-navigation";
-import styles from "./moviemo.module.css";
+import styles from "./workspace-shell.module.css";
 
 const AuthControls = dynamic(() => import("@/components/auth/auth-controls").then(module => module.AuthControls), {
   loading: () => <LoadingIndicator compact label="계정 확인 중…" />,

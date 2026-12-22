@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import app from "./moviemo.module.css";
+import app from "./workspace-shell.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";
@@ -21,7 +21,7 @@ export function WorkspaceLoading() {
   // until the browser can select the correct tab.
   const view = useSyncExternalStore<View | null>(subscribeView, readView, () => null);
   return (
-    <div className={app.app}>
+    <div className={app.app + " " + styles.loading}>
       <div className={app.viewportFrame}>
         <WorkspaceHeader
           user={null}

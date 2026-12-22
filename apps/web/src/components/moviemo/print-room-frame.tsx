@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import styles from "./moviemo.module.css";
+import styles from "./workspace-shell.module.css";
 
 export function PrintRoomFrame({ children }: { children: ReactNode }) {
   return (
