@@ -21,7 +21,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function MoviePage({ params }: Props) {
   const movie = await read((await params).id);
-  return <PublicLayout><main id="main" className={styles.page}><Link className={styles.backLink} href="/films"><ArrowLeft size={16} aria-hidden="true" />영화 둘러보기</Link><article className={styles.detail}>{movie.poster && <Image src={movie.poster} alt={`${movie.title} 포스터`} width={280} height={420} sizes="(max-width: 760px) 180px, 280px" preload />}
+  return <PublicLayout><main id="main" className={styles.page}><Link className={styles.backLink} href="/films"><ArrowLeft size={16} aria-hidden="true" />영화 둘러보기</Link><article className={styles.detail}>
+    {movie.poster && <Image
+      src={movie.poster}
+      alt={`${movie.title} 포스터`}
+      width={280}
+      height={420}
+      sizes="(max-width: 760px) 180px, 280px"
+      loading="eager"
+      fetchPriority="high"
+    />}
     <div><p className={styles.eyebrow}>{movie.originalTitle}</p><h1>{movie.title}</h1><dl className={styles.facts}><div><dt>개봉 연도</dt><dd>{movie.year ?? "미정"}</dd></div><div><dt>감독</dt><dd>{movie.director ?? "정보 없음"}</dd></div><div><dt>상영 시간</dt><dd>{movie.runtime ? `${movie.runtime}분` : "정보 없음"}</dd></div><div><dt>장르</dt><dd>{movie.genres.join(" / ") || "정보 없음"}</dd></div></dl><h2>줄거리</h2><p className={styles.description}>{movie.description || "아직 등록된 줄거리가 없습니다."}</p>
       <div className={styles.write}>
         <h2>이 영화, 어떻게 기억하나요?</h2>

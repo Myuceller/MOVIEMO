@@ -1,5 +1,16 @@
 import assert from "node:assert/strict";
 
+async function readPosterTop(page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    const poster = Array.from(document.querySelectorAll("main div")).find(element =>
+      getComputedStyle(element).backgroundImage.includes("/glass-figure/resting-")
+    );
+    if (!poster) throw new Error("Expected the discovery poster in the workspace");
+    return poster.getBoundingClientRect().top;
+  });
+}
+
 // The fragment never reaches the server. Hold hydration to verify the real first paint.
 export async function checkDiscoveryEntry(page, base) {
   const posters = [];
@@ -33,11 +44,14 @@ export async function checkDiscoveryEntry(page, base) {
     assert.ok((await earlyPoster).ok(), "The poster loads before hydration");
     const expected = page.viewport().isMobile ? "portrait" : "wide";
     assert.deepEqual(posters, [expected]);
+    const loadingTop = await readPosterTop(page);
     scripts.resolve();
     await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });
     await page.waitForFunction(() => performance.getEntriesByType("resource")
       .some(entry => entry.name.endsWith("/glass-figure/glass-figure.js")));
     assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
+    const interactiveTop = await readPosterTop(page);
+    assert.ok(Math.abs(loadingTop - interactiveTop) <= 1, "The stage stays in place when the session resolves");
 
     const card = 'section[aria-label="영화 목록"] article button';
     await page.waitForSelector(card, { visible: true });

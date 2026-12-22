@@ -1,9 +1,9 @@
 {
   "sourceSha256": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
   "fontToolsVersion": "4.25.0",
-  "file": "workspace-7fb53aeb1529.woff2",
-  "bytes": 102900,
-  "codepoints": 462,
+  "file": "workspace-50ee142514b7.woff2",
+  "bytes": 103132,
+  "codepoints": 463,
   "sourceFiles": [
     "src/app/layout.tsx",
     "src/components/analytics/analytics-preferences.tsx",
@@ -25,6 +25,7 @@
     "src/components/moviemo/film-calendar.tsx",
     "src/components/moviemo/cloud-workspace.tsx",
     "src/components/public/public-community.tsx",
-    "src/components/ui/loading-indicator.tsx"
+    "src/components/ui/loading-indicator.tsx",
+    "src/lib/scene-model.ts"
   ]
 }

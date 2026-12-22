@@ -1,12 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import type { SocialRecord } from "@/types/social";
-import { UserAvatar } from "@/components/profile/user-avatar";
+import avatarStyles from "@/components/profile/user-avatar.module.css";
 import styles from "./friends-tab.module.css";
+
+// The avatar ornament library is only needed once a feed has visible records.
+const UserAvatar = dynamic(() => import("@/components/profile/user-avatar").then(module => module.UserAvatar), {
+  loading: () => <span className={avatarStyles.avatar} aria-hidden="true" />,
+});
 
 export function RecordCard({ record, onProfile, onMovie, profileHref, movieHref }: { record: SocialRecord; onProfile?: () => void; onMovie: () => void; profileHref?: string; movieHref?: string }) {
   const [showSpoiler, setShowSpoiler] = useState(false);

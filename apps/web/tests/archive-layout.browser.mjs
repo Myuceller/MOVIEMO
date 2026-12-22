@@ -68,6 +68,14 @@ export async function checkArchiveLayout(page, base) {
       await page.waitForSelector(readyInput, { visible: true });
       await page.waitForSelector("main section h2", { visible: true });
       const ready = await readArchiveLayout(page);
+      if (tab === "print") {
+        const themeLabel = await page.$eval('main option[value="visual"]', option => option.label);
+        assert.ok(themeLabel.trim(), "The print editor includes its theme options");
+        const fetchedCoreFont = await page.evaluate(() =>
+          performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/ui/core-"))
+        );
+        assert.equal(fetchedCoreFont, false, "The default print options fit the workspace font");
+      }
       console.log("ARCHIVE_LAYOUT", tab, JSON.stringify({ heldScripts, loading, ready }));
       assert.ok(Math.abs(loading.headingTop - ready.headingTop) <= 1, "Heading stays at the same height");
       assert.ok(Math.abs(loading.headingLeft - ready.headingLeft) <= 1, "Heading stays aligned");

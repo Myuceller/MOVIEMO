@@ -29,11 +29,13 @@ their initial UI. Keep the source lists in `apps/web/scripts/subset-landing-font
 in sync with shared controls such as the appearance picker. Rebuild both variants
 after editing shared copy and check the first navigation in the Network panel.
 A single new glyph can otherwise fetch an additional font. User text still uses
-the existing fallback families.
+the existing fallback families. Film list and detail pages share a three-glyph
+wordmark subset. Generate it again if the public header brand changes.
 
 ```sh
 python3 apps/web/scripts/subset-landing-font.py
 python3 apps/web/scripts/subset-landing-font.py --workspace
+python3 apps/web/scripts/subset-landing-font.py --wordmark
 ```
 
 Canvas exports must call `loadUiFont(actualText)` or `loadJournalFonts(items)`

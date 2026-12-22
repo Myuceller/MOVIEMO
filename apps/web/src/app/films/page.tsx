@@ -22,7 +22,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 export default async function FilmsPage({ searchParams }: Props) {
   const params = await parameters(searchParams); const result = await getMovies(params);
-  const firstRowPosterIndex = result.data.slice(0, 2).findIndex(movie => Boolean(movie.poster));
   const href = (page: number) => `/films?${new URLSearchParams({ ...(params.query ? { query: params.query } : {}), page: String(page) })}`;
   return <PublicLayout><main id="main" className={`${styles.page} ${styles.catalogPage}`}><p className={styles.eyebrow}>FIND YOUR NEXT SCENE</p><h1>{params.query ? `‘${params.query}’ 검색 결과` : "다음 장면을 골라볼까요?"}</h1><p className={styles.intro}>영화 정보는 로그인 없이. 나의 별점과 감상은 로그인 후 기록하세요.</p>
     <form action="/films" role="search" className={styles.search}><label htmlFor="movie-query" className="sr-only">영화 검색</label><input id="movie-query" name="query" type="search" maxLength={100} defaultValue={params.query} placeholder="영화 제목 검색" /><button type="submit">검색</button></form>
@@ -37,8 +36,8 @@ export default async function FilmsPage({ searchParams }: Props) {
               height={330}
               sizes={posterSizes}
               quality={65}
-              loading={index === firstRowPosterIndex ? "eager" : "lazy"}
-              fetchPriority={index === firstRowPosterIndex ? "high" : undefined}
+              loading={index < 2 ? "eager" : "lazy"}
+              fetchPriority={index < 2 ? "high" : undefined}
             />}
             <h2>{movie.title}</h2>
           </Link>

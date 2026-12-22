@@ -42,6 +42,11 @@ export async function checkMovieProvidersLayout(page, base) {
     ]);
     await page.waitForSelector(refreshButton + ":disabled");
     await page.waitForSelector(recordLink, { visible: true });
+    const poster = await page.$eval("main article > img", image => ({
+      loading: image.loading,
+      fetchPriority: image.fetchPriority,
+    }));
+    assert.deepEqual(poster, { loading: "eager", fetchPriority: "high" });
     await page.evaluate(() => document.fonts.ready);
     const loadingTop = await recordPosition(page);
 

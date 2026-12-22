@@ -57,25 +57,34 @@ export function FriendsDirectory({
         <button type="submit">검색</button>
       </form>
     </div>
-    {invitationNotice}
-    {search.query ? (
-      <SearchResults key={`${search.query}:${search.attempt}`} userId={userId} query={search.query} onClose={closeSearch} onOpenProfile={onOpenProfile} />
-    ) : (
-      <div className={revealInOrder ? styles.directoryLists : undefined}>
-        {isSummaryPending && revealInOrder && (
-          <ContentSkeleton variant="people" count={2} label="친구 요청과 초대를 확인하는 중" />
-        )}
-        {incomingRequests > 0 && (
-          <IncomingRequests userId={userId} requestCount={incomingRequests} onOpenProfile={onOpenProfile} />
-        )}
-        <FriendList
+    {/* Keep the invitation inside the area reserved by the initial skeleton. */}
+    <div className={revealInOrder ? styles.directoryLists : undefined}>
+      {invitationNotice}
+      {search.query ? (
+        <SearchResults
+          key={`${search.query}:${search.attempt}`}
           userId={userId}
-          onFindFriends={() => searchInputRef.current?.focus()}
+          query={search.query}
+          onClose={closeSearch}
           onOpenProfile={onOpenProfile}
         />
-        <SentRequests userId={userId} onOpenProfile={onOpenProfile} />
-      </div>
-    )}
+      ) : (
+        <>
+          {isSummaryPending && revealInOrder && (
+            <ContentSkeleton variant="people" count={2} label="친구 요청과 초대를 확인하는 중" />
+          )}
+          {incomingRequests > 0 && (
+            <IncomingRequests userId={userId} requestCount={incomingRequests} onOpenProfile={onOpenProfile} />
+          )}
+          <FriendList
+            userId={userId}
+            onFindFriends={() => searchInputRef.current?.focus()}
+            onOpenProfile={onOpenProfile}
+          />
+          <SentRequests userId={userId} onOpenProfile={onOpenProfile} />
+        </>
+      )}
+    </div>
   </>;
 }
 
