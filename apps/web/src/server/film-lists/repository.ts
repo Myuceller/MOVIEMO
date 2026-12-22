@@ -14,12 +14,11 @@ import {
   type FilmListPoster,
   type FilmListSummary,
 } from "@/types/film-list";
+import { CAN_SHARE_LIST_WITH_GROUP_SQL } from "./visibility";
 
 const LIST_CHOICE_COLUMNS = `l.id, l.title, jsonb_array_length(l.items) AS "itemCount"`;
-const MY_LISTS_IN_DISPLAY_ORDER = `
-  FROM moviemo.film_lists l
-  WHERE l.owner_id = $1
-  ORDER BY l.updated_at DESC, l.id`;
+const MY_LISTS = "FROM moviemo.film_lists l WHERE l.owner_id = $1";
+const LIST_DISPLAY_ORDER = "ORDER BY l.updated_at DESC, l.id";
 
 // The JSON path selects a bounded range before the projection reads any movie fields.
 const POSTERS_IN_RANGE = `(
@@ -84,12 +83,13 @@ export function createListRepository(getPool: () => DatabasePool = getDatabasePo
   }
   return {
     mineChoices: (userId: string) => readRows<FilmListChoice>(
-      `SELECT ${LIST_CHOICE_COLUMNS} ${MY_LISTS_IN_DISPLAY_ORDER}`,
+      `SELECT ${LIST_CHOICE_COLUMNS} ${MY_LISTS}
+        AND ${CAN_SHARE_LIST_WITH_GROUP_SQL} ${LIST_DISPLAY_ORDER}`,
       [userId],
     ),
     mineSummaries: (userId: string) => readRows<FilmListSummary>(
       `SELECT ${LIST_CHOICE_COLUMNS}, l.description, l.visibility, l.revision,
-        ${POSTERS_IN_RANGE} AS posters ${MY_LISTS_IN_DISPLAY_ORDER}`,
+        ${POSTERS_IN_RANGE} AS posters ${MY_LISTS} ${LIST_DISPLAY_ORDER}`,
       [userId, 0, FILM_LIST_COVER_SIZE],
     ),
     async readOwnerPosters(
@@ -144,8 +144,18 @@ export function createListRepository(getPool: () => DatabasePool = getDatabasePo
       }),
     update: (userId: string, id: string, content: FilmListContent, revision: number) =>
       runFilmListTransaction(async (client) => {
-        const { rows } = await client.query(
-          "UPDATE moviemo.film_lists SET title=$3, description=$4, visibility=$5, items=$6::jsonb, revision=revision+1, updated_at=now() WHERE id=$1 AND owner_id=$2 AND revision=$7 RETURNING id",
+        const { rows: [updated] } = await client.query<{ previousVisibility: FilmList["visibility"] }>(
+          `WITH current_list AS (
+            SELECT id, visibility FROM moviemo.film_lists
+            WHERE id = $1 AND owner_id = $2 AND revision = $7
+            FOR UPDATE
+          )
+          UPDATE moviemo.film_lists AS l
+          SET title = $3, description = $4, visibility = $5, items = $6::jsonb,
+              revision = l.revision + 1, updated_at = now()
+          FROM current_list
+          WHERE l.id = current_list.id
+          RETURNING current_list.visibility AS "previousVisibility"`,
           [
             id,
             userId,
@@ -156,12 +166,16 @@ export function createListRepository(getPool: () => DatabasePool = getDatabasePo
             revision,
           ],
         );
-        if (!rows.length) {
+        if (!updated) {
           throw new ApiError(
             409,
             "LIST_CONFLICT",
             "리스트가 변경되었거나 수정 권한이 없어요. 내 리스트에서 다시 열어 주세요.",
           );
+        }
+        // 예전에 비공개 상태로 공유된 리스트도 공개 범위를 넓힐 때 자동으로 다시 공유하지 않는다.
+        if (content.visibility === "private" || updated.previousVisibility === "private") {
+          await client.query("DELETE FROM moviemo.group_shares WHERE list_id = $1", [id]);
         }
         return read(client, id, userId);
       }),

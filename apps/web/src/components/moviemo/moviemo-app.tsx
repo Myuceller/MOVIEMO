@@ -6,6 +6,7 @@ import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import type { User } from "@supabase/supabase-js";
 import { WorkspaceLoading } from "./workspace-skeleton";
 import { CloudWorkspace, GuestWorkspace } from "./cloud-workspace";
+import { SignupCompletion } from "@/components/auth/signup-completion";
 
 function AuthenticatedWorkspace({ user }: { user: User }) {
   const store = useCloudArchive(user);
@@ -34,6 +35,7 @@ export function MoviemoApp() {
 
   // Keep the workspace shell steady until the session identifies the visitor.
   if (session.loading) return <WorkspaceLoading />;
+  if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   return session.user
     ? <AuthenticatedWorkspace key={session.user.id} user={session.user} />
     : <GuestWorkspace />;

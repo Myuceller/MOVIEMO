@@ -1,9 +1,9 @@
 {
   "sourceSha256": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
   "fontToolsVersion": "4.25.0",
-  "file": "landing-c2f4cb1525db.woff2",
-  "bytes": 77844,
-  "codepoints": 318,
+  "file": "landing-57b8975416d6.woff2",
+  "bytes": 78468,
+  "codepoints": 320,
   "sourceFiles": [
     "src/app/page.tsx",
     "src/app/layout.tsx",
@@ -11,7 +11,7 @@
     "src/components/public/scene-preview.tsx",
     "src/components/public/public-community.tsx",
     "src/components/ui/loading-indicator.tsx",
-    "src/components/appearance/appearance-picker.tsx",
+    "src/components/policies/policy-links.tsx",
     "src/components/analytics/analytics-preferences.tsx"
   ]
 }

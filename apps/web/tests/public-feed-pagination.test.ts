@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { GET } from "../src/app/api/public/social/route";
+import { GET as search } from "../src/app/api/search/route";
+import { GET as readSocial } from "../src/app/api/social/route";
 import { migrationsDirectory } from "../scripts/workspace-paths";
 import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
 import { createPublicReader } from "../src/server/social/public-repository";
+import { getSupabaseAuth } from "../src/server/supabase/auth";
 import type { PublicSocial } from "../src/types/public-social";
 
 async function createFeedDatabase(t: TestContext) {
@@ -57,8 +60,58 @@ function useFeedApi(t: TestContext, pool: DatabasePool) {
     if (previousPool) apiGlobals.moviemoPool = previousPool;
     else delete apiGlobals.moviemoPool;
   });
-  return (query: URLSearchParams) => GET(new Request(`http://localhost/api/public/social?${query}`));
+  return (query: URLSearchParams, token?: string) => GET(new Request(`http://localhost/api/public/social?${query}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }));
 }
+
+test("회원 검색은 로그인해야 하며 공개 기록과 개별 공개 프로필은 비회원도 읽을 수 있다", async t => {
+  const { database, pool } = await createFeedDatabase(t);
+  await addProfile(database, "author", "영화 모임");
+  await addProfile(database, "other", "다른 관객");
+  await addTimedRecords(database, "author", 11, "2026-01-01T00:00:00Z");
+  const requestFeed = useFeedApi(t, pool);
+  const connect = t.mock.method(pool, "connect");
+  const previousEnv = process.env;
+  process.env = {
+    ...previousEnv,
+    NEXT_PUBLIC_SUPABASE_URL: "https://auth.example.test",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+  };
+  t.after(() => { process.env = previousEnv; });
+  t.mock.method(getSupabaseAuth(), "getUser", async (token: string) => ({
+    data: { user: { id: "viewer", created_at: "2025-01-01T00:00:00Z", is_anonymous: token === "anonymous" } },
+    error: null,
+  }));
+
+  const filters = new URLSearchParams({ q: "모임" });
+  assert.equal((await requestFeed(filters)).status, 401);
+  assert.equal((await requestFeed(filters, "anonymous")).status, 401);
+  assert.equal((await requestFeed(new URLSearchParams({ q: "모임", profile: "author" }))).status, 401);
+  assert.equal((await search(new Request("http://localhost/api/search?category=user&q=author"))).status, 401);
+  assert.equal((await readSocial(new Request("http://localhost/api/social?tab=discover&q=author"))).status, 401);
+  assert.equal(connect.mock.callCount(), 0);
+
+  const publicFeed: PublicSocial = await (await requestFeed(new URLSearchParams({ q: "  " }))).json();
+  assert.deepEqual(publicFeed.profiles, []);
+  assert.equal(publicFeed.records[0].displayName, "영화 모임");
+  const profileResponse = await requestFeed(new URLSearchParams({ profile: "author" }));
+  const profileFeed: PublicSocial = await profileResponse.json();
+  assert.deepEqual(profileFeed.profiles.map(profile => profile.id), ["author"]);
+
+  const response = await requestFeed(filters, "member");
+  assert.equal(response.status, 200);
+  const matches: PublicSocial = await response.json();
+  assert.deepEqual(matches.profiles.map(person => person.id), ["author"]);
+  const cursor = requireNextCursor(matches);
+  filters.set("cursor", cursor);
+  const beforeGuestRequests = connect.mock.callCount();
+  assert.equal((await requestFeed(filters)).status, 401);
+  assert.equal((await requestFeed(new URLSearchParams({ cursor }))).status, 400);
+  assert.equal(connect.mock.callCount(), beforeGuestRequests);
+  const nextPage: PublicSocial = await (await requestFeed(filters, "member")).json();
+  assert.deepEqual(nextPage.records.map(record => record.id), ["1"]);
+});
 
 test("새 기록이 끼거나 경계 기록이 삭제되어도 다음 페이지는 작성 시각·회원·기록 ID 순서를 이어간다", async t => {
   const { database, readFeed } = await createFeedDatabase(t);
@@ -145,7 +198,7 @@ test("공개 API는 커서만으로 다음 쪽을 열고 잘못된 커서·중�
   await addTimedRecords(database, "viewer", 11, "2026-01-01T00:00:00Z");
   const requestFeed = useFeedApi(t, pool);
   const connect = t.mock.method(pool, "connect");
-  const filters = { q: "모임", profile: "viewer" };
+  const filters = { profile: "viewer" };
   const first = await requestFeed(new URLSearchParams(filters));
   assert.equal(first.status, 200);
   const cursor = requireNextCursor(await first.json());
@@ -162,7 +215,7 @@ test("공개 API는 커서만으로 다음 쪽을 열고 잘못된 커서·중�
     new URLSearchParams([...query, ["cursor", cursor]]),
     new URLSearchParams({ ...filters, cursor, page: "3" }),
     new URLSearchParams({ ...filters, cursor, profile: "someone-else" }),
-    new URLSearchParams({ ...filters, cursor, q: "다른 검색" }),
+    new URLSearchParams({ cursor }),
     new URLSearchParams({ page: "1001" }),
   ];
   for (const invalid of invalidQueries) {

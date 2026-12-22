@@ -26,7 +26,7 @@ postscript = family.replace(" ", "")
 # Only the shared shell, login and public feed need these characters at entry.
 ENTRY_SOURCES = [
     "src/app/layout.tsx",
-    "src/components/appearance/appearance-picker.tsx",
+    "src/components/policies/policy-links.tsx",
     "src/components/auth/login-screen.tsx",
     "src/components/profile/settings-session.tsx",
     "src/components/moviemo/workspace-shell.tsx",
@@ -57,7 +57,7 @@ LANDING_SOURCES = [
     "src/components/public/scene-preview.tsx",
     "src/components/public/public-community.tsx",
     "src/components/ui/loading-indicator.tsx",
-    "src/components/appearance/appearance-picker.tsx",
+    "src/components/policies/policy-links.tsx",
     "src/components/analytics/analytics-preferences.tsx",
 ]
 raw = (ROOT / "public/fonts/PretendardVariable.woff2").read_bytes()

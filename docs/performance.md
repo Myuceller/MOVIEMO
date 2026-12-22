@@ -26,7 +26,7 @@ the remaining subsets; regeneration moves them into the core file.
 
 The public and workspace entry screens also use smaller variable-font files for
 their initial UI. Keep the source lists in `apps/web/scripts/subset-landing-font.py`
-in sync with shared controls such as the appearance picker. Rebuild both variants
+in sync with shared controls such as the footer policy links. Rebuild both variants
 after editing shared copy and check the first navigation in the Network panel.
 A single new glyph can otherwise fetch an additional font. User text still uses
 the existing fallback families. Film list and detail pages share a three-glyph

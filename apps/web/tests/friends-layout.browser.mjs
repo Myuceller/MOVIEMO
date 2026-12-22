@@ -67,6 +67,10 @@ export async function checkGuestFriendsLayout(page, base) {
       assert.ok(Math.abs(loading.headingTop - loaded.headingTop) <= 1, "The heading stays in place");
       if (count === 0) {
         await page.waitForSelector(".public-community > p", { visible: true });
+        const additionalFonts = await page.evaluate(() => performance.getEntriesByType("resource")
+          .map(entry => new URL(entry.name).pathname)
+          .filter(path => path.startsWith("/fonts/ui/core-") || path.startsWith("/fonts/workspace/workspace-extra-")));
+        assert.deepEqual(additionalFonts, [], "The guest feed and policy links fit the entry font");
         assert.ok(Math.abs(loading.feedHeight - loaded.feedHeight) <= 1, "Empty feed replaces loading in place");
         assert.ok(Math.abs(loading.footerTop - loaded.footerTop) <= 1, "The empty feed keeps the footer in place");
       } else {

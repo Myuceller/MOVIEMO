@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabaseAuth } from "@/server/supabase/auth";
 import { ApiError } from "@/server/http/errors";
+import { needsSignupConsent } from "@/lib/signup-policy";
 
 type AuthVerifier = Pick<SupabaseClient["auth"], "getUser">;
 export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAuth) {
@@ -17,7 +18,7 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
         }
         throw error;
       }
-      if (!data.user?.id || data.user.deleted_at) {
+      if (!data.user?.id || data.user.deleted_at || data.user.is_anonymous) {
         throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
       }
       return data.user;
@@ -27,4 +28,16 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
     }
   };
 }
-export const authenticate = createAuthenticator();
+// 가입 완료 API만 인증 직후의 세션을 받는다. 일반 회원 API는 서버의 동의 기록도 확인한다.
+export const verifySession = createAuthenticator();
+
+export function requireSignupConsent(user: User) {
+  if (needsSignupConsent(user)) {
+    throw new ApiError(403, "SIGNUP_CONSENT_REQUIRED", "가입 동의를 완료해 주세요.");
+  }
+  return user;
+}
+
+export async function authenticate(request: Request) {
+  return requireSignupConsent(await verifySession(request));
+}

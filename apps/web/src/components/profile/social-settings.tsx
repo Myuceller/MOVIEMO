@@ -69,7 +69,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
   const visibilityDescriptions: Record<CollectionVisibility, string> = {
     private: "내 별점과 리뷰를 나만 볼 수 있어요.",
     friends: "수락한 친구가 내 별점과 리뷰를 볼 수 있어요.",
-    public: "다른 회원이 내 별점과 리뷰를 볼 수 있어요.",
+    public: "로그인하지 않은 사람도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.",
   };
   useEffect(() => () => pending.current?.abort(), []);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -126,7 +126,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
       </label>
       <fieldset className={styles.sharing} disabled={busy}>
         <legend>컬렉션 공개 범위</legend>
-        <p className={styles.visibilityIntro}>별점과 리뷰의 공개 범위예요. 영화 리스트 설정과는 별개예요.</p>
+        <p className={styles.visibilityIntro}>별점과 리뷰의 공개 범위예요. 영화 리스트와 티어표는 각각 공개 범위를 설정해요.</p>
         <div className={styles.visibilityOptions}>
           {(
             [
@@ -150,7 +150,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
             </label>
           ))}
         </div>
-        <p className={styles.visibilityDescription}>{visibilityDescriptions[shared]}</p>
+        <p className={styles.visibilityDescription} aria-live="polite">{visibilityDescriptions[shared]}</p>
       </fieldset>
       {error && (
         <p role="alert" className={styles.error}>

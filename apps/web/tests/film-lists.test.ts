@@ -93,7 +93,7 @@ test("owner reads list choices, cover summaries and consistent poster pages with
     { id: largeList.id, title: content.title, itemCount: 1000 },
     { id: emptyList.id, title: emptyList.title, itemCount: 0 },
   ];
-  assert.deepEqual(await repo.mineChoices("owner"), choices);
+  assert.deepEqual(await repo.mineChoices("owner"), [choices[0]]);
   assert.deepEqual(await repo.mineChoices("stranger"), []);
   assert.deepEqual(await repo.mineSummaries("owner"), [
     { ...choices[0], description: content.description, revision: largeList.revision, visibility: "public", posters: posters.slice(0, 8) },

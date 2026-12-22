@@ -108,6 +108,9 @@ test("old and new releases share one dataset until the temporary views are retir
   assert.equal(await findDatabaseSchemaProblem(database, beforeRename, "allow-newer"), undefined);
   assert.equal(await findDatabaseSchemaProblem(database, afterRename, "exact"), undefined);
   await assert.rejects(applyMigrations(pool, afterRename), /Both database schemas exist/);
+  // SQL을 직접 적용하려 해도 임시 뷰가 투표자 원본을 계속 참조하지 않도록 차단한다.
+  const anonymousPolls = await readFile(join(migrationsDirectory, "0024_anonymous_group_polls.sql"), "utf8");
+  await assert.rejects(database.exec(anonymousPolls), /Retire the temporary 0023 views/);
 
   await database.exec(`
     INSERT INTO scenelog.profiles(user_id, display_name) VALUES ('guest', '감자')
@@ -126,4 +129,6 @@ test("old and new releases share one dataset until the temporary views are retir
   assert.deepEqual(await applyMigrations(pool, afterRename), []);
   assert.match(await findDatabaseSchemaProblem(database, beforeRename, "allow-newer") ?? "", /필수 테이블/);
   assert.equal(await findDatabaseSchemaProblem(database, afterRename, "exact"), undefined);
+  await applyMigrations(pool, await loadMigrations(migrationsDirectory));
+  assert.equal(await findDatabaseSchemaProblem(database, afterRename, "allow-newer"), undefined);
 });

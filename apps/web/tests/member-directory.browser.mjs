@@ -4,7 +4,14 @@ const origin = "http://127.0.0.1:4631";
 const localAuth = "http://127.0.0.1:4628";
 const storageKey = "sb-127-auth-token";
 const token = "local-directory-fixture-only";
-const user = { id: "00000000-0000-4000-8000-000000000001", email: "member@example.invalid", user_metadata: {} };
+// An existing member who joined before the signup consent flow.
+const user = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "member@example.invalid",
+  created_at: "2026-01-01T00:00:00.000Z",
+  app_metadata: {},
+  user_metadata: {},
+};
 const invitation = { id: "00000000-0000-4000-8000-000000000077", name: "테스트 상영회", inviterName: "예시 친구" };
 
 function directory(tab) {

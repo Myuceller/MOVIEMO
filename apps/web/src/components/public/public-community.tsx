@@ -88,7 +88,7 @@ function PublicFeed({ initialData, profileId, onMovie }: PublicCommunityProps) {
         <button type="button" onClick={() => setPageCursors([...(pageCursors ?? [])])}>다시 시도</button>
       </p>
     )}
-    {pageData && <><div className={styles.people}>{!profileId && pageData.profiles.map(profile => <Link className={styles.person} href={`/people/${encodeURIComponent(profile.id)}`} key={profile.id}><strong>{profile.displayName}</strong><span>평가 {profile.ratedCount}편 · 리뷰 {profile.reviewCount}개</span></Link>)}</div>
+    {pageData && <>
       <div className={styles.recordGrid}>
         {pageData.records.map(record => {
           const movieId = encodeURIComponent(record.movie.id);
