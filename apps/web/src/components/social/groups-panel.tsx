@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { trackFeature } from "@/lib/analytics/events";
 import {
   fetchGroupOverview,
@@ -8,7 +8,15 @@ import {
   applyGroupAction,
 } from "@/lib/api/groups";
 import { publishSocialUpdate } from "@/lib/api/social";
-import { formatGroupLocation, navigateToHash, type GroupLocation, type GroupSection } from "@/lib/group-navigation";
+import {
+  formatGroupLocation,
+  navigateToHash,
+  parseGroupLocation,
+  readLocationHash,
+  subscribeToLocation,
+  type GroupLocation,
+  type GroupSection,
+} from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmList } from "@/types/film-list";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
@@ -49,9 +57,26 @@ export function GroupsPanel({
   const currentGroupDetailError =
     groupDetailError?.groupId === groupId ? groupDetailError.message : "";
 
+  const closeSharedFilmList = useCallback(() => {
+    sharedListRequestRef.current?.abort();
+    sharedListRequestRef.current = null;
+    setLoadingSharedList(false);
+    setOpenedList(null);
+  }, []);
+
   useEffect(() => {
-    return () => sharedListRequestRef.current?.abort();
-  }, [userId, groupId]);
+    function closeListOutsideListsTab() {
+      const currentLocation = parseGroupLocation(readLocationHash());
+      if (currentLocation?.groupId !== groupId || currentLocation?.section !== "lists") {
+        closeSharedFilmList();
+      }
+    }
+    const unsubscribeLocation = subscribeToLocation(closeListOutsideListsTab);
+    return () => {
+      unsubscribeLocation();
+      sharedListRequestRef.current?.abort();
+    };
+  }, [userId, groupId, closeSharedFilmList]);
 
   useEffect(() => {
     if (isGroupBusy) {
@@ -155,13 +180,6 @@ export function GroupsPanel({
     return response && "id" in response ? response.id : null;
   }
 
-  function closeSharedFilmList() {
-    sharedListRequestRef.current?.abort();
-    sharedListRequestRef.current = null;
-    setLoadingSharedList(false);
-    setOpenedList(null);
-  }
-
   function selectGroup(nextGroupId: string | null) {
     closeSharedFilmList();
     setError("");
@@ -172,6 +190,7 @@ export function GroupsPanel({
 
   function selectSection(nextSection: GroupSection) {
     if (!groupId) return;
+    if (nextSection !== "lists") closeSharedFilmList();
     navigateToHash(formatGroupLocation({ groupId, section: nextSection }));
   }
 
@@ -185,7 +204,7 @@ export function GroupsPanel({
   }
 
   async function openSharedFilmList(listId: string) {
-    if (!groupId) {
+    if (!groupId || section !== "lists") {
       return;
     }
     closeSharedFilmList();
@@ -194,7 +213,9 @@ export function GroupsPanel({
     setLoadingSharedList(true);
     setError("");
     function isCurrentRequest() {
-      return sharedListRequestRef.current === controller && !controller.signal.aborted;
+      const currentLocation = parseGroupLocation(readLocationHash());
+      return sharedListRequestRef.current === controller && !controller.signal.aborted
+        && currentLocation?.groupId === groupId && currentLocation.section === "lists";
     }
     try {
       const filmList = await fetchSharedGroupList({
@@ -227,7 +248,7 @@ export function GroupsPanel({
     setInviteSheet(null);
   }
 
-  if (openedList) {
+  if (section === "lists" && openedList) {
     return <GroupSharedList list={openedList} onBack={closeSharedFilmList} onMovie={onMovie} />;
   }
 

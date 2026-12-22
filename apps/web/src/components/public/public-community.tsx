@@ -77,7 +77,28 @@ function PublicFeed({ initialData, profileId, onMovie }: PublicCommunityProps) {
     {!pageData && !pageError && <ContentSkeleton variant="records" count={6} label="공개 기록을 불러오는 중" />}
     {!pageData && pageError && <p role="alert">{pageError} <button onClick={() => setPageCursors([...(pageCursors ?? [])])}>다시 시도</button></p>}
     {pageData && <><div className={styles.people}>{!profileId && pageData.profiles.map(profile => <Link className={styles.person} href={`/people/${encodeURIComponent(profile.id)}`} key={profile.id}><strong>{profile.displayName}</strong><span>평가 {profile.ratedCount}편 · 리뷰 {profile.reviewCount}개</span></Link>)}</div>
-      <div className={styles.recordGrid}>{pageData.records.map(record => <RecordCard key={`${record.userId}:${record.id}`} record={record} profileHref={`/people/${encodeURIComponent(record.userId)}`} movieHref={!onMovie && /^\d+$/.test(record.movie.id) ? `/movies/${record.movie.id}` : undefined} onProfile={() => { router.push(`/people/${encodeURIComponent(record.userId)}`); }} onMovie={() => { if (onMovie) onMovie(record.movie); else router.push(/^\d+$/.test(record.movie.id) ? `/movies/${record.movie.id}` : "/app"); }} />)}</div>
+      <div className={styles.recordGrid}>
+        {pageData.records.map(record => {
+          const movieId = encodeURIComponent(record.movie.id);
+          const movieHref = /^\d+$/.test(record.movie.id)
+            ? `/movies/${movieId}`
+            : `/app?movie=${movieId}#discover`;
+          const profileHref = `/people/${encodeURIComponent(record.userId)}`;
+          return (
+            <RecordCard
+              key={`${record.userId}:${record.id}`}
+              record={record}
+              profileHref={profileHref}
+              movieHref={onMovie ? undefined : movieHref}
+              onProfile={() => router.push(profileHref)}
+              onMovie={() => {
+                if (onMovie) onMovie(record.movie);
+                else router.push(movieHref);
+              }}
+            />
+          );
+        })}
+      </div>
       {!pageData.records.length && <p className={styles.empty}>{page === 1 ? "아직 공개된 영화 기록이 없어요." : "이 페이지에 남은 공개 기록이 없어요."}</p>}
     </>}
     <Pagination

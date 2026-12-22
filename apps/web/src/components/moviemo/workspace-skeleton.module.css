@@ -1,8 +1,9 @@
-.eyebrow, .titleLine, .titleShort, .action, .month, .pendingRows > span { background:var(--soft); border-radius:8px; }
+.eyebrow, .titleLine, .titleShort, .action, .month, .headingDescription, .pendingRows > span { background:var(--soft); border-radius:8px; }
 .eyebrow { display:inline-block; width:180px; height:.8em; }
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }
 .titleLine { width:8em; }
 .titleShort { width:5.5em; }
+.headingDescription { display:inline-block; width:min(380px, 74vw); height:.8em; }
 .figure { background:light-dark(#f1f1f4, #28282d); }
 .action { width:200px; background:var(--soft); }
 .month { width:150px; }

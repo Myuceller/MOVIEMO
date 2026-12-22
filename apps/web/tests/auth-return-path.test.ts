@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authCallbackUrl, loginHref, safeAuthReturnPath } from "../src/lib/supabase/auth-return-path";
+import { authCallbackUrl, loginHref, safeAuthReturnPath, workspaceAuthReturnPath } from "../src/lib/supabase/auth-return-path";
 
 const origin = "https://moviemo.example";
 const listPath = "/lists/72b2cb82-e96c-44ee-a869-6717032326db";
@@ -24,6 +24,34 @@ test("모달에서 시작한 인증은 현재 영화를 기억하며 일반 로�
   assert.equal(new URLSearchParams(callback.hash.slice(1)).get("next"), destination);
   assert.equal(authCallbackUrl(new URL("/login", origin)), origin + "/auth/callback");
   assert.equal(safeAuthReturnPath(null), "/app");
+});
+
+test("작업 화면 헤더에서 로그인하면 현재 메뉴와 컬렉션 탭을 복귀 주소에 표시한다", () => {
+  const groupHash = "#friends/groups/72b2cb82-e96c-44ee-a869-6717032326db/lists";
+  const cases = [
+    { hash: "#diary", collectionView: "tier", expected: "/app#diary" },
+    { hash: "#friends", collectionView: "lists", expected: "/app#friends" },
+    { hash: groupHash, collectionView: "vhs", expected: `/app${groupHash}` },
+    { hash: "#print", collectionView: "vhs", expected: "/app#print" },
+    { hash: "#collection", collectionView: "vhs", expected: "/app#collection" },
+    { hash: "#collection", collectionView: "tier", expected: "/app?collection=tier#collection" },
+    { hash: "#collection", collectionView: "lists", expected: "/app?collection=lists#collection" },
+  ];
+  for (const { hash, collectionView, expected } of cases) {
+    const returnPath = workspaceAuthReturnPath(hash, collectionView);
+    assert.equal(returnPath, expected);
+    const loginUrl = new URL(loginHref(returnPath), origin);
+    assert.equal(loginUrl.searchParams.get("next"), expected);
+    const callbackUrl = new URL(authCallbackUrl(loginUrl));
+    assert.equal(new URLSearchParams(callbackUrl.hash.slice(1)).get("next"), expected);
+  }
+});
+
+test("헤더 로그인 복귀 주소는 잘못된 탭·그룹이나 임의의 쿼리를 전파하지 않는다", () => {
+  assert.equal(workspaceAuthReturnPath("#unknown", "tier"), "/app");
+  assert.equal(workspaceAuthReturnPath("#friends/groups/invalid", "tier"), "/app#friends");
+  assert.equal(workspaceAuthReturnPath("#collection", "tier&movie=157336"), "/app#collection");
+  assert.equal(workspaceAuthReturnPath("#diary?movie=157336&action=record", "tier"), "/app");
 });
 
 test("앱의 읽기 화면만 복귀 주소로 받아들이고 외부 주소·인증 페이지·우회 경로는 거부한다", () => {
