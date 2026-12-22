@@ -2,21 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
-import Link from "next/link";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import type { User } from "@supabase/supabase-js";
+import { WorkspaceLoading } from "./workspace-skeleton";
 
-function PublicLoading() {
-  return <main id="main" style={{ padding: "64px 24px", maxWidth: 1200, margin: "auto" }}>
-    <Link href="/">무비모</Link><h1>오늘은 어떤 영화를 만날까요?</h1>
-    <p>영화와 공개 기록은 로그인 없이 볼 수 있어요.</p>
-    <Link href="/films">영화 목록 보기 →</Link>
-  </main>;
-}
-
-const CloudWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.CloudWorkspace), { loading: PublicLoading, ssr: false });
-const GuestWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.GuestWorkspace), { loading: PublicLoading });
+const CloudWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.CloudWorkspace), { loading: WorkspaceLoading, ssr: false });
+const GuestWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.GuestWorkspace), { loading: WorkspaceLoading });
 
 function AuthenticatedWorkspace({ user }: { user: User }) {
   const store = useCloudArchive(user);
@@ -43,9 +35,9 @@ export function MoviemoApp() {
     return () => skipLink?.removeEventListener("click", skipToWorkspace);
   }, []);
 
-  // Public reads are independent of session initialization. Only the personal
-  // archive is mounted after an authenticated user is available.
+  // Keep the workspace shell steady until the session identifies the visitor.
+  if (session.loading) return <WorkspaceLoading />;
   return session.user
     ? <AuthenticatedWorkspace key={session.user.id} user={session.user} />
-    : <GuestWorkspace checkingSession={session.loading} />;
+    : <GuestWorkspace />;
 }

@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
+import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -71,6 +72,13 @@ export function AccountSettings({ user }: { user: User }) {
       </SocialSettings>
     </section>
     <div className={styles.accountActions}>
+    <section className={styles.card} aria-labelledby="appearance-heading">
+      <div className={styles.cardHeading}>
+        <h2 id="appearance-heading">화면 설정</h2>
+        <p>이 기기에서 사용할 화면 모드를 선택하세요.</p>
+      </div>
+      <AppearancePicker />
+    </section>
     <AnalyticsPreferences variant="settings" />
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">
       <h2 id="security-heading">보안</h2>

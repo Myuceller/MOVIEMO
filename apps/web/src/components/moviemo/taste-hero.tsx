@@ -32,7 +32,7 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   loadFullArchive?: () => Promise<unknown>;
   archiveError?: string | null;
   watchlist: WatchlistControls;
-  onRecord: () => void; onOpenMovie: (movieId: string) => void; onDiary: () => void;
+  onRecord: () => void; onOpenMovie: (movieId: string) => void; onDiary: (month: string) => void;
   onOpenRecommendedMovie: (movie: Movie) => void;
   /** 취향 페이지로 이동한다. */
   onSeeRecommendations: () => void;
@@ -145,7 +145,7 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
       onClose={closeDetail} onOpenMovie={onOpenMovie} onLoadRemainingFilms={loadRemainingFilms} />}
     <div className={styles.actions}>
       <button className={styles.primary} onClick={onRecord}><Plus size={20} />영화 기록하기</button>
-      <button className={styles.monthLink} onClick={onDiary}><span>{Number(month.slice(5))}월의 장면 <strong>{monthlyCount}회</strong></span><span className={styles.miniShelf}>{monthPosters.map(movie => <Image key={movie.id} src={movie.poster} width={40} height={60} sizes="24px" alt="" />)}</span><ArrowRight size={17} /></button>
+      <button className={styles.monthLink} onClick={() => onDiary(month)}><span>{Number(month.slice(5))}월의 장면 <strong>{monthlyCount}회</strong></span><span className={styles.miniShelf}>{monthPosters.map(movie => <Image key={movie.id} src={movie.poster} width={40} height={60} sizes="24px" alt="" />)}</span><ArrowRight size={17} /></button>
     </div>
   </section>;
 }

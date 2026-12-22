@@ -1,36 +1,36 @@
-.root { margin-top:24px; color:#1c1c20; }
+.root { margin-top:24px; color:light-dark(#1c1c20,#eeeef1); }
 .root.sheetScope { margin-top:0; }
-.root p { color:#707079; line-height:1.5; font-size:14px; }
-.root button { min-height:44px; border:1px solid #e1e1e6; border-radius:10px; background:#fff; color:#33333b; padding:9px 14px; cursor:pointer; font:inherit; }
+.root p { color:light-dark(#707079,#adadb8); line-height:1.5; font-size:14px; }
+.root button { min-height:44px; border:1px solid light-dark(#e1e1e6,#3a3a41); border-radius:10px; background:var(--surface); color:light-dark(#33333b,#dedee4); padding:9px 14px; cursor:pointer; font:inherit; }
 .root button:disabled { opacity:.45; cursor:default; }
 .root label { display:block; margin:16px 0; font-weight:600; font-size:14px; }
-.root label>input:not([type=checkbox]) { display:block; width:100%; margin-top:7px; padding:12px; background:#f7f7f9; border:1px solid #e7e7ec; border-radius:10px; font:inherit; }
+.root label>input:not([type=checkbox]) { display:block; width:100%; margin-top:7px; padding:12px; background:light-dark(#f7f7f9,#292930); border:1px solid light-dark(#e7e7ec,#37373e); border-radius:10px; font:inherit; }
 .results { display:grid; gap:8px; }
 .results { max-height:300px; overflow:auto; margin-top:12px; }
-.groupPhoto { display:grid; place-items:center; width:64px; height:64px; flex:none; overflow:hidden; border-radius:18px; color:#85858f; background:#eeeef2; }
+.groupPhoto { display:grid; place-items:center; width:64px; height:64px; flex:none; overflow:hidden; border-radius:18px; color:light-dark(#85858f,#aaaab3); background:light-dark(#eeeef2,#2d2d34); }
 .groupPhoto img { width:100%; height:100%; object-fit:cover; }
 .photoPicker { display:flex; align-items:center; gap:14px; margin:0 0 22px; }
 .photoPickerBody { min-width:0; }
-.photoPickerBody small { display:block; margin-top:8px; color:#777781; font-size:12px; line-height:1.5; }
+.photoPickerBody small { display:block; margin-top:8px; color:light-dark(#777781,#aaaab3); font-size:12px; line-height:1.5; }
 .photoActions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.photoPicker .photoActions button { display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 15px; border:1px solid #dcdcd8; border-radius:99px; background:#fff; color:var(--ink); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.photoPicker .photoActions button { display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 15px; border:1px solid light-dark(#dcdcd8,#3a3a41); border-radius:99px; background:var(--surface); color:var(--ink); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
 .photoEditor { position:relative; flex:0 0 64px; width:64px; }
 .photoEditor button { font:inherit; cursor:pointer; }
 .photoEditor button:disabled { opacity:.45; cursor:default; }
 .photoEditor .photoEditTrigger { position:relative; display:block; width:64px; height:64px; min-height:64px; padding:0; border:0; background:transparent; }
-.photoCamera { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:26px; height:26px; border:2px solid #fff; border-radius:50%; background:#29292e; color:#fff; }
-.photoEditor .photoReset { display:block; width:100%; min-height:32px; padding:4px 0; border:0; background:transparent; color:#686873; font-size:11px; text-align:center; white-space:nowrap; }
-.photoEditor .photoError { position:absolute; z-index:2; top:100%; left:0; width:220px; margin:4px 0 0; padding:8px; border:1px solid #f1d8d3; border-radius:8px; background:#fff; color:#b33120; font-size:12px; }
-.root .shareSearch { display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:0 12px; border:1px solid #ededf1; border-radius:10px; background:#f7f7f9; color:#8b8b95; }
-.root label.shareSearch > input:not([type=checkbox]) { flex:1; min-width:0; margin:0; padding:12px 0; border:0; background:transparent; color:#222228; font-weight:400; }
+.photoCamera { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:26px; height:26px; border:2px solid var(--surface); border-radius:50%; background:#29292e; color:#fff; }
+.photoEditor .photoReset { display:block; width:100%; min-height:32px; padding:4px 0; border:0; background:transparent; color:light-dark(#686873,#b5b5c0); font-size:11px; text-align:center; white-space:nowrap; }
+.photoEditor .photoError { position:absolute; z-index:2; top:100%; left:0; width:220px; margin:4px 0 0; padding:8px; border:1px solid light-dark(#f1d8d3,#5e3932); border-radius:8px; background:var(--surface); color:light-dark(#b33120,#ff9987); font-size:12px; }
+.root .shareSearch { display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:0 12px; border:1px solid light-dark(#ededf1,#36363e); border-radius:10px; background:light-dark(#f7f7f9,#292930); color:light-dark(#8b8b95,#aaaab4); }
+.root label.shareSearch > input:not([type=checkbox]) { flex:1; min-width:0; margin:0; padding:12px 0; border:0; background:transparent; color:light-dark(#222228,#eeeef1); font-weight:400; }
 .root .shareSearch input:focus-visible { outline:0; }
-.shareSearch:focus-within { outline:2px solid #a8a8b5; outline-offset:2px; }
-.root .movieSearchResult { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:8px; border:0; border-bottom:1px solid #f0f0f3; border-radius:8px; background:transparent; text-align:left; }
-.root .movieSearchResult:hover { background:#f7f7f9; }
+.shareSearch:focus-within { outline:2px solid light-dark(#a8a8b5,#84848f); outline-offset:2px; }
+.root .movieSearchResult { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:8px; border:0; border-bottom:1px solid light-dark(#f0f0f3,#34343b); border-radius:8px; background:transparent; text-align:left; }
+.root .movieSearchResult:hover { background:light-dark(#f7f7f9,#292930); }
 .movieSearchResult img { width:40px; height:60px; flex:none; border-radius:5px; object-fit:cover; }
 .movieSearchText { flex:1; min-width:0; }
 .movieSearchText strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600; }
-.movieSearchText small { display:block; margin-top:4px; color:#898994; font-size:12px; }
-.movieSearchAdd { flex:none; color:#8b8b95; }
+.movieSearchText small { display:block; margin-top:4px; color:light-dark(#898994,#aaaab4); font-size:12px; }
+.movieSearchAdd { flex:none; color:light-dark(#8b8b95,#aaaab4); }
 .root .shareNote { margin:0 0 12px; }
-.error { color:#b33120!important; }
+.error { color:light-dark(#b33120,#ff9987)!important; }

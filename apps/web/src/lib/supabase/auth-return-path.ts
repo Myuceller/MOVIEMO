@@ -1,5 +1,9 @@
+import { isFriendsLocation, parseGroupLocation } from "../group-navigation";
+import { isDiaryMonth } from "../diary-navigation";
+
 const defaultReturnPath = "/app";
 const returnPages = new Set(["/app", "/films", "/community", "/settings"]);
+const workspaceHashes = new Set(["#discover", "#diary", "#collection", "#themes", "#friends", "#print"]);
 const moviePath = /^\/movies\/[1-9]\d*$/;
 const sharedListPath = /^\/lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const sharedTierListPath = /^\/tier-lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -19,6 +23,24 @@ export function safeAuthReturnPath(candidate: string | null) {
 export function loginHref(returnPath: string) {
   const next = safeAuthReturnPath(returnPath);
   return next === defaultReturnPath ? "/login" : `/login?${new URLSearchParams({ next })}`;
+}
+
+export function workspaceAuthReturnPath(locationHash: string, collectionView: string, diaryMonth?: string) {
+  let hash = locationHash;
+  if (!workspaceHashes.has(hash)) {
+    if (!isFriendsLocation(hash)) return defaultReturnPath;
+    if (!parseGroupLocation(hash)) hash = "#friends";
+  }
+
+  if (hash === "#collection" && (collectionView === "lists" || collectionView === "tier")) {
+    const query = new URLSearchParams({ collection: collectionView });
+    return `/app?${query}${hash}`;
+  }
+  if (hash === "#diary" && isDiaryMonth(diaryMonth)) {
+    const query = new URLSearchParams({ month: diaryMonth });
+    return `/app?${query}${hash}`;
+  }
+  return `/app${hash}`;
 }
 
 export function authCallbackUrl(currentUrl: URL) {

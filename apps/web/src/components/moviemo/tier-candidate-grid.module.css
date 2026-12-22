@@ -15,24 +15,24 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #292930;
+  color: light-dark(#292930, #f0f0f2);
   text-align: center;
 }
 
 .grid .movieButton[aria-pressed="true"] {
-  border-color: #e37a60;
-  background: #ffe3d6;
-  color: #35251f;
+  border-color: light-dark(#e37a60, #c66f59);
+  background: light-dark(#ffe3d6, #432922);
+  color: light-dark(#35251f, #ff8a70);
 }
 
 .grid .movieButton:focus-visible {
-  outline: 2px solid #a2351d;
+  outline: 2px solid light-dark(#a2351d, #c66f59);
   outline-offset: 2px;
 }
 
 @media (hover: hover) {
   .grid .movieButton[aria-pressed="false"]:hover {
-    background: #f3f3f6;
+    background: light-dark(#f3f3f6, #28282d);
   }
 }
 
@@ -43,7 +43,7 @@
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 6px;
-  background: #ededf1;
+  background: light-dark(#ededf1, #28282d);
 }
 
 .poster img {
@@ -88,7 +88,7 @@
 
 .year {
   margin-top: 2px;
-  color: #65656e;
+  color: light-dark(#65656e, #c8c8d0);
   font-size: 11px;
   line-height: 1.25;
 }
