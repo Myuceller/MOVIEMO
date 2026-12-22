@@ -1,6 +1,7 @@
 .page { --line:light-dark(#e6e6e3,#38383e); max-width:640px; margin:0 auto; padding-bottom:40px; }
-.top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; min-height:56px; margin:0 -20px 6px; padding:0 20px; border-bottom:1px solid transparent; background:var(--background,#fafafa); transition:border-color .2s; }
-.top[data-collapsed="true"] { border-bottom-color:var(--line); }
+.top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; min-height:56px; margin:0 -20px 6px; padding:0 20px; border-bottom:1px solid transparent; background:transparent; transition:border-color .2s, background-color .2s; }
+/* The bar only gets a background once it floats over the page, so the avatar's glow is not cut off by it. */
+.top[data-collapsed="true"] { border-bottom-color:var(--line); background:var(--background,#fafafa); }
 .pinnedName { display:flex; align-items:center; flex:1; gap:10px; min-width:0; opacity:0; transform:translateY(6px); transition:opacity .2s var(--ease), transform .2s var(--ease); pointer-events:none; }
 .top[data-collapsed="true"] .pinnedName { opacity:1; transform:none; }
 .pinnedName b { overflow:hidden; font-size:17px; font-weight:800; letter-spacing:-.4px; text-overflow:ellipsis; white-space:nowrap; }

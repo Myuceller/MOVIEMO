@@ -1,4 +1,6 @@
 .page { padding:36px 0 64px; }
+/* The profile's pinned bar already has its own height, so the page needs no extra space above it. */
+.page.profilePage { padding-top:4px; }
 .pendingFeed { display:flex; flex-direction:column; box-sizing:border-box; }
 .pendingFeed > p { margin-top:auto; }
 .pendingFeed > .pagination { margin-top:auto; padding-top:28px; }

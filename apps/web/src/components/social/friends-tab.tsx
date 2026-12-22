@@ -49,7 +49,7 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
     navigateToHash("#friends");
   }
 
-  return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
+  return <section className={profileId ? `${styles.page} ${styles.profilePage}` : styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
     {!hasOwnHeader && <>
       <div className={styles.titleRow}>
         <h1>친구들의 장면</h1>
