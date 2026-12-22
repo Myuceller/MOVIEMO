@@ -146,6 +146,10 @@ npm run dev:mobile
 3. `apps/mobile/.env.local`에 `EXPO_PUBLIC_API_URL=http://localhost:3000`을 지정하고 Metro를 다시 시작합니다. `EXPO_PUBLIC_SUPABASE_URL`을 지정했다면 웹 서버와 같은 프로젝트인지 확인합니다.
 4. Android 디버그 앱에서 Google과 카카오로 각각 로그인하고 앱으로 돌아오는지 확인합니다. 에뮬레이터를 재시작하면 포트 연결도 다시 설정합니다.
 
+Android 17에서 디버그 앱이 요청하는 ‘주변 기기’ 권한은 React Native가 에뮬레이터의 기본 주소 `10.0.2.2:8081`로 Metro에 연결할 때 사용합니다. 이 권한을 거절하고 `Unable to load script`가 나타나면 앱이 실행되기 전에 번들 연결이 실패한 상태입니다. 웹 서버용 3000번 포트를 연결해도 Metro 연결은 별도로 필요합니다. 번들을 포함한 APK로도 테스트할 수 있습니다.
+
+유리머리가 심하게 끊기면 에뮬레이터 시작 로그에서 `Software GL rendering` 경고를 확인합니다. Mac GPU를 지원하는 환경에서는 에뮬레이터를 종료한 뒤 `emulator -avd 기기이름 -gpu host`로 다시 실행해 비교합니다.
+
 ## 명령어
 
 | 명령어 | 용도 |
