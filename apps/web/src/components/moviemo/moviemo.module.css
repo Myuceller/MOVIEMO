@@ -1,3 +1,7 @@
+@import "../../app/workspace-font.css";
+
+:global(body):has(.app) { font-family:"Moviemo Workspace","Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+
 .app {
   min-height:100vh;
   min-height:100dvh;
@@ -61,6 +65,8 @@
 .archiveStrip>span:not(:first-child) { display:flex; align-items:center; gap:9px; color:light-dark(#747474, #b5b5bf); font-size:var(--fs-11); }
 .archiveStrip strong { color:var(--foreground); font-size:23px; font-weight:700; letter-spacing:-1px; }
 .discoverSection { padding:44px 0 20px; }
+/* A short final row still needs enough scroll range to keep the heading at the top. */
+.discoverSection:has(> .catalogPagination) { min-block-size:100svh; }
 .eyebrow { font-size:var(--fs-10); letter-spacing:1.4px; font-weight:600; line-height:1.5; display:inline-block; }
 .sectionHeading { display:flex; justify-content:space-between; gap:20px; align-items:flex-end; margin-bottom:23px; }
 .sectionHeading h2 { font-size:25px; margin:10px 0 0; letter-spacing:-1px; font-weight:750; }
@@ -586,6 +592,10 @@
   .collectionToolbar .segmented>button svg { width:14px; height:14px; }
 }
 
+.workspaceFrame { display:contents; }
+/* Count the header and notice toward the viewport, keeping the footer below a short feed. */
+.viewportFrame { min-block-size:100svh; }
+.guestNotice[aria-hidden] { visibility:hidden; }
 .guestNotice { margin:0; padding:16px 24px; background:light-dark(#f0eee9, #28282d); color:light-dark(#4e493f, #c8c8d0); text-align:center; font-size:14px; line-height:1.8; }
 .guestNotice a { text-decoration:underline; margin-left:10px; }
 

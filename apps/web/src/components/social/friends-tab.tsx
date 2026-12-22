@@ -20,10 +20,17 @@ const menuItems: { id: FriendsMenu; label: string }[] = [
 
 const groupListHash = formatGroupLocation({ groupId: null, section: "polls" });
 
-export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGroupInvitations }: {
+export function FriendsTab({
+  userId,
+  onOpenMovie,
+  incomingRequests,
+  incomingGroupInvitations,
+  isSummaryPending,
+}: {
   userId: string;
   incomingRequests: number;
   incomingGroupInvitations: number;
+  isSummaryPending: boolean;
   onOpenMovie: (movie: ArchiveMovie) => void;
 }) {
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
@@ -37,6 +44,17 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
   function selectMenu(menu: FriendsMenu) {
     navigateToHash(menu === "groups" ? groupListHash : "#friends");
   }
+
+  const invitationNotice = (
+    <div aria-live="polite" aria-atomic="true">
+      {incomingGroupInvitations > 0 && (
+        <a className={styles.invitationNotice} href={groupListHash}>
+          <span><Mail size={18} aria-hidden="true" />받은 그룹 초대 {incomingGroupInvitations}개</span>
+          <span>초대 확인 <ArrowRight size={15} aria-hidden="true" /></span>
+        </a>
+      )}
+    </div>
+  );
 
   return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
     {!isInsideGroup && <>
@@ -63,14 +81,7 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
         <i className={styles.menuLine} style={{ "--menu-index": selectedIndex } as CSSProperties} aria-hidden="true" />
       </div>
     </>}
-    <div aria-live="polite" aria-atomic="true">
-      {incomingGroupInvitations > 0 && (!groupLocation || groupLocation.groupId) && (
-        <a className={styles.invitationNotice} href={groupListHash}>
-          <span><Mail size={18} aria-hidden="true" />받은 그룹 초대 {incomingGroupInvitations}개</span>
-          <span>초대 확인 <ArrowRight size={15} aria-hidden="true" /></span>
-        </a>
-      )}
-    </div>
+    {isInsideGroup && invitationNotice}
     {groupLocation ? (
       <GroupsPanel
         key={groupLocation.groupId ?? "group-list"}
@@ -82,6 +93,8 @@ export function FriendsTab({ userId, onOpenMovie, incomingRequests, incomingGrou
       <FriendsDirectory
         userId={userId}
         incomingRequests={incomingRequests}
+        isSummaryPending={isSummaryPending}
+        invitationNotice={invitationNotice}
         onOpenProfile={setProfileId}
       />
     )}

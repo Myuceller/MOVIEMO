@@ -37,7 +37,7 @@ export function WorkspaceHeader({
   collectionView = "vhs", diaryMonth, onGuestLogin,
 }: {
   user: User | null;
-  view: View;
+  view: View | null;
   navigate: (view: View) => void;
   saving?: boolean;
   collectionView?: string;
@@ -97,7 +97,7 @@ export function WorkspaceHeader({
           }}>
             <span className={styles.logoMark}><i /><i /><i /><i /></span>무비모
           </a>
-          <MainNav items={views} view={view} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? (
+          <MainNav items={views} view={view ?? ""} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? (
             <>
               <RequestBadge count={notificationCount} />
               {incomingRequests > 0 && <span className="sr-only">받은 친구 요청 {incomingRequests}개</span>}
@@ -110,7 +110,8 @@ export function WorkspaceHeader({
             </button>
             {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={setProfileId} /> : <MovieSearchLink />}
             <AppearancePicker variant="icon" />
-            {user || accountLoading ? (
+            {!user && accountLoading && <LoadingIndicator compact label="계정 확인 중…" />}
+            {user && (
               <AuthControls
                 user={user}
                 profile={profile}
@@ -120,8 +121,9 @@ export function WorkspaceHeader({
                 onRequestStats={onRequestStats}
                 onOpenCollectionRecords={onOpenCollectionRecords}
               />
-            ) : (
-              <Link className={styles.blackButton} href={guestLoginHref} onClick={handleGuestLogin} onAuxClick={handleGuestLogin}>
+            )}
+            {!user && !accountLoading && (
+              <Link className={styles.blackButton} prefetch={false} href={guestLoginHref} onClick={handleGuestLogin} onAuxClick={handleGuestLogin}>
                 로그인
               </Link>
             )}
@@ -138,6 +140,15 @@ export function WorkspaceHeader({
         />
       )}
     </>
+  );
+}
+
+export function GuestNotice({ pending = false }: { pending?: boolean }) {
+  return (
+    <p className={styles.guestNotice} aria-hidden={pending || undefined}>
+      로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요.{" "}
+      <Link href="/" prefetch={false}>무비모 소개 ↗</Link>
+    </p>
   );
 }
 

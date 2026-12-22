@@ -24,6 +24,18 @@ Commit the generated stylesheet, font files and manifest together. Python is not
 required for application builds. Newly added UI characters still work through
 the remaining subsets; regeneration moves them into the core file.
 
+The public and workspace entry screens also use smaller variable-font files for
+their initial UI. Keep the source lists in `apps/web/scripts/subset-landing-font.py`
+in sync with shared controls such as the appearance picker. Rebuild both variants
+after editing shared copy and check the first navigation in the Network panel.
+A single new glyph can otherwise fetch an additional font. User text still uses
+the existing fallback families.
+
+```sh
+python3 apps/web/scripts/subset-landing-font.py
+python3 apps/web/scripts/subset-landing-font.py --workspace
+```
+
 Canvas exports must call `loadUiFont(actualText)` or `loadJournalFonts(items)`
 before drawing. `document.fonts.ready` alone cannot load ranges used only by
 off-screen canvas text. Journal, print and video paths now supply actual titles

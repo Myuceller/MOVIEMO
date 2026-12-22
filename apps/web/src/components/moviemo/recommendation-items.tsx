@@ -1,14 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import type { CSSProperties } from "react";
 import { Bookmark } from "lucide-react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
   describeBasis, describeReason, describeShortReason, isReadableName, ROLE_LABELS, ROLE_PERSON_NAMES, sharedRoles,
   type CategorySummary, type Recommendation,
 } from "@/lib/movie-recommendation";
-import type { ThemeKey } from "@/lib/scene-model";
 import type { Movie } from "@/types/movie";
 import app from "./moviemo.module.css";
 import styles from "./recommendation-page.module.css";
@@ -82,7 +80,7 @@ export function RecommendationRow({ recommendation, followedTitle, watchlist, on
   const { movie } = recommendation;
   return <div className={styles.rowItem}>
     <button type="button" className={styles.row} onClick={() => onOpenMovie(movie)}>
-      <Image src={movie.poster!} alt="" width={120} height={180} sizes="80px" />
+      <Image className={styles.rowPoster} src={movie.poster!} alt="" width={120} height={180} sizes="80px" />
       <span className={styles.rowText}>
         <RoleTags recommendation={recommendation} />
         <strong>{movie.title}</strong>
@@ -124,21 +122,4 @@ export function LoadState({ failed, retry }: { failed: boolean; retry: () => voi
     <p>추천 영화를 불러오지 못했어요.</p>
     <button type="button" className={styles.textButton} onClick={retry}>다시 시도</button>
   </div>;
-}
-
-/** "전체" and one tab per category. */
-export function CategoryTabs({ categories, selected, onSelect }: {
-  categories: CategorySummary[];
-  selected: ThemeKey | null;
-  onSelect: (category: ThemeKey | null) => void;
-}) {
-  const tabs = [{ key: null, label: "전체" }, ...categories];
-  const selectedIndex = tabs.findIndex(tab => tab.key === selected);
-  return <nav className={styles.tabs} aria-label="추천 항목">
-    {tabs.map(tab => <button type="button" key={tab.key ?? "all"} aria-pressed={selected === tab.key} onClick={() => onSelect(tab.key)}>
-      {tab.label}
-    </button>)}
-    {/* One underline that slides to the chosen tab. */}
-    <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-  </nav>;
 }

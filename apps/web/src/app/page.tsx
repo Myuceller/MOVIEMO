@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { landingFontUrl } from "@/lib/landing-font";
-import "./landing-font.css";
 import { ScenePreview } from "@/components/public/scene-preview";
 import Link from "next/link";
 import { LegacyEntry } from "@/components/public/legacy-entry";

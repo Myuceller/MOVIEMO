@@ -5,7 +5,7 @@ import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
 import type { CollectionVisibility, OwnProfile } from "@/types/social";
 import { AvatarEditor } from "./avatar-editor";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import skeleton from "@/components/ui/content-skeleton.module.css";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./social-settings.module.css";
 
@@ -24,7 +24,15 @@ export function SocialSettings({
 }) {
   return (
     <>
-      {loading && <ContentSkeleton variant="settings" label="프로필 설정을 불러오는 중" />}
+      {loading && (
+        <div className={styles.avatarEditor} role="status" aria-busy="true">
+          <span className="sr-only">프로필 설정을 불러오는 중</span>
+          <div className={styles.avatarRow} aria-hidden="true">
+            <span className={`${skeleton.block} ${styles.pendingAvatar}`} />
+            <span className={`${skeleton.block} ${styles.pendingPhotoAction}`} />
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className={styles.error}>
           {error}{" "}
@@ -35,6 +43,13 @@ export function SocialSettings({
       )}
       {profile && <AvatarEditor key={`avatar-${profile.id}`} profile={profile} />}
       {children}
+      {loading && (
+        <div className={`${styles.form} ${styles.pendingForm}`} aria-hidden="true">
+          <span className={skeleton.block} />
+          <span className={skeleton.block} />
+          <span className={skeleton.block} />
+        </div>
+      )}
       {profile && <ProfileForm key={profile.id} userId={profile.id} profile={profile} />}
     </>
   );

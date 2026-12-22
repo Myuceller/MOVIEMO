@@ -13,7 +13,7 @@ import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { AuthPosterImage } from "./auth-poster-image";
-import { loginPosters, selectLoginPosters, type AuthPoster } from "./auth-posters";
+import { loginPosters, postersPerColumn, selectLoginPosters, type AuthPoster } from "./auth-posters";
 import { SignupConfirmation } from "./signup-confirmation";
 import styles from "./auth.module.css";
 
@@ -37,17 +37,17 @@ const socialSignInOptions = [
 ] as const;
 
 const posterColumnCount = 4;
-const postersPerColumn = 5;
+const reviewedWallDelayMs = 300;
 const loginPosterTimeoutMs = 10_000;
 
-function useLoginPosters(checkingSession: boolean) {
-  const [posters, setPosters] = useState<readonly AuthPoster[]>(loginPosters);
+function useLoginPosters() {
+  const [posters, setPosters] = useState<readonly AuthPoster[] | null>(null);
 
   useEffect(() => {
-    if (checkingSession) return;
-
     const controller = new AbortController();
     let isCurrentRequest = true;
+    // 첫 줄은 즉시 보여 주고, 응답이 늦을 때만 나머지 기본 포스터까지 요청한다.
+    const fallbackTimer = window.setTimeout(() => setPosters(loginPosters), reviewedWallDelayMs);
     const timeout = window.setTimeout(() => controller.abort(), loginPosterTimeoutMs);
 
     async function fetchLoginPosters() {
@@ -60,6 +60,7 @@ function useLoginPosters(checkingSession: boolean) {
       } catch {
         // 조회가 실패해도 미리 검토한 영화의 배치를 바꿔 보여준다.
       } finally {
+        window.clearTimeout(fallbackTimer);
         window.clearTimeout(timeout);
       }
 
@@ -72,33 +73,34 @@ function useLoginPosters(checkingSession: boolean) {
     void fetchLoginPosters();
     return () => {
       isCurrentRequest = false;
+      window.clearTimeout(fallbackTimer);
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [checkingSession]);
+  }, []);
 
   return posters;
 }
 
 const kakaoProfileScope = "profile_nickname,profile_image";
 
-export function LoginScreen({ error, checkingSession = false }: {
-  error: string | null;
-  checkingSession?: boolean;
-}) {
+export function SessionLoading({ label }: { label: string }) {
+  return (
+    <main id="main" className={styles.page}>
+      <div className={styles.sessionLoading}>
+        <LoadingIndicator label={label} />
+      </div>
+    </main>
+  );
+}
+
+export function LoginScreen({ error }: { error: string | null }) {
   const [mode, setMode] = useState<AuthMode>("login");
-  const posters = useLoginPosters(checkingSession);
-  if (checkingSession) {
-    return (
-      <main id="main" className={styles.sessionLoading}>
-        <LoadingIndicator label="계정을 확인하는 중…" />
-      </main>
-    );
-  }
+  const posters = useLoginPosters();
 
   const posterColumns = Array.from({ length: posterColumnCount }, (_, columnIndex) => {
     const startIndex = columnIndex * postersPerColumn;
-    return posters.slice(startIndex, startIndex + postersPerColumn);
+    return (posters ?? loginPosters).slice(startIndex, startIndex + postersPerColumn);
   });
 
   return (
@@ -107,15 +109,19 @@ export function LoginScreen({ error, checkingSession = false }: {
       <div className={styles.collage} aria-hidden="true">
         {posterColumns.map((column, columnIndex) => (
           <div className={styles.collageColumn} key={columnIndex}>
-            {column.map(poster => (
-              <AuthPosterImage
-                key={`${poster.movieId}-${poster.src}`}
-                poster={poster}
-                width={160}
-                height={240}
-                sizes="(min-width:900px) 14vw, 112px"
-              />
-            ))}
+            {column.map((poster, rowIndex) => {
+              if (!posters && rowIndex > 0) return <span key={rowIndex} />;
+              return (
+                <AuthPosterImage
+                  key={rowIndex}
+                  poster={poster}
+                  width={160}
+                  height={240}
+                  sizes="(min-width:900px) 14vw, 112px"
+                  isLeadingPoster={columnIndex === 0 && rowIndex === 0}
+                />
+              );
+            })}
           </div>
         ))}
       </div>

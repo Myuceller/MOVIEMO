@@ -4,22 +4,25 @@ import Image from "next/image";
 import { useState } from "react";
 import type { AuthPoster } from "./auth-posters";
 
-export function AuthPosterImage({ poster, width, height, sizes }: {
+export function AuthPosterImage({ poster, width, height, sizes, isLeadingPoster = false }: {
   poster: AuthPoster;
   width: number;
   height: number;
   sizes: string;
+  isLeadingPoster?: boolean;
 }) {
-  const [isImageUnavailable, setImageUnavailable] = useState(false);
+  const [unavailableSrc, setUnavailableSrc] = useState<string | null>(null);
 
   return (
     <Image
-      src={isImageUnavailable ? poster.fallbackSrc : poster.src}
+      src={unavailableSrc === poster.src ? poster.fallbackSrc : poster.src}
       width={width}
       height={height}
       sizes={sizes}
+      loading={isLeadingPoster ? "eager" : "lazy"}
+      fetchPriority={isLeadingPoster ? "high" : "auto"}
       alt=""
-      onError={() => setImageUnavailable(true)}
+      onError={() => setUnavailableSrc(poster.src)}
     />
   );
 }

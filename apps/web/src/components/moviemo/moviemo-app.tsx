@@ -1,14 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import type { User } from "@supabase/supabase-js";
 import { WorkspaceLoading } from "./workspace-skeleton";
-
-const CloudWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.CloudWorkspace), { loading: WorkspaceLoading, ssr: false });
-const GuestWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.GuestWorkspace), { loading: WorkspaceLoading });
+import { CloudWorkspace, GuestWorkspace } from "./cloud-workspace";
 
 function AuthenticatedWorkspace({ user }: { user: User }) {
   const store = useCloudArchive(user);

@@ -10,8 +10,9 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { Movie } from "@/types/movie";
 import { CategoryLists, CategoryTop } from "./recommendation-category";
 import {
-  Basis, CategoryTabs, LoadState, NewGenrePicks, RecommendationHero, RecommendationRow, type WatchlistControls,
+  Basis, LoadState, NewGenrePicks, RecommendationHero, RecommendationRow, type WatchlistControls,
 } from "./recommendation-items";
+import { CategoryTabs, RecommendationHeader, RecommendationHeroSkeleton, RecommendationListSkeleton } from "./recommendation-layout";
 import styles from "./recommendation-page.module.css";
 
 const COMBINED_COUNT = 5;
@@ -51,6 +52,7 @@ function useCombinedPicks(history: ViewingHistory, logs: FilmLog[]) {
 
   return {
     hasSeeds: seeds.length > 0,
+    isLoading: seeds.length > 0 && !recommendations && !failed,
     recommendations,
     failed,
     retry,
@@ -73,14 +75,14 @@ interface CombinedProps {
 function CombinedTop({ history, picks, watchlist, onOpenMovie }: CombinedProps & { history: ViewingHistory }) {
   const { hasSeeds, recommendations, failed, retry, hero, followedTitle } = picks;
   return <>
-    <header>
-      <h1>오늘은 이 영화<br />어때요?</h1>
+    <RecommendationHeader>
       {hasSeeds
         ? <Basis categories={history.categories} />
         : <p className={styles.lead}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>}
-    </header>
+    </RecommendationHeader>
 
-    {hasSeeds && (!recommendations || failed) && <LoadState failed={failed} retry={retry} />}
+    {picks.isLoading && <RecommendationHeroSkeleton />}
+    {failed && <LoadState failed retry={retry} />}
     {hasSeeds && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
     {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
   </>;
@@ -88,6 +90,7 @@ function CombinedTop({ history, picks, watchlist, onOpenMovie }: CombinedProps &
 
 function CombinedLists({ picks, watchlist, onOpenMovie }: CombinedProps) {
   const { rest, newPicks, followedTitle, showNextPage } = picks;
+  if (picks.isLoading) return <RecommendationListSkeleton />;
   return <>
     {rest.length > 0 && <section>
       <SectionHeading title="취향에 맞는 영화"><RefreshButton onClick={showNextPage} /></SectionHeading>
@@ -138,7 +141,7 @@ function RecommendationTabsView({ history, logs, watchlist, onOpenMovie, onRecor
         </div>)}
       </div>
     </div>
-    <CategoryTabs categories={history.categories} selected={selectedKey} onSelect={selectTab} />
+    <CategoryTabs selected={selectedKey} onSelect={selectTab} />
     <div className={styles.tabContent}>
       <div key={selectedKey ?? "all"} className={styles.tabPane} data-dir={selection.direction}>
         {selected
@@ -151,16 +154,6 @@ function RecommendationTabsView({ history, logs, watchlist, onOpenMovie, onRecor
 
 export function RecommendationPage({ movies, logs, watchlist, onOpenMovie, onRecord }: RecommendationPageProps) {
   const history = useViewingHistory(movies, logs);
-
-  if (logs.length === 0) {
-    return <div className={styles.page}>
-      <header>
-        <h1>오늘은 이 영화<br />어때요?</h1>
-        <p className={styles.lead}>본 영화를 기록하면 취향에 맞춰 골라드려요.</p>
-      </header>
-      <button type="button" className={`${styles.pill} ${styles.firstRecord}`} onClick={onRecord}>첫 영화 기록하기</button>
-    </div>;
-  }
 
   return <div className={styles.page}>
     <RecommendationTabsView history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} />
