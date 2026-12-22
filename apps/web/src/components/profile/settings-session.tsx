@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { LoginScreen } from "@/components/auth/login-screen";
+import { SignupCompletion } from "@/components/auth/signup-completion";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 
@@ -11,7 +12,8 @@ const AccountSettings = dynamic(
 );
 
 export function SettingsSession() {
-  const { user, loading, error } = useSupabaseUser();
+  const { user, loading, error, pendingSignup } = useSupabaseUser();
+  if (pendingSignup) return <SignupCompletion key={pendingSignup.session.user.id} {...pendingSignup} />;
   if (!user) return <LoginScreen checkingSession={loading} error={error} />;
   return <AccountSettings key={user.id} user={user} />;
 }

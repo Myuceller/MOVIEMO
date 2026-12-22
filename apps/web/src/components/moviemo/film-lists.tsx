@@ -386,6 +386,8 @@ function FilmListEditor({
   const [isSavingList, setSavingList] = useState(false);
   const [error, setError] = useState("");
   const [isItemEditorOpen, setItemEditorOpen] = useState(false);
+  const isChangingToPrivate = initial.visibility !== "private" && draft.visibility === "private";
+
   function confirmCloseEditor() {
     return (
       !isSavingList &&
@@ -394,6 +396,11 @@ function FilmListEditor({
     );
   }
   async function saveFilmList() {
+    if (isChangingToPrivate && !window.confirm(
+      "‘나만 보기’로 저장하면 이 리스트를 공유한 모든 그룹에서 공유가 취소돼요. 저장할까요?",
+    )) {
+      return;
+    }
     setSavingList(true);
     setError("");
     try {
@@ -536,6 +543,16 @@ function FilmListEditor({
                   </button>
                 ))}
               </div>
+              {isChangingToPrivate && (
+                <p className={styles.muted} role="status">
+                  저장하면 모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요.
+                </p>
+              )}
+              {draft.visibility === "friends" && (
+                <p className={styles.muted}>
+                  리스트를 올린 그룹에서는 친구가 아닌 멤버도 영화별 메모까지 볼 수 있어요.
+                </p>
+              )}
             </div>
             <div className={styles.addSection}>
               <h3 className={styles.addHeading}>

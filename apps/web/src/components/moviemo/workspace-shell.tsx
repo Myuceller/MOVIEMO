@@ -8,7 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { OwnProfile, SocialSummary } from "@/types/social";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
-import { AppearancePicker } from "@/components/appearance/appearance-picker";
+import { PolicyLinks } from "@/components/policies/policy-links";
 import { RequestBadge } from "@/components/social/request-badge";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
@@ -109,7 +109,6 @@ export function WorkspaceHeader({
               <Printer size={17} /><span>프린트룸</span>
             </button>
             {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={setProfileId} /> : <MovieSearchLink />}
-            <AppearancePicker variant="icon" />
             {user || accountLoading ? (
               <AuthControls
                 user={user}
@@ -150,9 +149,9 @@ export function WorkspaceFooter({ onDownloadBackup }: { onDownloadBackup?: () =>
       </div>
       <div>
         <span>YOUR PERSONAL FILM ARCHIVE</span>
+        <PolicyLinks />
         <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
         <AnalyticsPreferences />
-        <AppearancePicker />
       </div>
       <button type="button" className={styles.textButton} onClick={onDownloadBackup} disabled={!onDownloadBackup}>
         기록 백업 ↗

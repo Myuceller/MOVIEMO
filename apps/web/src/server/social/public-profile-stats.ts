@@ -47,6 +47,9 @@ export async function readPublicProfiles(
   pool: DatabasePool,
   { profile, q }: PublicQuery,
 ): Promise<PublicProfile[]> {
+  // 일반 피드에는 기록 작성자 외에 별도 회원 명단을 싣지 않는다.
+  if (!profile && !q) return [];
+
   let directories = directoriesByPool.get(pool);
   if (!directories) {
     directories = new Map();

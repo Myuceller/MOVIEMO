@@ -10,7 +10,7 @@ import { ApiError } from '../src/server/http/errors';
 import { normalizeMovie } from '../src/lib/archive-movies';
 import { movies } from '../src/data/movies';
 const denied=(e:unknown)=>e instanceof ApiError&&[400,404].includes(e.status);
-test('group invites require friendship, accept before access, and private list access ends with sharing',async t=>{
+test("group invites require friendship, and accepted members can read explicitly shared friends lists", async t => {
  const db=new PGlite();t.after(()=>db.close());
  const pool:DatabasePool={async connect(){return{async query<T>(sql:string,values?:unknown[]){if(values)return db.query<T>(sql,values);const results=await db.exec(sql);return{rows:(results.at(-1)?.rows??[]) as T[]};},release(){}};}};
  await applyMigrations(pool,await loadMigrations(migrationsDirectory));
@@ -27,12 +27,17 @@ test('group invites require friendship, accept before access, and private list a
  const second=await groups.applyAction('friend',{action:'create',name:'두 번째 모임',invitees:['owner']});
  await groups.applyAction('owner',{action:'accept',groupId:(second as {id:string}).id});
  assert.equal((await groups.overview('owner')).groups.length,2);
- const list=await lists.create('owner',{title:'비공개',description:'',visibility:'private',items:[{movie:normalizeMovie(movies[0]),note:''}]});
+ // 친구를 끊어도 두 사람 모두 그룹에 남아 있다.
+ await db.query("DELETE FROM moviemo.friendships");
+ const list = await lists.create("owner", {
+   title: "친구 공개", description: "", visibility: "friends",
+   items: [{ movie: normalizeMovie(movies[0]), note: "" }],
+ });
  await assert.rejects(lists.read(list.id,'friend'),denied);
  await groups.applyAction('owner',{action:'list',groupId:id,listId:list.id,note:'추천'});
  await assert.rejects(groups.applyAction('owner',{action:'list',groupId:id,listId:list.id,note:''}),(e:unknown)=>e instanceof ApiError&&e.status===409);
  assert.equal((await groups.sharedList('friend',id,list.id) as {id:string}).id,list.id);
- await lists.update('owner',list.id,{title:'수정된 원본',description:'',visibility:'private',items:list.items},list.revision);
+ await lists.update("owner", list.id, { ...list, title: "수정된 원본" }, list.revision);
  assert.equal((await groups.sharedList('friend',id,list.id) as {title:string}).title,'수정된 원본');
  await assert.rejects(groups.sharedList('other',id,list.id),denied);
  await assert.rejects(lists.read(list.id,'friend'),denied);
@@ -98,6 +103,89 @@ async function createPollGroup(context: TestContext) {
 
 const failsWith = (code: string) => (error: unknown) => error instanceof ApiError && error.code === code;
 
+test("a private list is owner-only even when a legacy group share still exists", async (context) => {
+  const { database, pool, groups, groupId } = await createPollGroup(context);
+  const lists = createListRepository(() => pool);
+  const list = await lists.create("friend", {
+    title: "나만의 목록", description: "비공개 설명", visibility: "private",
+    items: [{ movie: normalizeMovie(movies[0]), note: "개인 메모" }],
+  });
+  const share = { action: "list", groupId, listId: list.id, note: "추천" } as const;
+  await assert.rejects(groups.applyAction("friend", share), failsWith("PRIVATE_LIST"));
+  await assert.rejects(groups.applyAction("owner", share), failsWith("LIST_NOT_FOUND"));
+
+  await database.query(
+    `INSERT INTO moviemo.group_shares(id, group_id, author_id, list_id, note)
+     VALUES (gen_random_uuid(), $1, 'friend', $2, '이전 공유 메모')`,
+    [groupId, list.id],
+  );
+  assert.equal((await lists.read(list.id, "friend")).items[0].note, "개인 메모");
+  for (const viewerId of [null, "outsider", "owner"]) {
+    await assert.rejects(lists.read(list.id, viewerId), failsWith("LIST_NOT_FOUND"));
+  }
+  assert.deepEqual((await groups.detail("owner", groupId)).shares, []);
+  await assert.rejects(groups.sharedList("owner", groupId, list.id), failsWith("GROUP_NOT_FOUND"));
+
+  await lists.update("friend", list.id, { ...list, visibility: "friends" }, list.revision);
+  assert.equal((await lists.read(list.id, "owner")).id, list.id);
+  assert.deepEqual((await groups.detail("owner", groupId)).shares, []);
+  await assert.rejects(groups.sharedList("owner", groupId, list.id), failsWith("GROUP_NOT_FOUND"));
+  await groups.applyAction("friend", share);
+  assert.equal((await groups.detail("owner", groupId)).shares[0].note, share.note);
+});
+
+test("making a list private revokes every group share until explicitly shared again", async (context) => {
+  const { database, pool, groups, groupId } = await createPollGroup(context);
+  const secondGroup = await groups.applyAction("friend", {
+    action: "create", name: "다른 모임", invitees: ["owner"],
+  });
+  assert.ok("id" in secondGroup);
+  await groups.applyAction("owner", { action: "accept", groupId: secondGroup.id });
+  const groupIds = [groupId, secondGroup.id];
+  const lists = createListRepository(() => pool);
+  const list = await lists.create("owner", {
+    title: "공유 목록", description: "", visibility: "public",
+    items: [{ movie: normalizeMovie(movies[0]), note: "메모" }],
+  });
+  for (const targetGroupId of groupIds) {
+    await groups.applyAction("owner", {
+      action: "list", groupId: targetGroupId, listId: list.id, note: "추천",
+    });
+  }
+  const friendsList = await lists.update("owner", list.id, { ...list, visibility: "friends" }, list.revision);
+  const privateContent = { ...friendsList, visibility: "private" } as const;
+  await assert.rejects(
+    lists.update("owner", list.id, privateContent, list.revision),
+    failsWith("LIST_CONFLICT"),
+  );
+  for (const targetGroupId of groupIds) {
+    const shared = await groups.sharedList("friend", targetGroupId, list.id);
+    assert.equal(shared.visibility, "friends");
+  }
+
+  const privateList = await lists.update("owner", list.id, privateContent, friendsList.revision);
+  const remainingShares = await database.query(
+    "SELECT group_id FROM moviemo.group_shares WHERE list_id = $1",
+    [list.id],
+  );
+  assert.deepEqual(remainingShares.rows, []);
+  await assert.rejects(lists.read(list.id, "friend"), failsWith("LIST_NOT_FOUND"));
+
+  async function assertNotSharedInEitherGroup() {
+    for (const targetGroupId of groupIds) {
+      assert.deepEqual((await groups.detail("friend", targetGroupId)).shares, []);
+      await assert.rejects(
+        groups.sharedList("friend", targetGroupId, list.id),
+        failsWith("GROUP_NOT_FOUND"),
+      );
+    }
+  }
+  await assertNotSharedInEitherGroup();
+  await lists.update("owner", list.id, list, privateList.revision);
+  assert.equal((await lists.read(list.id, null)).id, list.id);
+  await assertNotSharedInEitherGroup();
+});
+
 test("polls keep separate changeable votes and hide results until the viewer votes", async (context) => {
   const { groups, groupId, createPoll, addCandidate, readPoll } = await createPollGroup(context);
   const christmasPollId = await createPoll("owner", "크리스마스에 볼 영화");
@@ -119,12 +207,15 @@ test("polls keep separate changeable votes and hide results until the viewer vot
 
   await vote("friend", christmasPollId, christmasIds);
   let poll = await readPoll("owner", christmasPollId);
+  assert.equal(poll.isAnonymous, false);
   assert.equal(poll.voterCount, 1);
+  assert.deepEqual(poll.candidates.map((candidate) => candidate.voteCount), [null, null]);
   assert.deepEqual(poll.candidates.map((candidate) => candidate.voterIds), [null, null]);
 
   await vote("owner", christmasPollId, [christmasIds[0]]);
   poll = await readPoll("owner", christmasPollId);
   assert.equal(poll.voterCount, 2);
+  assert.deepEqual(poll.candidates.map((candidate) => candidate.voteCount), [2, 1]);
   assert.deepEqual(poll.candidates.map((candidate) => candidate.voterIds?.length), [2, 1]);
   assert.deepEqual(poll.candidates.map((candidate) => candidate.isMyVote), [true, false]);
   assert.equal((await readPoll("owner", singlePollId)).voterCount, 0);
@@ -177,7 +268,7 @@ test("a closed tie is settled by the poll creator and the watched film is kept o
   assert.ok((await readPoll("owner", pollId)).watchedAt);
   const watched = (await groups.detail("owner", groupId)).shares.filter((share) => share.movieCategory === "watched");
   assert.equal(watched.length, 1);
-  assert.deepEqual(watched[0].watchers.map((watcher) => watcher.id), ["owner", "friend"]);
+  assert.deepEqual(watched[0].watchers.map((watcher) => watcher.id), ["owner"]);
 
   // The group keeps the poll when its creator is gone, and the owner can then manage it.
   assert.equal((await readPoll("owner", pollId)).canManage, false);
@@ -193,7 +284,7 @@ test("leaving a group takes votes and shared lists but keeps recommendations and
   const { database, pool, groups, groupId, createPoll, addCandidate, readPoll } = await createPollGroup(context);
   const lists = createListRepository(() => pool);
   const list = await lists.create("friend", {
-    title: "친구 리스트", description: "", visibility: "private",
+    title: "친구 리스트", description: "", visibility: "friends",
     items: [{ movie: normalizeMovie(movies[0]), note: "" }],
   });
   await groups.applyAction("friend", { action: "list", groupId, listId: list.id, note: "" });
@@ -247,7 +338,7 @@ test("the owner sees unanswered invitations and can take them back", async (cont
   );
 });
 
-test("any member can correct who watched a film, choosing only from the group", async (context) => {
+test("함께 본 영화는 작성자만 기본 선택하고 명단 수정은 작성자에게만 허용한다", async (context) => {
   const { groups, groupId } = await createPollGroup(context);
   const film = { action: "movie", groupId, movie: normalizeMovie(movies[0]), note: "", category: "watched" } as const;
   await assert.rejects(
@@ -258,16 +349,77 @@ test("any member can correct who watched a film, choosing only from the group", 
 
   await groups.applyAction("owner", film);
   const [share] = (await groups.detail("owner", groupId)).shares;
-  assert.deepEqual(share.watchers, []);
-  const choose = { action: "setShareWatchers", groupId, shareId: share.id } as const;
-  await groups.applyAction("friend", { ...choose, watcherIds: ["friend"] });
+  assert.deepEqual(share.watchers.map(watcher => watcher.id), ["owner"]);
+  const choose = { action: "setShareWatchers" as const, groupId, shareId: share.id, expectedWatcherIds: ["owner"] };
+  await assert.rejects(
+    groups.applyAction("friend", { ...choose, watcherIds: ["friend"] }),
+    failsWith("NOT_SHARE_AUTHOR"),
+  );
+  await groups.applyAction("owner", { ...choose, watcherIds: ["friend"] });
   const [updated] = (await groups.detail("owner", groupId)).shares;
   assert.deepEqual(updated.watchers.map((watcher) => watcher.name), ["친구"]);
   await assert.rejects(groups.applyAction("outsider", { ...choose, watcherIds: [] }), denied);
   await assert.rejects(
-    groups.applyAction("friend", { ...choose, watcherIds: ["outsider"] }),
+    groups.applyAction("owner", { ...choose, expectedWatcherIds: ["friend"], watcherIds: ["outsider"] }),
     failsWith("NOT_GROUP_MEMBER"),
   );
+});
+
+test("본인이 명단에서 빠지면 다른 사람은 유지되고 이전 편집으로 되살릴 수 없다", async (context) => {
+  const { groups, groupId } = await createPollGroup(context);
+  const beforeRemoval = ["owner", "friend"];
+  await groups.applyAction("friend", {
+    action: "movie",
+    groupId,
+    movie: normalizeMovie(movies[0]),
+    category: "watched",
+    watcherIds: beforeRemoval,
+    note: "",
+  });
+  const [share] = (await groups.detail("friend", groupId)).shares;
+  const removeSelf = { action: "removeSelfFromWatchers", groupId, shareId: share.id } as const;
+  const edit = {
+    action: "setShareWatchers" as const,
+    groupId,
+    shareId: share.id,
+    expectedWatcherIds: beforeRemoval,
+    watcherIds: ["owner"],
+  };
+  await assert.rejects(groups.applyAction("outsider", removeSelf), failsWith("GROUP_NOT_FOUND"));
+  // 방장도 다른 작성자의 명단 전체를 수정할 수 없다.
+  await assert.rejects(groups.applyAction("owner", edit), failsWith("NOT_SHARE_AUTHOR"));
+  await groups.applyAction("owner", removeSelf);
+  await assert.rejects(groups.applyAction("friend", edit), failsWith("WATCHERS_CHANGED"));
+
+  const [updated] = (await groups.detail("owner", groupId)).shares;
+  assert.deepEqual(updated.watchers.map((person) => person.id), ["friend"]);
+  await groups.applyAction("friend", removeSelf);
+  const [empty] = (await groups.detail("friend", groupId)).shares;
+  assert.equal(empty.id, share.id);
+  assert.deepEqual(empty.watchers, []);
+});
+
+test("이전 멤버는 명단에서 유지하거나 제외할 수 있지만 다시 추가할 수 없다", async (context) => {
+  const { groups, groupId } = await createPollGroup(context);
+  await groups.applyAction("owner", {
+    action: "movie",
+    groupId,
+    movie: normalizeMovie(movies[0]),
+    category: "watched",
+    watcherIds: ["friend"],
+    note: "",
+  });
+  const [share] = (await groups.detail("owner", groupId)).shares;
+  await groups.applyAction("friend", { action: "leaveGroup", groupId });
+  const edit = { action: "setShareWatchers", groupId, shareId: share.id } as const;
+  await groups.applyAction("owner", { ...edit, expectedWatcherIds: ["friend"], watcherIds: ["friend", "owner"] });
+  await groups.applyAction("owner", { ...edit, expectedWatcherIds: ["owner", "friend"], watcherIds: [] });
+  await assert.rejects(
+    groups.applyAction("owner", { ...edit, expectedWatcherIds: [], watcherIds: ["friend"] }),
+    failsWith("NOT_GROUP_MEMBER"),
+  );
+  const [updated] = (await groups.detail("owner", groupId)).shares;
+  assert.deepEqual(updated.watchers, []);
 });
 
 test("films to watch together and their votes are copied into a poll", async (context) => {
@@ -292,6 +444,7 @@ test("films to watch together and their votes are copied into a poll", async (co
   assert.deepEqual(detail.shares, []);
   assert.equal(detail.polls.length, 1);
   assert.equal(detail.polls[0].title, "다음에 볼 영화");
+  assert.equal(detail.polls[0].isAnonymous, false);
   assert.equal(detail.polls[0].isClosed, false);
   assert.deepEqual(detail.polls[0].candidates.map((candidate) => candidate.voterIds?.length), [2, 0]);
   const oldRows = await database.query("SELECT 1 FROM moviemo.group_shares UNION ALL SELECT 1 FROM moviemo.group_movie_votes");
