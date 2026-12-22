@@ -65,6 +65,7 @@ function ConsentControl({ variant = "footer" }: AnalyticsPreferencesProps) {
             임시 ID를 PostHog의 {processingCountry} 서버로 암호화해 보내요. 클릭 위치와 화면 크기는 공개 소개 페이지에서만 보내요.
           </p>
           <p>
+            접속 IP가 함께 저장될 수 있어요. 사용 이벤트는 1년, 클릭 분포는 90일간 보관해요.
             이메일, 이름, 계정 ID, 검색어, 별점, 감상평은 보내지 않고 화면도 녹화하지 않아요.
             거절해도 무비모를 사용할 수 있고 이 브라우저에서 언제든 철회할 수 있어요.
           </p>

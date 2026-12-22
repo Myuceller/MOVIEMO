@@ -18,7 +18,8 @@
 - Supabase 프로젝트는 Free이며 관리 화면에서 자동 프로젝트 백업이 제공되지 않는 것을 확인했다. [API·DB 로그와 인증 감사 로그](https://supabase.com/pricing)는 24시간이다. 인증 감사 로그의 DB 추가 저장이 꺼져 있고 기존 감사 기록도 없었다. [운영 로그 처리 지역](https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq)은 EU다.
 - 이메일 발송 훅은 없고 사용자 지정 SMTP가 Gmail로 활성화되어 있다. [보낸편지함 사본](https://support.google.com/mail/answer/78892?hl=ko)은 인증번호와 별개로 남을 수 있다. [Gmail의 30일](https://support.google.com/mail/answer/7401?hl=ko)은 휴지통에 넣은 때부터다. 발송함의 실제 정리 일정은 별도로 점검한다.
 - 앱과 배포 워크플로에 가입 미완료 계정의 정기 삭제 기능이 없고 운영 DB에 pg_cron이 설치되지 않았다. 미완료 계정의 보관 필요성과 정리 주기를 결정한 뒤 삭제 절차를 검증한다. 이 점검에서 계정이나 메일을 삭제하지 않았다.
-- Vercel Production의 PostHog 주소는 미국 `us.i.posthog.com`이다. [이벤트 보관 설정](https://posthog.com/docs/data/events-retention)과 [로그 보관 연장](https://posthog.com/docs/logs/pricing#retention)은 프로젝트별 확인이 필요하다. 공개 문서에 있는 기본값과 실제 계약값을 구분한다.
+- Vercel Production의 PostHog 주소는 미국 `us.i.posthog.com`이다. 저장소와 동일한 프로젝트의 Free 플랜, [이벤트 보관 설정](https://posthog.com/docs/data/events-retention) 1년(조직 기본값), [서버 로그](https://posthog.com/docs/logs/pricing#retention) 14일을 관리 화면에서 확인했다. [클릭 분포 90일과 이벤트 백업 약 2주](https://posthog.com/docs/privacy/data-storage)는 서비스 정책 기준이다.
+- PostHog 프로젝트의 `Discard client IP data`가 꺼져 있다. 앱의 `ip: false`와 `$geoip_disable`만으로 서비스 전체의 IP 미보관을 보장하지 않는다. 점검 과정에서 실제 회원의 이벤트를 조회하거나 수집 설정을 변경하지 않았다.
 
 국외 이전은 처리 목적별로 [국외 이전 근거](https://pipc.go.kr/np/default/page.do?mCode=D060040000)와 [고지 항목](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lsJoLnkSeq=1033215841)을 점검한다. 가입 시 처리방침 확인을 선택 통계의 국외 이전 동의로 사용하지 않는다.
 
