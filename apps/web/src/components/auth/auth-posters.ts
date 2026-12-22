@@ -1,10 +1,6 @@
-type LoginPosterRating = "ALL" | "12" | "15";
+import type { LoginPosterCandidate } from "@/types/login-poster";
 
-export type AuthPoster = {
-  movieId: number;
-  title: string;
-  koreanRating: LoginPosterRating;
-  src: string;
+export type AuthPoster = LoginPosterCandidate & {
   fallbackSrc: string;
 };
 
@@ -163,3 +159,71 @@ export const loginPosters: readonly AuthPoster[] = [
 
 const confirmationMovieIds = new Set([976893, 313369, 157336, 666277, 244786]);
 export const confirmationPosters = loginPosters.filter(poster => confirmationMovieIds.has(poster.movieId));
+
+const minimumReviewedPosterCount = 4;
+const fallbackSources = Object.values(localPoster);
+// 그랜드 부다페스트 호텔은 19세 관람 등급 이력이 확인되어 제외한다.
+const previouslyRestrictedMovieIds = new Set([120467]);
+
+function isSafeLivePosterCandidate(candidate: unknown): candidate is LoginPosterCandidate {
+  if (typeof candidate !== "object" || candidate === null) return false;
+
+  const poster = candidate as Partial<LoginPosterCandidate>;
+  return (
+    typeof poster.movieId === "number" && Number.isSafeInteger(poster.movieId) &&
+    poster.movieId > 0 && !previouslyRestrictedMovieIds.has(poster.movieId) &&
+    typeof poster.title === "string" && poster.title.trim().length > 0 &&
+    (poster.koreanRating === "ALL" || poster.koreanRating === "12") &&
+    typeof poster.src === "string" &&
+    /^https:\/\/image\.tmdb\.org\/t\/p\/w500\/[a-zA-Z0-9]+\.jpg$/.test(poster.src)
+  );
+}
+
+function readLivePosterCandidates(response: unknown): LoginPosterCandidate[] {
+  if (typeof response !== "object" || response === null || !("posters" in response)) return [];
+  if (!Array.isArray(response.posters)) return [];
+  return response.posters.filter(isSafeLivePosterCandidate);
+}
+
+function shufflePosters<Poster>(posters: readonly Poster[], random: () => number): Poster[] {
+  const shuffled = [...posters];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+export function selectLoginPosters(response: unknown, random: () => number = Math.random): AuthPoster[] {
+  const selectedPosters: AuthPoster[] = [];
+  const livePosterLimit = loginPosters.length - minimumReviewedPosterCount;
+
+  function hasSelectedPoster(candidate: LoginPosterCandidate) {
+    return selectedPosters.some(poster => poster.movieId === candidate.movieId || poster.src === candidate.src);
+  }
+
+  for (const candidate of shufflePosters(readLivePosterCandidates(response), random)) {
+    if (selectedPosters.length >= livePosterLimit) break;
+    if (hasSelectedPoster(candidate)) continue;
+
+    // 검토한 포스터 경로가 다른 영화의 ID로 섞여 오면 원래 영화 정보만 사용한다.
+    const reviewedPoster = loginPosters.find(poster => poster.src === candidate.src);
+    if (reviewedPoster && reviewedPoster.movieId !== candidate.movieId) continue;
+
+    const knownMovie = loginPosters.find(poster => poster.movieId === candidate.movieId);
+    selectedPosters.push({
+      movieId: candidate.movieId,
+      title: candidate.title,
+      koreanRating: candidate.koreanRating,
+      src: candidate.src,
+      fallbackSrc: knownMovie?.fallbackSrc ?? fallbackSources[selectedPosters.length % fallbackSources.length],
+    });
+  }
+
+  for (const poster of shufflePosters(loginPosters, random)) {
+    if (selectedPosters.length >= loginPosters.length) break;
+    if (!hasSelectedPoster(poster)) selectedPosters.push(poster);
+  }
+
+  return shufflePosters(selectedPosters, random);
+}

@@ -13,7 +13,7 @@ import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { AuthPosterImage } from "./auth-poster-image";
-import { loginPosters } from "./auth-posters";
+import { loginPosters, selectLoginPosters, type AuthPoster } from "./auth-posters";
 import { SignupConfirmation } from "./signup-confirmation";
 import styles from "./auth.module.css";
 
@@ -38,10 +38,47 @@ const socialSignInOptions = [
 
 const posterColumnCount = 4;
 const postersPerColumn = 5;
-const posterColumns = Array.from({ length: posterColumnCount }, (_, columnIndex) => {
-  const startIndex = columnIndex * postersPerColumn;
-  return loginPosters.slice(startIndex, startIndex + postersPerColumn);
-});
+const loginPosterTimeoutMs = 10_000;
+
+function useLoginPosters(checkingSession: boolean) {
+  const [posters, setPosters] = useState<readonly AuthPoster[]>(loginPosters);
+
+  useEffect(() => {
+    if (checkingSession) return;
+
+    const controller = new AbortController();
+    let isCurrentRequest = true;
+    const timeout = window.setTimeout(() => controller.abort(), loginPosterTimeoutMs);
+
+    async function fetchLoginPosters() {
+      let posterResponse: unknown;
+      try {
+        const response = await fetch("/api/movies/login-posters", {
+          signal: controller.signal,
+        });
+        if (response.ok) posterResponse = await response.json();
+      } catch {
+        // 조회가 실패해도 미리 검토한 영화의 배치를 바꿔 보여준다.
+      } finally {
+        window.clearTimeout(timeout);
+      }
+
+      if (isCurrentRequest) {
+        const currentResponse = controller.signal.aborted ? undefined : posterResponse;
+        setPosters(selectLoginPosters(currentResponse));
+      }
+    }
+
+    void fetchLoginPosters();
+    return () => {
+      isCurrentRequest = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [checkingSession]);
+
+  return posters;
+}
 
 const kakaoProfileScope = "profile_nickname,profile_image";
 
@@ -50,6 +87,7 @@ export function LoginScreen({ error, checkingSession = false }: {
   checkingSession?: boolean;
 }) {
   const [mode, setMode] = useState<AuthMode>("login");
+  const posters = useLoginPosters(checkingSession);
   if (checkingSession) {
     return (
       <main id="main" className={styles.sessionLoading}>
@@ -58,6 +96,11 @@ export function LoginScreen({ error, checkingSession = false }: {
     );
   }
 
+  const posterColumns = Array.from({ length: posterColumnCount }, (_, columnIndex) => {
+    const startIndex = columnIndex * postersPerColumn;
+    return posters.slice(startIndex, startIndex + postersPerColumn);
+  });
+
   return (
     <main id="main" className={styles.page} data-mode={mode}>
       {mode === "signup" && <p className={styles.signupLabel}>회원가입</p>}
@@ -65,7 +108,13 @@ export function LoginScreen({ error, checkingSession = false }: {
         {posterColumns.map((column, columnIndex) => (
           <div className={styles.collageColumn} key={columnIndex}>
             {column.map(poster => (
-              <AuthPosterImage key={poster.movieId} poster={poster} width={160} height={240} sizes="(min-width:900px) 14vw, 112px" />
+              <AuthPosterImage
+                key={`${poster.movieId}-${poster.src}`}
+                poster={poster}
+                width={160}
+                height={240}
+                sizes="(min-width:900px) 14vw, 112px"
+              />
             ))}
           </div>
         ))}
