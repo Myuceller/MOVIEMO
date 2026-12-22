@@ -1,11 +1,10 @@
 import type { User } from "@supabase/supabase-js";
 
-// 배포 전 시행 시각과 버전을 확정한다. 기존 회원에게 가입 당시의 동의를 소급하지 않는다.
+// 서버에 저장된 동의 버전이다. 화면 표시만 바꿀 때는 버전과 최초 적용 시각을 유지한다.
 export const signupPolicy = {
   termsVersion: "2026-12-22-draft.1",
   privacyVersion: "2026-12-22-draft.1",
   startsAt: "2026-12-22T11:40:00Z",
-  draft: true,
 } as const;
 
 export const signupConsentKey = "moviemo_signup_consent";

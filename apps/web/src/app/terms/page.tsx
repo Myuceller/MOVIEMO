@@ -1,12 +1,11 @@
 import { PolicyDocument } from "@/components/policies/policy-document";
 import { policyContact } from "@/components/policies/operator";
-import { signupPolicy } from "@/lib/signup-policy";
 
 export const metadata = {
   title: "서비스 이용약관",
   description: "무비모 회원가입, 영화 기록과 공개 범위, 그룹 이용, 탈퇴에 관한 약속입니다.",
   alternates: { canonical: "/terms" },
-  robots: { index: !signupPolicy.draft, follow: true },
+  robots: { index: false, follow: true },
 };
 
 const sections = [
@@ -96,8 +95,7 @@ export default function TermsPage() {
       currentPolicy="terms"
       title="서비스 이용약관"
       summary="영화 기록은 기본적으로 나만 볼 수 있어요. 공개와 그룹 공유를 선택하기 전에 누가 어떤 내용을 볼 수 있는지 확인해 주세요."
-      version={signupPolicy.termsVersion}
-      draft={signupPolicy.draft}
+      documentDate="2026-12-22"
       sections={sections}
     />
   );
