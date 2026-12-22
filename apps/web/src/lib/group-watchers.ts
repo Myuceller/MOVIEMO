@@ -4,7 +4,7 @@ interface Watcher {
 }
 
 export function describeWatchers(watchers: Watcher[], members: Watcher[]) {
-  if (!watchers.length) return "누구랑 봤는지 남기기";
+  if (!watchers.length) return "함께 본 사람 미등록";
 
   const isEveryone = members.length > 1
     && watchers.length === members.length

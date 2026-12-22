@@ -7,6 +7,9 @@
 .root label>input:not([type=checkbox]) { display:block; width:100%; margin-top:7px; padding:12px; background:light-dark(#f7f7f9,#292930); border:1px solid light-dark(#e7e7ec,#37373e); border-radius:10px; font:inherit; }
 .results { display:grid; gap:8px; }
 .results { max-height:300px; overflow:auto; margin-top:12px; }
+.listNotice, .listChoice { overflow-wrap:anywhere; }
+.listNotice { margin:0 0 14px; }
+.root .listChoice[aria-pressed=true] { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); font-weight:700; }
 .groupPhoto { display:grid; place-items:center; width:64px; height:64px; flex:none; overflow:hidden; border-radius:18px; color:light-dark(#85858f,#aaaab3); background:light-dark(#eeeef2,#2d2d34); }
 .groupPhoto img { width:100%; height:100%; object-fit:cover; }
 .photoPicker { display:flex; align-items:center; gap:14px; margin:0 0 22px; }

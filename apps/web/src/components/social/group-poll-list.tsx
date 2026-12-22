@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { Eye, EyeOff } from "lucide-react";
 import {
   countVotes,
   describePollDue,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/group-poll";
 import type { GroupPoll } from "@/types/group";
 import styles from "./group-detail.module.css";
+import pollStyles from "./group-poll.module.css";
 
 const SHOWN_COVER_COUNT = 4;
 
@@ -42,10 +44,17 @@ function PollCard({ poll, memberCount, onOpen }: {
   const due = describePollDue(poll, new Date());
   const standing = describeStanding(poll);
   const hiddenCoverCount = poll.candidates.length - SHOWN_COVER_COUNT;
+  const VisibilityIcon = poll.isAnonymous ? EyeOff : Eye;
 
   return <article className={styles.poll}>
     <div className={styles.pollTitle}>
-      <h2>{poll.title}</h2>
+      <div className={pollStyles.heading}>
+        <h2>{poll.title}</h2>
+        <span className={pollStyles.badge} data-anonymous={poll.isAnonymous}>
+          <VisibilityIcon size={14} aria-hidden="true" />
+          {poll.isAnonymous ? "익명 투표" : "공개 투표"}
+        </span>
+      </div>
       <span className={styles.due} data-soon={due.isSoon || undefined}>{due.label}</span>
     </div>
     <div className={styles.covers}>

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import {
@@ -13,15 +13,18 @@ import {
 } from "@/lib/group-poll";
 import type { GroupAction, GroupMember, GroupPoll, GroupPollCandidate } from "@/types/group";
 import { GroupMoviePicker } from "./group-movie-picker";
-import { MemberFace } from "./member-face";
+import { WatcherPicker } from "./watcher-picker";
 import panelStyles from "./groups-panel.module.css";
 import styles from "./group-detail.module.css";
+import pollStyles from "./group-poll.module.css";
 
 type PollActionRunner = (action: GroupAction) => Promise<boolean>;
 
 interface PollViewProps {
   groupId: string;
   poll: GroupPoll;
+  userId: string;
+  members: GroupMember[];
   isSaving: boolean;
   onAction: PollActionRunner;
   onMovie: (movie: ArchiveMovie) => void;
@@ -29,7 +32,7 @@ interface PollViewProps {
 }
 
 /** Ending and deleting cannot be undone, so both ask once more. */
-function ManageLinks({ groupId, poll, isSaving, onAction, onDeleted }: Omit<PollViewProps, "onMovie">) {
+function ManageLinks({ groupId, poll, isSaving, onAction, onDeleted }: PollViewProps) {
   const [confirming, setConfirming] = useState<"close" | "delete" | null>(null);
   if (!poll.canManage) return null;
 
@@ -59,9 +62,30 @@ function ManageLinks({ groupId, poll, isSaving, onAction, onDeleted }: Omit<Poll
   </div>;
 }
 
-function CandidateRow({ candidate, membersById, isChosen, isMine, onToggle, onRemove, onMovie }: {
+function VisibilityNotice({ poll }: { poll: GroupPoll }) {
+  const VisibilityIcon = poll.isAnonymous ? EyeOff : Eye;
+  return (
+    <div className={pollStyles.notice} data-anonymous={poll.isAnonymous}>
+      <VisibilityIcon size={17} aria-hidden="true" />
+      <div>
+        <strong>{poll.isAnonymous ? "익명 투표" : "공개 투표"}</strong>
+        <p>
+          {poll.isAnonymous
+            ? "투표하면 영화별 득표수를 볼 수 있어요. 마감 후에도 누가 어떤 영화를 골랐는지는 공개되지 않아요."
+            : "투표하면 서로의 선택을 볼 수 있어요. 마감 후에는 모든 그룹원이 내 선택을 볼 수 있어요."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function getVoterNames(candidate: GroupPollCandidate, namesById: Map<string, string>) {
+  return candidate.voterIds?.map((voterId) => namesById.get(voterId)).filter(Boolean).join(" · ");
+}
+
+function CandidateRow({ candidate, voterNames, isChosen, isMine, onToggle, onRemove, onMovie }: {
   candidate: GroupPollCandidate;
-  membersById: Map<string, GroupMember>;
+  voterNames?: string;
   isChosen: boolean;
   /** The viewer added this film, so they can take it out again. */
   isMine: boolean;
@@ -69,8 +93,6 @@ function CandidateRow({ candidate, membersById, isChosen, isMine, onToggle, onRe
   onRemove: () => void;
   onMovie: (movie: ArchiveMovie) => void;
 }) {
-  const voterCount = countVotes(candidate);
-
   return <li className={styles.option}>
     <div className={styles.optionRow}>
       <button type="button" className={styles.optionPoster} aria-label={`${candidate.movie.title} 정보 보기`}
@@ -83,13 +105,12 @@ function CandidateRow({ candidate, membersById, isChosen, isMine, onToggle, onRe
           {candidate.addedByName && <small>
             {isMine ? "내가 넣음" : `${candidate.addedByName} 님이 넣음`}
           </small>}
-          {voterCount > 0 && <span className={styles.voters}>
-            {candidate.voterIds?.map((voterId) => {
-              const voter = membersById.get(voterId);
-              return voter && <MemberFace key={voterId} member={voter} />;
-            })}
-            {voterCount}표
-          </span>}
+          {candidate.voteCount != null && (
+            <span className={pollStyles.votes}>
+              <b>{candidate.voteCount}표</b>
+              {voterNames && <span>{voterNames}</span>}
+            </span>
+          )}
         </span>
         <span className={styles.check} aria-hidden="true"><Check size={18} strokeWidth={3.5} /></span>
       </button>
@@ -98,15 +119,13 @@ function CandidateRow({ candidate, membersById, isChosen, isMine, onToggle, onRe
   </li>;
 }
 
-function VotingView({ userId, members, onAddCandidate, ...props }: PollViewProps & {
-  userId: string;
-  members: GroupMember[];
+function VotingView({ onAddCandidate, ...props }: PollViewProps & {
   onAddCandidate: () => void;
 }) {
-  const { groupId, poll, isSaving, onAction, onMovie } = props;
+  const { groupId, userId, members, poll, isSaving, onAction, onMovie } = props;
   // Null until the viewer touches a film, so a refresh can still update the saved choice.
   const [draftIds, setDraftIds] = useState<string[] | null>(null);
-  const membersById = new Map(members.map((member) => [member.id, member]));
+  const namesById = new Map(members.map((member) => [member.id, member.name]));
   const savedIds = poll.candidates.filter((candidate) => candidate.isMyVote).map((candidate) => candidate.id);
   const chosenIds = (draftIds ?? savedIds).filter((chosenId) =>
     poll.candidates.some((candidate) => candidate.id === chosenId));
@@ -136,9 +155,11 @@ function VotingView({ userId, members, onAddCandidate, ...props }: PollViewProps
   }
 
   return <>
+    <VisibilityNotice poll={poll} />
     <ul className={styles.options}>
       {poll.candidates.map((candidate) =>
-        <CandidateRow key={candidate.id} candidate={candidate} membersById={membersById}
+        <CandidateRow key={candidate.id} candidate={candidate}
+          voterNames={poll.isAnonymous ? undefined : getVoterNames(candidate, namesById)}
           isChosen={chosenIds.includes(candidate.id)} isMine={candidate.addedById === userId}
           onToggle={() => toggleCandidate(candidate.id)} onMovie={onMovie}
           onRemove={() => void onAction({
@@ -151,16 +172,78 @@ function VotingView({ userId, members, onAddCandidate, ...props }: PollViewProps
         onClick={() => void handleVote()}>
         {describeSubmit()}
       </button>
-      {!hasVoted && <div className={styles.links}><p>결과는 투표하면 보여요</p></div>}
       <ManageLinks {...props} />
     </div>
   </>;
 }
 
-function ClosedView(props: PollViewProps) {
+function PollResults({ poll, members }: Pick<PollViewProps, "poll" | "members">) {
+  const namesById = new Map(members.map((member) => [member.id, member.name]));
+  const candidates = [...poll.candidates].sort((left, right) => countVotes(right) - countVotes(left));
+
+  return (
+    <section className={pollStyles.results} aria-label="후보별 결과">
+      <h3>투표 결과 <span>{poll.voterCount}명 참여</span></h3>
+      <ul>
+        {candidates.map((candidate) => {
+          const voterNames = poll.isAnonymous ? undefined : getVoterNames(candidate, namesById);
+          return (
+            <li key={candidate.id}>
+              <div className={pollStyles.resultRow}>
+                <strong>{candidate.movie.title}</strong>
+                <b>{countVotes(candidate)}표</b>
+              </div>
+              <meter
+                min={0}
+                max={Math.max(1, poll.voterCount)}
+                value={countVotes(candidate)}
+                aria-hidden="true"
+              />
+              {voterNames && <p>{voterNames}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function RecordAttendance({
+  groupId, userId, members, poll, isSaving, onAction, onBack,
+}: PollViewProps & { onBack: () => void }) {
+  const [watcherIds, setWatcherIds] = useState([userId]);
+
+  return (
+    <>
+      <button type="button" className={styles.backToVote} onClick={onBack} disabled={isSaving}>
+        <ArrowLeft size={16} aria-hidden="true" /> 투표 결과로
+      </button>
+      <WatcherPicker
+        userId={userId}
+        members={members}
+        watcherIds={watcherIds}
+        onChange={setWatcherIds}
+        disabled={isSaving}
+      />
+      <div className={styles.foot}>
+        <button
+          type="button"
+          className={styles.main}
+          disabled={isSaving}
+          onClick={() => void onAction({ action: "markPollWatched", groupId, pollId: poll.id, watcherIds })}
+        >
+          함께 본 영화에 담기
+        </button>
+      </div>
+    </>
+  );
+}
+
+function ClosedView({ watchedMovieIds, ...props }: PollViewProps & { watchedMovieIds: string[] }) {
   const { groupId, poll, isSaving, onAction, onMovie } = props;
   const [isPickingByHand, setPickingByHand] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [recordingCandidateId, setRecordingCandidateId] = useState<string | null>(null);
   const winner = findPollWinner(poll);
   const leaders = findLeadingCandidates(poll.candidates);
 
@@ -178,19 +261,45 @@ function ClosedView(props: PollViewProps) {
 
   if (winner) {
     const canRedraw = poll.canManage && !poll.watchedAt && leaders.length > 1;
+    const hasExistingRecord = watchedMovieIds.includes(winner.movie.id);
+    const isRecording = !poll.watchedAt && !hasExistingRecord && recordingCandidateId === winner.id;
+
+    function handleRecord(candidateId: string) {
+      if (hasExistingRecord) {
+        void onAction({ action: "markPollWatched", groupId, pollId: poll.id });
+        return;
+      }
+      setRecordingCandidateId(candidateId);
+    }
+
+    if (isRecording) {
+      return (
+        <>
+          <strong className={pollStyles.movieTitle}>{winner.movie.title}</strong>
+          <RecordAttendance {...props} onBack={() => setRecordingCandidateId(null)} />
+        </>
+      );
+    }
     return <>
-      <div className={styles.winner}>
-        <button type="button" className={styles.posterButton} onClick={() => onMovie(winner.movie)}>
-          <Image className={styles.poster} src={winner.movie.poster || "/images/poster-placeholder.svg"}
-            width={240} height={360} alt={`${winner.movie.title} 정보 보기`} />
-        </button>
+      <button
+        type="button"
+        className={pollStyles.winner}
+        aria-label={`${winner.movie.title} 정보 보기`}
+        onClick={() => onMovie(winner.movie)}
+      >
+        <Image src={winner.movie.poster || "/images/poster-placeholder.svg"} width={84} height={126} alt="" />
         <strong>{winner.movie.title}</strong>
-      </div>
+        <span aria-hidden="true">›</span>
+      </button>
+      <PollResults poll={poll} members={props.members} />
+      {!poll.watchedAt && hasExistingRecord && (
+        <p className={styles.note}>이미 함께 본 영화예요. 기존 관람자 명단은 그대로 유지돼요.</p>
+      )}
       <div className={styles.foot}>
         {poll.watchedAt
           ? <div className={styles.links}><p>함께 본 영화에 담았어요</p></div>
           : <button type="button" className={styles.main} disabled={isSaving}
-            onClick={() => void onAction({ action: "markPollWatched", groupId, pollId: poll.id })}>
+            onClick={() => handleRecord(winner.id)}>
             함께 봤어요
           </button>}
         {canRedraw && <div className={styles.links}>
@@ -213,6 +322,7 @@ function ClosedView(props: PollViewProps) {
           <span>{countVotes(candidate)}표</span>
         </button>)}
     </div>
+    <PollResults poll={poll} members={props.members} />
     <div className={styles.foot}>
       {!poll.canManage && <div className={styles.links}><p>투표를 만든 사람이 고르면 정해져요</p></div>}
       {poll.canManage && <>
@@ -254,6 +364,9 @@ function AddCandidateView({ groupId, poll, isSaving, suggestions, onAction, onBa
     <button type="button" className={styles.backToVote} onClick={onBack}>
       <ArrowLeft size={16} aria-hidden="true" /> 투표로
     </button>
+    {poll.isAnonymous && (
+      <p className={pollStyles.authorNote}>익명 투표에서도 후보를 올린 사람의 이름은 그룹에 보여요.</p>
+    )}
     {unusedSuggestions.length > 0 && <>
       <span className={styles.label}>그룹에서 추천한 영화</span>
       <ul className={styles.suggestions}>
@@ -272,12 +385,13 @@ function AddCandidateView({ groupId, poll, isSaving, suggestions, onAction, onBa
   </>;
 }
 
-export function GroupPollSheet({ userId, groupId, poll, members, suggestions, isSaving, errorMessage, onAction, onMovie, onClose }: {
+export function GroupPollSheet({ userId, groupId, poll, members, suggestions, watchedMovieIds = [], isSaving, errorMessage, onAction, onMovie, onClose }: {
   userId: string;
   groupId: string;
   poll: GroupPoll;
   members: GroupMember[];
   suggestions: ArchiveMovie[];
+  watchedMovieIds?: string[];
   isSaving: boolean;
   errorMessage: string;
   onAction: PollActionRunner;
@@ -286,7 +400,7 @@ export function GroupPollSheet({ userId, groupId, poll, members, suggestions, is
 }) {
   // A new poll has nothing to vote on yet, so it opens on the film search.
   const [isAddingCandidate, setAddingCandidate] = useState(!poll.isClosed && !poll.candidates.length);
-  const viewProps = { groupId, poll, isSaving, onAction, onMovie, onDeleted: onClose };
+  const viewProps = { groupId, userId, members, poll, isSaving, onAction, onMovie, onDeleted: onClose };
   const winner = findPollWinner(poll);
 
   function describePoll() {
@@ -299,18 +413,23 @@ export function GroupPollSheet({ userId, groupId, poll, members, suggestions, is
   }
 
   function renderView() {
-    if (poll.isClosed) return <ClosedView {...viewProps} />;
+    if (poll.isClosed) return <ClosedView {...viewProps} watchedMovieIds={watchedMovieIds} />;
     if (isAddingCandidate) {
       return <AddCandidateView groupId={groupId} poll={poll} isSaving={isSaving} suggestions={suggestions}
         onAction={onAction} onBack={() => setAddingCandidate(false)} />;
     }
-    return <VotingView {...viewProps} userId={userId} members={members}
+    return <VotingView {...viewProps}
       onAddCandidate={() => setAddingCandidate(true)} />;
   }
 
   return <Modal title={poll.title} onClose={onClose}>
     <div className={styles.sheet}>
       <p className={styles.sheetNote}>
+        {(poll.isClosed || isAddingCandidate) && (
+          <span className={pollStyles.badge} data-anonymous={poll.isAnonymous}>
+            {poll.isAnonymous ? "익명 투표" : "공개 투표"}
+          </span>
+        )}
         {describePoll()}
         {!poll.isClosed && <>
           <br />{poll.allowsMultiple ? "여러 편 고를 수 있어요" : "한 편만 고를 수 있어요"}

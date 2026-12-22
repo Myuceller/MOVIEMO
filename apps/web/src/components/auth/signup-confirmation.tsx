@@ -4,6 +4,8 @@ import { authMessage } from "@/lib/supabase/auth-errors";
 import type { AuthMode } from "@/lib/supabase/auth-form";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import type { SignupConsent } from "@/lib/signup-policy";
+import { withEmailSignupConsent } from "@/lib/supabase/signup-intent";
 import {
   getResendSeconds,
   normalizeSignupCode,
@@ -17,6 +19,7 @@ import styles from "./signup-confirmation.module.css";
 type SignupConfirmationProps = {
   email: string;
   mode: AuthMode;
+  consent?: SignupConsent;
   resendAvailableAtMs: number;
   onStartCooldown: () => void;
   onReturnToForm: (mode: AuthMode) => void;
@@ -51,7 +54,7 @@ function ResendButton({ availableAtMs, busy, onResend }: {
 }
 
 export function SignupConfirmation({
-  email, mode, resendAvailableAtMs, onStartCooldown, onReturnToForm, onVerified,
+  email, mode, consent, resendAvailableAtMs, onStartCooldown, onReturnToForm, onVerified,
 }: SignupConfirmationProps) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -73,7 +76,9 @@ export function SignupConfirmation({
     requestPending.current = true;
     setAction("verifying");
     try {
-      const result = await verifySignupCode(getSupabaseClient().auth, email, codeToVerify);
+      const result = await withEmailSignupConsent(email, consent, () =>
+        verifySignupCode(getSupabaseClient().auth, email, codeToVerify),
+      );
       if (result.verified) {
         setAction("verified");
         onVerified?.();

@@ -20,7 +20,9 @@ test("anonymous reads expose only public records and never create an account", a
   const pool: DatabasePool = { async connect() { return { async query<T>(sql: string, values?: unknown[]) { statements.push(sql); return engine.query<T>(sql, values); }, release() {} }; } };
   const read = createPublicReader(() => pool);
   const result = await read({ q: "", page: 1 });
-  assert.deepEqual(result.profiles.map(p => p.id), ['public']);
+  assert.deepEqual(result.profiles, []);
+  const publicProfile = await read({ profile: "public", q: "" });
+  assert.deepEqual(publicProfile.profiles.map(profile => profile.id), ["public"]);
   assert.deepEqual(result.records.map(r => r.userId), ['public']);
   assert.equal(result.records[0].rating, 4);
   assert.ok(statements.every(sql => /^SELECT\b/.test(sql)));

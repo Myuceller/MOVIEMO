@@ -1,6 +1,6 @@
 # Supabase 연결
 
-Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
+Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 가입 동의 저장, 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
@@ -10,7 +10,7 @@ Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트의 API 설정 / Connect에서 Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | API Keys의 `sb_publishable_...` 키 |
-| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
+| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 가입 동의 저장, 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
 | `DATABASE_URL` | Connect → Session pooler → PostgreSQL URI |
 | `DATABASE_MIGRATION_URL` | 별도 연결을 쓸 때만 설정. 기본은 비워 두기 |
 
@@ -33,6 +33,18 @@ Authentication에서 Email과 이메일 확인(Confirm email)을 활성화합니
 | 로컬 | `http://localhost:3000/auth/callback` | `http://localhost:3000/auth/reset-password` |
 
 로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. 소셜 로그인, 비밀번호 재설정, 전환 전에 받은 가입 링크는 PKCE를 사용하므로 요청한 브라우저와 주소에서 엽니다.
+
+### 무비모 가입 동의
+
+웹의 [이용약관](../apps/web/src/app/terms/page.tsx)과 [개인정보 처리방침](../apps/web/src/app/privacy/page.tsx)은 비회원도 읽을 수 있습니다. 가입 시 만 14세 이상 확인, 약관 동의, 처리방침 확인을 구분합니다. 선택 통계는 이 과정에서 켜지지 않습니다.
+
+이메일은 인증을 완료한 계정에, 소셜 가입은 같은 탭의 요청 번호가 일치하는 계정에 동의를 이어서 저장합니다. 소셜 로그인에서 자동으로 계정이 생겼거나 이전 선택을 확인할 수 없으면 인증 후 가입 마무리 화면에서 직접 확인합니다. 이 시점에 로그아웃해도 Supabase의 인증 계정이 자동으로 삭제되지는 않습니다.
+
+`POST /api/auth/signup-consent`는 세션을 검증하고 현재 문서 버전과 필수 값이 모두 맞을 때만 Supabase Auth의 [관리자 API](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid)로 해당 사용자의 `app_metadata.moviemo_signup_consent`에 항목별 값, 두 버전과 서버 시각을 저장합니다. 사용자가 수정할 수 있는 `user_metadata`는 근거로 쓰지 않습니다. 새 테이블은 필요 없습니다. 이 기록은 현재 버전 확인용이며 모든 버전의 변경 이력은 보관하지 않습니다.
+
+**정식 적용 전** [운영 정보 확인표](policy-operations.md)와 공개 문구를 대조하고, [가입 정책](../apps/web/src/lib/signup-policy.ts)의 초안 버전과 시범 적용 기준 시각을 실제 최초 시행 버전·시각으로 확정합니다. 초안 표시와 [페이지 품질 검사](../scripts/quality/routes.mjs)의 색인 설정도 맞춥니다. 최초 기준 시각 전에 생성된 회원에게는 소급하지 않습니다. 기준 시각 이후 회원은 두 버전 중 하나라도 바뀌면 다시 확인합니다. 다음 개정 전에는 단순 고지와 재동의를 구분하고 필요하면 이력 보존 방식을 추가합니다.
+
+신규 테스트 계정으로 동의 전 회원 API 거절, 인증 후 저장·세션 갱신, 새로고침·다음 로그인, 실패 후 재시도와 가입 중단을 확인합니다. 콜백 복귀 주소와 회원의 공개 범위는 [권한 점검](permissions-review.md)과 함께 확인합니다.
 
 ### 회원가입 인증번호 설정
 

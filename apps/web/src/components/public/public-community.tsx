@@ -76,7 +76,7 @@ function PublicFeed({ initialData, profileId, onMovie }: PublicCommunityProps) {
     <div className={styles.heading}><div><span className={styles.eyebrow}>SCENES WE SHARE</span><h1 id="public-records-title">{profileId && pageData?.profiles[0] ? `${pageData.profiles[0].displayName}의 장면` : "함께 보는 영화 기록"}</h1><p>공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.</p></div><Link href="/login">로그인하고 기록 남기기 ↗</Link></div>
     {!pageData && !pageError && <ContentSkeleton variant="records" count={6} label="공개 기록을 불러오는 중" />}
     {!pageData && pageError && <p role="alert">{pageError} <button onClick={() => setPageCursors([...(pageCursors ?? [])])}>다시 시도</button></p>}
-    {pageData && <><div className={styles.people}>{!profileId && pageData.profiles.map(profile => <Link className={styles.person} href={`/people/${encodeURIComponent(profile.id)}`} key={profile.id}><strong>{profile.displayName}</strong><span>평가 {profile.ratedCount}편 · 리뷰 {profile.reviewCount}개</span></Link>)}</div>
+    {pageData && <>
       <div className={styles.recordGrid}>
         {pageData.records.map(record => {
           const movieId = encodeURIComponent(record.movie.id);

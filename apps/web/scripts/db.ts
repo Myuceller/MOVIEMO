@@ -9,10 +9,13 @@ import { formatDatabaseFailure, type DatabaseStage } from "./db-diagnostics";
 
 async function migrateDuringSchemaRollout(pool: DatabasePool, migrations: Migration[]) {
   const views = await readFile(join(migrationsDirectory, "../operations/0023_open_legacy_views.sql"), "utf8");
+  // 임시 뷰가 필요한 0022 → 0023 전환만 처리하고 이후 변경은 뷰 정리 뒤에 적용한다.
+  const renameMigration = "0023_rename_moviemo_schema.sql";
+  const rolloutMigrations = migrations.filter((migration) => migration.name <= renameMigration);
   return inTransaction(pool, async client => {
     await client.query("SET LOCAL lock_timeout = '3s'");
-    const completed = await applyMigrationsInTransaction(client, migrations);
-    if (completed.length !== 1 || completed[0] !== "0023_rename_moviemo_schema.sql") {
+    const completed = await applyMigrationsInTransaction(client, rolloutMigrations);
+    if (completed.length !== 1 || completed[0] !== renameMigration) {
       throw new Error("The rolling upgrade requires an existing 0022 database and only migration 0023.");
     }
     await client.query(views);
