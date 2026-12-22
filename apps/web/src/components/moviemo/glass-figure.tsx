@@ -21,8 +21,10 @@ import styles from "./glass-figure.module.css";
 interface FigureHandle {
   destroy: () => void;
   tapGlasses: (timeMs: number) => void;
+  tapBackground: (clientX: number, clientY: number) => void;
 }
 interface FigureOptions {
+  poster: HTMLElement;
   accent: string;
   cards: FigureCard[];
   hint: boolean;
@@ -83,6 +85,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   }, [seenSpeech, speechStorageKey]);
   const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
   const [sceneState, setSceneState] = useState<"poster" | "live" | "failed">("poster");
+  const poster = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const stageFrame = useRef<HTMLDivElement>(null);
   const figure = useRef<FigureHandle | null>(null);
@@ -103,7 +106,8 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
 
   useEffect(() => {
     const element = stage.current;
-    if (!element || isSessionChecking || cardsOpen || sceneState !== "poster" || figure.current) return;
+    const restingPoster = poster.current;
+    if (!element || !restingPoster || isSessionChecking || cardsOpen || sceneState !== "poster" || figure.current) return;
     let disposed = false;
     let visible = typeof IntersectionObserver === "undefined";
     let observer: IntersectionObserver | undefined;
@@ -127,7 +131,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
         const generation = ++mountGeneration.current;
         const isCurrentMount = () => mountGeneration.current === generation;
         const handle = window.mountGlassFigure?.(element, {
-          accent, cards: [], hint: false,
+          poster: restingPoster, accent, cards: [], hint: false,
           onGlassesTap: () => { if (isCurrentMount()) trackFeature("glasses_clicked"); },
           onHeadTap: () => { if (isCurrentMount()) setCardsOpen(true); },
           onFirstDraw: () => { if (isCurrentMount()) setSceneState("live"); },
@@ -197,6 +201,8 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
       const timeMs = performance.now();
       if (figure.current) figure.current.tapGlasses(timeMs);
       else queuedGlassesTaps.current = [...queuedGlassesTaps.current.slice(-2), timeMs];
+    } else if (!hit) {
+      figure.current?.tapBackground(event.clientX, event.clientY);
     }
   }
 
@@ -207,7 +213,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
     }
   }}>
     <div ref={stageFrame} className={styles.stage} data-cards-open={cardsOpen || undefined}>
-      <div className={styles.poster} aria-hidden="true"
+      <div ref={poster} className={styles.poster} aria-hidden="true"
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return;
           posterPress.current = { x: event.clientX, y: event.clientY };

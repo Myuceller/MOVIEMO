@@ -13,16 +13,27 @@ async function readPosterTop(page) {
 
 // The fragment never reaches the server. Hold hydration to verify the real first paint.
 export async function checkDiscoveryEntry(page, base) {
+  const isMobile = page.viewport().isMobile;
   const posters = [];
   const scripts = Promise.withResolvers();
+  const stylesheets = Promise.withResolvers();
   const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
   let directEntry = false;
+  let heldStylesheets = 0;
   await page.setCacheEnabled(false);
   await page.setRequestInterception(true);
   async function intercept(request) {
     const path = new URL(request.url()).pathname;
     const variant = path.match(matchPoster)?.[1];
-    if (variant) posters.push(variant);
+    if (variant) {
+      posters.push(variant);
+      stylesheets.resolve();
+    }
+    // 모바일에서는 CSS가 도착하기 전에 캐릭터 요청이 시작돼야 한다.
+    if (directEntry && isMobile && request.resourceType() === "stylesheet") {
+      heldStylesheets += 1;
+      await stylesheets.promise;
+    }
     if (directEntry && request.resourceType() === "script" && path.startsWith("/_next/")) {
       await scripts.promise;
     }
@@ -41,10 +52,15 @@ export async function checkDiscoveryEntry(page, base) {
     // Changing only the fragment reuses the already hydrated friends document.
     await page.goto("about:blank");
     directEntry = true;
-    const earlyPoster = page.waitForResponse(response => matchPoster.test(new URL(response.url()).pathname));
-    await page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" });
-    assert.ok((await earlyPoster).ok(), "The poster loads before hydration");
-    const expected = page.viewport().isMobile ? "portrait" : "wide";
+    const [earlyPoster] = await Promise.all([
+      page.waitForResponse(response => matchPoster.test(new URL(response.url()).pathname)),
+      page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" }),
+    ]);
+    if (isMobile) {
+      assert.ok(heldStylesheets > 0, "A real stylesheet was held until the portrait request");
+    }
+    assert.ok(earlyPoster.ok(), "The poster loads before hydration");
+    const expected = isMobile ? "portrait" : "wide";
     assert.deepEqual(posters, [expected]);
     const guestLink = 'p[data-pending] a[href="/"]';
     await page.waitForSelector(guestLink, { visible: true });
@@ -71,6 +87,7 @@ export async function checkDiscoveryEntry(page, base) {
       return poster?.complete && poster.naturalWidth > 0;
     }, {}, card + " img");
   } finally {
+    stylesheets.resolve();
     scripts.resolve();
     page.off("request", intercept);
     await page.setRequestInterception(false);
