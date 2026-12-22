@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -11,6 +10,8 @@ import {
   signupCodeLength,
   verifySignupCode,
 } from "@/lib/supabase/signup-code";
+import { AuthPosterImage } from "./auth-poster-image";
+import { confirmationPosters } from "./auth-posters";
 import styles from "./signup-confirmation.module.css";
 
 type SignupConfirmationProps = {
@@ -22,7 +23,6 @@ type SignupConfirmationProps = {
   onVerified?: () => void;
 };
 
-const posters = ["perfect-days", "whiplash", "grand-budapest", "interstellar", "past-lives"];
 const digitPositions = Array.from({ length: signupCodeLength }, (_, index) => index);
 
 function ResendButton({ availableAtMs, busy, onResend }: {
@@ -146,14 +146,13 @@ export function SignupConfirmation({
   return (
     <section className={styles.confirmation} aria-labelledby={id + "-heading"}>
       <div className={styles.posters} aria-hidden="true">
-        {posters.map(poster => (
-          <Image
-            key={poster}
-            src={`/images/${poster}.jpg`}
+        {confirmationPosters.map(poster => (
+          <AuthPosterImage
+            key={poster.movieId}
+            poster={poster}
             width={80}
             height={120}
             sizes="80px"
-            alt=""
           />
         ))}
       </div>
