@@ -1,14 +1,11 @@
-.eyebrow, .titleLine, .titleShort, .action, .month, .headingDescription, .pendingRows > span { background:var(--soft); border-radius:8px; }
+.eyebrow, .titleLine, .titleShort, .action, .month, .triggerLine { background:var(--soft); border-radius:8px; }
 .eyebrow { display:inline-block; width:180px; height:.8em; }
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }
 .titleLine { width:8em; }
 .titleShort { width:5.5em; }
-.headingDescription { display:inline-block; width:min(380px, 74vw); height:.8em; }
 /* The server cannot see the URL fragment. Never fetch the discovery art for a deep link. */
 .entry[data-other-tab] ~ div .discover { display:none; }
+.triggerLine { display:block; width:min(180px, 60%); height:14px; }
 .action { width:200px; background:var(--soft); }
 .month { width:150px; }
-.pendingRows { display:grid; gap:16px; }
-.pendingRows > span { display:block; width:min(340px,80%); height:18px; }
-.pendingRows > span + span { width:min(240px,60%); }
 @media(max-width:760px) { .action { width:100%; } .month { align-self:center; } }

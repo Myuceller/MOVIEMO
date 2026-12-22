@@ -119,6 +119,8 @@
 .pageHeading h1 { font-size:42px; line-height:1.2; letter-spacing:-1.6px; margin:0; font-weight:780; }
 .pageHeading h1>em { color:var(--accent); font-style:normal; }
 .pageHeading p:not(.eyebrow) { color:light-dark(#4a4a50, #c8c8d0); font-size:20px; font-weight:500; line-height:1.55; word-break:keep-all; margin:14px 0 0; }
+.collectionOwner { max-width:100%; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; vertical-align:top; }
+@media(max-width:520px) { .collectionCount { display:block; } }
 .collectionToolbar { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:18px 0; border-top:1px solid light-dark(#161616, #676771); margin-bottom:27px; }
 .collectionToolbar>select { border:0; padding:9px 8px; font-size:var(--fs-12); background:none; }
 .segmented { display:flex; padding:3px; background:light-dark(#ededeb, #28282d); gap:3px; }
@@ -432,7 +434,8 @@
 .app .logo { font-size:23px; font-weight:800; letter-spacing:-.6px; justify-self:start; }
 .app .logoMark { width:26px; height:26px; border-radius:8px; padding:5px; gap:3px; margin-right:9px; transform:none; }
 .app .headerActions { gap:8px; margin-left:0; justify-self:end; }
-.app .headerActions > .blackButton { min-height:44px; }
+.accountSlot { display:grid; place-items:center; flex:none; width:68px; }
+.app .accountSlot > .blackButton { width:100%; min-height:44px; padding-inline:0; }
 .app .printNav { width:42px; height:42px; justify-content:center; padding:0; border-radius:50%; background:var(--surface); box-shadow:0 2px 8px #0000000f; }
 .app .printNav>span { display:none; }
 /* A page with a white header sets the variable, so the white circles stay visible on it. */
@@ -463,7 +466,7 @@
   .app .logo { font-size:20px; }
   .app .logoMark { width:24px; height:24px; margin-right:7px; }
   .app .headerActions { flex-shrink:0; gap:6px; }
-  .app .headerActions > .blackButton { padding-inline:16px; }
+  .accountSlot { width:clamp(52px, calc(100vw - 272px), 68px); }
 }
 
 .blackButton,.redButton,.outlineButton { min-height:48px; padding:0 22px; border:0; border-radius:999px; font-size:var(--fs-13); font-weight:700; letter-spacing:-.2px; transition:transform .2s var(--ease),background .2s,box-shadow .2s,opacity .2s; }
@@ -592,10 +595,8 @@
   .collectionToolbar .segmented>button svg { width:14px; height:14px; }
 }
 
-.workspaceFrame { display:contents; }
-/* Count the header and notice toward the viewport, keeping the footer below a short feed. */
+/* Keep the guest notice and footer below the initial viewport on short tabs. */
 .viewportFrame { min-block-size:100svh; }
-.guestNotice[aria-hidden] { visibility:hidden; }
 .guestNotice { margin:0; padding:16px 24px; background:light-dark(#f0eee9, #28282d); color:light-dark(#4e493f, #c8c8d0); text-align:center; font-size:14px; line-height:1.8; }
 .guestNotice a { text-decoration:underline; margin-left:10px; }
 

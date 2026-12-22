@@ -1,58 +1,10 @@
-.label, .description, .field, .tabs, .records > span {
-  display: block;
-  background: var(--soft);
-  border-radius: 8px;
-}
-
-.label, .description {
+.line, .pendingMonth, .shortLine, .printer, .sheet {
   display: inline-block;
-  width: min(160px, 65%);
-  height: .9em;
-}
-
-.description {
-  width: min(380px, 74vw);
-}
-
-.field {
-  height: 48px;
-  margin-top: 26px;
-}
-
-.printer {
-  width: min(490px, 100%);
-  height: 175px;
-  margin-top: 52px;
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.sheet {
-  width: min(390px, 82%);
-  height: 300px;
+  border-radius: 8px;
   background: var(--soft);
 }
-
-.tabs {
-  width: min(400px, 100%);
-  height: 50px;
-  border-radius: 999px;
-}
-
-.filters {
-  display: grid;
-  align-items: center;
-  grid-template-rows: 48px 50px 48px;
-  max-width: 560px;
-}
-
-.records {
-  display: grid;
-  gap: 16px;
-  max-width: 760px;
-  padding-block: 16px;
-}
-
-.records > span {
-  height: 108px;
-}
+.line { width: min(180px, 75%); height: 1em; }
+.shortLine { width: min(70px, 80%); height: .85em; }
+.printer { width: min(490px, 100%); height: 175px; margin-top: 52px; background: var(--surface); }
+.sheet { width: min(390px, 82%); height: 300px; }
+.pendingMonth { width: 110px; height: 1lh; }

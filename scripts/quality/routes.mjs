@@ -8,7 +8,7 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
     ['diary', '달력에 남은'],
     ['collection', '나의 영화', 'main input[aria-label="영화 기록 검색"]'],
     ['friends', '함께 보는 영화 기록', publicRecords],
-    ['print', 'Print it.', 'main input[aria-label="프린트 제목"]'],
+    ['print', 'Print it.', 'main input[aria-label="프린트 제목"]:enabled'],
   ];
   return [
     { id: 'landing', path: '/', selector: 'main [aria-label="영화 기록 미리보기"]' },

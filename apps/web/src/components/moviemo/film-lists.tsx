@@ -15,7 +15,7 @@ import {
 import { Modal } from "./ui";
 import { WindowedList } from "./windowed-list";
 import { ListCover, ListFilms } from "./film-list-gallery";
-import { ListLoading } from "./list-loading";
+import { FilmListsHeader, ListLoading } from "./list-loading";
 import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -281,21 +281,10 @@ export function FilmLists({
         !detailError && <ListLoading detail />
       ) : (
         <>
-          <div className={styles.heading}>
-            <div>
-              <h2>나만의 영화 플레이리스트</h2>
-              <p className={styles.muted}>좋아하는 영화들을 주제와 마음으로 묶어보세요.</p>
-            </div>
-            <button
-              className={styles.primary}
-              onClick={() => {
-                setListEditorState("new");
-                setNotice(null);
-              }}
-            >
-              <Plus size={18} /> 새 리스트
-            </button>
-          </div>
+          <FilmListsHeader onCreate={() => {
+            setListEditorState("new");
+            setNotice(null);
+          }} />
           {!filmLists && isRefreshingLists && <ListLoading />}
           {filmLists?.length === 0 && (
             <div className={styles.empty}>

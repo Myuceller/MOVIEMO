@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUpRight, Bookmark, BookOpen, Check, ChevronLeft, ChevronRight, ImageDown, LibraryBig, List, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, Bookmark, Check, ImageDown, Plus, Search } from "lucide-react";
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { Movie as CatalogMovie } from "@/types/movie";
@@ -24,9 +24,10 @@ import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
 import { useMovies } from "@/hooks/use-movies";
 import { fetchMovieDetail } from "@/lib/api/movies";
 import { sortLogs } from "@/lib/tier-view";
-import { Segmented } from "./segmented";
+import { CollectionHeader, collectionTabs, DiaryHeader } from "./archive-headers";
+import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
+import { FriendsSkeleton } from "@/components/social/friends-header";
 import { TasteHero } from "./taste-hero";
-import { PrintRoomSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog } from "./record-dialog";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
@@ -48,12 +49,12 @@ const RecommendationPage = dynamic(() => import("./recommendation-page").then(mo
   loading: RecommendationPageSkeleton,
 });
 const PrintRoom = dynamic(() => import("./print-room").then(module => module.PrintRoom), { loading: PrintRoomSkeleton });
-const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: () => <LoadingIndicator /> });
+const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: FilmListsSkeleton });
 const VhsArchive = dynamic(() => import("./collection-views").then(module => module.VhsArchive), { loading: VhsArchiveSkeleton });
-const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: () => <LoadingIndicator /> });
+const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: TierListsSkeleton });
 const MonthImageDialog = dynamic(() => import("./month-image-dialog").then(module => module.MonthImageDialog));
 const FilmJournals = dynamic(() => import("./film-journal").then(module => module.FilmJournals), { loading: () => <LoadingIndicator /> });
-const FriendsTab = dynamic(() => import("@/components/social/friends-tab").then(module => module.FriendsTab), { loading: () => <LoadingIndicator /> });
+const FriendsTab = dynamic(() => import("@/components/social/friends-tab").then(module => module.FriendsTab), { loading: FriendsSkeleton });
 
 const sampleMovies = sampleCatalog.map(normalizeMovie);
 const WATCHLIST_MOVIES_PER_PAGE = 20;
@@ -79,14 +80,6 @@ type WorkspaceStore = {
   reload?: () => void;
 };
 
-// 연도별 꾸미기 다이어리는 잠시 숨김. 되살리는 방법: docs/hidden-features.md
-const IS_FILM_JOURNAL_VISIBLE = false;
-const collectionTabs = [
-  { id: "vhs", label: "기록", icon: List },
-  { id: "lists", label: "내 리스트", icon: LibraryBig },
-  ...(IS_FILM_JOURNAL_VISIBLE ? [{ id: "diary", label: "다이어리", icon: BookOpen }] : []),
-  { id: "tier", label: "티어표 만들기", icon: SlidersHorizontal },
-];
 export function CloudWorkspace({ user, store }: { user: User; store: WorkspaceStore }) {
   return <MoviemoWorkspace store={store} user={user} />;
 }
@@ -134,10 +127,16 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const [picker, setPicker] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
   const [pickerDate, setPickerDate] = useState<string | undefined>();
-  const [month, setMonth] = useState(() => getTodayInSeoul().slice(0, 7));
+  const [month, setMonth] = useState(() => {
+    const today = getTodayInSeoul().slice(0, 7);
+    return view === "diary" ? readDiaryMonthFromUrl(new URL(window.location.href), today) : today;
+  });
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [isMonthImageDialogOpen, setIsMonthImageDialogOpen] = useState(false);
-  const [collectionView, setCollectionView] = useState("vhs");
+  const [collectionView, setCollectionView] = useState(() => {
+    if (view !== "collection") return "vhs";
+    return readCollectionViewFromUrl(new URL(window.location.href), collectionTabs.map(tab => tab.id));
+  });
   const guestTierLoginHandler = useRef<((sameTab: boolean) => string | null) | null>(null);
   const registerGuestTierLoginHandler = useCallback((handler: ((sameTab: boolean) => string | null) | null) => {
     guestTierLoginHandler.current = handler;
@@ -352,10 +351,12 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     usesRemoteWatchedPage, watchedResult,
   ]);
   if (!state) return <div className={styles.app}>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
-    {error
-      ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
-      : <WorkspaceSkeleton view={view} />}
+    <div className={styles.viewportFrame}>
+      <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={(!state && !error) || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
+      {error
+        ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
+        : <WorkspaceSkeleton view={view} month={month} collectionView={collectionView} />}
+    </div>
     <WorkspaceFooter />
   </div>;
   const pickerFilms = libraryMode === "sample" ? sampleMovies.filter(m =>     (m.title + " " + m.originalTitle + " " + (m.director ?? "")).toLowerCase().includes(pickerQuery.toLowerCase())) : pickerMovies;
@@ -545,11 +546,10 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const sortedLogs = sortLogs(myLogs, "rating");
   const monthLogs = allMyLogs.filter(l => l.watchedOn.startsWith(month));
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
-  const year = Number(month.slice(0, 4)); const monthNumber = Number(month.slice(5, 7));
+
 
   const workspaceContent = <>
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
-    {isGuest && view !== "themes" && <GuestNotice />}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
     {isOpeningRecord && (
@@ -641,9 +641,27 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         </section>
       </>}
 
-      {view === "diary" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>02 / DAYS IN FILM</p><h1>달력에 남은 <em>장면들.</em></h1><p>본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.</p></div><button className={styles.blackButton} onClick={() => chooseFilm()}><Plus size={17} />관람 기록</button></div><div className={styles.calendarHeading}><div className={styles.monthTitle}><strong>{monthNumber.toString().padStart(2, "0")}</strong><span>{year}<br />MY FILM DIARY</span></div><div className={styles.monthActions}><span>{monthNumber}월 {monthLogs.length}회 관람</span><button aria-label="이전 달" className={styles.iconButton} onClick={() => shiftMonth(-1)}><ChevronLeft size={20} /></button><button className={styles.outlineButton} onClick={() => changeDiaryMonth(getTodayInSeoul().slice(0, 7))}>이번 달</button><button aria-label="다음 달" className={styles.iconButton} onClick={() => shiftMonth(1)}><ChevronRight size={20} /></button></div></div><FilmCalendar month={month} logs={state.logs} movies={movies} user={state.userId} covers={state.calendarCovers?.[state.userId]} onDay={setSelectedDay} />{monthLogs.length > 0 && <button type="button" className={styles.saveMonthButton} onClick={() => setIsMonthImageDialogOpen(true)}><ImageDown size={17} aria-hidden="true" />{monthNumber}월 달력 이미지로 저장</button>}<p className={styles.helper}>날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.</p></section>}
+      {view === "diary" && <section className={styles.pageSection}>
+        <DiaryHeader
+          month={month}
+          controls={{
+            count: monthLogs.length,
+            onRecord: () => chooseFilm(),
+            onShift: shiftMonth,
+            onToday: () => changeDiaryMonth(getTodayInSeoul().slice(0, 7)),
+          }}
+        />
+        <FilmCalendar month={month} logs={state.logs} movies={movies} user={state.userId} covers={state.calendarCovers?.[state.userId]} onDay={setSelectedDay} />
+        {monthLogs.length > 0 && (
+          <button type="button" className={styles.saveMonthButton} onClick={() => setIsMonthImageDialogOpen(true)}>
+            <ImageDown size={17} aria-hidden="true" />{Number(month.slice(5))}월 달력 이미지로 저장
+          </button>
+        )}
+        <p className={styles.helper}>날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.</p>
+      </section>}
 
-      {view === "collection" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>03 / COLLECTED BY {accountName.toUpperCase()}</p><h1>나의 영화 <em>컬렉션.</em></h1><p>좋아하는 만큼, 나만의 순서로. {myLogs.length}편의 취향이 모였어요.</p></div></div><div className={styles.collectionToolbar}><Segmented label="컬렉션 보기" items={collectionTabs} value={collectionView} onChange={changeCollectionView} /></div>
+      {view === "collection" && <section className={styles.pageSection}>
+        <CollectionHeader view={collectionView} accountName={accountName} count={myLogs.length} onChange={changeCollectionView} />
         {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
         {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
         {collectionView === "vhs" && <VhsArchive key={state.userId} movies={movies} logs={state.logs} user={state.userId} onOpen={openMovie} onRewatch={movie => openMovie(movie, undefined, true)} />}
@@ -665,17 +683,17 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         )}
       </section>}
 
-      {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} isSummaryPending={socialSummary.isSummaryPending} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
+      {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} isSummaryPending={socialSummary.isSummaryPending} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity inWorkspace onMovie={movie => openMovie(movie)} />)}
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
       </div>
     </main>
-    {isGuest && view === "themes" && <GuestNotice />}
   </>;
 
   return <div className={styles.app}>
-    <div className={view === "friends" || view === "themes" ? styles.viewportFrame : styles.workspaceFrame}>
+    <div className={styles.viewportFrame}>
       {workspaceContent}
     </div>
+    {isGuest && <GuestNotice />}
     <WorkspaceFooter onDownloadBackup={downloadBackup} />
     {toast && <div className={styles.toast} role="status"><Check size={17} />{toast}</div>}
     {picker && <Modal title="어떤 영화를 봤나요?" onClose={() => setPicker(false)}>{libraryMode === "sample" && <CatalogMode mode={libraryMode} onChange={changeLibrary} />}<label className={styles.search}><Search size={18} /><input autoFocus aria-label="기록할 영화 검색" placeholder={libraryMode === "tmdb" ? "영화 제목 검색" : "예시 영화 제목 또는 감독"} maxLength={100} value={pickerQuery} onChange={e => { setPickerQuery(e.target.value); setPickerPage(1); }} /></label>{libraryMode === "tmdb" && <CatalogFeedback result={pickerCatalog.result} onRetry={pickerCatalog.retry} onDemo={() => changeLibrary("sample")} />}<div className={styles.pickerList}>{pickerFilms.map(m => <button key={m.id} onClick={() => { setPicker(false); openMovie(m, undefined, true, pickerDate); }}><Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={m.poster} alt="" /><span><strong>{m.title}</strong><small>{m.year ?? "개봉일 미정"} · {m.director}</small></span><Plus size={19} /></button>)}</div>{libraryMode === "tmdb" && <CatalogPagination totalPages={pickerCatalog.result?.status === "success" ? pickerCatalog.result.data.pagination.totalPages : 0} page={pickerPage} onChange={setPickerPage} />}{pickerFilms.length === 0 && (libraryMode === "sample" || pickerCatalog.result?.status === "success") && <p className={styles.helper}>찾는 영화가 없어요. 다른 제목을 입력해 주세요.</p>}</Modal>}

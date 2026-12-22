@@ -106,7 +106,7 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
       {pageNumbers.map(number => <button type="button" key={number} aria-label={`${number}페이지`} aria-current={number === currentPage ? "page" : undefined} onClick={() => changePage(number)}>{number}</button>)}
       <button type="button" aria-label="다음 페이지" disabled={currentPage === totalPages} onClick={() => changePage(currentPage + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
     </nav>}
-    {!visible.length && <p className={styles.empty}>{query ? "제목이나 감상에 일치하는 기록이 없어요." : rewatchedOnly ? "아직 다시 본 영화가 없어요." : "첫 관람 기록으로 나만의 영화 기록을 시작해보세요."}</p>}
+    {hasPersonalLogs && !visible.length && <p className={styles.empty}>{query ? "제목이나 감상에 일치하는 기록이 없어요." : rewatchedOnly ? "아직 다시 본 영화가 없어요." : "첫 관람 기록으로 나만의 영화 기록을 시작해보세요."}</p>}
     {!hasPersonalLogs && (
       <Empty headingLevel={2} title="아직 비어 있는 컬렉션">
         첫 영화에 별점을 남겨보세요.
