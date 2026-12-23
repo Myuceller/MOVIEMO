@@ -13,6 +13,37 @@ async function readPosterTop(page) {
   });
 }
 
+function readBookmark(page, selector) {
+  return page.$eval(selector, button => ({
+    label: button.getAttribute("aria-label"),
+    width: button.offsetWidth,
+    height: button.offsetHeight,
+  }));
+}
+
+async function checkRestoredCatalog(page, card) {
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.tap('nav a[href="#friends"]');
+  await page.waitForSelector("#public-records-title", { visible: true });
+
+  // Record the first commit. Waiting for the next intersection notification
+  // would miss a frame of empty posters when Back restores the scroll position.
+  const firstRender = await page.evaluateHandle(selector => {
+    const result = {};
+    const observer = new MutationObserver(() => {
+      const article = document.querySelector(selector)?.closest("article");
+      if (!article) return;
+      result.hasArtwork = !!article.querySelector("img") && !!article.querySelector("button[aria-pressed] svg");
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return result;
+  }, card);
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(card, { visible: true });
+  assert.ok(await firstRender.evaluate(result => result.hasArtwork), "Back immediately restores the poster and bookmark");
+}
+
 // The fragment never reaches the server. Hold hydration to verify the real first paint.
 export async function checkDiscoveryEntry(page, base) {
   const isMobile = page.viewport().isMobile;
@@ -97,16 +128,23 @@ export async function checkDiscoveryEntry(page, base) {
 
     const card = 'section[aria-label="영화 목록"] article button';
     await page.waitForSelector(card, { visible: true });
+    const bookmark = card + "[aria-pressed]";
+    const initialBookmark = await readBookmark(page, bookmark);
+    assert.ok(initialBookmark.label, "The bookmark has an accessible name before scroll");
     const initialTop = await page.$eval(card, element => element.getBoundingClientRect().top);
     if (initialTop > page.viewport().height + 320) {
       assert.equal(await page.$(card + " img"), null, "A distant poster waits until the catalog approaches");
+      assert.equal(await page.$(bookmark + " svg"), null, "Distant bookmark artwork waits with the poster");
     }
     await page.$eval(card, element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await page.waitForSelector(card + " img", { visible: true });
+    await page.waitForSelector(bookmark + " svg", { visible: true });
+    assert.deepEqual(await readBookmark(page, bookmark), initialBookmark, "The visible icon preserves the bookmark label and hit area");
     await page.waitForFunction(selector => {
       const poster = document.querySelector(selector);
       return poster?.complete && poster.naturalWidth > 0;
     }, {}, card + " img");
+    if (isMobile) await checkRestoredCatalog(page, card);
   } finally {
     stylesheets.resolve();
     scripts.resolve();

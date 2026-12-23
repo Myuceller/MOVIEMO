@@ -130,6 +130,8 @@
 .sentenceGap { display:inline-block; width:.45em; }
 .main { overflow-x:clip; }
 /* Main menu: one pill slides to the active item (placed by main-nav.tsx), icons and labels fade to their new colour. */
+/* Show the pill at its first measured position without sliding in from the origin. */
+.nav:not([data-ready]) .navPill { display:none; }
 .navPill { position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); transform:translate(var(--pill-x,0),var(--pill-y,0)); border-radius:999px; background:light-dark(#fff, #41414a); box-shadow:0 1px 4px #0000001a; opacity:0; pointer-events:none; }
 .nav[data-ready] .navPill { opacity:1; transition:transform .38s var(--ease),width .38s var(--ease),height .38s var(--ease),opacity .2s; }
 .app .nav a { transition:color .14s ease-out; }

@@ -174,6 +174,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const [page, setPage] = useState(1);
   const discoverySectionRef = useRef<HTMLElement>(null);
   const catalogListRef = useRef<HTMLElement>(null);
+  const catalogWasApproached = useRef(false);
   const scrollToCatalogOnPageChange = useRef(false);
   useLayoutEffect(() => {
     if (!scrollToCatalogOnPageChange.current) return;
@@ -279,23 +280,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const accountShell = useMemo(() => user ? { ...guestState, userId: user.id } : null, [user]);
   const state = fullState ?? (canRenderWithoutFullArchive ? accountShell : null);
 
-  // Native lazy loading still starts several rows of posters below the hero.
-  // Keep the links, search and card geometry available before the first scroll.
   const isLiveCatalog = filter === "all" && libraryMode === "tmdb";
-  const canObserveCatalog = Boolean(state) && view === "discover" && isLiveCatalog;
-  const [catalogApproached, setCatalogApproached] = useState(() => typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    const list = catalogListRef.current;
-    if (catalogApproached || !canObserveCatalog || !list) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      setCatalogApproached(true);
-    }, { rootMargin: "320px 0px" });
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [canObserveCatalog, catalogApproached]);
-
   const movies = useMemo(() => mergeMovieCatalog(sampleMovies, state?.catalog ?? [], liveMovies, pickerMovies), [state?.catalog, liveMovies, pickerMovies]);
   const accountId = state?.userId;
   const logs = state?.logs;
@@ -605,6 +590,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
           <DiscoveryPageFrame
             enabled={isLiveCatalog || filter === "watchlist" || isWatchedPageLoading}
             listRef={catalogListRef}
+            deferArtwork={isLiveCatalog}
+            wasApproached={catalogWasApproached}
             loadingSlots={discoveryLoadingSlots}
             feedback={isLiveCatalog && !isLoadingCatalog && (
               catalog.result?.status !== "success"
@@ -612,25 +599,25 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
                 : visibleFilms.length === 0 && <Empty title="찾는 영화가 없어요">다른 영화 제목으로 검색해 보세요.</Empty>
             )}
           >
-            {visibleFilms.map((movie, index) => {
+            {showArtwork => visibleFilms.map((movie, index) => {
               const watchedRating = watchedRatings.get(movie.id);
               const saved = pendingBookmark?.movieId === movie.id ? pendingBookmark.saved : watchlistIds.has(movie.id);
               return (
                 <article className={styles.movieCard} key={movie.id}>
                   <button className={styles.posterButton} ref={filter === "watched" && index === 0 ? firstWatchedPosterRef : undefined}
                     onClick={() => openMovie(movie)} aria-label={`${movie.title} 기록 열기`}>
-                    {(!isLiveCatalog || catalogApproached) && (
+                    {showArtwork && (
                       <Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={movie.poster} alt={`${movie.title} 포스터`} />
                     )}
                     <span className={styles.posterNumber}>{String(firstFilmIndex + index + 1).padStart(2, "0")}</span>
-                    <span className={styles.posterHover}>VIEW THE SCENE <ArrowUpRight size={19} /></span>
+                    {showArtwork && <span className={styles.posterHover}>VIEW THE SCENE <ArrowUpRight size={19} /></span>}
                     {watchedRating !== undefined && <span className={styles.watchedLabel}>기록함{watchedRating !== null && <b>★ {watchedRating.toFixed(1)}</b>}</span>}
                   </button>
                   <div className={styles.movieTitle}>
                     <button onClick={() => openMovie(movie)} title={movie.title}>{movie.title}</button>
                     <button className={styles.bookmark} aria-label={`${movie.title} ${saved ? "보고 싶은 영화에서 빼기" : "보고 싶은 영화에 저장"}`}
                       aria-pressed={saved} aria-disabled={saving || !!pendingBookmark} onClick={() => toggleWatchlist(movie)}>
-                      <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
+                      {showArtwork && <Bookmark size={17} fill={saved ? "currentColor" : "none"} />}
                     </button>
                   </div>
                   <p>{movie.year ?? "개봉일 미정"}<span>·</span>{movie.director ?? movie.genres.join(" / ")}</p>

@@ -63,8 +63,22 @@ async function checkGuestRecommendations(page, device) {
   await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 }
 
+async function waitForMenuHighlight(page) {
+  // Check the painted pill, including its final position after the slide.
+  await page.waitForFunction(selector => {
+    const menu = document.querySelector(selector);
+    const selected = menu?.querySelector('a[aria-current="page"]');
+    const highlight = menu?.querySelector(':scope > span[aria-hidden="true"]');
+    if (!selected || !highlight || !highlight.checkVisibility({ opacityProperty: true })) return false;
+    const link = selected.getBoundingClientRect();
+    const pill = highlight.getBoundingClientRect();
+    return ['left', 'top', 'width', 'height'].every(key => Math.abs(link[key] - pill[key]) <= 1);
+  }, {}, nav);
+}
+
 async function checkNavigation(page, device) {
   await openView(page, 'discover');
+  await waitForMenuHighlight(page);
   const initialHistoryLength = await page.evaluate(() => history.length);
   for (const view of ['diary', 'collection', 'collection']) {
     const link = nav + ' a[href="#' + view + '"]';
@@ -76,6 +90,9 @@ async function checkNavigation(page, device) {
   await page.waitForSelector(nav + ' a[href="#diary"][aria-current="page"]');
   await page.goForward({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(nav + ' a[href="#collection"][aria-current="page"]');
+  await waitForMenuHighlight(page);
+  await page.setViewport({ ...page.viewport(), width: device === 'mobile' ? 430 : 1024 });
+  await waitForMenuHighlight(page);
 }
 
 async function checkMenuAndSkipLink(page) {

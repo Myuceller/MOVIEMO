@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { memo, useSyncExternalStore } from "react";
 import app from "./workspace-shell.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
@@ -16,7 +16,7 @@ const headings = {
 };
 
 /** Session and workspace module loading share the same geometry as the ready screen. */
-export function WorkspaceLoading() {
+export const WorkspaceLoading = memo(function WorkspaceLoading() {
   // A fragment is not included in the server request. Leave navigation neutral
   // until the browser can select the correct tab.
   const view = useSyncExternalStore<View | null>(subscribeView, readView, () => null);
@@ -37,7 +37,7 @@ export function WorkspaceLoading() {
       <WorkspaceFooter />
     </div>
   );
-}
+});
 
 /** Reuse the real page geometry; only pending content is a placeholder. */
 export function WorkspaceSkeleton({ view, checkingSession = false }: { view: View; checkingSession?: boolean }) {
