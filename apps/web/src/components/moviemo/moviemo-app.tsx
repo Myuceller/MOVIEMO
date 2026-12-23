@@ -1,8 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { readView } from "./workspace-navigation";
 import { WorkspaceLoading } from "./workspace-skeleton";
 
 const loadWorkspace = () => import("./cloud-workspace");
@@ -19,14 +20,43 @@ const SignupCompletion = dynamic(() => import("@/components/auth/signup-completi
   loading: WorkspaceLoading,
 });
 
+// 첫 프레임이 표시되기 전에 캐릭터가 새 DOM으로 교체되지 않게 한다.
+// 탭이 숨겨지면 프레임 콜백이 멈추므로 화면 표시를 기다리지 않는다.
+function waitForDiscoveryPaint(signal: AbortSignal) {
+  return new Promise<void>(resolve => {
+    function finish() {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", finish);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(finish);
+    });
+    document.addEventListener("visibilitychange", finish);
+    signal.addEventListener("abort", finish);
+  });
+}
+
 export function MoviemoApp() {
   const session = useSupabaseUser({ deferGuestAuth: true });
   const [workspace, setWorkspace] = useState<WorkspaceModule | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
 
-  // 본문을 받는 동안 기존 메뉴와 포스터를 그대로 유지한다.
   useEffect(() => {
-    loadWorkspace().then(setWorkspace, setLoadError);
+    const workspaceModule = loadWorkspace();
+    if (document.hidden || readView() !== "discover") {
+      workspaceModule.then(setWorkspace, setLoadError);
+      return;
+    }
+
+    // 본문 다운로드와 첫 화면 그리기를 겹치고 탭 이동과 세션 변경을 우선한다.
+    const controller = new AbortController();
+    Promise.all([workspaceModule, waitForDiscoveryPaint(controller.signal)]).then(([module]) => {
+      if (!controller.signal.aborted) startTransition(() => setWorkspace(module));
+    }, setLoadError);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {

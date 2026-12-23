@@ -49,7 +49,7 @@ export async function checkDiscoveryEntry(page, base) {
   const isMobile = page.viewport().isMobile;
   const posters = [];
   const scripts = Promise.withResolvers();
-  const workspaceScripts = Promise.withResolvers();
+  let workspaceScripts = Promise.withResolvers();
   let entryScripts;
   const stylesheets = Promise.withResolvers();
   const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
@@ -145,6 +145,20 @@ export async function checkDiscoveryEntry(page, base) {
       return poster?.complete && poster.naturalWidth > 0;
     }, {}, card + " img");
     if (isMobile) await checkRestoredCatalog(page, card);
+
+    // Reload the same entry with its menu ready but the workspace still in flight.
+    // A late discovery render must not undo the user's first navigation.
+    workspaceScripts = Promise.withResolvers();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
+    const friends = 'nav a[href="#friends"]';
+    if (isMobile) await page.tap(friends);
+    else await page.click(friends);
+    await page.waitForSelector(friends + '[aria-current="page"]', { visible: true });
+    assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
+    workspaceScripts.resolve();
+    await page.waitForSelector("#public-records-title", { visible: true });
+    assert.equal(new URL(page.url()).hash, "#friends", "The loaded workspace keeps the selected tab");
   } finally {
     stylesheets.resolve();
     scripts.resolve();
