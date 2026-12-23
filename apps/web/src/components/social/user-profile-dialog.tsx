@@ -9,7 +9,7 @@ import { useSocialResource } from "@/hooks/use-social-resource";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { Modal } from "@/components/moviemo/ui";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { Pagination, RecordCard } from "./social-cards";
+import { Pagination, RecordCard, ReportLink } from "./social-cards";
 import { FriendshipActions } from "./friendship-actions";
 import styles from "./friends-tab.module.css";
 
@@ -23,7 +23,20 @@ export function UserProfileDialog({ userId, profileId, onClose, onMovie }: {
     {loading && <ContentSkeleton variant="profile" label="프로필을 불러오는 중"/>}
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>다시 시도</button></p>}
     {data && <>
-      <div className={styles.profile}><UserAvatar userId={data.profile.id} name={data.profile.displayName} size="large" imageUrl={data.profile.avatarUrl} titleId={data.profile.equippedTitle} /><h2>{data.profile.displayName}</h2><span>{findAchievement(data.profile.equippedTitle).title}</span><p>친구 {data.profile.friendCount}명</p><FriendshipActions key={data.profile.id} userId={userId} person={data.profile} allowRemove /></div>
+      <div className={styles.profile}>
+        <UserAvatar
+          userId={data.profile.id}
+          name={data.profile.displayName}
+          size="large"
+          imageUrl={data.profile.avatarUrl}
+          titleId={data.profile.equippedTitle}
+        />
+        <h2>{data.profile.displayName}</h2>
+        <span>{findAchievement(data.profile.equippedTitle).title}</span>
+        <p>친구 {data.profile.friendCount}명</p>
+        <FriendshipActions key={data.profile.id} userId={userId} person={data.profile} allowRemove />
+        {data.profile.id !== userId && <ReportLink label={`${data.profile.displayName} 회원`} />}
+      </div>
       {data.profile.canViewCollection ? <>
         <div className={styles.counts}><span>평가한 영화 <b>{data.profile.ratedCount ?? 0}편</b></span><span>작성한 리뷰 <b>{data.profile.reviewCount ?? 0}개</b></span></div>
         <div className={styles.profileRecords}>{data.records.map(record => <RecordCard key={record.id} record={record} onMovie={() => { onClose(); onMovie(record.movie); }} />)}</div>

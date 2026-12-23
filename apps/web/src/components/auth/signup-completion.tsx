@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -96,6 +97,9 @@ export function SignupCompletion({ session, consent, destination }: SignupComple
             <button type="submit" className={authStyles.primary}>동의하고 가입 완료</button>
             <button type="button" onClick={cancel}>로그아웃하고 나가기</button>
           </form>
+          <Link href="/account/delete" prefetch={false} className={styles.deleteAccount}>
+            가입을 마치지 않고 계정 삭제하기
+          </Link>
         </>
       )}
     </main>

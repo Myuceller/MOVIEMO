@@ -30,6 +30,8 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
     { id: 'login', path: '/login', selector: loginForm, noindex: true },
     { id: 'terms', path: '/terms', selector: 'main article #membership', heading: '서비스 이용약관', noindex: true },
     { id: 'privacy', path: '/privacy', selector: 'main article #protection', heading: '개인정보 처리방침', noindex: true },
+    { id: 'support', path: '/support', selector: 'main #account', heading: '문의와 신고', noindex: true },
+    { id: 'account-deletion', path: '/account/delete', selector: 'main #deletion-guide', heading: '회원 탈퇴', noindex: true },
     { id: 'settings-guest', path: '/settings', selector: loginForm, noindex: true },
     { id: 'app', path: '/app', selector: guestCatalog, noindex: true },
     { id: 'discover', template: '/app', path: '/app#discover', selector: guestCatalog, noindex: true },

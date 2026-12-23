@@ -5,6 +5,7 @@ import test from "node:test";
 const required = {
   NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
+  SUPABASE_SECRET_KEY: "never-print-this-secret",
   POLICY_OPERATOR_NAME: "테스트 운영자",
   POLICY_CONTACT_EMAIL: "contact@example.invalid",
   DATABASE_URL: "postgresql://example:never-print-this-password@db.example.com/app",
@@ -23,6 +24,18 @@ test("운영 문의처는 이름과 이메일만 있으면 되고 둘 중 하나
     assert.ok(result.stderr.includes(key));
     assert.doesNotMatch(result.stdout + result.stderr, /테스트 운영자|contact@example\.invalid/);
   }
+});
+
+test("탈퇴에 필요한 서버 키와 공개 문의 주소를 검사하고 카카오 미설정은 별도 안내한다", () => {
+  for (const change of [{ SUPABASE_SECRET_KEY: " " }, { POLICY_CONTACT_EMAIL: "never-print-this-address" }]) {
+    const result = check({ ...required, ...change });
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout + result.stderr, /never-print-this/);
+  }
+  assert.match(check(required).stderr, /KAKAO_ADMIN_KEY/);
+  const configured = check({ ...required, KAKAO_ADMIN_KEY: "never-print-this-key" });
+  assert.equal(configured.status, 0);
+  assert.doesNotMatch(configured.stdout + configured.stderr, /KAKAO_ADMIN_KEY|never-print-this/);
 });
 
 test("deployment stops when DB configuration is missing or blank, without printing credentials", () => {

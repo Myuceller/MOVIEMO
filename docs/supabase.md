@@ -11,6 +11,7 @@ Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 
 | `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트의 API 설정 / Connect에서 Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | API Keys의 `sb_publishable_...` 키 |
 | `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 가입 동의 저장, 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
+| `KAKAO_ADMIN_KEY` | 카카오 로그인을 제공하는 동일한 카카오 앱의 서버 전용 Admin 키. 탈퇴 시 [연결 해제](https://developers.kakao.com/docs/ko/kakaologin/rest-api)에 사용. REST API 키나 Client Secret과 구분 |
 | `DATABASE_URL` | Connect → Session pooler → PostgreSQL URI |
 | `DATABASE_MIGRATION_URL` | 별도 연결을 쓸 때만 설정. 기본은 비워 두기 |
 
@@ -44,7 +45,7 @@ Authentication에서 Email과 이메일 확인(Confirm email)을 활성화합니
 
 [운영 정보 확인표](policy-operations.md)와 공개 문구를 대조합니다. 약관과 처리방침의 문서 기준일은 각 페이지의 `documentDate`에 표시합니다. 화면 표시만 바꿀 때는 [가입 정책](../apps/web/src/lib/signup-policy.ts)의 동의 버전과 최초 적용 시각을 유지합니다. 최초 기준 시각 전에 생성된 회원에게는 소급하지 않습니다.
 
-2026년 12월 23일 개정은 기존 처리 방식에 대한 안내를 보완합니다. 신규 가입 요청은 개정된 처리방침 버전만 받습니다. 서버에 이미 저장된 직전 방침 확인 기록은 기존 약관 버전, 필수 항목, 확인 시각이 모두 유효하면 계속 인정합니다. 선택 통계 동의는 별도입니다. 다음 개정에서는 재동의 필요 여부에 따라 과거 기록을 인정할 범위를 다시 결정합니다.
+2026년 12월 23일 개정은 탈퇴·문의 경로와 정보 처리 안내를 보완합니다. 신규 가입은 현재 약관과 처리방침 조합만 받습니다. 서버에 저장된 이전 두 조합은 필수 항목과 확인 시각이 유효하면 유지합니다. 선택 통계 동의는 별도입니다. 공개 전 개정 공지와 재동의 필요 여부를 검토합니다.
 
 신규 테스트 계정으로 동의 전 회원 API 거절, 인증 후 저장·세션 갱신, 새로고침·다음 로그인, 실패 후 재시도와 가입 중단을 확인합니다. 콜백 복귀 주소와 회원의 공개 범위는 [권한 점검](permissions-review.md)과 함께 확인합니다.
 

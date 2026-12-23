@@ -3,16 +3,27 @@ import { webDirectory } from "./workspace-paths";
 import { z } from "zod";
 import { requireDeletedAuthUser } from "../src/server/account-cleanup/auth";
 import { deleteAccountData, previewAccountDataCleanup } from "../src/server/account-cleanup/database";
+import { finishAccountCleanup, listPendingCleanups } from "../src/server/account-cleanup/pending";
 import { deleteAccountAvatars, previewAccountAvatars } from "../src/server/account-cleanup/storage";
 import { getDatabasePool } from "../src/server/db/pool";
 import { getSupabaseAdmin } from "../src/server/supabase/storage";
 
-const usage = "사용법: npm run account:cleanup -- <탈퇴한 사용자 UUID> [--apply]";
+const usage = "사용법: npm run account:cleanup -- --pending 또는 npm run account:cleanup -- <탈퇴한 사용자 UUID> [--apply]";
 
 async function main() {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === "--help") {
     console.log(usage, "\n기본은 미리보기입니다. --apply를 추가하면 정리합니다.");
+    return;
+  }
+  loadEnvConfig(webDirectory, process.env.NODE_ENV !== "production", { info() {}, error() {} });
+  if (args.length === 1 && args[0] === "--pending") {
+    const pool = getDatabasePool();
+    try {
+      console.table(await listPendingCleanups(pool));
+    } finally {
+      await pool.end();
+    }
     return;
   }
   const userId = z.uuid().safeParse(args[0]);
@@ -23,7 +34,6 @@ async function main() {
     return;
   }
 
-  loadEnvConfig(webDirectory, process.env.NODE_ENV !== "production", { info() {}, error() {} });
   const deletedUserId = userId.data.toLowerCase();
   try {
     await requireDeletedAuthUser(getSupabaseAdmin().auth.admin, deletedUserId);
@@ -39,19 +49,20 @@ async function main() {
       ? await deleteAccountData(pool, deletedUserId)
       : await previewAccountDataCleanup(pool, deletedUserId);
     console.log(shouldDelete ? "DB에서 정리한 대상" : "DB 정리 미리보기", JSON.stringify(databaseSummary));
+    try {
+      const avatarCount = shouldDelete
+        ? await deleteAccountAvatars(deletedUserId)
+        : await previewAccountAvatars(deletedUserId);
+      console.log(shouldDelete ? "정리한 프로필 사진 수" : "정리할 프로필 사진 수", avatarCount);
+    } catch {
+      const stage = shouldDelete ? "DB 정리 완료. 프로필 사진 정리 미완료." : "프로필 사진 미리보기 실패.";
+      console.error(stage, "profile-avatars 버킷과 권한을 확인하고 같은 명령을 다시 실행하세요.");
+      process.exitCode = 1;
+      return;
+    }
+    if (shouldDelete) await finishAccountCleanup(pool, deletedUserId);
   } finally {
     await pool.end();
-  }
-
-  try {
-    const avatarCount = shouldDelete
-      ? await deleteAccountAvatars(deletedUserId)
-      : await previewAccountAvatars(deletedUserId);
-    console.log(shouldDelete ? "정리한 프로필 사진 수" : "정리할 프로필 사진 수", avatarCount);
-  } catch {
-    const stage = shouldDelete ? "DB 정리 완료. 프로필 사진 정리 미완료." : "프로필 사진 미리보기 실패.";
-    console.error(stage, "profile-avatars 버킷과 권한을 확인하고 같은 명령을 다시 실행하세요.");
-    process.exitCode = 1;
   }
 }
 
