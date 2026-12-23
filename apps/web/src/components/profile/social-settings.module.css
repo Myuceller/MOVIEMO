@@ -1,21 +1,26 @@
 .form { display:grid; gap:22px; }
 .avatarEditor { display:grid; gap:14px; margin-bottom:22px; }
 .avatarRow { display:flex; align-items:center; gap:18px; }
+.avatarRow .pendingAvatar { width:72px; height:72px; border-radius:50%; }
+.avatarRow .pendingPhotoAction { width:min(110px, 45%); height:40px; border-radius:999px; }
+/* 이메일 아래의 닉네임 입력, 공개 범위, 저장 버튼 순서와 실제 폼의 행 간격을 유지한다. */
+.pendingForm { grid-template-rows:74px 136px 44px; }
+.pendingForm > :last-child { justify-self:end; width:100px; border-radius:12px; }
 .photoActions { display:flex; flex-wrap:wrap; gap:8px; }
 .photoActions button { display:flex; align-items:center; gap:6px; min-height:40px; padding:8px 14px; border:0; border-radius:999px; background:var(--soft,#f2f2f4); color:light-dark(#555,#c4c4ca); font:inherit; font-size:13px; cursor:pointer; }
 .photoActions button:disabled { opacity:.5; cursor:wait; }
-.avatarRow small { display:block; margin-top:10px; color:light-dark(#888,#aaaab3); font-size:11px; }
+.avatarRow small { display:block; margin-top:10px; color:var(--muted); font-size:11px; }
 .name { display:grid; gap:10px; font-size:14px; font-weight:600; }
 .name input { width:100%; border:1px solid light-dark(#dcdce2,#3f3f48); border-radius:12px; padding:13px 14px; font:inherit; font-weight:400; background:var(--surface); color:light-dark(#222,#ececee); }
 .sharing { min-width:0; padding:0; margin:0; border:0; }
 .sharing legend { padding:0; margin-bottom:12px; font-size:14px; font-weight:600; }
-.visibilityIntro { margin:-4px 0 14px; color:light-dark(#777781,#aaaab3); font-size:12px; line-height:1.6; }
+.visibilityIntro { margin:-4px 0 14px; color:var(--muted); font-size:12px; line-height:1.6; }
 .visibilityOptions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px; border-radius:12px; background:light-dark(#f2f2f5,#2b2b31); }
-.visibilityOption { display:flex; align-items:center; justify-content:center; min-height:42px; padding:8px 6px; border-radius:9px; color:light-dark(#70707a,#adadb8); font-size:13px; text-align:center; cursor:pointer; }
+.visibilityOption { display:flex; align-items:center; justify-content:center; min-height:42px; padding:8px 6px; border-radius:9px; color:var(--muted); font-size:13px; text-align:center; cursor:pointer; }
 .visibilityOption:has(input:checked) { background:light-dark(#fff,#393940); color:light-dark(#222228,#eeeef1); font-weight:600; box-shadow:0 1px 4px #0000000d; }
 .visibilityOption input { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); }
 .visibilityOption:has(input:focus-visible) { outline:2px solid light-dark(#e84b29,#ff7454); outline-offset:2px; }
-.visibilityDescription { min-height:20px; margin:10px 2px 0; color:light-dark(#777781,#aaaab3); font-size:12px; line-height:1.6; }
+.visibilityDescription { min-height:20px; margin:10px 2px 0; color:var(--muted); font-size:12px; line-height:1.6; }
 @media(max-width:380px) { .visibilityOption { font-size:12px; } }
 .save { justify-self:end; min-width:100px; min-height:44px; border:0; border-radius:999px; background:var(--ink,light-dark(#222,#f3f3f4)); color:var(--on-ink); padding:12px 22px; font:inherit; font-size:14px; cursor:pointer; }
 .save:disabled { opacity:.4; cursor:default; }

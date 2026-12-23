@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+
+async function readPosterTop(page) {
+  return page.evaluate(async () => {
+    // Chrome can wait for the paused scripts before resolving fonts.ready
+    // when the shell uses only system fonts. Wait for a painted frame here.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const poster = Array.from(document.querySelectorAll("main div")).find(element =>
+      getComputedStyle(element).backgroundImage.includes("/glass-figure/resting-")
+    );
+    if (!poster) throw new Error("Expected the discovery poster in the workspace");
+    return poster.getBoundingClientRect().top;
+  });
+}
+
+function readBookmark(page, selector) {
+  return page.$eval(selector, button => ({
+    label: button.getAttribute("aria-label"),
+    width: button.offsetWidth,
+    height: button.offsetHeight,
+  }));
+}
+
+async function checkRestoredCatalog(page, card) {
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.tap('nav a[href="#friends"]');
+  await page.waitForSelector("#public-records-title", { visible: true });
+
+  // Record the first commit. Waiting for the next intersection notification
+  // would miss a frame of empty posters when Back restores the scroll position.
+  const firstRender = await page.evaluateHandle(selector => {
+    const result = {};
+    const observer = new MutationObserver(() => {
+      const article = document.querySelector(selector)?.closest("article");
+      if (!article) return;
+      result.hasArtwork = !!article.querySelector("img") && !!article.querySelector("button[aria-pressed] svg");
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return result;
+  }, card);
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(card, { visible: true });
+  assert.ok(await firstRender.evaluate(result => result.hasArtwork), "Back immediately restores the poster and bookmark");
+}
+
+// The fragment never reaches the server. Hold hydration to verify the real first paint.
+export async function checkDiscoveryEntry(page, base) {
+  const isMobile = page.viewport().isMobile;
+  const posters = [];
+  const scripts = Promise.withResolvers();
+  let workspaceScripts = Promise.withResolvers();
+  let entryScripts;
+  const stylesheets = Promise.withResolvers();
+  const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
+  let directEntry = false;
+  let heldStylesheets = 0;
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  async function intercept(request) {
+    const path = new URL(request.url()).pathname;
+    const variant = path.match(matchPoster)?.[1];
+    if (variant) {
+      posters.push(variant);
+      stylesheets.resolve();
+    }
+    // 모바일에서는 CSS가 도착하기 전에 캐릭터 요청이 시작돼야 한다.
+    if (directEntry && isMobile && request.resourceType() === "stylesheet") {
+      heldStylesheets += 1;
+      await stylesheets.promise;
+    }
+    if (directEntry && request.resourceType() === "script" && path.startsWith("/_next/")) {
+      if (entryScripts && !entryScripts.has(request.url())) await workspaceScripts.promise;
+      else await scripts.promise;
+    }
+    return request.continue();
+  }
+  page.on("request", intercept);
+
+  try {
+    await page.goto(new URL("/app#friends", base).href, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#public-records-title", { visible: true });
+    assert.deepEqual(posters, [], "A direct friends visit should not request discovery artwork");
+    assert.equal(await page.evaluate(() =>
+      performance.getEntriesByType("resource").some(entry => entry.name.includes("/glass-figure/"))
+    ), false, "A direct friends visit should not initialize the figure");
+
+    // Changing only the fragment reuses the already hydrated friends document.
+    await page.goto("about:blank");
+    directEntry = true;
+    const [earlyPoster] = await Promise.all([
+      page.waitForResponse(response => matchPoster.test(new URL(response.url()).pathname)),
+      page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" }),
+    ]);
+    if (isMobile) {
+      assert.ok(heldStylesheets > 0, "A real stylesheet was held until the portrait request");
+    }
+    assert.ok(earlyPoster.ok(), "The poster loads before hydration");
+    const expected = isMobile ? "portrait" : "wide";
+    assert.deepEqual(posters, [expected]);
+    const guestLink = 'p[data-pending] a[href="/"]';
+    await page.waitForSelector(guestLink, { visible: true });
+    assert.ok(await page.$eval(guestLink, link => link.parentElement.textContent.includes("로그인 없이")));
+    const loadingTop = await readPosterTop(page);
+    assert.equal(await page.evaluate(() =>
+      performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/workspace/"))
+    ), false, "Placeholder text should not compete with the discovery poster for the workspace font");
+    // Hold the deferred workspace separately. The initial menu should become
+    // interactive without replacing the content that is already on screen.
+    const pendingMain = await page.waitForSelector("main[aria-busy]");
+    entryScripts = new Set(await page.$$eval("script[src]", nodes => nodes.map(node => node.src)));
+    scripts.resolve();
+    await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
+    assert.ok(await pendingMain.evaluate(main => main.isConnected), "Hydration preserves the first loading screen");
+    workspaceScripts.resolve();
+    await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });
+    await page.waitForFunction(() => performance.getEntriesByType("resource")
+      .some(entry => entry.name.endsWith("/glass-figure/glass-figure.js")));
+    assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const interactiveTop = await readPosterTop(page);
+    assert.ok(await page.$eval("main h1", heading =>
+      getComputedStyle(heading).fontFamily.includes("Moviemo Workspace") &&
+      document.fonts.check('600 16px "Moviemo Workspace"', "무비모") &&
+      performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/workspace/"))
+    ), "The interactive heading uses the loaded workspace font");
+    assert.ok(Math.abs(loadingTop - interactiveTop) <= 1, "The stage stays in place when the session resolves");
+
+    const card = 'section[aria-label="영화 목록"] article button';
+    await page.waitForSelector(card, { visible: true });
+    const bookmark = card + "[aria-pressed]";
+    const initialBookmark = await readBookmark(page, bookmark);
+    assert.ok(initialBookmark.label, "The bookmark has an accessible name before scroll");
+    const initialTop = await page.$eval(card, element => element.getBoundingClientRect().top);
+    if (initialTop > page.viewport().height + 320) {
+      assert.equal(await page.$(card + " img"), null, "A distant poster waits until the catalog approaches");
+      assert.equal(await page.$(bookmark + " svg"), null, "Distant bookmark artwork waits with the poster");
+    }
+    await page.$eval(card, element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForSelector(card + " img", { visible: true });
+    await page.waitForSelector(bookmark + " svg", { visible: true });
+    assert.deepEqual(await readBookmark(page, bookmark), initialBookmark, "The visible icon preserves the bookmark label and hit area");
+    await page.waitForFunction(selector => {
+      const poster = document.querySelector(selector);
+      return poster?.complete && poster.naturalWidth > 0;
+    }, {}, card + " img");
+    if (isMobile) await checkRestoredCatalog(page, card);
+
+    // Reload the same entry with its menu ready but the workspace still in flight.
+    // A late discovery render must not undo the user's first navigation.
+    workspaceScripts = Promise.withResolvers();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
+    const friends = 'nav a[href="#friends"]';
+    if (isMobile) await page.tap(friends);
+    else await page.click(friends);
+    await page.waitForSelector(friends + '[aria-current="page"]', { visible: true });
+    assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
+    workspaceScripts.resolve();
+    await page.waitForSelector("#public-records-title", { visible: true });
+    assert.equal(new URL(page.url()).hash, "#friends", "The loaded workspace keeps the selected tab");
+  } finally {
+    stylesheets.resolve();
+    scripts.resolve();
+    workspaceScripts.resolve();
+    page.off("request", intercept);
+    await page.setRequestInterception(false);
+  }
+}

@@ -1,9 +1,9 @@
 .page { width:min(1020px,calc(100% - 40px)); margin:0 auto; padding:32px 0 80px; color:var(--ink,light-dark(#222,#ececee)); }
 .back { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:light-dark(#696974,#b5b5c0); text-decoration:none; font-size:13px; }
 .heading { margin:28px 0 32px; }
-.heading span { color:light-dark(#898994,#aaaab4); font-size:11px; font-weight:600; letter-spacing:1.5px; }
+.heading span { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:1.5px; }
 .heading h1 { margin:10px 0 8px; font-size:clamp(28px,4vw,38px); letter-spacing:-1.2px; }
-.heading p,.cardHeading p { margin:0; color:light-dark(#777781,#aaaab3); font-size:14px; line-height:1.6; }
+.heading p,.cardHeading p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
 .layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,320px); align-items:start; gap:18px; }
 .card { min-width:0; padding:26px; border:1px solid light-dark(#e7e7eb,#37373e); border-radius:20px; background:var(--surface); }
 .card h2 { margin:0; font-size:17px; letter-spacing:-.3px; }
@@ -12,11 +12,11 @@
 .accountActions { display:grid; gap:18px; }
 .details { margin:0 0 24px; }
 .details > div { display:flex; align-items:baseline; justify-content:space-between; gap:16px; padding:18px 0; border-top:1px solid light-dark(#eeeef1,#34343b); border-bottom:1px solid light-dark(#eeeef1,#34343b); font-size:13px; }
-.details dt { flex:none; color:light-dark(#777781,#aaaab3); }
+.details dt { flex:none; color:var(--muted); }
 .details dd { margin:0; overflow-wrap:anywhere; text-align:right; }
 .security,.session { display:grid; gap:16px; margin-top:20px; }
 .security strong,.session strong { font-size:14px; }
-.security p,.session p { margin:6px 0 0; color:light-dark(#777781,#aaaab3); font-size:12px; line-height:1.6; }
+.security p,.session p { margin:6px 0 0; color:var(--muted); font-size:12px; line-height:1.6; }
 .security button,.session button { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; min-height:44px; padding:10px 14px; border:1px solid light-dark(#e7e7eb,#37373e); border-radius:12px; background:light-dark(#f7f7f9,#292930); color:light-dark(#34343c,#e5e5e9); cursor:pointer; font:inherit; font-size:13px; font-weight:600; }
 .security button:hover:not(:disabled),.session button:hover:not(:disabled) { background:light-dark(#eeeef2,#2d2d34); }
 .session button { border-color:#c83b28; background:#c83b28; color:#fff; }

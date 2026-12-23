@@ -5,6 +5,8 @@ export type AuthPoster = LoginPosterCandidate & {
   fallbackSrc: string;
 };
 
+export const loginPosterSize = { width: 160, height: 240, sizes: "(min-width:900px) 14vw, 112px" };
+
 const localPoster = {
   interstellar: "/images/interstellar.jpg",
   pastLives: "/images/past-lives.jpg",
@@ -161,6 +163,11 @@ export const loginPosters: readonly AuthPoster[] = [
 const confirmationMovieIds = new Set([976893, 313369, 157336, 666277, 244786]);
 export const confirmationPosters = loginPosters.filter(poster => confirmationMovieIds.has(poster.movieId));
 
+export const postersPerColumn = 5;
+// 모바일 첫 줄에서 위가 거의 잘리지 않는 두 열은 API 응답 후에도 로컬 포스터를 유지한다.
+const fixedPosterIndexes = [0, 2 * postersPerColumn];
+const fixedPosters = fixedPosterIndexes.map(index => loginPosters[index]);
+
 const minimumReviewedPosterCount = 4;
 const fallbackSources = Object.values(localPoster);
 // 그랜드 부다페스트 호텔은 19세 관람 등급 이력이 확인되어 제외한다.
@@ -197,7 +204,7 @@ function shufflePosters<Poster>(posters: readonly Poster[], random: () => number
 }
 
 export function selectLoginPosters(response: unknown, random: () => number = Math.random): AuthPoster[] {
-  const selectedPosters: AuthPoster[] = [];
+  const selectedPosters = [...fixedPosters];
   const livePosterLimit = loginPosters.length - minimumReviewedPosterCount;
 
   function hasSelectedPoster(candidate: LoginPosterCandidate) {
@@ -205,7 +212,7 @@ export function selectLoginPosters(response: unknown, random: () => number = Mat
   }
 
   for (const candidate of shufflePosters(readLivePosterCandidates(response), random)) {
-    if (selectedPosters.length >= livePosterLimit) break;
+    if (selectedPosters.length - fixedPosters.length >= livePosterLimit) break;
     if (hasSelectedPoster(candidate)) continue;
 
     // 검토한 포스터 경로가 다른 영화의 ID로 섞여 오면 원래 영화 정보만 사용한다.
@@ -227,5 +234,9 @@ export function selectLoginPosters(response: unknown, random: () => number = Mat
     if (!hasSelectedPoster(poster)) selectedPosters.push(poster);
   }
 
-  return shufflePosters(selectedPosters, random);
+  const wall = shufflePosters(selectedPosters.slice(fixedPosters.length), random);
+  for (const index of fixedPosterIndexes) {
+    wall.splice(index, 0, loginPosters[index]);
+  }
+  return wall;
 }

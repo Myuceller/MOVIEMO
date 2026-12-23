@@ -155,17 +155,6 @@ function RecommendationTabsView({ history, logs, watchlist, onOpenMovie, onRecor
 export function RecommendationPage({ movies, logs, watchlist, onOpenMovie, onRecord }: RecommendationPageProps) {
   const history = useViewingHistory(movies, logs);
 
-  if (logs.length === 0) {
-    return <div className={styles.page}>
-      <div className={styles.spotlight}>
-        <RecommendationHeader>
-          <p className={styles.lead}>본 영화를 기록하면 취향에 맞춰 골라드려요.</p>
-        </RecommendationHeader>
-        <button type="button" className={`${styles.pill} ${styles.firstRecord}`} onClick={onRecord}>첫 영화 기록하기</button>
-      </div>
-    </div>;
-  }
-
   return <div className={styles.page}>
     <RecommendationTabsView history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} />
   </div>;
