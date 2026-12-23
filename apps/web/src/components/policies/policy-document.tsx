@@ -7,6 +7,7 @@ interface PolicySection {
   id: string;
   title: string;
   paragraphs: readonly string[];
+  links?: readonly { label: string; href: string }[];
 }
 
 interface PolicyDocumentProps {
@@ -79,6 +80,15 @@ export function PolicyDocument({
                   {section.title}
                 </h2>
                 {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {section.links && (
+                  <ul className={styles.references}>
+                    {section.links.map(link => (
+                      <li key={link.href}>
+                        <a href={link.href} rel="noreferrer">{link.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             ))}
             <a className={styles.backToTop} href="#main">

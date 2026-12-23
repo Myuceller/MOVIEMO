@@ -4,10 +4,19 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { pageRoutes } from './routes.mjs';
+import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.mjs';
+import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
+import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkGuestFriendsLayout } from '../../apps/web/tests/friends-layout.browser.mjs';
+import { checkDelayedMemberDirectory } from '../../apps/web/tests/member-directory.browser.mjs';
+import { checkDeferredWorkspaceAuth } from '../../apps/web/tests/workspace-auth.browser.mjs';
+import { checkMovieProvidersLayout } from '../../apps/web/tests/movie-providers.browser.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const { values: options } = parseArgs({ options: {
   base: { type: 'string' }, tools: { type: 'string' }, devices: { type: 'string', default: 'desktop,mobile' },
+  'member-fixture': { type: 'boolean' },
 } });
 if (!options.base) throw new Error('Pass --base=http://127.0.0.1:3046 or the production origin.');
 const base = new URL(options.base);
@@ -42,8 +51,34 @@ async function activate(page, selector, device) {
   }
 }
 
+async function checkGuestRecommendations(page, device) {
+  const { selector } = pageRoutes().find(route => route.id === 'themes');
+  await openView(page, 'themes');
+  await page.waitForSelector(selector, { visible: true });
+  const action = 'main header + button[type="button"]';
+  await page.waitForSelector(action, { visible: true });
+  await activate(page, action, device);
+  await page.waitForSelector('dialog[open] input[autocomplete="current-password"]', { visible: true });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+}
+
+async function waitForMenuHighlight(page) {
+  // Check the painted pill, including its final position after the slide.
+  await page.waitForFunction(selector => {
+    const menu = document.querySelector(selector);
+    const selected = menu?.querySelector('a[aria-current="page"]');
+    const highlight = menu?.querySelector(':scope > span[aria-hidden="true"]');
+    if (!selected || !highlight || !highlight.checkVisibility({ opacityProperty: true })) return false;
+    const link = selected.getBoundingClientRect();
+    const pill = highlight.getBoundingClientRect();
+    return ['left', 'top', 'width', 'height'].every(key => Math.abs(link[key] - pill[key]) <= 1);
+  }, {}, nav);
+}
+
 async function checkNavigation(page, device) {
   await openView(page, 'discover');
+  await waitForMenuHighlight(page);
   const initialHistoryLength = await page.evaluate(() => history.length);
   for (const view of ['diary', 'collection', 'collection']) {
     const link = nav + ' a[href="#' + view + '"]';
@@ -55,6 +90,9 @@ async function checkNavigation(page, device) {
   await page.waitForSelector(nav + ' a[href="#diary"][aria-current="page"]');
   await page.goForward({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(nav + ' a[href="#collection"][aria-current="page"]');
+  await waitForMenuHighlight(page);
+  await page.setViewport({ ...page.viewport(), width: device === 'mobile' ? 430 : 1024 });
+  await waitForMenuHighlight(page);
 }
 
 async function checkMenuAndSkipLink(page) {
@@ -137,7 +175,11 @@ async function checkCatalogPagingFromTop(page, device) {
     await page.waitForSelector(pager);
     const loadingTop = await startPageChange(pager + ' button:last-child');
     const posterTop = await showPage(2);
+    const sectionTop = await page.$eval('section[aria-labelledby="discover-title"]', section => section.getBoundingClientRect().top);
+    console.log('SHORT_PAGE', device, { loadingTop, posterTop, sectionTop });
     assert.ok(Math.abs(posterTop - loadingTop) <= 1, 'The first poster replaces the skeleton in place');
+    assert.ok(Math.abs(sectionTop) <= 1, 'The heading remains at the viewport top after the last page loads');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '영화 목록');
     if (device === 'desktop') {
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), '검사 영화 2-1 기록 열기');
@@ -219,6 +261,12 @@ try {
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back and Forward through workspace tabs', checkNavigation],
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],
+      ['Guest recommendation prompt opens sign-in', checkGuestRecommendations],
+      ['Responsive discovery artwork before hydration', page => checkDiscoveryEntry(page, base)],
+      ['Guest settings during session and poster loading', page => checkGuestSettingsLayout(page, base)],
+      ['Guest friends during loading, failure, retry and results', page => checkGuestFriendsLayout(page, base)],
+      ['Print and collection while their editors load', page => checkArchiveLayout(page, base)],
+      ['Stable record action during provider lookup', page => checkMovieProvidersLayout(page, base)],
     ]) {
       const page = await context.newPage();
       try {
@@ -235,6 +283,22 @@ try {
       }
     }
     await context.close();
+    if (options['member-fixture']) {
+      const mobile = device === 'mobile';
+      const viewport = { width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile };
+      await checkDeferredWorkspaceAuth(browser, base, viewport);
+      console.log('PASS', device, 'Deferred guest auth, login modal and signup consent across tabs');
+
+      const memberContext = await browser.createBrowserContext();
+      try {
+        const page = await memberContext.newPage();
+        await page.setViewport(viewport);
+        const positions = await checkDelayedMemberDirectory(page, base);
+        console.log('PASS', device, 'Delayed member requests and group invitations', positions);
+      } finally {
+        await memberContext.close();
+      }
+    }
   }
 } finally {
   await browser.close();

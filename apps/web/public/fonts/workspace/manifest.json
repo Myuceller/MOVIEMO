@@ -1,0 +1,36 @@
+{
+  "sourceSha256": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
+  "fontToolsVersion": "4.25.0",
+  "file": "workspace-acc34dd01e3f.woff2",
+  "bytes": 60488,
+  "codepoints": 296,
+  "sourceFiles": [
+    "src/app/layout.tsx",
+    "src/components/policies/policy-links.tsx",
+    "src/components/auth/login-screen.tsx",
+    "src/components/profile/settings-session.tsx",
+    "src/components/moviemo/workspace-shell.tsx",
+    "src/components/moviemo/workspace-navigation.ts",
+    "src/components/public/public-community.tsx",
+    "src/components/ui/loading-indicator.tsx",
+    "src/components/analytics/analytics-preferences.tsx",
+    "src/components/moviemo/workspace-skeleton.tsx",
+    "src/components/moviemo/taste-hero.tsx",
+    "src/components/moviemo/figure-bubbles.tsx",
+    "src/components/moviemo/glass-figure.tsx",
+    "src/components/moviemo/ui.tsx",
+    "src/components/moviemo/recommendation-layout.tsx",
+    "src/components/moviemo/recommendation-page.tsx",
+    "src/components/moviemo/print-room-frame.tsx",
+    "src/components/moviemo/print-room.tsx",
+    "src/components/moviemo/collection-views.tsx",
+    "src/components/moviemo/film-calendar.tsx",
+    "src/components/moviemo/cloud-workspace.tsx",
+    "src/lib/scene-model.ts"
+  ],
+  "extra": {
+    "file": "workspace-extra-f36059d9dce3.woff2",
+    "bytes": 36576,
+    "codepoints": 170
+  }
+}

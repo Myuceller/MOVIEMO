@@ -14,6 +14,7 @@
   --soft-hover:light-dark(#e3e3e8,#393940);
   --ease:cubic-bezier(.2,.8,.2,1);
   --catalog-font:"Moviemo Catalog",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --movie-list-font:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
 }
 :root[data-theme=light] { color-scheme:light; }
 :root[data-theme=dark] { color-scheme:dark; }
