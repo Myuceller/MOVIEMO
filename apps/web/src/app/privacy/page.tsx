@@ -1,12 +1,11 @@
 import { PolicyDocument } from "@/components/policies/policy-document";
 import { policyContact } from "@/components/policies/operator";
-import { signupPolicy } from "@/lib/signup-policy";
 
 export const metadata = {
   title: "개인정보 처리방침",
   description: "무비모의 회원 정보와 영화 기록 처리, 공개 범위, 보유기간 및 개인정보 권리 행사 방법입니다.",
   alternates: { canonical: "/privacy" },
-  robots: { index: !signupPolicy.draft, follow: true },
+  robots: { index: false, follow: true },
 };
 
 const sections = [
@@ -52,21 +51,76 @@ const sections = [
     ],
   },
   {
-    id: "analytics",
-    title: "선택할 수 있는 사용 통계",
+    id: "providers",
+    title: "국외 이전과 거부 방법",
     paragraphs: [
-      "서비스 개선을 위한 사용 통계는 기본적으로 꺼져 있습니다. 동의하면 PostHog로 무작위 임시 식별자, 화면과 기능 사용 내역, 기기 유형을 보내고 공개 소개 페이지에서만 클릭 위치와 화면 크기를 추가로 보냅니다. 통계 이벤트에 이메일·이름·계정 ID·검색어·별점·감상평을 넣지 않으며 화면을 녹화하지 않습니다.",
-      "동의하지 않아도 회원가입과 기록 기능을 이용할 수 있습니다. 사용 통계 설정에서 이 브라우저의 동의를 철회하면 이후 통계 수집을 중단합니다. 다른 기기나 브라우저는 각각 설정해 주세요.",
-      "서비스 운영 과정에서 접속 시각, IP 주소, 기기·브라우저 정보와 오류 기록이 처리될 수 있습니다. 장애 확인을 위한 서버 시작·오류 로그는 선택형 사용 통계와 별도로 처리됩니다.",
+      "무비모는 회원과의 계약을 체결하고 이행하는 데 필요한 인증, 저장, 메일 발송 및 웹 서비스 운영을 위해 국외 업체에 처리를 맡깁니다. 이 처리위탁·보관의 근거는 개인정보 보호법 제28조의8 제1항 제3호 가목입니다. 요청이나 작업이 발생할 때 필요한 정보를 암호화된 통신으로 전송합니다.",
+      "필수 정보의 이전을 원하지 않으면 해당 기능을 이용하기 전에 중단하거나 아래 문의 이메일로 처리정지·탈퇴를 신청할 수 있습니다. 이전을 중단하면 웹페이지 제공, 로그인 또는 기록 저장이 제한될 수 있습니다. 이메일 발송을 원하지 않으면 이메일 인증이나 비밀번호 재설정을 요청하지 마세요.",
+      "선택 통계의 국외 이전은 개인정보 보호법 제28조의8 제1항 제1호에 따른 별도 동의를 근거로 합니다. 가입할 때 처리방침을 확인해도 통계 수집은 켜지지 않습니다. 통계 공유를 거절해도 회원가입과 기록 기능을 이용할 수 있습니다.",
+      "회원이 직접 공개하거나 법령에 근거가 있는 경우를 제외하고 개인정보를 임의로 제3자에게 제공하지 않습니다.",
+    ],
+    links: [
+      { label: "개인정보 보호법 제28조의8", href: "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029334743" },
     ],
   },
   {
-    id: "providers",
-    title: "외부 처리업체와 국외 이전",
+    id: "account-storage",
+    title: "계정·영화 기록과 백업",
     paragraphs: [
-      "인증·데이터베이스·사진 저장은 Supabase, 웹 호스팅과 API 실행은 Vercel을 이용합니다. 배포 설정상 데이터베이스와 웹 함수의 실행 지역은 싱가포르입니다. 가입·로그인·기록 요청 때 해당 서비스에 필요한 정보를 암호화한 네트워크로 전송합니다.",
-      "무비모는 서비스 제공에 필요한 처리위탁·보관과 별도 동의가 필요한 제공·이전을 구분합니다. 회원의 요청으로 공개하는 경우와 법령상 근거가 있는 경우를 제외하고 개인정보를 임의로 제3자에게 제공하지 않습니다.",
-      "검토 중인 사항 — 실제 인증 메일 발송사, PostHog 운영 리전, 재위탁과 백업 국가, 업체별 이전 근거·항목·시기·방법·연락처·이용 및 보유기간, 이전 거부 절차와 영향은 운영 설정과 계약 확인 후 확정합니다.",
+      "Supabase Pte. Ltd.는 싱가포르에서 가입·로그인 시 계정 식별자, 이메일과 인증 정보를 처리하고, 저장·수정 시 프로필, 사진, 영화 기록과 공유 정보를 보관합니다. 미국의 Supabase, Inc.가 기술 지원에 관여할 수 있고, 사진은 전송 속도를 위해 세계 각지의 서버에 임시 저장될 수 있습니다. 문의는 privacy@supabase.com으로 할 수 있습니다.",
+      "계정과 영화 기록의 보관 기준은 아래 ‘보유기간과 파기’에 따릅니다. 현재 무비모의 무료 플랜에는 운영자가 복원할 수 있는 자동 프로젝트 백업이 없습니다. 사진 원본은 데이터베이스와 별도 저장소에 보관됩니다.",
+      "Supabase의 운영 로그는 유럽연합(EU) 데이터센터에서 처리됩니다. 현재 플랜에서 API와 데이터베이스 로그, 인증 감사 로그의 보관 기간은 각각 24시간입니다. 무비모는 인증 감사 로그를 자체 데이터베이스에 추가로 저장하지 않습니다.",
+    ],
+    links: [
+      { label: "Supabase 처리 지역", href: "https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq" },
+      { label: "로그 보관 기준", href: "https://supabase.com/pricing" },
+      { label: "백업 범위", href: "https://supabase.com/docs/guides/platform/backups" },
+      { label: "Supabase 재위탁사", href: "https://supabase.com/legal/customer-resources/subprocessor-list" },
+    ],
+  },
+  {
+    id: "email-delivery",
+    title: "인증 메일과 발송 기록",
+    paragraphs: [
+      "이메일 가입, 인증번호 재전송 또는 비밀번호 재설정을 요청하면 Supabase 인증 서비스가 Google LLC의 Gmail 발송 서버(SMTP)로 받는 사람의 이메일 주소, 제목과 인증번호 또는 재설정 링크가 포함된 본문을 전송합니다. Google은 미국을 비롯한 여러 국가의 서버에서 메일을 처리하며 개별 메일의 저장 국가는 고정되지 않습니다.",
+      "인증번호나 링크가 만료돼도 발송 기록이 자동으로 사라지지는 않습니다. 발신 계정의 보낸편지함에 저장된 사본은 삭제할 때까지 남을 수 있습니다. Gmail은 휴지통으로 옮긴 메일을 30일 뒤 영구 삭제하며, 그 전에도 휴지통을 비울 수 있습니다. Google의 일반 보관 정책에 따르면 삭제 후 암호화된 백업에 최대 6개월간 자료가 남을 수 있습니다.",
+    ],
+    links: [
+      { label: "Google 개인정보 문의", href: "https://support.google.com/policies/troubleshooter/7575787?hl=ko" },
+      { label: "Gmail 보낸편지함", href: "https://support.google.com/mail/answer/78892?hl=ko" },
+      { label: "Gmail 삭제 기준", href: "https://support.google.com/mail/answer/7401?hl=ko" },
+      { label: "Google 보관 정책", href: "https://policies.google.com/technologies/retention?hl=ko" },
+    ],
+  },
+  {
+    id: "access-logs",
+    title: "웹 접속과 장애 기록",
+    paragraphs: [
+      "Vercel Inc.는 페이지와 API 요청을 처리하고 공격을 차단하기 위해 접속 시각, IP 주소, 요청 경로, 브라우저·기기 정보 및 오류 기록을 처리할 수 있습니다. 무비모의 서버 함수는 싱가포르에서 실행됩니다. 콘텐츠 전송과 보안 처리는 미국을 비롯한 여러 국가의 서버를 거칠 수 있습니다. 문의는 privacy@vercel.com으로 할 수 있습니다.",
+      "현재 Vercel Hobby 플랜에서 운영자가 조회할 수 있는 실행 로그는 최근 1시간, 방화벽 활동은 최근 24시간입니다. 이는 각 로그의 조회 범위이며, 보안 조사나 백업에 필요한 자료에는 별도 보관 기준이 적용될 수 있습니다.",
+      "장애 확인을 위해 서버 시작이나 예기치 않은 API 오류가 발생하면 미국의 PostHog로 서비스명, 발생 시각, 종류와 심각도를 보냅니다. 이 로그에는 요청 본문, 회원 ID, 오류 상세 내용을 넣지 않습니다. 사용 통계 선택과 별개로 처리하며 무비모의 서버 로그 보관 기간은 14일입니다.",
+    ],
+    links: [
+      { label: "Vercel 실행 로그", href: "https://vercel.com/docs/logs/runtime#limits" },
+      { label: "방화벽 활동", href: "https://vercel.com/docs/cli/firewall#traffic" },
+      { label: "Vercel 재위탁사", href: "https://vercel.com/legal/sub-processors" },
+      { label: "PostHog 로그 보관 기준", href: "https://posthog.com/docs/logs/pricing#retention" },
+    ],
+  },
+  {
+    id: "analytics",
+    title: "선택 통계와 미국 전송",
+    paragraphs: [
+      "사용 통계는 기본적으로 꺼져 있습니다. 통계 공유에 동의하면 서비스 개선을 위해 소개 페이지와 앱에서 화면을 보거나 기능을 사용할 때 무작위 임시 식별자, 발생 시각, 화면·기능 사용 내역과 기기 유형을 PostHog Inc.의 미국 버지니아 서버로 암호화해 전송합니다. 공개 소개 페이지에서만 클릭 위치와 화면 크기를 추가로 보냅니다. 문의는 privacy@posthog.com으로 할 수 있습니다.",
+      "통계 이벤트에 이메일·이름·계정 ID·검색어·별점·감상평을 넣지 않으며 화면을 녹화하지 않습니다. 무비모는 IP 기반 위치 추정을 끄도록 요청합니다. PostHog는 통신 과정에서 접속 IP 주소를 처리하며 이벤트와 함께 저장할 수 있습니다.",
+      "무비모의 PostHog 설정상 사용 이벤트는 발생 시점부터 1년, 공개 소개 페이지의 클릭 분포 자료는 90일간 보관합니다. 기간이 지난 이벤트는 월별 정리 작업 때 삭제되며, 삭제한 이벤트가 백업에 약 2주 더 남을 수 있습니다.",
+      "‘사용 통계 설정’에서 ‘동의 안 함’을 선택하거나 ‘동의 철회’를 누르면 해당 브라우저에서 이후 전송이 중단됩니다. 다른 기기와 브라우저에서도 각각 설정해 주세요. 이미 전송된 통계는 철회나 탈퇴 시 자동으로 삭제되지 않으며 위 보관 기준에 따라 정리됩니다.",
+    ],
+    links: [
+      { label: "PostHog 처리 지역", href: "https://posthog.com/blog/posthog-cloud-eu" },
+      { label: "이벤트 보관 기준", href: "https://posthog.com/docs/data/events-retention" },
+      { label: "통계와 백업 삭제", href: "https://posthog.com/docs/privacy/data-storage" },
+      { label: "PostHog 재위탁사", href: "https://posthog.com/subprocessors" },
     ],
   },
   {
@@ -82,8 +136,9 @@ const sections = [
     title: "보유기간과 파기",
     paragraphs: [
       "회원 정보와 가입 확인 내역은 회원 탈퇴 시까지, 회원이 작성한 자료는 해당 자료를 삭제하거나 탈퇴할 때까지 보관하는 것을 원칙으로 합니다. 문의 자료는 처리 목적이 끝나면 지체 없이 파기합니다. 법령에 따라 보존해야 하는 정보는 해당 기간 동안 분리해 관리합니다.",
+      "이메일을 인증하지 않거나 소셜 로그인 후 가입을 마치지 않아도 인증 계정이 생성될 수 있습니다. 인증번호 만료나 로그아웃으로 계정이 삭제되지는 않습니다. 현재 무비모에는 미완료 계정을 일정 기간 후 자동으로 삭제하는 기능이 없어 계정이 남을 수 있습니다. 가입을 마치지 않아도 아래 문의 이메일로 삭제를 요청할 수 있습니다.",
       "탈퇴는 아래 연락처로 신청합니다. 운영자가 본인 확인 후 인증 계정, 앱 데이터와 저장된 사진을 순차적으로 정리합니다. 정리 중에는 기존 공개 링크가 열릴 수 있고, 삭제 후에도 이미 표시한 사진이 브라우저 캐시에 일시적으로 남을 수 있습니다. 사용자가 별도로 저장한 파일은 기기에서 직접 삭제해야 합니다.",
-      "보유 목적이 끝난 전자 자료는 복구할 수 없게 삭제하고, 종이 자료가 있는 경우 분쇄 등으로 파기합니다. 미인증·가입 미완료 계정, 접속·오류 로그, 선택 통계와 백업의 세부 보관 및 삭제 주기는 운영 설정을 확인 중입니다.",
+      "보유 목적이 끝난 전자 자료는 복구할 수 없게 삭제하고, 종이 자료가 있는 경우 분쇄 등으로 파기합니다. 서비스별 로그와 백업은 위 각 업체의 보관 및 삭제 기준을 따릅니다.",
     ],
   },
   {
@@ -100,6 +155,7 @@ const sections = [
     id: "revisions",
     title: "방침 변경 안내",
     paragraphs: [
+      "2026년 12월 23일부터 인증 메일 발송사, 국외 이전 항목과 거부 방법, 서비스별 로그·백업 보관 기준과 가입 미완료 계정 삭제 절차를 구체적으로 안내합니다. 이번 개정으로 새로 수집하는 정보는 없습니다.",
       "방침이 바뀌면 적용 날짜와 변경 내용을 이 페이지에 알립니다. 별도 동의가 필요한 변경은 해당 처리를 시작하기 전에 동의를 받습니다.",
     ],
   },
@@ -111,8 +167,7 @@ export default function PrivacyPage() {
       currentPolicy="privacy"
       title="개인정보 처리방침"
       summary="무비모가 가입 정보와 영화 기록을 어떻게 처리하는지, 공유 범위와 사용 통계를 어떻게 바꿀 수 있는지 안내합니다."
-      version={signupPolicy.privacyVersion}
-      draft={signupPolicy.draft}
+      documentDate="2026-12-23"
       sections={sections}
     />
   );

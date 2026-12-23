@@ -7,14 +7,14 @@ interface PolicySection {
   id: string;
   title: string;
   paragraphs: readonly string[];
+  links?: readonly { label: string; href: string }[];
 }
 
 interface PolicyDocumentProps {
   currentPolicy?: PolicyName;
   title: string;
   summary: string;
-  version: string;
-  draft?: boolean;
+  documentDate: string;
   sections: readonly PolicySection[];
 }
 
@@ -53,8 +53,7 @@ function PolicyContents({ sections }: { sections: readonly PolicySection[] }) {
 export function PolicyDocument({
   title,
   summary,
-  version,
-  draft,
+  documentDate,
   currentPolicy,
   sections,
 }: PolicyDocumentProps) {
@@ -64,10 +63,9 @@ export function PolicyDocument({
         <header className={styles.heading}>
           <div className={styles.toolbar}>
             <PolicyLinks currentPolicy={currentPolicy} />
-            <div className={styles.version}>
-              {draft && <span className={styles.draft}>검토용 초안</span>}
-              버전 {version}
-            </div>
+            <span className={styles.documentDate}>
+              문서 기준일 <time dateTime={documentDate}>{documentDate}</time>
+            </span>
           </div>
           <h1>{title}</h1>
           <p>{summary}</p>
@@ -82,6 +80,15 @@ export function PolicyDocument({
                   {section.title}
                 </h2>
                 {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {section.links && (
+                  <ul className={styles.references}>
+                    {section.links.map(link => (
+                      <li key={link.href}>
+                        <a href={link.href} rel="noreferrer">{link.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
             ))}
             <a className={styles.backToTop} href="#main">
