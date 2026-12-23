@@ -1,7 +1,8 @@
 import "server-only";
+import { z } from "zod";
 
 const operatorName = process.env.POLICY_OPERATOR_NAME?.trim();
-const contactEmail = process.env.POLICY_CONTACT_EMAIL?.trim();
+export const contactEmail = z.email().safeParse(process.env.POLICY_CONTACT_EMAIL?.trim()).data;
 
 export const policyContact =
   operatorName && contactEmail

@@ -59,7 +59,10 @@
 .empty { padding:48px 20px; text-align:center; color:var(--muted); font-size:14px; }
 .empty button { display:inline-flex; align-items:center; gap:5px; margin-top:12px; border:0; border-radius:999px; padding:12px 18px; background:var(--ink); color:var(--on-ink); cursor:pointer; }
 .record { min-width:0; background:var(--surface); border:1px solid light-dark(#e8e8ec,#36363d); border-radius:20px; padding:20px; }
-.recordOwner { display:flex; align-items:center; gap:10px; width:100%; padding:0 0 16px; border:0; background:none; text-align:left; font:inherit; color:var(--ink); cursor:pointer; }
+.recordHeader { display:flex; align-items:center; gap:12px; padding-bottom:16px; }
+.recordOwner { display:flex; align-items:center; gap:10px; min-width:0; flex:1; padding:0; border:0; background:none; text-align:left; font:inherit; color:var(--ink); cursor:pointer; }
+.report { display:inline-flex; flex:none; align-items:center; justify-content:center; min-width:44px; min-height:40px; gap:4px; color:var(--muted); font-size:12px; }
+.report:hover,.report:focus-visible { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
 .recordOwner strong { font-size:13px; overflow-wrap:anywhere; }
 .recordOwner time { margin-left:auto; color:light-dark(#888892,#aaaab4); font-size:11px; flex-shrink:0; }
 .film { display:flex; align-items:center; gap:16px; }

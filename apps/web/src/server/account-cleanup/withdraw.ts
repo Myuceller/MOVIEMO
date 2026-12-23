@@ -1,0 +1,82 @@
+import "server-only";
+import { z } from "zod";
+import { verifySession } from "@/server/auth/authenticate";
+import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
+import { ApiError, errorResponse } from "@/server/http/errors";
+import { getSupabaseAdmin } from "@/server/supabase/storage";
+import { requireDeletedAuthUser } from "./auth";
+import { deleteAccountData } from "./database";
+import { unlinkKakaoAccount } from "./kakao";
+import { beginAccountCleanup, finishAccountCleanup, requireRecentSession } from "./pending";
+import { deleteAccountAvatars, previewAccountAvatars } from "./storage";
+
+const confirmationSchema = z.strictObject({
+  expectedUserId: z.uuid(),
+  confirmation: z.literal("회원 탈퇴"),
+});
+const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
+
+// verifySession이 Supabase에서 검증한 바로 그 토큰의 세션을 DB에서 대조한다.
+function readVerifiedSessionId(request: Request) {
+  const payload = request.headers.get("authorization")?.split(".")[1];
+  if (payload) {
+    try {
+      const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+      const session = z.object({ session_id: z.uuid() }).safeParse(claims);
+      if (session.success) return session.data.session_id;
+    } catch {
+      // 세션을 특정할 수 없는 토큰으로 탈퇴를 진행하지 않는다.
+    }
+  }
+  throw new ApiError(403, "REAUTHENTICATION_REQUIRED", "탈퇴하려면 다시 로그인해 주세요.");
+}
+
+async function deleteAuthAccount(userId: string) {
+  const admin = getSupabaseAdmin().auth.admin;
+  // 네트워크가 끊겨도 서버에서 삭제했을 수 있다. 별도 조회로 삭제 여부를 판정한다.
+  await admin.deleteUser(userId).catch(() => undefined);
+  try {
+    await requireDeletedAuthUser(admin, userId);
+  } catch {
+    throw new ApiError(503, "DELETION_UNCERTAIN", "탈퇴 결과를 확인하지 못했어요. 문의와 신고에서 처리 상태를 확인해 주세요.");
+  }
+}
+
+export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabasePool) {
+  return async function withdraw(request: Request) {
+    try {
+      const user = await verifySession(request);
+      const confirmation = confirmationSchema.safeParse(await request.json().catch(() => null));
+      if (!confirmation.success) {
+        throw new ApiError(400, "CONFIRMATION_REQUIRED", "회원 탈퇴 확인 문구를 입력해 주세요.");
+      }
+      if (confirmation.data.expectedUserId !== user.id) {
+        throw new ApiError(409, "ACCOUNT_CHANGED", "로그인한 계정이 바뀌었어요. 다시 확인해 주세요.");
+      }
+
+      const pool = getPool();
+      await requireRecentSession(pool, user.id, readVerifiedSessionId(request));
+      await previewAccountAvatars(user.id);
+      await beginAccountCleanup(pool, user.id);
+      try {
+        await unlinkKakaoAccount(user);
+      } catch (error) {
+        await finishAccountCleanup(pool, user.id);
+        throw error;
+      }
+
+      await deleteAuthAccount(user.id);
+      try {
+        await deleteAccountData(pool, user.id);
+        await deleteAccountAvatars(user.id);
+        await finishAccountCleanup(pool, user.id);
+      } catch {
+        // 인증 계정이 없어서 다시 로그인할 수 없다. 미완료 건은 운영자 CLI에서 복구한다.
+        return Response.json({ status: "cleanup_pending" }, { status: 202, headers });
+      }
+      return new Response(null, { status: 204, headers });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}

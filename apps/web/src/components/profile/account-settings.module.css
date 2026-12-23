@@ -21,6 +21,17 @@
 .security button:hover:not(:disabled),.session button:hover:not(:disabled) { background:light-dark(#eeeef2,#2d2d34); }
 .session button { border-color:#c83b28; background:#c83b28; color:#fff; }
 .session button:hover:not(:disabled) { background:#aa2f20; }
+.withdrawal {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:44px;
+  margin:18px 0 -10px;
+  border-top:1px solid var(--border);
+  font-size:14px;
+  color:var(--muted);
+}
+.withdrawal:hover { color:var(--ink); }
 .security button:disabled,.session button:disabled { opacity:.6; cursor:default; }
 .back:focus-visible,.security button:focus-visible,.session button:focus-visible { outline:2px solid light-dark(#e84b29,#ff7454); outline-offset:4px; }
 .success,.error { margin:16px 0 0; font-size:13px; line-height:1.7; }

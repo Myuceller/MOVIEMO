@@ -28,7 +28,7 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
     }
   };
 }
-// 가입 완료 API만 인증 직후의 세션을 받는다. 일반 회원 API는 서버의 동의 기록도 확인한다.
+// 가입 완료와 본인 탈퇴는 가입 동의 전에도 가능하다. 일반 회원 API는 동의 기록을 확인한다.
 export const verifySession = createAuthenticator();
 
 export function requireSignupConsent(user: User) {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ArrowLeft, KeyRound, LogOut } from "lucide-react";
+import { ArrowLeft, ChevronRight, KeyRound, LogOut } from "lucide-react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { PolicyLinks } from "@/components/policies/policy-links";
@@ -100,6 +100,9 @@ export function AccountSettings({ user }: { user: User }) {
         </button>
       </div>
       {signOutError && <p role="alert" className={styles.error}>{signOutError}</p>}
+      <Link href="/account/delete" prefetch={false} className={styles.withdrawal}>
+        회원 탈퇴 <ChevronRight size={16} aria-hidden="true" />
+      </Link>
     </section>
     </div>
     </div>

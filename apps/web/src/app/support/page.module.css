@@ -1,0 +1,103 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  align-items: start;
+  gap: clamp(40px, 8vw, 108px);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 64px 40px 80px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.page p {
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.heading h1 {
+  margin: 0 0 20px;
+  font-size: clamp(30px, 5vw, 46px);
+  letter-spacing: -.045em;
+  line-height: 1.2;
+}
+
+.address {
+  display: block;
+  margin: 16px 0;
+  font-size: 18px;
+  user-select: all;
+}
+
+.heading .warning {
+  margin-top: 22px;
+  padding-left: 14px;
+  border-left: 3px solid var(--accent);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.topics section + section {
+  margin-top: 26px;
+  padding-top: 26px;
+  border-top: 1px solid var(--border);
+}
+
+.topics h2 {
+  scroll-margin-top: 28px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.4;
+  letter-spacing: -.035em;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
+}
+
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  text-underline-offset: 4px;
+}
+
+.actions a:hover,
+.actions a:focus-visible {
+  text-decoration: underline;
+}
+
+.compose {
+  background: var(--soft);
+  border-radius: 24px;
+  padding: 0 18px;
+}
+
+.compose:hover {
+  background: var(--soft-hover);
+}
+
+@media (max-width: 760px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding: 32px 22px 48px;
+  }
+
+  .heading {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+  }
+
+  .topics h2 {
+    font-size: 20px;
+  }
+}
