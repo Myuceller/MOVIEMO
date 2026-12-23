@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
+import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import styles from "./public.module.css";
 
@@ -28,7 +29,7 @@ export function PublicFooter() {
       <strong>무비모</strong>
       <p>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p>
       <PolicyLinks />
-      <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
+      <MovieCredits />
       <AnalyticsPreferences />
     </footer>
   );

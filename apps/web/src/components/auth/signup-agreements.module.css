@@ -77,3 +77,13 @@
   margin: 6px auto;
 }
 .loginNote a { color: inherit; text-underline-offset: 3px; }
+.deleteAccount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { OwnProfile, SocialSummary } from "@/types/social";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
+import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import { RequestBadge } from "@/components/social/request-badge";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -150,7 +151,7 @@ export function WorkspaceFooter({ onDownloadBackup }: { onDownloadBackup?: () =>
       <div>
         <span>YOUR PERSONAL FILM ARCHIVE</span>
         <PolicyLinks />
-        <small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
+        <MovieCredits />
         <AnalyticsPreferences />
       </div>
       <button type="button" className={styles.textButton} onClick={onDownloadBackup} disabled={!onDownloadBackup}>

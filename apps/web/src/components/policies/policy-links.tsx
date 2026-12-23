@@ -7,7 +7,7 @@ export function PolicyLinks({ currentPolicy }: { currentPolicy?: PolicyName }) {
   return (
     <nav
       className={styles.links}
-      aria-label={currentPolicy ? "정책 문서 선택" : "서비스 정책"}
+      aria-label={currentPolicy ? "정책 문서와 문의" : "서비스 정책과 문의"}
     >
       <Link
         href="/terms"
@@ -23,6 +23,9 @@ export function PolicyLinks({ currentPolicy }: { currentPolicy?: PolicyName }) {
         aria-current={currentPolicy === "privacy" ? "page" : undefined}
       >
         개인정보 처리방침
+      </Link>
+      <Link href="/support" prefetch={false}>
+        문의·신고
       </Link>
     </nav>
   );

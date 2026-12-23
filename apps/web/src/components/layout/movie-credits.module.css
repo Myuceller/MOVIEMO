@@ -1,0 +1,24 @@
+.credits {
+  color: light-dark(#62626b, #b4b4bb);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.credits a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.credits a:hover,
+.credits a:focus-visible {
+  text-decoration: underline;
+}
+
+.credits span {
+  display: block;
+  text-wrap: balance;
+}

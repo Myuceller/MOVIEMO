@@ -10,6 +10,7 @@ const sharedTierListPath = /^\/tier-lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{
 
 export function safeAuthReturnPath(candidate: string | null) {
   if (!candidate || /[\s\\]/u.test(candidate)) return defaultReturnPath;
+  if (candidate === "/account/delete") return candidate;
   const pathname = candidate.split(/[?#]/, 1)[0];
   if (
     returnPages.has(pathname) ||
