@@ -16,6 +16,10 @@ export function GroupList({ userId, overview, isSaving, errorMessage, onCreate, 
   onRetry: () => void;
 }) {
   return <section className={styles.screen} aria-label="내 그룹">
+    <div className={styles.bar}>
+      <span>{overview ? `그룹 ${overview.groups.length}개` : ""}</span>
+      <button type="button" onClick={onCreate}>＋ 새 그룹</button>
+    </div>
     {errorMessage && <p role="alert" className={styles.alert}>
       {errorMessage} <button type="button" className={styles.link} onClick={onRetry}>다시 시도</button>
     </p>}
@@ -32,10 +36,6 @@ export function GroupList({ userId, overview, isSaving, errorMessage, onCreate, 
           onClick={() => onRespond(invitation.id, "accept")}>수락</button>
       </article>)}
     </div>}
-    <div className={styles.bar}>
-      <span>{overview ? `그룹 ${overview.groups.length}개` : ""}</span>
-      <button type="button" onClick={onCreate}>＋ 새 그룹</button>
-    </div>
     {!overview && !errorMessage && <ContentSkeleton variant="groups" label="그룹을 불러오는 중" />}
     {overview?.groups.map((group) => <button type="button" key={group.id} className={styles.groupRow}
       onClick={() => onSelect(group.id)}>

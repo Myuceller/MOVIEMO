@@ -1,5 +1,4 @@
-import { invalidateAchievements } from "@/lib/achievement-cache";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { invalidateAchievements } from "@/lib/achievement-cache-store";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import type { ArchiveResponse, ArchiveWrite, RecordResponse, RecordWrite, WatchlistWrite, WatchlistResponse } from "@/types/archive";
 
@@ -20,6 +19,7 @@ export async function requestWatchlist(userId: string, signal: AbortSignal, body
 }
 
 export async function requestArchiveResource<T>(path: string, userId: string, signal: AbortSignal, body?: ArchiveWrite | RecordWrite | WatchlistWrite): Promise<T> {
+  const { getSupabaseClient } = await import("@/lib/supabase/client");
   const { data, error } = await getSupabaseClient().auth.getSession();
   if (error) throw new Error(authMessage(error));
   if (!data.session || data.session.user.id !== userId) throw new Error("다시 로그인해 주세요.");

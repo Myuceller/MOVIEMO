@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
-import styles from "./moviemo.module.css";
+import { useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
+import styles from "./workspace-shell.module.css";
 
 type Item<T extends string> = { id: T; label: string; short: string; icon: ComponentType<{ size?: number; strokeWidth?: number; "aria-hidden"?: boolean | "true" | "false" }> };
 
@@ -12,34 +12,29 @@ export function MainNav<T extends string>({ items, view, navigate, extra }: {
 }) {
   const nav = useRef<HTMLElement>(null);
 
-  // Put the pill under the active link. Done with CSS variables so no re-render is needed while it moves.
-  const place = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    place.current = () => {
-      const element = nav.current;
-      if (!element) return;
-      const active = element.querySelector<HTMLElement>("[aria-current=page]");
-      if (!active) { element.removeAttribute("data-ready"); return; }
-      element.style.setProperty("--pill-x", `${active.offsetLeft}px`);
-      element.style.setProperty("--pill-y", `${active.offsetTop}px`);
-      element.style.setProperty("--pill-w", `${active.offsetWidth}px`);
-      element.style.setProperty("--pill-h", `${active.offsetHeight}px`);
-      // First placement jumps; every later one glides. Flush the position before the transition is switched on.
-      if (!element.hasAttribute("data-ready")) { void element.offsetWidth; element.setAttribute("data-ready", ""); }
-    };
-    place.current();
-  }, [view]);
-
-  useEffect(() => {
     const element = nav.current;
     if (!element) return;
-    const run = () => place.current();
-    const observer = new ResizeObserver(run);
+    const active = element.querySelector<HTMLElement>("[aria-current=page]");
+    if (!active) {
+      element.removeAttribute("data-ready");
+      return;
+    }
+
+    // The first resize notification runs after layout, before paint. A font
+    // change can move the active link by resizing one of its neighbours.
+    const observer = new ResizeObserver(() => {
+      const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = active;
+      element.style.setProperty("--pill-x", `${offsetLeft}px`);
+      element.style.setProperty("--pill-y", `${offsetTop}px`);
+      element.style.setProperty("--pill-w", `${offsetWidth}px`);
+      element.style.setProperty("--pill-h", `${offsetHeight}px`);
+      element.setAttribute("data-ready", "");
+    });
     observer.observe(element);
     element.querySelectorAll("a").forEach(link => observer.observe(link));
-    document.fonts?.ready.then(run);
     return () => observer.disconnect();
-  }, []);
+  }, [view]);
 
   return <nav className={styles.nav} ref={nav} aria-label="주 메뉴">
     <span className={styles.navPill} aria-hidden="true" />

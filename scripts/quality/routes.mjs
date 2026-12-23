@@ -6,10 +6,9 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
   const guestCatalog = 'section[aria-labelledby="discover-title"] article button';
   const guestTabs = [
     ['diary', '달력에 남은'],
-    ['collection', '나의 영화'],
-    ['themes', '좋아하는 데는'],
-    ['friends', '함께 보는 영화 기록'],
-    ['print', 'Print it.'],
+    ['collection', '나의 영화', 'main input[aria-label="영화 기록 검색"]'],
+    ['friends', '함께 보는 영화 기록', publicRecords],
+    ['print', 'Print it.', 'main input[aria-label="프린트 제목"]'],
   ];
   return [
     { id: 'landing', path: '/', selector: 'main [aria-label="영화 기록 미리보기"]' },
@@ -36,9 +35,14 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
     { id: 'settings-guest', path: '/settings', selector: loginForm, noindex: true },
     { id: 'app', path: '/app', selector: guestCatalog, noindex: true },
     { id: 'discover', template: '/app', path: '/app#discover', selector: guestCatalog, noindex: true },
-    ...guestTabs.map(([id, heading]) => ({
+    {
+      id: 'themes', template: '/app', path: '/app#themes', noindex: true,
+      // Verify the active tab and the guest recommendation view, independent of its localized copy.
+      selector: 'body:has(nav a[href="#themes"][aria-current="page"]) main:not([aria-busy="true"]) header:has(+ button[type="button"]) > h1:not(:empty)',
+    },
+    ...guestTabs.map(([id, heading, selector = 'main h1']) => ({
       id, template: '/app', path: '/app#' + id, heading, noindex: true,
-      selector: id === 'friends' ? publicRecords : 'main h1',
+      selector,
     })),
     { id: 'callback-invalid-link', path: '/auth/callback', selector: 'main [role="alert"]', heading: '로그인 확인', noindex: true },
     { id: 'reset-invalid-link', path: '/auth/reset-password', selector: 'main [role="alert"]', heading: '비밀번호 재설정', noindex: true },

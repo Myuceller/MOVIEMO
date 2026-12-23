@@ -7,6 +7,7 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { AccountId, FilmLog } from "@/lib/scene-model";
 import { viewingArchive, type ViewingArchiveSort } from "@/lib/collection-insights";
 import { Popover } from "./tool-strip";
+import { Empty } from "./ui";
 import strip from "./tool-strip.module.css";
 import styles from "./collection-views.module.css";
 
@@ -27,6 +28,7 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
   const closeMenu = useCallback(() => setMenu(null), []);
   const resultsRef = useRef<HTMLParagraphElement>(null);
   const items = viewingArchive(movies, logs, user, sort);
+  const hasPersonalLogs = logs.some((filmLog) => filmLog.userId === user);
   const rewatched = items.filter(item => item.entries.length > 1).length;
   const term = query.trim().toLocaleLowerCase();
   const visible = items.filter(item => (!rewatchedOnly || item.entries.length > 1) && (!term || [item.movie.title, item.movie.originalTitle, ...item.movie.genres, ...item.entries.map(entry => entry.review)].some(text => text.toLocaleLowerCase().includes(term))));
@@ -105,5 +107,10 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
       <button type="button" aria-label="다음 페이지" disabled={currentPage === totalPages} onClick={() => changePage(currentPage + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
     </nav>}
     {!visible.length && <p className={styles.empty}>{query ? "제목이나 감상에 일치하는 기록이 없어요." : rewatchedOnly ? "아직 다시 본 영화가 없어요." : "첫 관람 기록으로 나만의 영화 기록을 시작해보세요."}</p>}
+    {!hasPersonalLogs && (
+      <Empty headingLevel={2} title="아직 비어 있는 컬렉션">
+        첫 영화에 별점을 남겨보세요.
+      </Empty>
+    )}
   </>;
 }

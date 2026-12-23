@@ -9,6 +9,29 @@ export function RecommendationHeader({ children }: { children: ReactNode }) {
   </header>;
 }
 
+// Only the heading is common to guests and members until the session resolves.
+export function RecommendationSessionSkeleton() {
+  return <div className={styles.page} aria-busy="true">
+    <div className={styles.spotlight}>
+      <RecommendationHeader>
+        <p className={styles.lead} aria-hidden="true"><span className={styles.pendingLine} /></p>
+      </RecommendationHeader>
+    </div>
+  </div>;
+}
+
+// No recommendation data or tab controls are needed for an empty archive.
+export function FirstRecordPrompt({ onRecord }: { onRecord: () => void }) {
+  return <div className={styles.page}>
+    <div className={styles.spotlight}>
+      <RecommendationHeader>
+        <p className={styles.lead}>본 영화를 기록하면 취향에 맞춰 골라드려요.</p>
+      </RecommendationHeader>
+      <button type="button" className={`${styles.pill} ${styles.firstRecord}`} onClick={onRecord}>첫 영화 기록하기</button>
+    </div>
+  </div>;
+}
+
 /** Keep the same tabs in place while the interactive page loads. */
 export function CategoryTabs({ selected, onSelect }: {
   selected: ThemeKey | null;

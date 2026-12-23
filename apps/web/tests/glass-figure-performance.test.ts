@@ -20,12 +20,12 @@ class EventTargetStub {
 type RenderMessage = {
   type: string;
   canvas?: object;
-  frame?: { width: number; height: number; time: number; hand: number; slide: number };
+  frame?: { width: number; height: number; time: number; hand: number; slide: number; yaw: number };
 };
 
 function renderer({
   coarse = false, reducedMotion = false, failShader = false, stageWidth = 1280, stageHeight = 640,
-  devicePixelRatio = 2, renderInWorker = false, workerAvailable = true,
+  devicePixelRatio = 2, renderInWorker = false, workerAvailable = true, withPoster = false,
 } = {}, onHeadTap?: () => void) {
   let now = 0, sequence = 0, draws = 0, released = 0, deletedBuffers = 0, deletedPrograms = 0, deletedShaders = 0;
   let contextRequests = 0, canvasTransfers = 0, firstDraws = 0, contextLosses = 0, finishes = 0;
@@ -34,8 +34,7 @@ function renderer({
   const shaderValues = new Map<string, number>();
   const handPoseUploads: number[][] = [];
   const gl = new Proxy({
-    getShaderParameter: () => !failShader,
-    getProgramParameter: () => true,
+    getProgramParameter: () => !failShader,
     getUniformLocation: (_program: object, name: string) => name,
     uniform1f: (name: string, value: number) => shaderValues.set(name, value),
     uniform3fv(name: string, values: Float32Array) {
@@ -93,10 +92,11 @@ function renderer({
       canvasTransfers++;
       return { width: this.width, height: this.height };
     }
-    getBoundingClientRect() { return { left: 0, top: 0, width: stageWidth, height: stageHeight }; }
+    getBoundingClientRect() { return { left: 0, top: 0, width: this.clientWidth, height: stageHeight }; }
     contains(target: ElementStub): boolean { return target === this || this.children.some(child => child.contains(target)); }
   }
   const stage = new ElementStub();
+  const poster = new ElementStub();
   const document = Object.assign(new EventTargetStub(), {
     hidden: false, head: new ElementStub(), createElement: () => new ElementStub(), getElementById: () => null, querySelector: () => null,
     currentScript: { src: "https://example.test/glass-figure/glass-figure.js" },
@@ -138,18 +138,21 @@ function renderer({
   runInContext(source, context);
   const mount = testModule.exports as (stage: ElementStub, options: object) => {
     setCards(cards: { label: string; title: string; lines: string[] }[]): void;
+    tapBackground(clientX: number, clientY: number): void;
+    tapGlasses(timeMs: number): void;
     open(): void; close(): void; destroy(): void; isOpen(): boolean; pushGlasses(mode: "side" | "middle"): void;
   } | null;
   const toggles: boolean[] = [];
   const handle = mount(stage, {
     ...(renderInWorker ? {} : { renderInWorker: false }),
+    poster: withPoster ? poster : undefined,
     cards: [], onHeadTap, onToggle: (open: boolean) => toggles.push(open),
     onFirstDraw: () => { firstDraws++; },
     onContextLost: () => { contextLosses++; },
   });
   const canvas = stage.children[0];
   return {
-    handle, stage, canvas, cardRow: stage.children[1], document, window, observers, toggles, shaderValues, handPoseUploads,
+    handle, stage, canvas, poster, cardRow: stage.children[1], document, window, observers, toggles, shaderValues, handPoseUploads,
     moveOverFigure() { stage.emit("pointermove", { pointerType: "mouse", clientX: 660, clientY: 240 }); },
     visible(value: boolean) { observers[0].callback([{ isIntersecting: value }]); },
     workers,
@@ -278,6 +281,7 @@ test("personal cards can reverse mid-entrance, settle in 320ms and reuse the fig
   assert.equal(card.style.opacity, "1.000");
   assert.equal(figure.stats().pending, 0);
   assert.equal(figure.stats().draws, initialDraws);
+  figure.stage.clientWidth -= 100;
   figure.window.emit("resize");
   figure.tick(460);
   assert.equal(figure.stats().draws, initialDraws + 1);
@@ -527,6 +531,73 @@ test("failed shaders release the failed context and context loss stops the loop"
   assert.equal(r.stats().pending, 0);
   r.handle!.destroy();
 });
+
+test("크기와 픽셀 비율이 그대로면 창 크기 알림이나 터치 스크롤로 다시 그리지 않는다", () => {
+  const figure = renderer({ stageWidth: 400, stageHeight: 320, devicePixelRatio: 1 });
+  figure.visible(true);
+  figure.tick(0);
+  assert.equal(figure.stats().draws, 1);
+  figure.window.emit("resize");
+  figure.window.emit("pointerdown", {
+    target: figure.canvas, isPrimary: true, pointerId: 1, pointerType: "touch",
+    button: 0, clientX: 200, clientY: 180,
+  });
+  figure.tick(20);
+  figure.window.emit("pointercancel", { pointerId: 1 });
+  figure.tick(40);
+  assert.equal(figure.stats().draws, 1);
+  assert.equal(figure.stats().pending, 0);
+
+  figure.window.devicePixelRatio = 2;
+  figure.window.emit("resize");
+  figure.tick(60);
+  assert.equal(figure.stats().draws, 2);
+  assert.equal(figure.canvas.width, 500);
+  figure.handle!.destroy();
+});
+
+for (const interaction of ["마우스 이동", "안경 탭", "배경 탭"]) {
+  test(`포스터를 보는 동안 GPU 작업을 쉬고 첫 ${interaction}으로 한 번만 시작한다`, () => {
+    const figure = renderer({ renderInWorker: true, withPoster: true });
+    const worker = figure.workers[0];
+    figure.visible(true);
+    figure.poster.emit("pointermove", { pointerType: "touch", clientX: 640, clientY: 229 });
+    figure.window.emit("resize");
+    figure.visible(false);
+    figure.visible(true);
+    figure.tick(30_000);
+    assert.equal(worker.sent.length, 0);
+    assert.equal(figure.initialization().canvasTransfers, 0);
+    assert.equal(figure.initialization().timers, 0);
+    assert.equal(figure.stats().pending, 0);
+
+    if (interaction === "마우스 이동") {
+      for (const clientX of [680, 720, 760]) {
+        figure.poster.emit("pointermove", { pointerType: "mouse", clientX, clientY: 229 });
+      }
+    } else if (interaction === "안경 탭") {
+      figure.handle!.tapGlasses(30_000);
+    } else {
+      figure.handle!.tapBackground(1040, 350);
+    }
+    assert.deepEqual(worker.sent.map(message => message.type), ["init"]);
+    assert.equal(figure.initialization().canvasTransfers, 1);
+    worker.receive({ type: "ready" });
+    figure.tick(30_050);
+    const firstFrame = figure.workerDraws()[0].frame!;
+    if (interaction === "안경 탭") {
+      assert.ok(firstFrame.hand > 0);
+    } else {
+      assert.ok(firstFrame.yaw > 0);
+      assert.equal(firstFrame.hand, 0);
+    }
+    assert.equal(figure.initialization().firstDraws, 0);
+    worker.receive({ type: "drawn", durationMs: 16 });
+    assert.equal(figure.initialization().firstDraws, 1);
+    figure.handle!.destroy();
+    assert.equal(figure.poster.listeners.get("pointermove")?.size, 0);
+  });
+}
 
 test("Worker가 준비되고 첫 프레임을 완료할 때만 실시간 장면을 표시한다", () => {
   const figure = renderer({ renderInWorker: true });

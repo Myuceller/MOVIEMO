@@ -1,8 +1,11 @@
-:global(body):has(.landing) { font-family:"Moviemo Landing","Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-:global(body):has(.catalogPage) {
-  --catalog-font:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+@import "../../app/wordmark-font.css";
+
+:global(body):has(.landing), :global(body):has(.layout :global(.public-community)) { font-family:"Moviemo Landing","Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+:global(body):has(.catalogPage, .detail) {
+  --catalog-font:var(--movie-list-font);
   font-family:var(--catalog-font);
 }
+.layout:has(.catalogPage, .detail) .logo { font-family:"Moviemo Wordmark","Moviemo Landing",sans-serif; }
 .layout {
   display:flex;
   flex-direction:column;
@@ -16,7 +19,7 @@
   align-items:center;
   gap:9px;
   color:var(--ink);
-  font-family:"Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-family:inherit;
   font-size:23px;
   font-weight:800;
   letter-spacing:-.6px;

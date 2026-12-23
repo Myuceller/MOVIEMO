@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { achievements, achievementCatalogVersion, summarizeAchievements, type AchievementCollection } from "../src/lib/achievements";
 import { readAchievementCache, rememberAchievements, invalidateAchievements } from "../src/lib/achievement-cache";
+import { invalidateAchievements as invalidateAfterArchiveWrite } from "../src/lib/achievement-cache-store";
 import { ACHIEVEMENT_REFRESH_MESSAGE, validateAchievementCollection, withAchievementDeadline } from "../src/lib/achievement-request";
 const collection = (): AchievementCollection => ({ catalogVersion: achievementCatalogVersion, equippedTitle: "first-seat",
   population: { totalMembers: 1, calculatedAt: "2026-11-25T00:00:00Z" },
@@ -31,6 +32,22 @@ test("recent achievement cache is account-scoped, expires and can be invalidated
   assert.equal(readAchievementCache("cache-a", 2000), null);
   invalidateAchievements("cache-a");
 });
+test("archive writes invalidate only the saved account in the profile's recent cache", (context) => {
+  const users = ["one", "two", "three", "four", "five", "six"];
+  context.after(() => users.forEach(invalidateAchievements));
+  for (const userId of users.slice(0, 5)) {
+    rememberAchievements(userId, collection(), 1000);
+  }
+  rememberAchievements("one", collection(), 2000);
+  rememberAchievements("six", collection(), 2000);
+  assert.equal(readAchievementCache("two", 3000), null);
+  assert.equal(readAchievementCache("one", 3000)?.fresh, true);
+
+  invalidateAfterArchiveWrite("one");
+  assert.equal(readAchievementCache("one", 3000), null);
+  assert.equal(readAchievementCache("six", 3000)?.fresh, true);
+});
+
 test("deadline exits even when session refresh never resolves; navigation cancellation stops the request", async () => {
   const controller = new AbortController();
   let timedSignal: AbortSignal | undefined;

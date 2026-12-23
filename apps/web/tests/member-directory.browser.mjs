@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+
+const origin = "http://127.0.0.1:4631";
+const localAuth = "http://127.0.0.1:4628";
+const storageKey = "sb-127-auth-token";
+const token = "local-directory-fixture-only";
+// An existing member who joined before the signup consent flow.
+const user = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "member@example.invalid",
+  created_at: "2026-01-01T00:00:00.000Z",
+  app_metadata: {},
+  user_metadata: {},
+};
+const invitation = { id: "00000000-0000-4000-8000-000000000077", name: "테스트 상영회", inviterName: "예시 친구" };
+
+function directory(tab) {
+  const names = { friends: ["예시 친구"], incoming: ["첫 요청", "둘째 요청"], outgoing: [] };
+  const users = names[tab].map((displayName, index) => ({
+    id: `fixture-${tab}-${index}`, displayName, avatarUrl: null, friendship: tab, canViewCollection: true,
+  }));
+  return { users, records: [], page: 1, hasNext: false };
+}
+
+async function readTop(page, selector, text) {
+  const element = await page.waitForFunction((selector, text) =>
+    Array.from(document.querySelectorAll(selector)).find(node =>
+      node.textContent.trim() === text && node.getBoundingClientRect().height > 0
+    ), { timeout: 7000 }, selector, text);
+  return element.evaluate(async node => {
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return node.getBoundingClientRect().top + scrollY;
+  });
+}
+
+async function checkAccept(page, name, path, method, expected) {
+  const response = page.waitForResponse(result =>
+    result.url() === origin + path && result.request().method() === method, { timeout: 3000 });
+  const click = page.evaluate(name => {
+    const article = Array.from(document.querySelectorAll("main article")).find(item =>
+      item.querySelector("strong")?.textContent === name);
+    const buttons = Array.from(article.querySelectorAll("button:not(:disabled)"));
+    if (!buttons.some(button => button.textContent === "거절")) throw new Error("Missing decline action");
+    buttons.find(button => button.textContent === "수락").click();
+  }, name);
+  const [result] = await Promise.all([response, click]);
+  assert.ok(result.ok());
+  assert.deepEqual(JSON.parse(result.request().postData()), { action: "accept", ...expected });
+}
+
+// Local fixture build only. The caller supplies and then closes a fresh, isolated context.
+export async function checkDelayedMemberDirectory(page, base) {
+  assert.equal(new URL(base).href, origin + "/");
+  assert.equal(page.url(), "about:blank");
+  assert.notEqual(page.browserContext(), page.browser().defaultBrowserContext());
+  assert.equal((await page.browserContext().pages()).length, 1);
+  const summary = Promise.withResolvers();
+  const incoming = Promise.withResolvers();
+  const groups = Promise.withResolvers();
+  const archive = Promise.withResolvers();
+  async function intercept(request) {
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+    const headers = request.headers();
+    const reject = () => request.abort("blockedbyclient");
+    const json = body => request.respond({ contentType: "application/json", body: JSON.stringify(body),
+      headers: { "access-control-allow-origin": origin, "cache-control": "no-store" } });
+    if (headers.cookie || (headers.authorization && headers.authorization !== "Bearer " + token)) return reject();
+    if (url.origin === localAuth && path === "/auth/v1/user") {
+      if (method === "OPTIONS") return request.respond({ status: 204, headers: {
+        "access-control-allow-origin": origin, "access-control-allow-methods": "GET",
+        "access-control-allow-headers": "authorization, apikey, x-client-info, x-supabase-api-version",
+      } });
+      if (method === "GET") return json(user);
+    }
+    if (url.origin !== origin) return reject();
+    if (!path.startsWith("/api/")) {
+      if (method !== "GET" || headers.authorization) return reject();
+      if (path === "/app" || /^\/(?:_next\/static|fonts|images)\//.test(path)) return request.continue();
+      return request.respond({ status: 204 });
+    }
+    if (!headers.authorization) return reject();
+    if (path === "/api/social" && method === "PUT") return json({ ok: true });
+    if (path === "/api/groups" && method === "POST") return json({ ok: true });
+    if (method !== "GET") return reject();
+    if (path === "/api/archive") {
+      await archive.promise;
+      return json({ archive: { logs: [], catalog: [], watchlist: [] }, revision: 1 });
+    }
+    if (path === "/api/profile") return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null });
+    if (path === "/api/groups") {
+      await groups.promise;
+      return json({ groups: [], invitations: [invitation] });
+    }
+    if (path !== "/api/social") return reject();
+    const tab = url.searchParams.get("tab");
+    if (tab === "summary") {
+      await summary.promise;
+      return json({ incomingRequests: 2, incomingGroupInvitations: 1 });
+    }
+    if (tab === "incoming") await incoming.promise;
+    if (["friends", "incoming", "outgoing"].includes(tab)) return json(directory(tab));
+    return reject();
+  }
+
+  await page.setBypassServiceWorker(true);
+  await page.setRequestInterception(true);
+  page.on("request", intercept);
+  const script = await page.evaluateOnNewDocument(({ origin, storageKey, token, user }) => {
+    if (location.origin !== origin || window !== window.top || localStorage.length) return;
+    localStorage.setItem(storageKey, JSON.stringify({
+      access_token: token, refresh_token: "unused", token_type: "bearer", user,
+      expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600,
+    }));
+  }, { origin, storageKey, token, user });
+  try {
+    await page.goto(origin + "/app#friends", { waitUntil: "domcontentloaded" });
+    // Wait for the directory's deadline to expose the friend before releasing the summary.
+    const friendTop = () => readTop(page, "main article strong", "예시 친구");
+    const before = await friendTop();
+    summary.resolve();
+    const notice = 'main a[href="#friends/groups"]';
+    await page.waitForSelector(notice, { visible: true });
+    const notified = await friendTop();
+    incoming.resolve();
+    await readTop(page, "main article strong", "둘째 요청");
+    const loaded = await friendTop();
+    assert.ok(Math.max(Math.abs(notified - before), Math.abs(loaded - before)) <= 1, "Late requests moved the friend");
+    await checkAccept(page, "첫 요청", "/api/social", "PUT", { userId: "fixture-incoming-0" });
+    await page.click(notice);
+    const createTop = () => readTop(page, 'main [aria-label="내 그룹"] button', "＋ 새 그룹");
+    const pending = await createTop();
+    groups.resolve();
+    await readTop(page, "main article strong", invitation.name);
+    const ready = await createTop();
+    assert.ok(Math.abs(ready - pending) <= 1, "Group invitation moved the create button");
+    await checkAccept(page, invitation.name, "/api/groups", "POST", { groupId: invitation.id });
+    await page.goto(origin + "/app#diary", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('nav a[href="#diary"][aria-current="page"]');
+    await page.waitForSelector('main[aria-busy="true"] h1', { visible: true });
+    const footerTop = await page.$eval("footer", footer => footer.getBoundingClientRect().top + scrollY);
+    assert.ok(footerTop >= page.viewport().height - 1, "The diary footer flashed above the fold");
+    archive.resolve();
+    await page.waitForSelector('main:not([aria-busy]) h1', { visible: true });
+    return { friendTop: [before, notified, loaded], createGroupTop: [pending, ready], footerTop };
+  } finally {
+    summary.resolve();
+    incoming.resolve();
+    groups.resolve();
+    archive.resolve();
+    await page.removeScriptToEvaluateOnNewDocument(script.identifier);
+    await page.goto("about:blank");
+    page.off("request", intercept);
+    await page.setRequestInterception(false);
+  }
+}

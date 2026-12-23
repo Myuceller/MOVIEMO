@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
+import "@/app/landing-font.css";
 import styles from "./public.module.css";
 
 export function PublicHeader() {
   return (
     <header className={styles.header}>
-      <Link className={styles.logo} href="/" aria-label="무비모 홈">
+      <Link className={styles.logo} href="/" prefetch={false} aria-label="무비모 홈">
         <span className={styles.logoMark} aria-hidden="true"><i /><i /><i /><i /></span>
         무비모
       </Link>
