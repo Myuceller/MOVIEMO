@@ -1,0 +1,149 @@
+import {
+  createContext, useContext, useEffect, useRef, useState,
+  type ReactNode,
+} from "react";
+import { useIsFocused } from "@react-navigation/native";
+import { Alert, AppState, Text, View } from "react-native";
+import { ApiError, requestJson } from "../native-api";
+import type { SocialScreenProps } from "./model";
+import { Action, Loading, styles } from "./ui";
+
+export interface SocialAccount extends SocialScreenProps {
+  userId: string | null;
+  token?: string;
+}
+
+export const SocialContext = createContext<SocialAccount | null>(null);
+
+export function useAccount() {
+  const account = useContext(SocialContext);
+  if (!account) throw new Error("친구 화면에 계정 정보가 필요해요.");
+  return account;
+}
+
+function messageForError(error: unknown) {
+  if (!(error instanceof ApiError)) return "네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
+  if (error.status === 401) return "인증 시간이 만료됐어요. 계정을 다시 연결해 주세요.";
+  if (error.status === 429) return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
+  return error.message;
+}
+
+type ResponseState<T> =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; data: T; refreshError?: string };
+
+interface ResourceProps<T> {
+  path: string;
+  refreshWhileVisible?: boolean;
+  children: (result: T) => ReactNode;
+}
+
+export function Resource<T>(props: ResourceProps<T>) {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <Request<T>
+      key={props.path + ":" + attempt}
+      {...props}
+      onRetry={() => setAttempt(count => count + 1)}
+    />
+  );
+}
+
+function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourceProps<T> & { onRetry: () => void }) {
+  const { origin, token } = useAccount();
+  const [result, setResult] = useState<ResponseState<T>>({ status: "loading" });
+  const focused = useIsFocused();
+  const enabled = !refreshWhileVisible || focused;
+  const accessToken = path.startsWith("/api/public/") ? undefined : token;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let loading = false;
+    async function load() {
+      if (loading || signal.aborted) return;
+      loading = true;
+      try {
+        const data = await requestJson<T>(origin, path, accessToken, { signal });
+        if (!signal.aborted) setResult({ status: "ready", data });
+      } catch (error) {
+        if (signal.aborted) return;
+        const message = messageForError(error);
+        // 연결 오류에는 작성 중인 폼을 유지하되 권한이 사라진 그룹은 더 이상 표시하지 않는다.
+        const retryable = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+        setResult(previous => {
+          if (previous.status === "ready" && retryable) return { ...previous, refreshError: message };
+          return { status: "error", message };
+        });
+      } finally {
+        loading = false;
+      }
+    }
+    void load();
+    if (!refreshWhileVisible) return () => controller.abort();
+
+    const foreground = AppState.addEventListener("change", visibility => {
+      if (visibility === "active") void load();
+    });
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void load();
+    }, 30_000);
+    return () => {
+      foreground.remove();
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [origin, path, accessToken, enabled, refreshWhileVisible]);
+
+  if (result.status === "loading") return <Loading />;
+  if (result.status === "error") {
+    return (
+      <View style={styles.center}>
+        <Text accessibilityRole="alert" style={styles.caption}>{result.message}</Text>
+        <Action label="다시 시도" onPress={onRetry} />
+      </View>
+    );
+  }
+  return (
+    <>
+      {result.refreshError && <Text accessibilityRole="alert" style={styles.caption}>{result.refreshError}</Text>}
+      {children(result.data)}
+    </>
+  );
+}
+
+export function useMutation() {
+  const { origin, token } = useAccount();
+  const active = useRef<AbortController | null>(null);
+  const [saving, setSaving] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.current?.abort();
+    };
+  }, []);
+
+  async function save<T = unknown>(
+    path: string,
+    method: "POST" | "PATCH" | "PUT" | "DELETE",
+    body?: unknown,
+  ): Promise<T | undefined> {
+    if (!token || active.current || !mounted.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setSaving(true);
+    try {
+      const data = await requestJson<T>(origin, path, token, { method, body, signal: controller.signal });
+      if (!controller.signal.aborted) return data;
+    } catch (error) {
+      if (!controller.signal.aborted) Alert.alert("저장하지 못했어요", messageForError(error));
+    } finally {
+      if (!controller.signal.aborted) setSaving(false);
+      active.current = null;
+    }
+  }
+  return { save, saving };
+}

@@ -1,0 +1,51 @@
+import { MIN_RATED } from "@moviemo/domain/taste-insights";
+
+export const guideSteps = [
+  {
+    id: "search",
+    title: "최근에 본 영화가 있나요?",
+    description: "‘＋ 기록’을 눌러 영화를 찾아보세요.\n상세 화면에서 ‘별점·감상 기록하기’를 선택해요.",
+  },
+  {
+    id: "rate",
+    title: "별점으로 취향을 찾아요",
+    description: `관람일과 별점을 저장하면 ‘일지’에 남아요.\n${MIN_RATED}편에 별점을 매긴 뒤 ‘취향’을 열어 보세요.`,
+  },
+  {
+    id: "backup",
+    title: "계정 연결은 선택이에요",
+    description: "계정 없이 바로 기록할 수 있어요.\n앱을 지우거나 휴대폰을 바꾸기 전엔 오른쪽 위 ‘백업’에서 계정을 연결해 주세요.",
+  },
+] as const;
+
+export type GuideAction = "next" | "back" | "skip";
+
+interface GuideMarker {
+  readonly exists: boolean;
+  create(): void;
+}
+
+export function shouldShowGuide(openMarker: () => GuideMarker) {
+  try {
+    return !openMarker().exists;
+  } catch {
+    // 기기가 잠겨 있어도 앱을 시작할 수 있고, 사용법은 홈에서 다시 열 수 있다.
+    return false;
+  }
+}
+
+export function markGuideSeen(openMarker: () => GuideMarker) {
+  try {
+    const marker = openMarker();
+    if (!marker.exists) marker.create();
+  } catch {
+    // 저장 공간이 부족해도 사용법을 닫고 계속 쓸 수 있어야 한다.
+  }
+}
+
+export function nextGuideIndex(index: number, action: GuideAction) {
+  if (action === "skip") return null;
+  const nextIndex = action === "next" ? index + 1 : index - 1;
+  if (nextIndex < 0 || nextIndex >= guideSteps.length) return null;
+  return nextIndex;
+}

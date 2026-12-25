@@ -25,3 +25,15 @@ serviceAccount*.json
 
 # Local PostgreSQL cluster, credentials and logs
 /.local/
+
+# Expo development builds and local signing files
+.expo/
+apps/mobile/dist/
+apps/mobile/android/
+apps/mobile/ios/
+expo-env.d.ts
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision

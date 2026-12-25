@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner,
+} from "@moviemo/domain";
+import {
+  friendshipActions, pollDeadline, publicQuery, readSharedCollection, sharedListQuery, socialQuery, toggleSelection,
+} from "../src/social/model";
+
+test("친구 관계마다 신청·수락·거절·취소·해제 중 가능한 동작만 제공한다", () => {
+  assert.deepEqual(friendshipActions.incoming, ["accept", "decline"]);
+  assert.deepEqual(friendshipActions.outgoing, ["cancel"]);
+  assert.deepEqual(friendshipActions.none, ["request"]);
+  assert.deepEqual(friendshipActions.friends, ["remove"]);
+});
+
+test("검색어의 기호와 공개 기록 커서가 다른 쿼리로 해석되지 않는다", () => {
+  const origin = "https://unit.test";
+  const member = new URL(socialQuery("discover", "  김&민 + ?  ", 2), origin);
+  assert.equal(member.pathname, "/api/social");
+  assert.deepEqual(Object.fromEntries(member.searchParams), { tab: "discover", page: "2", q: "김&민 + ?" });
+  const publicPage = new URL(publicQuery("민", "a_b", "next_2"), origin);
+  assert.equal(publicPage.pathname, "/api/public/social");
+  assert.deepEqual(Object.fromEntries(publicPage.searchParams), { profile: "a_b", cursor: "next_2", q: "민" });
+  assert.equal(sharedListQuery("blue", "list"), "/api/groups?id=blue&list=list");
+});
+
+test("마감 날짜는 현지 시각 18시로 계산하고 과거와 존재하지 않는 날짜를 거부한다", () => {
+  const now = new Date(2028, 1, 26, 19);
+  const deadline = new Date(2028, 1, 29, 18).toISOString();
+  assert.equal(pollDeadline("threeDays", "", now), deadline);
+  assert.equal(pollDeadline("date", "2028-02-29", now), deadline);
+  assert.equal(pollDeadline("date", "2028-02-30", now), undefined);
+  assert.equal(pollDeadline("date", "2028-02-26", now), undefined);
+  assert.equal(pollDeadline("date", "2028-01-00", now), undefined);
+  assert.equal(pollDeadline("none", "2028-02-29", now), null);
+});
+
+test("단일 투표는 기존 표를 교체하고 복수 투표와 함께 봄은 하나씩 추가·취소한다", () => {
+  const saved = ["one"];
+  assert.deepEqual(toggleSelection(saved, "two", false), ["two"]);
+  assert.deepEqual(toggleSelection(saved, "one", false), []);
+  const draft = toggleSelection(saved, "two");
+  assert.deepEqual(draft, ["one", "two"]);
+  assert.deepEqual(toggleSelection(draft, "one"), ["two"]);
+  assert.deepEqual(saved, ["one"]);
+});
+
+test("개표 전, 동률, 무득표, 방장 선택 및 단독 1위를 구분한다", () => {
+  const first = { id: "a", voterIds: ["friend"] };
+  const second = { id: "b", voterIds: ["me"] };
+  const poll = { isClosed: true, decidedCandidateId: null, candidates: [first, second] };
+  assert.equal(findPollWinner(poll), null);
+  assert.deepEqual(findLeadingCandidates(poll.candidates), [first, second]);
+  assert.equal(findPollWinner({ ...poll, decidedCandidateId: "b" }), second);
+  assert.equal(findPollWinner({ ...poll, candidates: [first] }), first);
+  assert.equal(findPollWinner({ ...poll, candidates: [{ id: "a", voterIds: [] }] }), null);
+  assert.equal(findPollWinner({ ...poll, isClosed: false, candidates: [first] }), null);
+});
+
+test("앱과 웹이 같은 칭호 장식과 카탈로그를 사용한다", () => {
+  assert.ok(achievementCatalogVersion.startsWith("titles-"));
+  for (const title of achievements) {
+    assert.deepEqual(avatarOrnament(title), title.ornament);
+  }
+});
+
+test("공유 주소는 현재 서버에서 받은 리스트와 티어표 ID만 읽는다", () => {
+  const origin = "https://unit.test";
+  const id = "a38fa51b-db20-45cc-b288-804e744d57d2";
+  const list = "/lists/" + id;
+  assert.deepEqual(readSharedCollection(origin + list + "?shared=1", origin), { kind: "lists", id });
+  assert.deepEqual(readSharedCollection(origin + "/tier-lists/" + id, origin), { kind: "tier-lists", id });
+  assert.equal(readSharedCollection("https://unit.test.example" + list, origin), null);
+  assert.equal(readSharedCollection("https://name@unit.test" + list, origin), null);
+  assert.equal(readSharedCollection(origin + list + "/posters", origin), null);
+  assert.equal(readSharedCollection(origin + "/lists/invalid", origin), null);
+});

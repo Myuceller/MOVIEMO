@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Moviemo",
+    "slug": "scenelog",
+    "scheme": "com.myuceller.scenelog",
+    "ios": { "bundleIdentifier": "com.myuceller.scenelog" },
+    "android": { "package": "com.myuceller.scenelog" },
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "plugins": [
+      "expo-secure-store",
+      ["expo-image-picker", {
+        "photosPermission": "프로필과 그룹에 사용할 사진을 선택합니다.",
+        "cameraPermission": false,
+        "microphonePermission": false
+      }]
+    ]
+  }
+}
