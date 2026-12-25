@@ -24,6 +24,10 @@ if (!process.env.KAKAO_ADMIN_KEY?.trim()) {
   console.warn("KAKAO_ADMIN_KEY is missing. Kakao-linked accounts will need operator assistance to withdraw.");
 }
 
+if (process.env.NEXT_PUBLIC_SUPABASE_KAKAO_ENABLED === "true" && !/^[1-9]\d{0,19}$/.test(process.env.KAKAO_APP_ID?.trim() ?? "")) {
+  console.warn("KAKAO_APP_ID is missing or invalid. Verify Kakao unlink webhook settings.");
+}
+
 const databaseUrl = URL.parse(process.env.DATABASE_URL.trim());
 if (!databaseUrl?.hostname || !["postgres:", "postgresql:"].includes(databaseUrl.protocol)) {
   console.error("Invalid DATABASE_URL. Check the PostgreSQL URL inside the Vercel Production build.");

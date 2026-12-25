@@ -53,7 +53,18 @@ test("세션 키 유실과 손상된 세션·연동 값을 SDK가 덮어쓰기 �
     }, sessionKey), unavailable);
   }
   await checkStoredAccount({ async getItem() { return null; } }, sessionKey);
-  await checkStoredAccount({ async getItem(key) { return key === sessionKey ? session : pending; } }, sessionKey);
+  await checkStoredAccount({ async getItem(key) { return key === sessionKey ? session : null; } }, sessionKey);
+});
+
+test("이전 익명 세션과 이전 중인 세션은 원본을 변경하지 않고 별도 복구를 안내한다", async () => {
+  const legacy = { code: "legacy_guest_session" };
+  const guest = JSON.stringify({ ...JSON.parse(session), user: { id: "guest", is_anonymous: true } });
+  for (const [current, transfer] of [[guest, null], [session, pending]]) {
+    await assert.rejects(checkStoredAccount({
+      async getItem(key) { return key === sessionKey ? current : transfer; },
+    }, sessionKey), legacy);
+  }
+  assert.equal(recoveryProject(legacy, project), project);
 });
 
 test("승인 후 현재 서버와 프로젝트에 속한 폴더만 옮기고 다른 서버와 기존 암호문은 유지한다", () => {

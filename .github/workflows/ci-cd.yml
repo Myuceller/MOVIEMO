@@ -31,7 +31,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - name: Bundle iOS and Android
+      - name: Export Android and iOS bundles
         run: npm run build:mobile
       - name: Check page audit coverage
         run: npm run quality:pages -- --list

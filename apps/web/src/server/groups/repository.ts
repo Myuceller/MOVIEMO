@@ -88,9 +88,10 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         FROM moviemo.group_shares s JOIN moviemo.profiles p ON p.user_id=s.author_id
         LEFT JOIN moviemo.film_lists l ON l.id = s.list_id AND l.owner_id = s.author_id
         WHERE s.group_id=$1 AND s.movie_category IS DISTINCT FROM 'watchlist'
+          AND NOT moviemo.members_blocked($2, s.author_id)
           AND (s.list_id IS NULL OR ${CAN_SHARE_LIST_WITH_GROUP_SQL})
         ORDER BY s.created_at DESC,s.id DESC`,
-          [groupId],
+          [groupId, userId],
         );
         const watchers = await readShareWatchers(client, groupId);
         // Only the owner sees who has not answered yet, and can take the invitation back.
@@ -126,8 +127,9 @@ export function createGroupRepository(getPool: () => DatabasePool = getDatabaseP
         l.title,l.description,l.visibility,l.items,l.revision,l.updated_at::text AS "updatedAt"
         FROM moviemo.film_lists l JOIN moviemo.profiles p ON p.user_id=l.owner_id
         JOIN moviemo.group_shares s ON s.list_id = l.id AND s.author_id = l.owner_id
-        WHERE s.group_id = $1 AND l.id = $2 AND ${CAN_SHARE_LIST_WITH_GROUP_SQL}`,
-          [groupId, listId],
+        WHERE s.group_id = $1 AND l.id = $2 AND ${CAN_SHARE_LIST_WITH_GROUP_SQL}
+          AND NOT moviemo.members_blocked($3, l.owner_id)`,
+          [groupId, listId, userId],
         );
         if (!lists.rows.length) {
           throw groupNotFound();

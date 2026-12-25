@@ -9,8 +9,6 @@ type PendingMerge = {
   tokens: SessionTokens;
 };
 
-export type PendingTransfer = Pick<PendingMerge, "sourceId" | "targetId">;
-
 type GuestSessionOptions = {
   auth: SessionAuth;
   storage: SupportedStorage;
@@ -59,7 +57,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     return result;
   }
 
-  async function finishMerge(sourceId: string, target: Session, resuming: boolean) {
+  async function finishMerge(sourceId: string, target: Session) {
     const source = await requireGuestSession(auth, sourceId);
     if (!target.user.id || target.user.is_anonymous !== false || target.user.id === sourceId) {
       throw accountError("account_changed");
@@ -85,10 +83,6 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     if (!response.ok) {
       if (response.status >= 500) throw accountError("merge_pending");
       const body = await response.json().catch(() => null);
-      // 재시도에서 인증이 거절돼도 앞선 요청이 서버에서 이미 완료됐을 수 있다.
-      if (resuming || response.status === 401 || body?.error?.code === "SIGNUP_CONSENT_REQUIRED") {
-        throw accountError("merge_pending");
-      }
       await storage.removeItem(pendingKey);
       if (body?.error?.code === "ARCHIVE_ALREADY_MERGED") throw accountError("merge_conflict");
       throw accountError("merge_failed");
@@ -119,7 +113,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
       if (session?.user.id === pending.sourceId && session.user.is_anonymous) {
         const target = await restoreTarget(pending.tokens);
         if (target.user.id !== pending.targetId) throw accountError("account_changed");
-        return finishMerge(pending.sourceId, target, true);
+        return finishMerge(pending.sourceId, target);
       }
       // 로그아웃하거나 다른 계정으로 전환한 뒤에는 이전 세션을 복원하지 않는다.
       await storage.removeItem(pendingKey);
@@ -145,16 +139,6 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
       opening ??= withAccountLock(() => openSession(createAnonymous)).finally(() => { opening = undefined; });
       return opening;
     },
-    pendingTransfer() {
-      return withAccountLock(async (): Promise<PendingTransfer | undefined> => {
-        await requireStorage();
-        const value = await storage.getItem(pendingKey);
-        if (!value) return;
-        const { sourceId, targetId } = parsePendingMerge(value);
-        await requireGuestSession(auth, sourceId);
-        return { sourceId, targetId };
-      });
-    },
     requireLinkableGuest,
     acceptLinkedSession(sourceId: string, linked: Session) {
       return withAccountLock(async () => {
@@ -174,7 +158,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
           const pending = parsePendingMerge(previous);
           if (pending.sourceId !== sourceId || pending.targetId !== target.user.id) throw accountError("merge_conflict");
         }
-        return finishMerge(sourceId, target, Boolean(previous));
+        return finishMerge(sourceId, target);
       });
     },
   };

@@ -1,4 +1,5 @@
 "use client";
+import { SOCIAL_UPDATED } from "@/lib/api/social";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trackFeature } from "@/lib/analytics/events";
 import {
@@ -72,8 +73,16 @@ export function GroupsPanel({
         closeSharedFilmList();
       }
     }
+    function refreshAfterBlock(event: Event) {
+      if (!(event instanceof CustomEvent) || event.detail.userId !== userId) return;
+      closeSharedFilmList();
+      setGroupDetail(null);
+      setRevision(value => value + 1);
+    }
+    window.addEventListener(SOCIAL_UPDATED, refreshAfterBlock);
     const unsubscribeLocation = subscribeToLocation(closeListOutsideListsTab);
     return () => {
+      window.removeEventListener(SOCIAL_UPDATED, refreshAfterBlock);
       unsubscribeLocation();
       sharedListRequestRef.current?.abort();
     };

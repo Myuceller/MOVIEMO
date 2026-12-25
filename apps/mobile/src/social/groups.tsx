@@ -10,6 +10,7 @@ import { socialQuery, toggleSelection } from "./model";
 import { pickPhoto } from "./photo";
 import { GroupPolls } from "./polls";
 import { ReportAction } from "./report";
+import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
 import { GroupShares } from "./shares";
 import { Action, Avatar, Choices, confirmAction, Page, Pager, SearchField, useSocialStyles } from "./ui";
@@ -227,21 +228,24 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
           ? member.name + "님에게 보낸 초대를 취소할까요?"
           : member.name + "님을 그룹에서 내보낼까요?\n" + departureNotice;
         return (
-          <View key={member.id} style={styles.row}>
-            <Avatar name={member.name} uri={member.avatarUrl} />
-            <View style={styles.grow}>
-              <Text style={styles.label}>{member.name}{member.id === userId && " (나)"}</Text>
-              {isOwner && <Text style={styles.accent}>방장</Text>}
-              {isPending && <Text style={styles.caption}>초대 중</Text>}
+          <View key={member.id} style={styles.stack}>
+            <View style={styles.row}>
+              <Avatar name={member.name} uri={member.avatarUrl} />
+              <View style={styles.grow}>
+                <Text style={styles.label}>{member.name}{member.id === userId && " (나)"}</Text>
+                {isOwner && <Text style={styles.accent}>방장</Text>}
+                {isPending && <Text style={styles.caption}>초대 중</Text>}
+              </View>
+              {owner && !isOwner && (
+                <Action
+                  label={label}
+                  disabled={saving}
+                  onPress={() => confirmAction(label, message, () =>
+                    onSubmit({ action: "removeMember", groupId, memberId: member.id }))}
+                />
+              )}
             </View>
-            {owner && !isOwner && (
-              <Action
-                label={label}
-                disabled={saving}
-                onPress={() => confirmAction(label, message, () =>
-                  onSubmit({ action: "removeMember", groupId, memberId: member.id }))}
-              />
-            )}
+            <SafetyActions name={member.name} target={{ targetType: "profile", targetUserId: member.id }} />
           </View>
         );
       })}

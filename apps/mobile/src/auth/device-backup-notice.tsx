@@ -15,6 +15,7 @@ export function DeviceBackupNotice() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
+    if (!session || session.user.is_anonymous) return;
     let active = true;
     void deviceArchive.read().then(snapshot => {
       if (active && hasDeviceRecords(snapshot)) setRevision(snapshot.revision);
@@ -22,7 +23,7 @@ export function DeviceBackupNotice() {
       if (active) Alert.alert("기기 기록을 확인하지 못했어요", "잠금과 저장 공간을 확인한 뒤 앱을 다시 열어 주세요.");
     });
     return () => { active = false; };
-  }, [deviceArchive]);
+  }, [deviceArchive, session]);
 
   if (!session || session.user.is_anonymous || !project || revision === undefined) return null;
   const target = { project, userId: session.user.id, accessToken: session.access_token };
@@ -58,5 +59,5 @@ export function DeviceBackupNotice() {
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   notice: { backgroundColor: colors.tint, padding: 14 },
-  text: { fontWeight: "700", fontSize: 14, textAlign: "center", color: colors.muted },
+  text: { fontWeight: "700", fontSize: 14, textAlign: "center", color: colors.accent },
 }));

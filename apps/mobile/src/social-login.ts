@@ -42,7 +42,7 @@ function isAuthorizationUrl(request: LoginRequest, origin: string, supabaseUrl?:
   callback.hash = "app_state=" + request.state;
   const params = address.searchParams;
   const provider = params.get("provider");
-  if (provider !== "google" && provider !== "kakao") return false;
+  if (provider !== "google" && provider !== "kakao" && provider !== "apple") return false;
   if (params.get("redirect_to") !== callback.href) return false;
   if (params.get("code_challenge_method")?.toLowerCase() !== "s256") return false;
   if (!challengePattern.test(params.get("code_challenge") ?? "")) return false;

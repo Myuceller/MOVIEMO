@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -11,6 +11,9 @@ import type { AppRoutes } from "../navigation";
 import { useGuide } from "../onboarding";
 import { shareArchive } from "./archive-export";
 import { PolicyReader, type DocumentName } from "./policy-reader";
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
+const tmdbLogo = require("../../assets/tmdb-alt-short-blue.png");
 
 const modeNames: Record<AppearanceMode, string> = { system: "기기 설정", light: "라이트", dark: "다크" };
 
@@ -99,6 +102,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
           {member && <Row icon="person-remove-outline" label="회원 탈퇴" onPress={openWithdrawal}
             disabled={saving || loading} destructive />}
         </View>
+        <Image source={tmdbLogo} style={styles.tmdb} resizeMode="contain" accessibilityLabel="TMDB" />
         <Text style={styles.hint}>영화 정보 제공 · TMDB{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
       </ScrollView>
       {reading && <PolicyReader document={reading} onClose={() => setReading(undefined)}
@@ -123,5 +127,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   dim: { opacity: 0.5 },
   row: { flexDirection: "row", minHeight: 56, alignItems: "center", gap: 12 },
   label: { flex: 1, fontWeight: "600", fontSize: 16 },
+  tmdb: { width: 110, height: 16, marginTop: 10 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 20 },
 }));

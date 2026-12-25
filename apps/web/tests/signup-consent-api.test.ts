@@ -4,7 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { GET as readAccount } from "../src/app/api/auth/me/route";
 import { POST as acceptConsent } from "../src/app/api/auth/signup-consent/route";
 import { signupConsentKey, signupPolicy, type SignupConsent } from "../src/lib/signup-policy";
-import { requireArchiveAccess, requireSignupConsent } from "../src/server/auth/authenticate";
+import { requireSignupConsent } from "../src/server/auth/authenticate";
 import { createSignupConsentHandler } from "../src/server/auth/signup-consent";
 import { ApiError } from "../src/server/http/errors";
 
@@ -60,7 +60,12 @@ test("처리방침 안내 개정 전의 유효한 서버 기록만 유지하고 
   const intermediateReceipt = { ...priorReceipt, privacyVersion: "2026-12-23.1" };
   const intermediateMember = { ...newMember, app_metadata: { [signupConsentKey]: intermediateReceipt } };
   assert.equal(requireSignupConsent(intermediateMember), intermediateMember);
+  const previousReceipt = { ...receipt, termsVersion: "2026-12-23.1", privacyVersion: "2026-12-23.2" };
+  const previousMember = { ...newMember, app_metadata: { [signupConsentKey]: previousReceipt } };
+  assert.equal(requireSignupConsent(previousMember), previousMember);
   for (const invalidReceipt of [
+    { ...previousReceipt, termsVersion: signupPolicy.termsVersion },
+    { ...previousReceipt, privacyVersion: signupPolicy.privacyVersion },
     priorConsent,
     { ...priorReceipt, termsVersion: "old" },
     { ...priorReceipt, privacyVersion: signupPolicy.privacyVersion },
@@ -75,6 +80,7 @@ test("처리방침 안내 개정 전의 유효한 서버 기록만 유지하고 
 
   const save = context.mock.fn(async () => {});
   const accept = createSignupConsentHandler(async () => newMember, save);
+  assert.equal((await accept(consentRequest(previousReceipt))).status, 400);
   assert.equal((await accept(consentRequest(priorConsent))).status, 400);
   assert.equal((await accept(consentRequest(intermediateReceipt))).status, 400);
   assert.equal(save.mock.callCount(), 0);
@@ -177,12 +183,4 @@ test("회원 API는 사용자가 쓴 동의 정보 대신 서버가 저장을 �
   const account = await readAccount(accountRequest());
   assert.equal(account.status, 200);
   assert.equal((await account.json()).user.id, user.id);
-});
-
-test("개인 기록은 검증된 익명 세션과 가입이 완료된 회원만 접근한다", () => {
-  const guest = { ...newMember, is_anonymous: true };
-  const member = { ...newMember, app_metadata: { [signupConsentKey]: receipt } };
-  assert.equal(requireArchiveAccess(guest), guest);
-  assert.equal(requireArchiveAccess(member), member);
-  assert.throws(() => requireArchiveAccess(newMember), { status: 403, code: "SIGNUP_CONSENT_REQUIRED" });
 });

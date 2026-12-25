@@ -12,6 +12,7 @@ import {
 import { useAuth } from "./auth";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { Poster } from "./archive/components";
+import { useSocialRefresh } from "./social/requests";
 import { MemberSearch } from "./member-search";
 import { loadMovies } from "./movie-data";
 import type { Movie, MovieListResponse } from "@moviemo/types";
@@ -35,6 +36,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
   const styles = useStyles();
   const { colors } = useAppearance();
   const { session } = useAuth();
+  const { revision: socialRevision } = useSocialRefresh();
   const [moviesOnly, setMoviesOnly] = useState(false);
   const token = session && !session.user.is_anonymous ? session.access_token : undefined;
   const unified = !!token && !moviesOnly && !!query && query.length <= 60 && page === 1;
@@ -117,7 +119,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
         </Pressable>
       </View>
       {unified && token && (
-        <MemberSearch key={attempt} origin={baseUrl} query={query} token={token}
+        <MemberSearch key={socialRevision + "/" + attempt} origin={baseUrl} query={query} token={token}
           onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />
       )}
       {token && query.length > 60 && <Text style={styles.message}>60자가 넘는 검색어는 영화만 검색해요.</Text>}

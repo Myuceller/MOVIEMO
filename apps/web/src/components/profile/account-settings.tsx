@@ -1,5 +1,7 @@
 "use client";
 
+import { SafetyHistory } from "./safety-history";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -79,6 +81,10 @@ export function AccountSettings({ user }: { user: User }) {
         <p>이 기기에서 사용할 화면 모드를 선택하세요.</p>
       </div>
       <AppearancePicker />
+    </section>
+    <section className={styles.card} aria-labelledby="safety-heading">
+      <h2 id="safety-heading">신고 및 차단</h2>
+      <SafetyHistory key={user.id} viewerId={user.id} />
     </section>
     <AnalyticsPreferences variant="settings" />
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">

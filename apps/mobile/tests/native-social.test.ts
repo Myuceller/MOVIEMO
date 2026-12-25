@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { requestJson } from "../src/native-api";
 import {
   achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner,
 } from "@moviemo/domain";
 import {
   describePollVotes, friendshipActions, hasWatcherListChanged, pollDeadline, publicQuery,
-  readSharedCollection, requiresSocialSession, sharedListQuery, socialQuery, toggleSelection, watcherPermissions,
+  readSharedCollection, sharedListQuery, socialQuery, socialViewer, toggleSelection, watcherPermissions,
 } from "../src/social/model";
 
 test("친구 관계마다 신청·수락·거절·취소·해제 중 가능한 동작만 제공한다", () => {
@@ -73,6 +74,7 @@ test("익명 투표는 투표자 이름 없이 득표수로만 결과를 표시�
   };
   assert.equal(describePollVotes(anonymousWinner, true, names), "2표");
   assert.equal(findPollWinner(poll), anonymousWinner);
+  assert.equal(findPollWinner({ ...poll, isClosed: false }), null);
 });
 
 test("함께 본 명단은 작성자만 수정하고 다른 관람자는 본인만 뺄 수 있다", () => {
@@ -92,12 +94,22 @@ test("명단 편집 중 다른 멤버가 빠지거나 교체되면 저장을 막
   assert.equal(hasWatcherListChanged(expected, [me, { ...friend, id: "another" }]), true);
 });
 
-test("공개 기록과 프로필 링크는 게스트에게 열고 닉네임 검색과 친구 조회에 인증을 요구한다", () => {
-  assert.equal(requiresSocialSession(publicQuery("")), false);
-  assert.equal(requiresSocialSession(publicQuery(" ", "profile", "q=검색")), false);
-  assert.equal(requiresSocialSession(publicQuery("친구", undefined, "next")), true);
-  assert.equal(requiresSocialSession(socialQuery("friends", "", 1)), true);
-  assert.equal(requiresSocialSession("/api/groups"), true);
+test("회원은 공개 피드에도 차단 적용을 위해 인증하고, 기기·익명 게스트는 인증 없이 읽는다", async context => {
+  const headers: (string | null)[] = [];
+  context.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    headers.push(new Headers(init.headers).get("Authorization"));
+    return Response.json({ records: [] });
+  });
+  const member = socialViewer({ user: { id: "viewer" }, access_token: "member-session" });
+  const anonymous = socialViewer({ user: { id: "guest", is_anonymous: true }, access_token: "anonymous-session" });
+  const guest = socialViewer(null);
+  assert.equal(member.userId, "viewer");
+  assert.equal(anonymous.userId, null);
+  assert.equal(guest.userId, null);
+  for (const viewer of [member, anonymous, guest]) {
+    await requestJson("https://unit.test", publicQuery(""), viewer.token);
+  }
+  assert.deepEqual(headers, ["Bearer member-session", null, null]);
 });
 
 test("앱과 웹이 같은 칭호 장식과 카탈로그를 사용한다", () => {

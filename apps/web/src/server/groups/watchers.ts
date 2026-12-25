@@ -81,11 +81,12 @@ export async function saveShareWatchers(
   if (addedIds.length) {
     const members = await client.query(
       `SELECT user_id FROM moviemo.group_members
-       WHERE group_id = $1 AND status = 'member' AND user_id = ANY($2::text[]) FOR KEY SHARE`,
-      [groupId, addedIds],
+       WHERE group_id = $1 AND status = 'member' AND user_id = ANY($2::text[])
+         AND NOT moviemo.members_blocked($3, user_id) FOR KEY SHARE`,
+      [groupId, addedIds, userId],
     );
     if (members.rows.length !== addedIds.length) {
-      throw new ApiError(400, "NOT_GROUP_MEMBER", "그룹 멤버만 선택할 수 있어요.");
+      throw new ApiError(400, "NOT_GROUP_MEMBER", "함께 본 사람으로 선택할 수 없는 회원이 있어요.");
     }
     await client.query(
       `INSERT INTO moviemo.group_share_watchers(share_id, user_id)

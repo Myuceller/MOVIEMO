@@ -10,6 +10,7 @@ import { toArchiveMovie } from "../archive/model";
 import type { GroupControls } from "./groups";
 import { hasWatcherListChanged, sharedListQuery, toggleSelection, watcherPermissions } from "./model";
 import { Resource, useAccount } from "./requests";
+import { SafetyActions } from "./safety";
 import { Action, confirmAction, MovieRow, useSocialStyles } from "./ui";
 
 export function MoviePicker({ saving, onSelect, excludedIds = [] }: {
@@ -93,9 +94,12 @@ function ShareList({ detail, saving, onSubmit, lists }: GroupControls & { lists:
         label="선택한 리스트 공유하기"
         primary
         disabled={saving || !selectedList}
-        onPress={() => selectedList && onSubmit({
-          action: "list", groupId: detail.group.id, listId: selectedList.id, note: "",
-        })}
+        onPress={() => selectedList && confirmAction(
+          "리스트 공유",
+          selectedList.title + "을 " + detail.group.name + " 그룹에 공유할까요?",
+          () => onSubmit({ action: "list", groupId: detail.group.id, listId: selectedList.id, note: "" }),
+          "default",
+        )}
       />
     </View>
   );
@@ -207,9 +211,8 @@ function WatcherDetails(props: WatchedShareProps) {
             <Action
               label="명단에서 나만 빼기"
               disabled={saving}
-              onPress={() => onSubmit({
-                action: "removeSelfFromWatchers", groupId: detail.group.id, shareId: share.id,
-              })}
+              onPress={() => confirmAction("명단에서 나만 빼기", "함께 본 사람에서 내 이름을 지울까요?", () =>
+                onSubmit({ action: "removeSelfFromWatchers", groupId: detail.group.id, shareId: share.id }))}
             />
           )}
         </>
@@ -279,6 +282,10 @@ export function GroupShares(props: ShareProps) {
           {share.listId && (
             <SharedList groupId={groupId} listId={share.listId} title={share.listTitle || "공유 리스트"} />
           )}
+          <SafetyActions
+            name={share.authorName}
+            target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }}
+          />
           {share.authorId === userId && (
             <Action label="공유 취소" disabled={saving} onPress={() => removeShare(share)} />
           )}

@@ -119,6 +119,9 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
               {supportTopics.map(topic => (
                 <View key={topic.id} style={styles.section} onLayout={jumpToSection(topic.id)}>
                   <Text style={styles.title}>{topic.title}</Text>
+                  {topic.id === "reports" && (
+                    <Text style={styles.body}>회원은 프로필과 감상 기록, 그룹 공유 글에서 직접 신고할 수 있어요. 내 프로필에서 신고 상태와 차단한 회원을 확인하세요.</Text>
+                  )}
                   <Text style={styles.body}>{topic.description}</Text>
                   {link(topic.link.label, topic.link.href)}
                   {contact?.contactEmail && link(topic.action + " 메일 작성", buildSupportMailto(contact.contactEmail, topic))}

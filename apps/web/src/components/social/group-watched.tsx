@@ -1,4 +1,5 @@
 "use client";
+import { SafetyActions } from "./safety-actions";
 import { useState } from "react";
 import Image from "next/image";
 import { Modal } from "@/components/moviemo/ui";
@@ -104,6 +105,8 @@ export function GroupWatcherSheet({
     <Modal title={isAuthor ? "누구랑 봤어요?" : "함께 본 사람"} onClose={onClose}>
       <div className={styles.sheet}>
         <p className={styles.sheetNote}>{movie.title} · {formatWatchedDate(share.createdAt)}</p>
+        <SafetyActions viewerId={userId} label={`${share.authorName}님의 ${movie.title} 기록`}
+          target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} onBlocked={onClose} />
         {errorMessage && <p role="alert" className={styles.alert}>{errorMessage}</p>}
         {isAuthor && hasChanged && !errorMessage && (
           <p role="alert" className={styles.alert}>

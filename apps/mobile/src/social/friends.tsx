@@ -6,7 +6,7 @@ import type {
   FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialSummary, SocialTab,
 } from "@moviemo/types";
 import { friendshipActions, publicQuery, readSharedCollection, socialQuery } from "./model";
-import { ReportAction } from "./report";
+import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
 import { Action, Avatar, confirmAction, MovieRow, Pager, SearchField, useSocialStyles } from "./ui";
 
@@ -14,7 +14,7 @@ type OpenProfile = (id: string) => void;
 
 function Review({ record, onProfile }: { record: SocialRecord; onProfile?: OpenProfile }) {
   const styles = useSocialStyles();
-  const { onMovie, userId } = useAccount();
+  const { onMovie } = useAccount();
   const [revealed, setRevealed] = useState(false);
   return (
     <View style={styles.card}>
@@ -38,7 +38,10 @@ function Review({ record, onProfile }: { record: SocialRecord; onProfile?: OpenP
           ? <Text style={styles.note}>{record.review}</Text>
           : <Action label="스포일러 포함 · 감상 보기" onPress={() => setRevealed(true)} />
       )}
-      {userId !== record.userId && <ReportAction label="기록 신고" />}
+      <SafetyActions
+        name={record.displayName}
+        target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }}
+      />
     </View>
   );
 }
@@ -112,9 +115,9 @@ function FriendCard({ person, onChange, onProfile }: {
               onPress={() => handleAction(action)}
             />
           ))}
-          {isProfileDetail && <ReportAction label="회원 신고" />}
         </View>
       )}
+      <SafetyActions name={person.displayName} target={{ targetType: "profile", targetUserId: person.id }} />
     </View>
   );
 }
@@ -198,7 +201,7 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
       {!profileId && <SharedLinkEntry />}
       {userId && !profileId && <SearchField placeholder="공개 프로필 검색" onSearch={search} />}
       {!userId && !profileId && <Text style={styles.caption}>계정을 연결하면 닉네임으로 검색할 수 있어요.</Text>}
-      <Resource<PublicSocial> path={publicQuery(query, profileId, cursors.at(-1))}>
+      <Resource<PublicSocial> path={publicQuery(query, profileId, cursors.at(-1))} refreshWhileVisible>
         {({ profiles, records, nextCursor, page }) => (
           <>
             {showProfiles && profiles.length > 0 && (
@@ -219,7 +222,12 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
                 ))}
               </ScrollView>
             )}
-            {profileId && profiles.length > 0 && <ReportAction label="회원 신고" />}
+            {profileId && profiles.length > 0 && (
+              <SafetyActions
+                name={profiles[0].displayName}
+                target={{ targetType: "profile", targetUserId: profileId }}
+              />
+            )}
             {!records.length && <Text style={styles.caption}>표시할 공개 기록이 없어요.</Text>}
             {records.map(record => (
               <Review

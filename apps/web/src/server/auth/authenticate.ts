@@ -3,12 +3,10 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabaseAuth } from "@/server/supabase/auth";
 import { ApiError } from "@/server/http/errors";
 import { needsSignupConsent } from "@/lib/signup-policy";
+import { requireCanContribute } from "@/server/moderation/restrictions";
 
 type AuthVerifier = Pick<SupabaseClient["auth"], "getUser">;
-export function createAuthenticator(
-  getAuth: () => AuthVerifier = getSupabaseAuth,
-  options: { allowAnonymous?: boolean } = {},
-) {
+export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAuth) {
   return async function authenticate(request: Request): Promise<User> {
     const token = request.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1];
     if (!token || token.length > 8192) throw new ApiError(401, "AUTH_REQUIRED", "로그인이 필요합니다.");
@@ -21,7 +19,7 @@ export function createAuthenticator(
         }
         throw error;
       }
-      if (!data.user?.id || data.user.deleted_at || (!options.allowAnonymous && data.user.is_anonymous)) {
+      if (!data.user?.id || data.user.deleted_at || data.user.is_anonymous) {
         throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
       }
       return data.user;
@@ -31,7 +29,6 @@ export function createAuthenticator(
     }
   };
 }
-
 // 가입 완료와 본인 탈퇴는 가입 동의 전에도 가능하다. 일반 회원 API는 동의 기록을 확인한다.
 export const verifySession = createAuthenticator();
 
@@ -42,17 +39,15 @@ export function requireSignupConsent(user: User) {
   return user;
 }
 
-export async function authenticate(request: Request) {
+// 신고와 차단은 작성 제한 중에도 이용할 수 있다.
+export async function authenticateMember(request: Request) {
   return requireSignupConsent(await verifySession(request));
 }
 
-// 개인 기록은 검증된 익명 세션에만 가입 동의 예외를 둔다. 회원은 웹·앱에 같은 규칙을 적용한다.
-const verifyArchiveSession = createAuthenticator(getSupabaseAuth, { allowAnonymous: true });
-
-export function requireArchiveAccess(user: User) {
-  return user.is_anonymous ? user : requireSignupConsent(user);
-}
-
-export async function authenticateArchive(request: Request) {
-  return requireArchiveAccess(await verifyArchiveSession(request));
+export async function authenticate(request: Request) {
+  const user = await authenticateMember(request);
+  if (["PUT", "PATCH", "POST"].includes(request.method)) {
+    await requireCanContribute(user.id);
+  }
+  return user;
 }

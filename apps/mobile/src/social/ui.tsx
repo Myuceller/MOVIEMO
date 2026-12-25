@@ -160,10 +160,15 @@ export function MovieRow({ movie, onPress, detail }: {
   );
 }
 
-export function confirmAction(label: string, message: string, onConfirm: () => void) {
+export function confirmAction(
+  label: string,
+  message: string,
+  onConfirm: () => void,
+  style: "destructive" | "default" = "destructive",
+) {
   Alert.alert(label, message, [
     { text: "취소", style: "cancel" },
-    { text: label, style: "destructive", onPress: onConfirm },
+    { text: label, style, onPress: onConfirm },
   ]);
 }
 

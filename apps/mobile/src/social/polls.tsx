@@ -125,12 +125,17 @@ function RecordWinner({
         label="함께 본 영화로 기록"
         primary
         disabled={saving}
-        onPress={() => onSubmit({
-          action: "markPollWatched",
-          groupId: detail.group.id,
-          pollId: poll.id,
-          watcherIds: hasRecord ? undefined : watcherIds,
-        })}
+        onPress={() => confirmAction(
+          "함께 봄",
+          winner.movie.title + "을 그룹에 기록할까요?",
+          () => onSubmit({
+            action: "markPollWatched",
+            groupId: detail.group.id,
+            pollId: poll.id,
+            watcherIds: hasRecord ? undefined : watcherIds,
+          }),
+          "default",
+        )}
       />
     </View>
   );

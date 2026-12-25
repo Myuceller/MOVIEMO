@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AuthApiError, type Session, type User } from "@supabase/supabase-js";
-import { createGuestSessionManager } from "../src/lib/supabase/guest-session";
+import { createGuestSessionManager } from "@moviemo/api-client/guest-session";
 
 function makeSession(id: string, anonymous: boolean): Session {
   const user: User = {
@@ -188,27 +188,4 @@ test("응답 대기 중 계정이 바뀌면 다른 사용자의 세션 위에 �
   assert.equal(await fixture.start().open(), otherMember);
   assert.equal(fixture.switches, 0);
   assert.equal(fixture.stored.size, 0);
-});
-
-test("이전 대상 인증이 만료되면 게스트와 잠금을 보존하고 같은 대상의 새 인증만 받는다", async () => {
-  const fixture = createFixture();
-  const complete = fixture.options.request;
-  fixture.options.request = async () => { throw new Error("lost response"); };
-  await assert.rejects(fixture.start().merge("guest", member), { code: "merge_pending" });
-  fixture.options.restoreTarget = async () => { throw new AuthApiError("expired", 401, "refresh_token_not_found"); };
-  const resumed = fixture.start();
-  await assert.rejects(resumed.open(), { code: "refresh_token_not_found" });
-  assert.deepEqual(await resumed.pendingTransfer(), { sourceId: "guest", targetId: "member" });
-  assert.equal(fixture.session, guest);
-  await assert.rejects(resumed.merge("guest", otherMember), { code: "merge_conflict" });
-  await assert.rejects(resumed.requireLinkableGuest("guest"), { code: "merge_pending" });
-  const fresh = { ...member, access_token: "new-member-token" };
-  fixture.options.request = async () => Response.json({ error: { code: "INVALID_SESSION" } }, { status: 401 });
-  await assert.rejects(fixture.start().merge("guest", fresh), { code: "merge_pending" });
-  assert.equal(fixture.stored.size, 1);
-  fixture.options.request = complete;
-  assert.equal(await fixture.start().merge("guest", fresh), member);
-  assert.equal(fixture.requests[0].get("Authorization"), "Bearer new-member-token");
-  assert.equal(fixture.stored.size, 0);
-  assert.equal(fixture.signups, 0);
 });

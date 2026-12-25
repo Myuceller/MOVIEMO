@@ -74,11 +74,12 @@ export function socialQuery(tab: Exclude<SocialTab, "feed">, query: string, page
   return "/api/social?" + params;
 }
 
-// 공개 기록과 프로필은 게스트에게도 열려 있고, 닉네임 검색에만 회원 인증이 필요하다.
-export function requiresSocialSession(path: string) {
-  if (!path.startsWith("/api/public/")) return true;
-  const [route, query] = path.split("?");
-  return route === "/api/public/social" && !!new URLSearchParams(query).get("q")?.trim();
+export function socialViewer(session: {
+  user: { id: string; is_anonymous?: boolean };
+  access_token: string;
+} | null) {
+  if (!session || session.user.is_anonymous) return { userId: null, token: undefined };
+  return { userId: session.user.id, token: session.access_token };
 }
 
 export function publicQuery(query: string, profileId?: string, cursor?: string) {

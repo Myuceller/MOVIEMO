@@ -1,0 +1,19 @@
+.panel, .form, .history { display:grid; min-width:0; gap:16px; overflow-wrap:anywhere; }
+.panel { padding:8px 24px 28px; }
+.panel p, .history p, .history small { margin:0; line-height:1.6; color:var(--muted); font-size:14px; }
+.panel label { display:grid; gap:8px; font-size:14px; font-weight:600; }
+.panel select, .panel textarea {
+  width:100%; background:var(--surface); color:var(--ink); font:inherit; font-weight:400;
+  border:1px solid light-dark(#ccc,#555); padding:12px; border-radius:10px; resize:vertical;
+}
+.panel button, .history button {
+  min-height:42px; padding:8px 14px; border-radius:12px; background:light-dark(#f2f2f3,#303035);
+  color:var(--ink); font-size:14px; font-weight:600;
+}
+.panel .primary { background:var(--ink); color:var(--surface); }
+.panel button:disabled, .history button:disabled { opacity:.5; }
+.actions, .entry { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.history { margin-top:14px; }
+.history h3 { font-size:15px; margin:4px 0 0; }
+.history a { font-size:14px; text-decoration:underline; text-underline-offset:3px; }
+.panel .error, .history .error { color:light-dark(#ad3014,#ffac9a); }

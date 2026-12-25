@@ -67,6 +67,7 @@
 .menu { flex:none; }
 .film .menu { position:absolute; top:6px; right:6px; }
 .list .menu { position:relative; }
+.film .menu > button { padding:0 10px; border-radius:16px; background:var(--surface); color:var(--ink); box-shadow:0 2px 8px #0002; }
 .menu summary { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:light-dark(#fffffff0,#28282cf0); color:light-dark(#55555d,#c3c3cc); cursor:pointer; list-style:none; }
 .menu summary::-webkit-details-marker { display:none; }
 .menuPopup { position:absolute; z-index:3; top:38px; right:0; min-width:116px; padding:5px; border:1px solid light-dark(#eeeef2,#34343b); border-radius:10px; background:var(--surface); box-shadow:0 6px 20px #0000001a; }

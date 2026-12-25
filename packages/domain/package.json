@@ -9,8 +9,8 @@
     "./korean": "./src/korean.ts",
     "./movie-recommendation": "./src/movie-recommendation.ts",
     "./taste-insights": "./src/taste-insights.ts",
+    "./signup-documents": "./src/signup-documents.ts",
     "./signup-code": "./src/signup-code.ts",
-    "./signup-policy": "./src/signup-policy.ts",
     "./policies": "./src/policies.ts",
     "./support": "./src/support.ts",
     "./appearance": "./src/appearance.ts"

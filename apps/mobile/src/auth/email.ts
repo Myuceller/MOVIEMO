@@ -1,6 +1,6 @@
 import { normalizeSignupCode, signupCodeLength } from "@moviemo/domain/signup-code";
-import type { SignupConsent } from "@moviemo/domain/signup-policy";
 import type { Account } from "./account";
+import type { Agreements } from "./membership";
 import { authFailure } from "./config";
 import { readCallbackCode } from "../social-login";
 
@@ -10,7 +10,7 @@ export interface EmailChallenge {
   email: string;
   purpose: "signup" | "recovery";
   client: EmailClient;
-  consent?: SignupConsent;
+  agreements?: Agreements;
 }
 
 export function validateEmail(email: string) {

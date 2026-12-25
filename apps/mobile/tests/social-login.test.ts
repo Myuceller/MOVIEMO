@@ -117,7 +117,7 @@ for (const linkProvider of ["google", "kakao"] as const) {
   });
 }
 
-for (const provider of ["google", "kakao"]) {
+for (const provider of ["google", "kakao", "apple"]) {
   test(`${provider} 인증 후 로그인 요청을 보낸 서버에만 일회용 코드를 전달한다`, async () => {
     const url = authorizationUrl(provider).href;
     const request = { state, url };

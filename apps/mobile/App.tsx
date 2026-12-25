@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
 import { serverOrigin } from "./src/server-origin";
@@ -12,6 +12,7 @@ import { FilmsPage } from "./src/movie-search";
 import { type AppRoutes } from "./src/navigation";
 import { MovieLayout } from "./src/movie-layout";
 import { FriendsScreen, ProfileScreen } from "./src/social";
+import { SocialRefreshProvider } from "./src/social/requests";
 import { MainTabs } from "./src/main-tabs";
 import type { BoardDraft } from "./src/list-model";
 import { ListsScreen } from "./src/lists";
@@ -75,31 +76,33 @@ function AccountScreen({ route, navigation }: PageProps) {
     initialProfileId={route.name === "Community" ? route.params?.profileId : undefined} />;
 }
 
-function NativeApp({ origin }: { origin: string }) {
+function NativeApp({ origin, pendingTierRef }: {
+  origin: string;
+  pendingTierRef: RefObject<BoardDraft | null>;
+}) {
   const { colors, isDark } = useAppearance();
   const navigation = useNavigationContainerRef<AppRoutes>();
   const { session, openLogin, loginVisible, loading } = useAuth();
-  const pendingTier = useRef<BoardDraft | null>(null);
 
   // 계정 연결 시 ArchiveProvider가 이전 계정의 화면을 초기화한다.
   // 사용자가 명시적으로 넘긴 티어표만 되돌리고 새 계정의 저장 확인을 기다린다.
   function resumeTier() {
-    if (!session || session.user.is_anonymous || !pendingTier.current) return;
-    const guestTier = pendingTier.current;
-    pendingTier.current = null;
+    if (!session || session.user.is_anonymous || !pendingTierRef.current) return;
+    const guestTier = pendingTierRef.current;
+    pendingTierRef.current = null;
     navigation.navigate("Lists", { kind: "tier-lists", id: "new", guestTier });
   }
 
   useEffect(() => {
-    if (loginVisible || loading || !pendingTier.current) return;
-    // 취소했거나 익명 계정을 그대로 회원으로 바꿔 편집기가 유지된 경우에는 복사본이 필요 없다.
+    if (loginVisible || loading || !pendingTierRef.current) return;
+    // 계정 연결을 취소하거나 기존 편집기가 유지되면 복사본을 남기지 않는다.
     if (!session || session.user.is_anonymous || navigation.getCurrentRoute()?.name === "Lists") {
-      pendingTier.current = null;
+      pendingTierRef.current = null;
     }
-  }, [loginVisible, loading, session, navigation]);
+  }, [loginVisible, loading, session, navigation, pendingTierRef]);
 
   function connectForTier(draft: BoardDraft) {
-    pendingTier.current = draft;
+    pendingTierRef.current = draft;
     openLogin();
   }
 
@@ -134,6 +137,7 @@ function NativeApp({ origin }: { origin: string }) {
 }
 
 function Root() {
+  const pendingTierRef = useRef<BoardDraft | null>(null);
   const { isDark } = useAppearance();
   return (
     <SafeAreaProvider>
@@ -141,7 +145,9 @@ function Root() {
       {serverOrigin ? (
         <GuideProvider>
           <AuthProvider origin={serverOrigin}>
-            <NativeApp origin={serverOrigin} />
+            <SocialRefreshProvider>
+              <NativeApp origin={serverOrigin} pendingTierRef={pendingTierRef} />
+            </SocialRefreshProvider>
           </AuthProvider>
         </GuideProvider>
       ) : (

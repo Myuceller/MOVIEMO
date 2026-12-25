@@ -8,6 +8,7 @@ import { useIsFocused, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { randomUUID } from "expo-crypto";
 import { listVisibilityLabels, type FilmListSummary, type ListVisibility, type Movie, type TierListSummary } from "@moviemo/types";
+import { useSocialRefresh } from "./social/requests";
 import { useAuth } from "./auth";
 import { useArchive } from "./archive";
 import { Action, Chip, Poster } from "./archive/components";
@@ -137,7 +138,11 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const tiers = kind === "tier-lists";
   const root = "/api/" + kind;
   const endpoint = isNew ? root : root + "/" + encodeURIComponent(id ?? "");
-  const [board, setBoard] = useState<SavedBoard>();
+  const { revision: socialRevision } = useSocialRefresh();
+  const [loaded, setLoaded] = useState<{ board: SavedBoard; socialRevision: number }>();
+  // 회원 차단 뒤 타인의 공유 내용은 재확인한다. 내가 편집 중인 초안은 유지한다.
+  const ownBoard = session && session.user.id === loaded?.board.ownerId;
+  const board = ownBoard || loaded?.socialRevision === socialRevision ? loaded?.board : undefined;
   const guestEditing = !token && tiers && isNew;
   const resumedTier = isNew && tiers ? route.params.guestTier : undefined;
   const [draft, setDraft] = useState<BoardDraft>(() => {
@@ -170,14 +175,14 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
     requestJson<SavedBoard>(origin, endpoint, token, { signal: controller.signal })
       .then(response => {
         if (controller.signal.aborted) return;
-        setBoard(response);
+        setLoaded({ board: response, socialRevision });
         setDraft(makeDraft(response));
       })
       .catch(reason => {
         if (!controller.signal.aborted) setError(failureMessage(reason));
       });
     return () => controller.abort();
-  }, [isNew, board, origin, endpoint, token, attempt]);
+  }, [isNew, board, origin, endpoint, token, attempt, socialRevision]);
 
   function update(changes: Partial<BoardDraft>) {
     if (saving) return;
@@ -204,7 +209,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       setDirty(false);
       setEditing(false);
       setPicking(false);
-      setBoard(saved);
+      setLoaded({ board: saved, socialRevision });
       setDraft(makeDraft(saved));
       if (isNew) navigation.setParams({ id: saved.id, guestTier: undefined });
     } catch (reason) {

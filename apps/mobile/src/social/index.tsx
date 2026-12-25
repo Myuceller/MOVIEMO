@@ -6,7 +6,8 @@ import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
-import type { SocialScreenProps } from "./model";
+import { socialViewer, type SocialScreenProps } from "./model";
+import { SafetySettings } from "./safety";
 import { ProfileEditor } from "./profile";
 import { Resource, SocialContext, useAccount } from "./requests";
 import { Action, Choices, confirmAction, Loading, Page, useSocialStyles } from "./ui";
@@ -14,12 +15,11 @@ import { Action, Choices, confirmAction, Loading, Page, useSocialStyles } from "
 function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: SocialScreenProps & { children: ReactNode }) {
   const { session, loading } = useAuth();
   if (loading) return <Loading />;
-  const member = session && !session.user.is_anonymous ? session : null;
-  const userId = member?.user.id ?? null;
+  const { userId, token } = socialViewer(session);
   return (
     <SocialContext.Provider
       key={origin + "/" + (userId ?? "visitor")}
-      value={{ origin, onMovie, onOpenList, onOpenTier, userId, token: member?.access_token }}
+      value={{ origin, onMovie, onOpenList, onOpenTier, userId, token }}
     >
       {children}
     </SocialContext.Provider>
@@ -75,6 +75,7 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   }
   const providers = session?.user.identities?.map(identity => identity.provider) ?? [];
   const methods = [];
+  if (providers.includes("apple")) methods.push("Apple");
   if (providers.includes("google")) methods.push("Google");
   if (providers.includes("kakao")) methods.push("카카오");
   if (providers.includes("email")) methods.push("이메일");
@@ -93,6 +94,7 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
           관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
         </Text>
       </View>
+      <SafetySettings />
       <Action
         label="이 기기에서 로그아웃"
         onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}

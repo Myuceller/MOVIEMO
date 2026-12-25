@@ -8,7 +8,7 @@
 
 | 이벤트 | 동작 |
 | --- | --- |
-| main/dev 대상 PR | npm ci → lint → typecheck → test → build |
+| main/dev 대상 PR | npm ci → lint → typecheck → test → iOS·Android 번들 → 웹 빌드 |
 | dev에 push/merge | 동일 검사와 빌드 |
 | main에 push/merge | 품질 검사 → Vercel에서 운영 환경변수·DB 이력 검사 및 빌드 → 최신 main 확인 → 도메인 전환 |
 | Actions에서 수동 실행 | main을 선택하면 검사 후 운영 재배포. 다른 브랜치는 검사만 실행 |
@@ -16,6 +16,13 @@
 GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
 
 커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo-app.vercel.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
+
+## 앱과 웹을 함께 출시할 때
+
+1. [출시 점검표](launch-checklist.md)와 [마켓 등록 안내](mobile-release.md)를 확인합니다. CI는 앱의 두 플랫폼 번들을 내보내며 서명·마켓 제출은 별도입니다.
+2. 격리한 환경에서 [DB 변경](database.md#0026부터-0028까지-회원-보호와-카카오-알림)을 0028까지 적용하고 `npm run launch:check -- --database`와 회원 계정 시나리오를 확인합니다. 운영 환경도 같은 순서로 적용한 뒤 웹 API를 먼저 배포합니다.
+3. 카카오는 서버에 `KAKAO_APP_ID`와 `KAKAO_ADMIN_KEY`를 등록하고 [연결 해제 알림](kakao-unlink.md)을 검사합니다. 서버 전용 `MODERATION_BLOCKED_PHRASES`는 선택 사항입니다. 담당자별 `MODERATION_OPERATOR_ID`는 [신고 검토](moderation.md)를 실행하는 관리 환경에만 설정합니다.
+4. 실제 도메인에서 공개 설정, 가입, 계정 관리와 개인정보 링크를 검사한 뒤 같은 API를 사용한 앱을 배포합니다. 웹의 문서 버전과 앱이 달라지면 구버전 앱에서 신규 동의가 실패할 수 있습니다. 이미 가입한 사용자의 저장된 동의 조합은 별도로 관리합니다.
 
 ## 최초 연결
 
