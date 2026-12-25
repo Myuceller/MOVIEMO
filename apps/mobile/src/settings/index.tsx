@@ -1,0 +1,127 @@
+import { useState, type ComponentProps } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { appearanceModes, type AppearanceMode } from "@moviemo/domain/appearance";
+import { createThemedStyles, useAppearance } from "../appearance";
+import { useAuth } from "../auth";
+import { useArchive } from "../archive";
+import type { AppRoutes } from "../navigation";
+import { useGuide } from "../onboarding";
+import { shareArchive } from "./archive-export";
+import { PolicyReader, type DocumentName } from "./policy-reader";
+
+const modeNames: Record<AppearanceMode, string> = { system: "기기 설정", light: "라이트", dark: "다크" };
+
+type RowProps = {
+  icon: ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  destructive?: boolean;
+};
+
+function Row({ icon, label, onPress, disabled, destructive }: RowProps) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const color = destructive ? colors.error : colors.text;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+      style={({ pressed }) => [styles.row, (pressed || disabled) && styles.dim]}>
+      <Ionicons name={icon} color={color} size={21} />
+      <Text style={[styles.label, { color }]}>{label}</Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes, "Settings">) {
+  const styles = useStyles();
+  const { mode, setMode } = useAppearance();
+  const { session, openLogin, openWithdrawal, loading } = useAuth();
+  const { archive, ready, saving, loading: refreshing, error } = useArchive();
+  const [exporting, setExporting] = useState(false);
+  const { openGuide } = useGuide();
+  const [reading, setReading] = useState<DocumentName>();
+  const member = session && !session.user.is_anonymous;
+
+  async function exportRecords() {
+    setExporting(true);
+    try {
+      await shareArchive(member ? session.user.id : "device", archive);
+    } catch {
+      Alert.alert("기록을 내보내지 못했어요", "저장 공간과 파일 공유 설정을 확인해 주세요.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function confirmExport() {
+    Alert.alert("기록을 파일로 내보낼까요?",
+      "관람일, 별점, 비공개 감상과 찜 목록이 암호화되지 않은 JSON 파일에 담겨요. 웹 다이어리와 사진은 포함되지 않아요. 저장 위치를 확인해 주세요.",
+      [
+        { text: "취소", style: "cancel" },
+        { text: "저장 위치 선택", onPress: () => void exportRecords() },
+      ]);
+  }
+
+  return (
+    <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>화면 모드</Text>
+        <View style={styles.modes} accessibilityRole="radiogroup">
+          {appearanceModes.map(option => (
+            <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: mode === option }}
+              style={[styles.mode, mode === option && styles.active]} onPress={() => setMode(option)}>
+              <Text style={[styles.modeText, mode === option && styles.selected]}>{modeNames[option]}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Text style={styles.heading}>계정과 기록</Text>
+        <View style={styles.section}>
+          {member ? (
+            <Row icon="person-circle-outline" label="내 프로필" onPress={() => navigation.navigate("Profile")} />
+          ) : (
+            <Row icon="cloud-upload-outline" label="계정 연결과 기록 백업" disabled={saving} onPress={openLogin} />
+          )}
+          <Row icon="download-outline" label={exporting ? "내보내는 중…" : "기록 파일 내보내기"}
+            disabled={!ready || loading || saving || refreshing || exporting || Boolean(error)} onPress={confirmExport} />
+          <Row icon="library-outline" label="내 컬렉션" onPress={() => navigation.popTo("Home", { tab: "collection" })} />
+        </View>
+        {!member && <Text style={styles.hint}>계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.</Text>}
+        <Text style={styles.heading}>도움말과 정책</Text>
+        <View style={styles.section}>
+          <Row icon="help-circle-outline" label="무비모 사용법 다시 보기" onPress={openGuide} />
+          <Row icon="mail-outline" label="문의·신고" onPress={() => setReading("support")} />
+          <Row icon="document-text-outline" label="서비스 이용약관" onPress={() => setReading("terms")} />
+          <Row icon="shield-checkmark-outline" label="개인정보 처리방침" onPress={() => setReading("privacy")} />
+          {member && <Row icon="person-remove-outline" label="회원 탈퇴" onPress={openWithdrawal}
+            disabled={saving || loading} destructive />}
+        </View>
+        <Text style={styles.hint}>영화 정보 제공 · TMDB{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
+      </ScrollView>
+      {reading && <PolicyReader document={reading} onClose={() => setReading(undefined)}
+        onWithdraw={member && !saving && !loading ? () => {
+          setReading(undefined);
+          openWithdrawal();
+        } : undefined} />}
+    </SafeAreaView>
+  );
+}
+
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  page: { backgroundColor: colors.background, flex: 1 },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 20, gap: 12, paddingBottom: 32 },
+  heading: { fontWeight: "700", fontSize: 14, color: colors.muted, marginTop: 16 },
+  section: { backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 16 },
+  modes: { flexDirection: "row", backgroundColor: colors.subtle, padding: 4, borderRadius: 15 },
+  mode: { minHeight: 44, flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12 },
+  modeText: { fontWeight: "600", color: colors.muted },
+  active: { backgroundColor: colors.card },
+  selected: { color: colors.accent, fontWeight: "800" },
+  dim: { opacity: 0.5 },
+  row: { flexDirection: "row", minHeight: 56, alignItems: "center", gap: 12 },
+  label: { flex: 1, fontWeight: "600", fontSize: 16 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+}));

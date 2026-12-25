@@ -6,6 +6,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { completeAuthReturn } from "@/lib/supabase/complete-auth-return";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { SignupCompletion } from "./signup-completion";
 import styles from "./auth.module.css";
 
 export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean }) {
@@ -17,6 +18,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
   const [retryHref, setRetryHref] = useState("/login");
   const [appHref, setAppHref] = useState("");
   const callbackResult = useRef<ReturnType<typeof completeAuthReturn> | null>(null);
+  const [signup, setSignup] = useState<Extract<Awaited<ReturnType<typeof completeAuthReturn>>, { status: "signup" }>>();
 
   useEffect(() => {
     let active = true;
@@ -38,6 +40,8 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
         }
       } else if (result.status === "signed-in") {
         window.location.replace(result.destination);
+      } else if (result.status === "signup") {
+        setSignup(result);
       } else if (result.status === "reset-ready") {
         setReady(true);
       } else {
@@ -60,7 +64,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
 
   if (appHref) {
     return <main id="main" tabIndex={-1} className={styles.form} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
-      <h1>Moviemo 앱으로 돌아가기</h1>
+      <h1>무비모 앱으로 돌아가기</h1>
       <p>앱이 자동으로 열리지 않으면 아래 버튼을 눌러 주세요.</p>
       <a
         href={appHref}
@@ -68,10 +72,11 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
         className={styles.primary}
         style={{ display: "grid", placeItems: "center", borderRadius: 14 }}
       >
-        Moviemo 앱 열기
+        무비모 앱 열기
       </a>
     </main>;
   }
+  if (signup) return <SignupCompletion {...signup} />;
 
   return <main id="main" tabIndex={-1} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
     <h1>{resetPassword ? "비밀번호 재설정" : "로그인 확인"}</h1>
@@ -80,6 +85,6 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
       <label>새 비밀번호<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
       <button className={styles.primary} disabled={busy}>{busy ? <LoadingIndicator size="small" label="변경 중…" /> : "비밀번호 변경"}</button>
     </form> : !error && <LoadingIndicator label="로그인 중…" />}
-    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "Moviemo로 돌아가기"}</Link></p>
+    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "무비모로 돌아가기"}</Link></p>
   </main>;
 }

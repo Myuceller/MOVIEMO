@@ -95,7 +95,7 @@ test("사용자 메타데이터가 회원을 주장해도 익명 세션은 개�
   const request = new Request("https://scenelog.test/api/archive?userId=other", {
     headers: { authorization: "Bearer guest-token" },
   });
-  await assert.rejects(authenticateMember(request), { status: 403, code: "ACCOUNT_LINK_REQUIRED" });
+  await assert.rejects(authenticateMember(request), { status: 401, code: "INVALID_SESSION" });
   const owner = await authenticateArchive(request);
   assert.equal(owner.id, "guest");
   assert.equal(owner.is_anonymous, true);

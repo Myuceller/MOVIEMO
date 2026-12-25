@@ -1,3 +1,4 @@
+import { useAppearance } from "../appearance";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { describeWatchers, formatWatchedDate } from "@moviemo/domain";
@@ -7,9 +8,9 @@ import type {
 import { MoviePicker as CatalogPicker } from "../catalog";
 import { toArchiveMovie } from "../archive/model";
 import type { GroupControls } from "./groups";
-import { sharedListQuery, toggleSelection } from "./model";
+import { hasWatcherListChanged, sharedListQuery, toggleSelection, watcherPermissions } from "./model";
 import { Resource, useAccount } from "./requests";
-import { Action, confirmAction, MovieRow, styles } from "./ui";
+import { Action, confirmAction, MovieRow, useSocialStyles } from "./ui";
 
 export function MoviePicker({ saving, onSelect, excludedIds = [] }: {
   saving: boolean;
@@ -28,19 +29,26 @@ export function MoviePicker({ saving, onSelect, excludedIds = [] }: {
   );
 }
 
-function Watchers({ members, selected, onSelect }: {
+export function Watchers({ members, selected, disabled, onSelect }: {
+  disabled: boolean;
   members: GroupMember[];
   selected: string[];
   onSelect: (ids: string[]) => void;
 }) {
+  const styles = useSocialStyles();
+  const { userId } = useAccount();
+  const viewer = members.find(member => member.id === userId);
+  const choices = viewer ? [viewer, ...members.filter(member => member !== viewer)] : members;
   return (
     <>
-      <Text style={styles.label}>함께 본 사람</Text>
+      <Text style={styles.label}>함께 본 사람 · {selected.length}명</Text>
+      <Text style={styles.caption}>실제로 함께 본 멤버만 골라 주세요. 명단은 그룹에 공개돼요.</Text>
       <View style={styles.wrap}>
-        {members.map(member => (
+        {choices.map(member => (
           <Action
             key={member.id}
-            label={member.name}
+            label={member.id === userId ? member.name + " (나)" : member.name}
+            disabled={disabled || (selected.length >= 100 && !selected.includes(member.id))}
             selected={selected.includes(member.id)}
             onPress={() => onSelect(toggleSelection(selected, member.id))}
           />
@@ -52,43 +60,72 @@ function Watchers({ members, selected, onSelect }: {
 
 type ShareProps = GroupControls & { category: GroupMovieCategory | "lists" };
 
+function ShareList({ detail, saving, onSubmit, lists }: GroupControls & { lists: FilmListChoice[] }) {
+  const styles = useSocialStyles();
+  const [selectedId, setSelectedId] = useState<string>();
+  const sharedIds = new Set(detail.shares.map(share => share.listId));
+  const availableLists = lists.filter(list => !sharedIds.has(list.id));
+  const selectedList = availableLists.find(list => list.id === selectedId);
+  if (!availableLists.length) {
+    return (
+      <Text style={styles.caption}>
+        이 그룹에 새로 올릴 리스트가 없어요. ‘친구만 보기’ 또는 ‘전체 공개’ 리스트만 올릴 수 있어요.
+      </Text>
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.note}>
+        〈{detail.group.name}〉에 올리면 친구가 아닌 멤버와 나중에 들어오는 멤버도 영화별 메모와 이후 수정한 내용을 볼 수 있어요.
+        ‘나만 보기’ 리스트는 올릴 수 없어요.
+      </Text>
+      {availableLists.map(list => (
+        <Action
+          key={list.id}
+          label={list.title + " · " + list.itemCount + "편"}
+          disabled={saving}
+          selected={selectedId === list.id}
+          onPress={() => setSelectedId(list.id)}
+        />
+      ))}
+      <Action
+        label="선택한 리스트 공유하기"
+        primary
+        disabled={saving || !selectedList}
+        onPress={() => selectedList && onSubmit({
+          action: "list", groupId: detail.group.id, listId: selectedList.id, note: "",
+        })}
+      />
+    </View>
+  );
+}
+
 function ShareForm({ category, detail, saving, onSubmit }: ShareProps) {
-  const [watcherIds, setWatcherIds] = useState(() => detail.members.map(member => member.id));
+  const styles = useSocialStyles();
+  const { colors } = useAppearance();
+  const { userId } = useAccount();
+  const [watcherIds, setWatcherIds] = useState(() => userId ? [userId] : []);
   const [note, setNote] = useState("");
   const groupId = detail.group.id;
 
   if (category === "lists") {
     return (
-      <View style={styles.card}>
-        <Text style={styles.note}>공개 범위와 관계없이 그룹 멤버 모두가 선택한 리스트를 볼 수 있어요.</Text>
-        <Resource<FilmListChoice[]> path="/api/lists?view=choices">
-          {lists => (
-            <>
-              {!lists.length && <Text style={styles.caption}>아직 만든 리스트가 없어요.</Text>}
-              {lists.map(list => (
-                <Action
-                  key={list.id}
-                  label={list.title + " · " + list.itemCount + "편 공유"}
-                  disabled={saving}
-                  onPress={() => onSubmit({ action: "list", groupId, listId: list.id, note: "" })}
-                />
-              ))}
-            </>
-          )}
-        </Resource>
-      </View>
+      <Resource<FilmListChoice[]> path="/api/lists?view=choices">
+        {lists => <ShareList lists={lists} detail={detail} saving={saving} onSubmit={onSubmit} />}
+      </Resource>
     );
   }
 
   return (
     <View style={styles.card}>
       {category === "watched" && (
-        <Watchers members={detail.members} selected={watcherIds} onSelect={setWatcherIds} />
+        <Watchers disabled={saving} members={detail.members} selected={watcherIds} onSelect={setWatcherIds} />
       )}
       <TextInput
         style={styles.field}
         placeholder="친구에게 남길 한마디"
-        placeholderTextColor="#75716d"
+        placeholderTextColor={colors.muted}
         accessibilityLabel="친구에게 남길 한마디"
         value={note}
         onChangeText={setNote}
@@ -109,41 +146,87 @@ function ShareForm({ category, detail, saving, onSubmit }: ShareProps) {
   );
 }
 
-function EditWatchers({ detail, share, onSubmit, saving }: GroupControls & { share: GroupShare }) {
-  const [editing, setEditing] = useState(false);
-  const [watcherIds, setWatcherIds] = useState(() => share.watchers.map(watcher => watcher.id));
-  const people = new Map([...detail.members, ...share.watchers].map(member => [member.id, member]));
+type WatchedShareProps = GroupControls & { share: GroupShare };
+
+function WatcherEditor({ detail, share, onSubmit, saving }: WatchedShareProps) {
+  const styles = useSocialStyles();
+  // 편집을 연 시점의 명단과 비교해 다른 사람이 스스로 빠진 기록을 덮어쓰지 않는다.
+  const [expectedWatcherIds] = useState(() => share.watchers.map(watcher => watcher.id));
+  const [watcherIds, setWatcherIds] = useState(expectedWatcherIds);
+  const hasChanged = hasWatcherListChanged(expectedWatcherIds, share.watchers);
+  const memberIds = new Set(detail.members.map(member => member.id));
+  const formerMembers = share.watchers.filter(watcher => !memberIds.has(watcher.id));
+  return (
+    <>
+      {hasChanged && (
+        <Text accessibilityRole="alert" style={styles.note}>
+          함께 본 사람이 바뀌었어요. 명단을 닫고 다시 열어 확인해 주세요.
+        </Text>
+      )}
+      <Watchers
+        members={[...detail.members, ...formerMembers]}
+        selected={watcherIds}
+        onSelect={setWatcherIds}
+        disabled={saving || hasChanged}
+      />
+      <Action
+        label="명단 저장"
+        primary
+        disabled={saving || hasChanged}
+        onPress={() => onSubmit({
+          action: "setShareWatchers",
+          groupId: detail.group.id,
+          shareId: share.id,
+          expectedWatcherIds,
+          watcherIds,
+        })}
+      />
+    </>
+  );
+}
+
+function WatcherDetails(props: WatchedShareProps) {
+  const styles = useSocialStyles();
+  const { detail, share, onSubmit, saving } = props;
+  const { userId } = useAccount();
+  const [open, setOpen] = useState(false);
+  const { canEdit, canRemoveSelf } = watcherPermissions(share, userId);
+
   return (
     <>
       <Action
-        label={editing ? "닫기" : describeWatchers(share.watchers, detail.members) + "  ›"}
-        onPress={() => setEditing(!editing)}
+        label={open ? "명단 닫기" : describeWatchers(share.watchers, detail.members) + "  ›"}
+        selected={open}
+        onPress={() => setOpen(!open)}
       />
-      {editing && (
+      {open && (canEdit ? <WatcherEditor {...props} /> : (
         <>
-          <Watchers members={[...people.values()]} selected={watcherIds} onSelect={setWatcherIds} />
-          <Action
-            label="저장"
-            primary
-            disabled={saving}
-            onPress={() => onSubmit({
-              action: "setShareWatchers", groupId: detail.group.id, shareId: share.id, watcherIds,
-            })}
-          />
+          <Text style={styles.label}>{share.watchers.map(watcher => watcher.name).join(", ") || "함께 본 사람 미등록"}</Text>
+          <Text style={styles.caption}>기록을 남긴 {share.authorName}님이 명단을 수정할 수 있어요.</Text>
+          {canRemoveSelf && (
+            <Action
+              label="명단에서 나만 빼기"
+              disabled={saving}
+              onPress={() => onSubmit({
+                action: "removeSelfFromWatchers", groupId: detail.group.id, shareId: share.id,
+              })}
+            />
+          )}
         </>
-      )}
+      ))}
     </>
   );
 }
 
 function SharedList({ groupId, listId, title }: { groupId: string; listId: string; title: string }) {
+  const styles = useSocialStyles();
   const { onMovie } = useAccount();
   const [open, setOpen] = useState(false);
   return (
     <>
       <Action label={open ? "리스트 닫기" : title + "  ›"} selected={open} onPress={() => setOpen(!open)} />
       {open && (
-        <Resource<FilmList> path={sharedListQuery(groupId, listId)}>
+        <Resource<FilmList> path={sharedListQuery(groupId, listId)} refreshWhileVisible>
           {list => (
             <>
               {!!list.description && <Text style={styles.note}>{list.description}</Text>}
@@ -166,6 +249,7 @@ const addLabels = {
 };
 
 export function GroupShares(props: ShareProps) {
+  const styles = useSocialStyles();
   const { userId, onMovie } = useAccount();
   const { category, detail, saving, onSubmit } = props;
   const [adding, setAdding] = useState(false);
@@ -191,7 +275,7 @@ export function GroupShares(props: ShareProps) {
           <Text style={styles.caption}>{share.authorName} · {formatWatchedDate(share.createdAt)}</Text>
           {share.movie && <MovieRow movie={share.movie} onPress={onMovie} />}
           {!!share.note && <Text style={styles.note}>{share.note}</Text>}
-          {category === "watched" && <EditWatchers {...props} share={share} />}
+          {category === "watched" && <WatcherDetails {...props} share={share} />}
           {share.listId && (
             <SharedList groupId={groupId} listId={share.listId} title={share.listTitle || "공유 리스트"} />
           )}

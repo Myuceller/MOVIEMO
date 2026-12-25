@@ -1,3 +1,4 @@
+import { createThemedStyles, useAppearance } from "../appearance";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
@@ -51,6 +52,8 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 }
 
 function GuideSheet({ onClose }: { onClose: () => void }) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
   const [stepIndex, setStepIndex] = useState(0);
   const insets = useSafeAreaInsets();
   const { height, fontScale } = useWindowDimensions();
@@ -116,7 +119,7 @@ function GuideSheet({ onClose }: { onClose: () => void }) {
                 onPress={() => handleAction("back")}
                 style={({ pressed }) => [styles.previous, pressed && styles.pressed]}
               >
-                <Ionicons name="arrow-back" size={22} color="#171717" />
+                <Ionicons name="arrow-back" size={22} color={colors.text} />
               </Pressable>
             )}
             <Pressable
@@ -133,32 +136,32 @@ function GuideSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   overlay: {
     flex: 1, justifyContent: "flex-end", alignItems: "center",
     backgroundColor: "rgba(16, 14, 18, 0.36)",
   },
   sheet: {
-    width: "100%", maxWidth: 500, maxHeight: "100%", backgroundColor: "white",
+    width: "100%", maxWidth: 500, maxHeight: "100%", backgroundColor: colors.card,
     borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 8,
   },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  eyebrow: { flexShrink: 1, fontSize: 13, fontWeight: "800", color: "#bd3512" },
+  eyebrow: { flexShrink: 1, fontSize: 13, fontWeight: "800", color: colors.accent },
   skip: { minHeight: 48, justifyContent: "center", paddingLeft: 6 },
-  skipText: { color: "#626262", fontSize: 14, fontWeight: "600" },
+  skipText: { color: colors.muted, fontSize: 14, fontWeight: "600" },
   scroller: { flexGrow: 0, flexShrink: 1 },
   message: { marginTop: 18, marginBottom: 10, gap: 9 },
-  title: { color: "#171717", fontSize: 23, letterSpacing: -0.8, fontWeight: "800" },
-  description: { color: "#474747", fontSize: 16, lineHeight: 24, letterSpacing: -0.3 },
+  title: { color: colors.text, fontSize: 23, letterSpacing: -0.8, fontWeight: "800" },
+  description: { color: colors.secondary, fontSize: 16, lineHeight: 24, letterSpacing: -0.3 },
   buttons: { marginTop: 10, flexDirection: "row", gap: 10 },
   previous: {
     width: 54, minHeight: 54, borderRadius: 27, alignItems: "center",
-    justifyContent: "center", backgroundColor: "#f2f2f2",
+    justifyContent: "center", backgroundColor: colors.subtle,
   },
   next: {
     flex: 1, minHeight: 54, paddingVertical: 11, borderRadius: 27, alignItems: "center",
-    justifyContent: "center", backgroundColor: "#171717",
+    justifyContent: "center", backgroundColor: colors.action,
   },
   nextText: { color: "white", fontSize: 17, fontWeight: "700" },
   pressed: { opacity: 0.65 },
-});
+}));

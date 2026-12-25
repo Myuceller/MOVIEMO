@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+
+const origin = "http://127.0.0.1:4631";
+const tokenEndpoint = "http://127.0.0.1:4628/auth/v1/token?grant_type=password";
+const newUser = {
+  id: "00000000-0000-4000-8000-000000000002",
+  email: "signup@example.invalid",
+  created_at: "2026-12-23T00:00:00Z",
+  app_metadata: {},
+  user_metadata: {},
+};
+
+async function openGuestTab(context, viewport, view, readySelector, intercept) {
+  const page = await context.newPage();
+  await page.setViewport(viewport);
+  await page.setBypassServiceWorker(true);
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  page.on("request", intercept);
+
+  const scripts = [];
+  page.on("response", response => {
+    if (response.request().resourceType() === "script" && response.url().startsWith(origin + "/_next/static/")) {
+      scripts.push(response);
+    }
+  });
+  // Compare both sides of the login action so changed SDK internals cannot give a false pass.
+  async function hasAuthSdk() {
+    const sources = await Promise.all(scripts.map(response => response.text()));
+    return sources.some(source => source.includes("/token?grant_type=password"));
+  }
+
+  await page.goto(origin + "/app#" + view, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(readySelector, { visible: true });
+  await page.waitForNetworkIdle();
+  assert.equal(await hasAuthSdk(), false, "Guest " + view + " loaded the auth SDK before login");
+  return { page, hasAuthSdk };
+}
+
+export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
+  assert.equal(new URL(base).href, origin + "/");
+  const context = await browser.createBrowserContext();
+  const privateRequests = [];
+  let signInCount = 0;
+
+  function intercept(request) {
+    const url = new URL(request.url());
+    const method = request.method();
+    const json = body => request.respond({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": origin, "cache-control": "no-store" },
+      body: JSON.stringify(body),
+    });
+    if (url.href === tokenEndpoint) {
+      if (method === "OPTIONS") return request.respond({ status: 204, headers: {
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "POST",
+        "access-control-allow-headers": "authorization, apikey, x-client-info, x-supabase-api-version, content-type",
+      } });
+      if (method === "POST") {
+        signInCount += 1;
+        return json({
+          access_token: "fixture-only", refresh_token: "unused", token_type: "bearer",
+          expires_in: 3600, user: newUser,
+        });
+      }
+    }
+    if (url.origin !== origin) return request.abort("blockedbyclient");
+    if (url.pathname === "/api/public/social" && method === "GET") {
+      return json({ profiles: [], records: [], page: 1, hasNext: false, nextCursor: null });
+    }
+    if (url.pathname.startsWith("/api/")) privateRequests.push(url.pathname);
+    if (method === "GET" && !request.headers().authorization && !request.headers().cookie &&
+      (url.pathname === "/app" || /^\/(?:_next\/static|fonts|images)\//.test(url.pathname))) {
+      return request.continue();
+    }
+    return request.abort("blockedbyclient");
+  }
+
+  try {
+    const friends = await openGuestTab(context, viewport, "friends", ".public-community > p", intercept);
+    const prompt = 'main header + button[type="button"]';
+    const themes = await openGuestTab(context, viewport, "themes", prompt, intercept);
+    const { page } = themes;
+    await page.click(prompt);
+    await page.waitForSelector('dialog[open] input[name="email"]', { visible: true });
+    await page.type('dialog[open] input[name="email"]', newUser.email);
+    await page.type('dialog[open] input[name="password"]', "local-fixture-only");
+    await page.keyboard.press("Enter");
+
+    // The modal signs in locally. The already-open friends tab receives the storage change.
+    for (const tab of [themes, friends]) {
+      await tab.page.bringToFront();
+      await tab.page.waitForSelector('main input[name="termsAccepted"]', { visible: true });
+      assert.equal(await tab.hasAuthSdk(), true, "The signup check should load the auth SDK");
+      assert.equal(await tab.page.$$eval("main input[required]:not(:checked)", inputs => inputs.length), 3);
+      assert.equal(await tab.page.$('nav[aria-label="주 메뉴"]'), null);
+    }
+    assert.equal(signInCount, 1);
+    assert.deepEqual(privateRequests, [], "No member API should run before signup consent");
+  } finally {
+    await context.close();
+  }
+}

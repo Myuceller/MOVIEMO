@@ -8,7 +8,7 @@ interface Definition {
   ornament?: AvatarOrnament; metric: Metric; target: number; genre?: string; effect: AvatarEffect; mark: string; color: string;
 }
 const originalAchievements = [
-  { id: "first-seat", title: "첫 줄의 관객", description: "당신의 영화 이야기가 시작되는 자리.", condition: "Moviemo 가입", category: "시작", metric: "member", target: 1, effect: "ticket", mark: "✦", color: "#d96736" },
+  { id: "first-seat", title: "첫 줄의 관객", description: "당신의 영화 이야기가 시작되는 자리.", condition: "무비모 가입", category: "시작", metric: "member", target: 1, effect: "ticket", mark: "✦", color: "#d96736" },
   { id: "first-scene", title: "첫 장면의 주인공", description: "처음 남긴 한 편, 오래 기억할 한 장면.", condition: "첫 영화 시청 기록", category: "시작", metric: "movies", target: 1, effect: "sparkle", mark: "★", color: "#bb8426" },
   { id: "small-cinema", title: "작은 영화관의 주인", description: "서른 편의 장면으로 채운 나만의 상영관.", condition: "서로 다른 영화 30편 시청 기록", category: "기록", metric: "movies", target: 30, effect: "ticket", mark: "30", color: "#b9653f" },
   { id: "hundred-scenes", title: "백 가지 장면", description: "백 편의 영화가 쌓여 당신의 취향이 되었어요.", condition: "서로 다른 영화 100편 시청 기록", category: "기록", metric: "movies", target: 100, effect: "stars", mark: "100", color: "#936fba" },

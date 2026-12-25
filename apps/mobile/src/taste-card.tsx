@@ -1,0 +1,106 @@
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { FilmLog } from "@moviemo/domain";
+import type { TasteInsight } from "@moviemo/domain/taste-insights";
+import { createThemedStyles } from "./appearance";
+import { useArchive } from "./archive";
+import { Chip, Poster } from "./archive/components";
+import { tasteCardFilms, type RankMode } from "./taste-card-model";
+
+const posterCount = 3;
+
+interface TasteCardProps {
+  insight: TasteInsight;
+  latest: FilmLog[];
+}
+
+export function TasteCard({ insight, latest }: TasteCardProps) {
+  const styles = useStyles();
+  const { origin, openMovie, archive } = useArchive();
+  const [mode, setMode] = useState<RankMode>("liked");
+  const [expanded, setExpanded] = useState(false);
+  const { rank, compare } = insight;
+  const films = useMemo(() => tasteCardFilms(insight, mode, latest, archive.catalog), [insight, mode, latest, archive.catalog]);
+  const remaining = films.length - posterCount;
+
+  function selectMode(next: RankMode) {
+    setMode(next);
+    setExpanded(false);
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.heading}>{insight.label}</Text>
+      {rank ? (
+        <>
+          <View style={styles.controls}>
+            <Chip label="좋아한 순" selected={mode === "liked"} onPress={() => selectMode("liked")} />
+            <Chip label="많이 본 순" selected={mode === "watched"} onPress={() => selectMode("watched")} />
+          </View>
+          {rank[mode].map((row, index) => (
+            <View style={styles.line} key={row.name}>
+              <Text style={styles.label}>{index + 1}위　{row.name}</Text>
+              <Text style={styles.body}>{mode === "liked"
+                ? `★ ${row.average.toFixed(1)} · ${row.count}편`
+                : `${row.count}편 · ★ ${row.average.toFixed(1)}`}</Text>
+            </View>
+          ))}
+          <Text style={styles.body}>{rank.criteria[mode]}</Text>
+          <Text style={styles.label}>1위 {rank[mode][0]?.name}에 남긴 별점</Text>
+        </>
+      ) : <Text style={styles.body}>{insight.sentence}</Text>}
+      {insight.bars?.map(row => <RatingBar key={row.label} label={row.label} rating={row.average} />)}
+      {compare && (
+        <>
+          <RatingBar label={compare.baseLabel} rating={compare.base} />
+          <RatingBar label={compare.valueLabel} rating={compare.value} />
+        </>
+      )}
+      <View style={styles.posters}>
+        {films.slice(0, posterCount).map(({ movie, log }) => (
+          <Pressable key={movie.id} onPress={() => openMovie(movie, log)} style={styles.film} accessibilityRole="button">
+            <Poster movie={movie} origin={origin} style={styles.poster} />
+            <Text numberOfLines={2} style={styles.label}>{movie.title}</Text>
+            <Text style={styles.body}>★ {log.rating?.toFixed(1)}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {remaining > 0 && (
+        <Chip label={expanded ? "접기" : `나머지 ${remaining}편 보기`} onPress={() => setExpanded(value => !value)} />
+      )}
+      {expanded && films.slice(posterCount).map(({ movie, log }) => (
+        <Pressable key={movie.id} onPress={() => openMovie(movie, log)} style={styles.line} accessibilityRole="button">
+          <Text style={styles.label}>{movie.title}</Text>
+          <Text style={styles.body}>★ {log.rating?.toFixed(1)}</Text>
+        </Pressable>
+      ))}
+      {insight.stats.map(([label, value]) => <Text key={label} style={styles.body}>{label}　{value}</Text>)}
+    </View>
+  );
+}
+
+function RatingBar({ label, rating }: { label: string; rating: number }) {
+  const styles = useStyles();
+  const percent = Math.max(0, Math.min(5, rating)) * 20;
+  return (
+    <View style={styles.line} accessible accessibilityLabel={label + " " + rating.toFixed(1) + "점"}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.track}><View style={[styles.fill, { width: `${percent}%` }]} /></View>
+      <Text style={styles.body}>{rating.toFixed(1)}</Text>
+    </View>
+  );
+}
+
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  card: { padding: 16, borderRadius: 18, gap: 12, backgroundColor: colors.card },
+  heading: { color: colors.text, fontSize: 20, fontWeight: "800" },
+  body: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  label: { flexShrink: 1, fontSize: 14, fontWeight: "700", color: colors.text },
+  line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 32 },
+  controls: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  posters: { flexDirection: "row", gap: "5%" },
+  film: { width: "30%", gap: 4 },
+  poster: { width: "100%" },
+  track: { flex: 1, height: 7, backgroundColor: colors.subtle, borderRadius: 8 },
+  fill: { height: "100%", backgroundColor: colors.accent, borderRadius: 8 },
+}));

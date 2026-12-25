@@ -122,7 +122,7 @@ test("닉네임과 공개 설정을 반영하고 탈퇴 후 같은 ID로 재가�
     "UPDATE moviemo.archive_owners SET updated_at = $2 WHERE user_id = $1", [userId, timestamp],
   );
   await setOwnerTimestamp("2026-12-01T00:00:00.123456Z");
-  assert.equal((await readFeed({ q: "" })).profiles[0].ratedCount, 1);
+  assert.equal((await readFeed({ q: "NewName" })).profiles[0].ratedCount, 1);
   await deleteAccountData(pool, userId);
   await assert.rejects(publicProfile(), notFound);
   await saveSocialProfile(userId, "NewName", "private");
@@ -135,7 +135,7 @@ test("닉네임과 공개 설정을 반영하고 탈퇴 후 같은 ID로 재가�
     { id: userId, displayName: "NewName", ratedCount: 0, reviewCount: 0 },
   ]);
   assert.deepEqual(rejoined.records.map(record => record.id), ["new"]);
-  assert.deepEqual((await readFeed({ q: "" })).profiles, rejoined.profiles);
+  assert.deepEqual((await readFeed({ q: "NewName" })).profiles, rejoined.profiles);
 });
 
 test("다음 쪽에서도 공개 프로필 열 명의 최신 통계를 제공하고 나머지 공개 회원의 기록도 표시한다", async t => {

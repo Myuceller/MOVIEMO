@@ -1,6 +1,6 @@
 # Supabase 연결
 
-Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 웹과 React Native 앱은 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
+Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 웹과 React Native 앱은 공개용 키를 사용합니다. 가입 동의 저장, 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
@@ -10,7 +10,8 @@ Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트의 API 설정 / Connect에서 Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | API Keys의 `sb_publishable_...` 키 |
-| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
+| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 가입 동의 저장, 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
+| `KAKAO_ADMIN_KEY` | 카카오 로그인을 제공하는 동일한 카카오 앱의 서버 전용 Admin 키. 탈퇴 시 [연결 해제](https://developers.kakao.com/docs/ko/kakaologin/rest-api)에 사용. REST API 키나 Client Secret과 구분 |
 | `DATABASE_URL` | Connect → Session pooler → PostgreSQL URI |
 | `DATABASE_MIGRATION_URL` | 별도 연결을 쓸 때만 설정. 기본은 비워 두기 |
 
@@ -22,15 +23,46 @@ Session pooler는 IPv4에서도 연결할 수 있어 로컬 개발 기본값으�
 
 ## 2. 로그인 설정
 
-Authentication의 로그인 제공자 설정에서 Email을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일 확인을 켠 상태에서 가입자는 확인 메일을 받습니다. 가입 화면이나 인증을 완료하지 않은 계정으로 로그인했을 때 메일을 다시 요청할 수 있습니다. 가장 최근 메일의 확인 링크를 요청한 브라우저에서 열어 주세요.
+Authentication에서 Email과 이메일 확인(Confirm email)을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일로 가입할 때는 메일의 **6자리 인증번호**를 무비모에 입력합니다. 다른 기기에서 메일을 읽어도 가입을 시작한 화면에 번호를 입력할 수 있습니다. 기존 회원은 계속 이메일과 비밀번호로 로그인합니다.
 
-Authentication → URL Configuration:
+운영 프로젝트의 Authentication → URL Configuration에서 Site URL을 `https://moviemo-app.vercel.app`으로 설정하고 아래 주소를 Redirect URLs에 등록합니다.
 
-- Site URL: `http://localhost:3000`
-- Redirect URLs: `http://localhost:3000/auth/callback`
-- Redirect URLs: `http://localhost:3000/auth/reset-password`
+| 환경 | 소셜 로그인과 기존 가입 링크 | 비밀번호 재설정 |
+| --- | --- | --- |
+| 무비모 | `https://moviemo-app.vercel.app/auth/callback` | `https://moviemo-app.vercel.app/auth/reset-password` |
+| 기존 주소 | `https://scenelog-nine.vercel.app/auth/callback` | `https://scenelog-nine.vercel.app/auth/reset-password` |
+| 로컬 | `http://localhost:3000/auth/callback` | `http://localhost:3000/auth/reset-password` |
 
-다른 포트나 배포 도메인을 쓰면 같은 두 경로를 등록하고 운영 Site URL도 맞춥니다. 웹에서 요청한 인증 링크는 가입·재설정을 요청한 브라우저에서 엽니다. 앱에서 요청한 메일은 아래 모바일 인증 절차를 따릅니다.
+로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. 소셜 로그인, 비밀번호 재설정, 전환 전에 받은 가입 링크는 PKCE를 사용하므로 요청한 브라우저와 주소에서 엽니다.
+
+### 무비모 가입 동의
+
+웹의 [이용약관](../apps/web/src/app/terms/page.tsx)과 [개인정보 처리방침](../apps/web/src/app/privacy/page.tsx)은 비회원도 읽을 수 있습니다. 가입 시 만 14세 이상 확인, 약관 동의, 처리방침 확인을 구분합니다. 선택 통계는 이 과정에서 켜지지 않습니다.
+
+이메일은 인증을 완료한 계정에, 소셜 가입은 같은 탭의 요청 번호가 일치하는 계정에 동의를 이어서 저장합니다. 소셜 로그인에서 자동으로 계정이 생겼거나 이전 선택을 확인할 수 없으면 인증 후 가입 마무리 화면에서 직접 확인합니다. 이 시점에 로그아웃해도 Supabase의 인증 계정이 자동으로 삭제되지는 않습니다.
+
+`POST /api/auth/signup-consent`는 세션을 검증하고 현재 문서 버전과 필수 값이 모두 맞을 때만 Supabase Auth의 [관리자 API](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid)로 해당 사용자의 `app_metadata.moviemo_signup_consent`에 항목별 값, 두 버전과 서버 시각을 저장합니다. 사용자가 수정할 수 있는 `user_metadata`는 근거로 쓰지 않습니다. 새 테이블은 필요 없습니다. 이 기록은 현재 버전 확인용이며 모든 버전의 변경 이력은 보관하지 않습니다.
+
+[운영 정보 확인표](policy-operations.md)와 공개 문구를 대조합니다. 약관과 처리방침의 문서 기준일은 각 페이지의 `documentDate`에 표시합니다. 화면 표시만 바꿀 때는 [가입 정책](../apps/web/src/lib/signup-policy.ts)의 동의 버전과 최초 적용 시각을 유지합니다. 최초 기준 시각 전에 생성된 회원에게는 소급하지 않습니다.
+
+2026년 12월 23일 개정은 탈퇴·문의 경로와 정보 처리 안내를 보완합니다. 신규 가입은 현재 약관과 처리방침 조합만 받습니다. 서버에 저장된 이전 두 조합은 필수 항목과 확인 시각이 유효하면 유지합니다. 선택 통계 동의는 별도입니다. 공개 전 개정 공지와 재동의 필요 여부를 검토합니다.
+
+신규 테스트 계정으로 동의 전 회원 API 거절, 인증 후 저장·세션 갱신, 새로고침·다음 로그인, 실패 후 재시도와 가입 중단을 확인합니다. 콜백 복귀 주소와 회원의 공개 범위는 [권한 점검](permissions-review.md)과 함께 확인합니다.
+
+### 회원가입 인증번호 설정
+
+가입 요청(`signUp`) 후 세션이 없으면 사용자가 입력하거나 붙여넣은 여섯 자리를 [`verifyOtp({ email, token, type: "email" })`](https://supabase.com/docs/reference/javascript/auth-verifyotp)로 확인합니다. 앞자리 0이 사라지지 않도록 `token`은 문자열로 전달합니다.
+
+인증하지 않은 계정으로 로그인해도 번호를 입력하거나 메일을 다시 받을 수 있습니다. 재전송은 `resend({ type: "signup", email })`을 사용합니다. 화면의 **60초**는 다시 보내기까지 남은 시간입니다. 인증번호의 유효기간은 Supabase의 Email OTP Expiration 설정을 따릅니다.
+
+Supabase의 메일 설정은 같은 프로젝트를 사용하는 모든 환경에 적용됩니다. 웹 배포만으로는 메일 내용이 바뀌지 않습니다.
+
+1. 전환 전에 기존 가입 메일 제목·본문과 Email OTP Length 값을 보관합니다. 먼저 인증번호 입력 화면과 기존 링크 처리 경로가 모두 있는 웹을 배포합니다.
+2. **Authentication → Sign In / Providers → Email**에서 **Email OTP Length**를 `6`으로 맞춥니다. 이 값은 다른 이메일 OTP에도 적용되므로 같은 프로젝트를 쓰는 클라이언트의 입력 길이도 확인합니다.
+3. **Authentication → Emails → Templates → Confirm sign up**의 제목에 `[무비모] 회원가입 인증번호`, 본문에 [가입 메일 HTML](supabase/confirm-signup.html) 전체를 넣습니다. [Supabase 템플릿 변수](https://supabase.com/docs/guides/auth/auth-email-templates) `{{ .Token }}`이 본문에 한 번 들어갑니다. Reset password와 Magic Link 템플릿은 그대로 둡니다.
+4. 테스트 계정으로 가입해 번호 입력 후 로그인과 원래 화면 복귀를 확인합니다. 60초 뒤 다시 보낸 경우 가장 최근 메일의 번호로 확인합니다. 이전 화면에 입력칸이 없으면 새로고침하고 미인증 계정으로 로그인합니다. 실제 인증번호는 로그나 이슈에 남기지 않습니다.
+
+문제가 생기면 **먼저 기존 가입 메일 템플릿과 번호 길이를 복원**하고 필요할 때 웹 배포를 되돌립니다. 이미 받은 메일의 내용은 바뀌지 않으므로, 화면과 메일의 방식이 다르면 최신 화면에서 다시 보내기를 사용합니다.
 
 ### 가입 확인 메일 발송
 

@@ -6,10 +6,10 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { PublicSocial } from "@/types/public-social";
 import { RecordCard, Pagination } from "@/components/social/social-cards";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "@/components/social/friends-tab.module.css";
 
 type PublicCommunityProps = {
-  isAnonymous?: boolean;
   initialData?: PublicSocial;
   profileId?: string;
   onMovie?: (movie: ArchiveMovie) => void;
@@ -19,7 +19,7 @@ export function PublicCommunity(props: PublicCommunityProps) {
   return <PublicFeed key={props.profileId ?? ""} {...props} />;
 }
 
-function PublicFeed({ initialData, profileId, onMovie, isAnonymous }: PublicCommunityProps) {
+function PublicFeed({ initialData, profileId, onMovie }: PublicCommunityProps) {
   const router = useRouter();
   const feedRef = useRef<HTMLElement>(null);
   const [previousPageHeight, setPreviousPageHeight] = useState(0);
@@ -74,19 +74,44 @@ function PublicFeed({ initialData, profileId, onMovie, isAnonymous }: PublicComm
     style={reservePageHeight ? { minHeight: previousPageHeight } : undefined}
     aria-labelledby="public-records-title"
   >
-    <div className={styles.heading}>
-      <div>
-        <span className={styles.eyebrow}>SCENES WE SHARE</span>
-        <h1 id="public-records-title">{profileId && pageData?.profiles[0] ? `${pageData.profiles[0].displayName}의 장면` : "함께 보는 영화 기록"}</h1>
-        <p>{isAnonymous ? "계정을 연동하면 친구와 영화 이야기를 나눌 수 있어요." : "공개로 설정된 별점과 감상을 로그인 없이 읽어보세요."}</p>
+    <div className={styles.heading}><div><span className={styles.eyebrow}>SCENES WE SHARE</span><h1 id="public-records-title">{profileId && pageData?.profiles[0] ? `${pageData.profiles[0].displayName}의 장면` : "함께 보는 영화 기록"}</h1><p>공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.</p></div><Link href="/login" prefetch={false}>로그인하고 기록 남기기 ↗</Link></div>
+    {!pageData && !pageError && (reservePageHeight ? (
+      <ContentSkeleton variant="records" count={6} label="공개 기록을 불러오는 중" />
+    ) : (
+      <div className={styles.feedMessage}>
+        <LoadingIndicator size="small" label="공개 기록을 불러오는 중" />
       </div>
-      {!isAnonymous && <Link href="/login">로그인하고 기록 남기기 ↗</Link>}
-    </div>
-    {!pageData && !pageError && <ContentSkeleton variant="records" count={6} label="공개 기록을 불러오는 중" />}
-    {!pageData && pageError && <p role="alert">{pageError} <button onClick={() => setPageCursors([...(pageCursors ?? [])])}>다시 시도</button></p>}
-    {pageData && <><div className={styles.people}>{!profileId && pageData.profiles.map(profile => <Link className={styles.person} href={`/people/${encodeURIComponent(profile.id)}`} key={profile.id}><strong>{profile.displayName}</strong><span>평가 {profile.ratedCount}편 · 리뷰 {profile.reviewCount}개</span></Link>)}</div>
-      <div className={styles.recordGrid}>{pageData.records.map(record => <RecordCard key={`${record.userId}:${record.id}`} record={record} profileHref={`/people/${encodeURIComponent(record.userId)}`} movieHref={!onMovie && /^\d+$/.test(record.movie.id) ? `/movies/${record.movie.id}` : undefined} onProfile={() => { router.push(`/people/${encodeURIComponent(record.userId)}`); }} onMovie={() => { if (onMovie) onMovie(record.movie); else router.push(/^\d+$/.test(record.movie.id) ? `/movies/${record.movie.id}` : "/app"); }} />)}</div>
-      {!pageData.records.length && <p className={styles.empty}>{page === 1 ? "아직 공개된 영화 기록이 없어요." : "이 페이지에 남은 공개 기록이 없어요."}</p>}
+    ))}
+    {!pageData && pageError && (
+      <p role="alert" className={styles.feedMessage}>
+        {pageError}
+        <button type="button" onClick={() => setPageCursors([...(pageCursors ?? [])])}>다시 시도</button>
+      </p>
+    )}
+    {pageData && <>
+      <div className={styles.recordGrid}>
+        {pageData.records.map(record => {
+          const movieId = encodeURIComponent(record.movie.id);
+          const movieHref = /^\d+$/.test(record.movie.id)
+            ? `/movies/${movieId}`
+            : `/app?movie=${movieId}#discover`;
+          const profileHref = `/people/${encodeURIComponent(record.userId)}`;
+          return (
+            <RecordCard
+              key={`${record.userId}:${record.id}`}
+              record={record}
+              profileHref={profileHref}
+              movieHref={onMovie ? undefined : movieHref}
+              onProfile={() => router.push(profileHref)}
+              onMovie={() => {
+                if (onMovie) onMovie(record.movie);
+                else router.push(movieHref);
+              }}
+            />
+          );
+        })}
+      </div>
+      {!pageData.records.length && <p className={styles.feedMessage}>{page === 1 ? "아직 공개된 영화 기록이 없어요." : "이 페이지에 남은 공개 기록이 없어요."}</p>}
     </>}
     <Pagination
       page={page}

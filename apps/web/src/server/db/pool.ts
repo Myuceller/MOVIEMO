@@ -23,7 +23,7 @@ export function getDatabasePool(): Pool {
     idleTimeoutMillis: 30_000,
     statement_timeout: 15_000,
     idle_in_transaction_session_timeout: 15_000,
-    application_name: "scenelog",
+    application_name: "moviemo",
   });
   // Never log connection URLs or raw credential errors.
   pool.on("error", () => console.error("PostgreSQL idle connection failed."));

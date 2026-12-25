@@ -1,3 +1,4 @@
+import { createThemedStyles, useAppearance } from "../appearance";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -8,6 +9,8 @@ export function Rating({ label, value, onChange }: {
   value: number | null;
   onChange: (rating: number) => void;
 }) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
   const [width, setWidth] = useState(0);
   const rating = value ?? 0;
 
@@ -26,7 +29,7 @@ export function Rating({ label, value, onChange }: {
         accessibilityLabel={label + " 0.1점 낮추기"} accessibilityRole="button"
         style={styles.step} onPress={() => step(-0.1)}
       >
-        <Ionicons name="remove" size={19} color="#161616" />
+        <Ionicons name="remove" size={19} color={colors.text} />
       </Pressable>
       <View
         accessible
@@ -49,7 +52,7 @@ export function Rating({ label, value, onChange }: {
           return (
             <View pointerEvents="none" key={index} style={styles.star}>
               <View>
-                <Ionicons name="star" size={size} color="#e6e6e3" />
+                <Ionicons name="star" size={size} color={colors.border} />
                 <View style={[styles.fill, { width: size * fill }]}>
                   <Ionicons name="star" size={size} color={accent} style={{ width: size }} />
                 </View>
@@ -62,18 +65,18 @@ export function Rating({ label, value, onChange }: {
         accessibilityLabel={label + " 0.1점 높이기"} accessibilityRole="button"
         style={styles.step} onPress={() => step(0.1)}
       >
-        <Ionicons name="add" size={19} color="#161616" />
+        <Ionicons name="add" size={19} color={colors.text} />
       </Pressable>
       <Text style={styles.value}>{value === null ? "―" : value.toFixed(1)}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 5 },
-  step: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#f1f1ef", alignItems: "center", justifyContent: "center" },
+  step: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.subtle, alignItems: "center", justifyContent: "center" },
   stars: { flex: 1, height: 48, flexDirection: "row", alignItems: "center" },
   star: { flex: 1, alignItems: "center" },
   fill: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
-  value: { textAlign: "right", color: "#161616", fontSize: 19, fontWeight: "800", minWidth: 37, fontVariant: ["tabular-nums"] },
-});
+  value: { textAlign: "right", color: colors.text, fontSize: 19, fontWeight: "800", minWidth: 37, fontVariant: ["tabular-nums"] },
+}));

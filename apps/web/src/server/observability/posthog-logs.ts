@@ -16,7 +16,7 @@ function createProvider(): LoggerProvider | null {
 
   try {
     return new LoggerProvider({
-      resource: resourceFromAttributes({ "service.name": "scenelog" }),
+      resource: resourceFromAttributes({ "service.name": "moviemo" }),
       processors: [new BatchLogRecordProcessor({
         exporter: new OTLPLogExporter({
           url: `${config.host}/i/v1/logs`,
@@ -32,7 +32,7 @@ function createProvider(): LoggerProvider | null {
 
 const loggerProvider = createProvider();
 const operationalEvents = {
-  server_started: { body: "scenelog server started", severityNumber: SeverityNumber.INFO, severityText: "INFO" },
+  server_started: { body: "moviemo server started", severityNumber: SeverityNumber.INFO, severityText: "INFO" },
   unexpected_api_error: { body: "unhandled api error", severityNumber: SeverityNumber.ERROR, severityText: "ERROR" },
 } as const;
 
@@ -43,7 +43,7 @@ export function emitPostHogLog(event: OperationalEvent): void {
   if (!Object.hasOwn(operationalEvents, event)) return;
 
   try {
-    loggerProvider?.getLogger("scenelog-server").emit({
+    loggerProvider?.getLogger("moviemo-server").emit({
       ...operationalEvents[event],
       attributes: { category: event },
       context: ROOT_CONTEXT,

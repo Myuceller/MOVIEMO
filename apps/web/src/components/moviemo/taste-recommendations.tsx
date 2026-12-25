@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useRecommendations, useViewingHistory } from "@/hooks/use-recommendations";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -8,14 +8,13 @@ import { chooseSeeds, takePage } from "@/lib/movie-recommendation";
 import type { FilmLog } from "@/lib/scene-model";
 import type { Movie } from "@/types/movie";
 import { Basis, LoadState, RecommendationRow, type WatchlistControls } from "./recommendation-items";
-import { Modal } from "./ui";
 import pageStyles from "./recommendation-page.module.css";
 import styles from "./taste-recommendations.module.css";
 
 const PREVIEW_COUNT = 3;
 
 /** 생각 말풍선을 누르면 열리는 추천 창. 취향 페이지와 같은 추천의 앞부분을 보여준다. */
-export function TasteRecommendations({ movies, logs, isArchiveReady, archiveError, onLoadArchive, watchlist, onOpenMovie, onSeeAll, onClose }: {
+export function TasteRecommendations({ movies, logs, isArchiveReady, archiveError, onLoadArchive, watchlist, onOpenMovie, onSeeAll }: {
   movies: ArchiveMovie[];
   /** The latest record of each movie. */
   logs: FilmLog[];
@@ -26,17 +25,12 @@ export function TasteRecommendations({ movies, logs, isArchiveReady, archiveErro
   watchlist: WatchlistControls;
   onOpenMovie: (movie: Movie) => void;
   onSeeAll: () => void;
-  onClose: () => void;
 }) {
   const [page, setPage] = useState(0);
   const history = useViewingHistory(movies, logs);
   const seeds = isArchiveReady ? chooseSeeds(logs, history.canFollow) : [];
   const { recommendations, failed, retry } = useRecommendations(seeds, history);
   const shown = takePage(recommendations ?? [], page, PREVIEW_COUNT);
-
-  useEffect(() => {
-    if (!isArchiveReady) void onLoadArchive?.();
-  }, [isArchiveReady, onLoadArchive]);
 
   function renderStatus() {
     if (!isArchiveReady) return <LoadState failed={Boolean(archiveError)} retry={() => void onLoadArchive?.()} />;
@@ -46,7 +40,7 @@ export function TasteRecommendations({ movies, logs, isArchiveReady, archiveErro
     return null;
   }
 
-  return <Modal title="오늘은 이 영화 어때요?" onClose={onClose}>
+  return (
     <div className={pageStyles.page}>
       {seeds.length > 0 && <Basis categories={history.categories} />}
       {renderStatus()}
@@ -64,5 +58,5 @@ export function TasteRecommendations({ movies, logs, isArchiveReady, archiveErro
         </button>}
       </div>
     </div>
-  </Modal>;
+  );
 }

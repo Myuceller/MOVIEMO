@@ -1,4 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import { needsSignupConsent, type SignupConsent } from "@/lib/signup-policy";
+import { takeSocialSignupConsent } from "./signup-intent";
 import { loginHref, safeAuthReturnPath } from "./auth-return-path";
 import { mobileLoginReturnHref } from "./social-login";
 
@@ -6,6 +8,7 @@ type ExchangeCode = SupabaseClient["auth"]["exchangeCodeForSession"];
 type AuthReturnResult =
   | { status: "return-to-app"; href: string }
   | { status: "signed-in"; destination: string }
+  | { status: "signup"; destination: string; session: Session; consent?: SignupConsent }
   | { status: "reset-ready" }
   | { status: "failed"; message: string; retryHref: string };
 
@@ -27,6 +30,7 @@ export async function completeAuthReturn(
   }
   const destination = safeAuthReturnPath(resetPassword ? null : fragment.get("next"));
   const retryHref = loginHref(destination);
+  const consent = resetPassword ? undefined : takeSocialSignupConsent(fragment.get("signup"));
   const providerError = url.searchParams.get("error") ?? fragment.get("error");
   const providerErrorCode = url.searchParams.get("error_code") ?? fragment.get("error_code");
   if (expiredLinkCodes.has(providerErrorCode ?? providerError ?? "")) {
@@ -53,6 +57,9 @@ export async function completeAuthReturn(
         return { status: "failed", message: invalidLinkMessage, retryHref };
       }
       return { status: "reset-ready" };
+    }
+    if (needsSignupConsent(data.session.user)) {
+      return { status: "signup", session: data.session, destination, consent };
     }
     return { status: "signed-in", destination };
   } catch {

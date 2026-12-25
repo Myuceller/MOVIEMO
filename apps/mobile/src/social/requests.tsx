@@ -5,8 +5,8 @@ import {
 import { useIsFocused } from "@react-navigation/native";
 import { Alert, AppState, Text, View } from "react-native";
 import { ApiError, requestJson } from "../native-api";
-import type { SocialScreenProps } from "./model";
-import { Action, Loading, styles } from "./ui";
+import { requiresSocialSession, type SocialScreenProps } from "./model";
+import { Action, Loading, useSocialStyles } from "./ui";
 
 export interface SocialAccount extends SocialScreenProps {
   userId: string | null;
@@ -51,11 +51,12 @@ export function Resource<T>(props: ResourceProps<T>) {
 }
 
 function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourceProps<T> & { onRetry: () => void }) {
+  const styles = useSocialStyles();
   const { origin, token } = useAccount();
   const [result, setResult] = useState<ResponseState<T>>({ status: "loading" });
   const focused = useIsFocused();
   const enabled = !refreshWhileVisible || focused;
-  const accessToken = path.startsWith("/api/public/") ? undefined : token;
+  const accessToken = requiresSocialSession(path) ? token : undefined;
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();

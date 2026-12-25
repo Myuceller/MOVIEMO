@@ -1,23 +1,46 @@
-import type { ReactNode, Ref } from "react";
+import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import styles from "./discovery-page-frame.module.css";
 import workspace from "./moviemo.module.css";
 
 interface DiscoveryPageFrameProps {
-  children: ReactNode;
+  children: (showArtwork: boolean) => ReactNode;
+  deferArtwork: boolean;
+  wasApproached: RefObject<boolean>;
   enabled: boolean;
-  listRef: Ref<HTMLElement>;
+  listRef: RefObject<HTMLElement | null>;
   loadingSlots: number;
   feedback?: ReactNode;
 }
 
 export function DiscoveryPageFrame({
   children,
+  deferArtwork,
+  wasApproached,
   enabled,
   listRef,
   loadingSlots,
   feedback,
 }: DiscoveryPageFrameProps) {
-  if (!enabled) return <div className={workspace.movieGrid}>{children}</div>;
+  // Keep the buttons, labels and card geometry available before the first scroll.
+  // Only the grid needs to update when the live catalog approaches the viewport.
+  // Back can restore the scroll position before the next observer notification.
+  const [hasApproached, setHasApproached] = useState(() => wasApproached.current || typeof IntersectionObserver === "undefined");
+  const showArtwork = !deferArtwork || hasApproached;
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (showArtwork || !list) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      wasApproached.current = true;
+      setHasApproached(true);
+    }, { rootMargin: "320px 0px" });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [listRef, showArtwork, wasApproached]);
+
+  if (!enabled) return <div className={workspace.movieGrid}>{children(true)}</div>;
 
   const isLoadingPage = loadingSlots > 0;
   const gridClass = `${workspace.movieGrid} ${styles.grid}`;
@@ -37,7 +60,7 @@ export function DiscoveryPageFrame({
         </div>
       )}
       {feedback}
-      {!isLoadingPage && !feedback && <div className={gridClass}>{children}</div>}
+      {!isLoadingPage && !feedback && <div className={gridClass}>{children(showArtwork)}</div>}
     </section>
   </>;
 }

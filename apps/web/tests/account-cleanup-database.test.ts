@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
+import { test } from "node:test";
+import { createCleanupDatabase } from "./cleanup-database";
 import { deleteAccountData, previewAccountDataCleanup } from "../src/server/account-cleanup/database";
-import { migrationsDirectory } from "../scripts/workspace-paths";
-import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
-import type { DatabasePool } from "../src/server/db/pool";
 import { createListRepository } from "../src/server/film-lists/repository";
 import { ApiError } from "../src/server/http/errors";
 import { createPublicReader } from "../src/server/social/public-repository";
@@ -18,26 +15,6 @@ const transferredGroupId = "90000000-0000-4000-8000-000000000001";
 const closedGroupId = "90000000-0000-4000-8000-000000000002";
 const otherGroupId = "90000000-0000-4000-8000-000000000003";
 const publicListId = "a0000000-0000-4000-8000-000000000001";
-
-async function createCleanupDatabase(t: TestContext) {
-  const db = new PGlite();
-  t.after(() => db.close());
-  const pool: DatabasePool = {
-    async connect() {
-      return {
-        async query<T>(sql: string, values?: unknown[]) {
-          if (values) return db.query<T>(sql, values);
-          const statements = await db.exec(sql);
-          return { rows: (statements.at(-1)?.rows ?? []) as T[] };
-        },
-        release() {},
-      };
-    },
-  };
-  await applyMigrations(pool, await loadMigrations(migrationsDirectory));
-  await db.exec("CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY, deleted_at timestamptz)");
-  return { pool, db };
-}
 
 test("탈퇴 계정은 공개 링크와 사진을 정리하고 다른 회원의 그룹·개인 기록은 보존한다", async (t) => {
   const { pool, db } = await createCleanupDatabase(t);

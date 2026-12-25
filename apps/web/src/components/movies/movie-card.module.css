@@ -1,5 +1,5 @@
 .card { min-width: 0; }
-.poster { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: #e9e5df; }
+.poster { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 8px; background: light-dark(#e9e5df,#302d29); }
 .poster img { object-fit: cover; transition: transform 200ms ease; }
 .noPoster { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 13px; }
 .card:hover .poster img { transform: scale(1.025); }
@@ -7,5 +7,5 @@
 .heading h3 { margin: 0; font-size: 15px; line-height: 1.45; letter-spacing: -.5px; }
 .rating { display: flex; align-items: center; gap: 3px; flex-shrink: 0; padding-top: 2px; color: var(--accent); font-size: 13px; font-weight: 700; }
 .meta { margin: 7px 0 0; font-size: 11px; color: var(--muted); }
-.description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 9px 0 0; color: #64615e; font-size: 12px; line-height: 1.7; word-break: keep-all; }
+.description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 9px 0 0; color: light-dark(#64615e,#bdb8b5); font-size: 12px; line-height: 1.7; word-break: keep-all; }
 @media (prefers-reduced-motion: reduce) { .poster img { transition: none; } }

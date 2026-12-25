@@ -1,7 +1,6 @@
-import { getSupabaseClient } from "@/lib/supabase/client";
 import type { OwnProfile } from "@/types/social";
 
-export const PROFILE_UPDATED = "scenelog:profile-updated";
+export const PROFILE_UPDATED = "moviemo:profile-updated";
 export function notifyProfileUpdated(profile: OwnProfile) {
   window.dispatchEvent(new CustomEvent(PROFILE_UPDATED, { detail: profile }));
 }
@@ -26,6 +25,7 @@ async function sendProfileRequest(
   signal: AbortSignal,
   { method, file }: { method: "GET" | "POST" | "DELETE"; file?: File },
 ): Promise<OwnProfile> {
+  const { getSupabaseClient } = await import("@/lib/supabase/client");
   const { data, error } = await getSupabaseClient().auth.getSession();
   if (error || !data.session || data.session.user.id !== userId) {
     throw new Error("다시 로그인해 주세요.");

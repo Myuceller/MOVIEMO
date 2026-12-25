@@ -64,14 +64,18 @@ export interface SceneState {
   groups: FilmGroup[];
   comments: FilmComment[];
 }
-export const STORAGE_KEY = "scenelog.archive.v1";
+export const STORAGE_KEY = "moviemo.archive.v1";
+
+let seoulDateFormatter: Intl.DateTimeFormat | undefined;
+
 export function getTodayInSeoul() {
-  return new Intl.DateTimeFormat("en-CA", {
+  seoulDateFormatter ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  });
+  return seoulDateFormatter.format(new Date());
 }
 export { newId } from "./id";
 export function getAcceptedFriendIds(state: SceneState): AccountId[] {

@@ -1,8 +1,9 @@
+import { createThemedStyles, useAppearance } from "./appearance";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Movie, MovieListResponse } from "@moviemo/types";
-import { fetchMovies } from "@moviemo/api-client";
+import { loadMovies } from "./movie-data";
 import { useArchive } from "./archive/context";
 import { Chip, Poster } from "./archive/components";
 
@@ -10,6 +11,7 @@ interface CatalogQuery {
   term: string;
   page: number;
   genreId?: number;
+  year?: string;
   acclaimed?: boolean;
 }
 
@@ -27,9 +29,9 @@ export function useCatalog(origin: string, enabled = true) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const data = await fetchMovies({
+        const data = await loadMovies({
           baseUrl: origin, query: query.term.trim(), page: query.page, scope: "korea",
-          filters: { genreId: query.genreId, sort: query.acclaimed ? "acclaimed" : undefined },
+          filters: { year: query.year, genreId: query.genreId, sort: query.acclaimed ? "acclaimed" : undefined },
           signal: controller.signal,
         });
         if (!controller.signal.aborted) setResult({ query, data });
@@ -50,19 +52,43 @@ export function useCatalog(origin: string, enabled = true) {
 }
 
 export function SearchBox({ term, onChange }: { term: string; onChange: (value: string) => void }) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
   return (
     <View style={styles.input}>
-      <Ionicons name="search" color="#575757" size={19} />
+      <Ionicons name="search" color={colors.muted} size={19} />
       <TextInput value={term} onChangeText={onChange} maxLength={100} style={styles.field}
-        placeholder="영화 제목 검색" placeholderTextColor="#797979" returnKeyType="search" accessibilityLabel="영화 제목 검색" />
+        placeholder="영화 제목 검색" placeholderTextColor={colors.muted} returnKeyType="search" accessibilityLabel="영화 제목 검색" />
       {Boolean(term) && <Pressable accessibilityLabel="검색 지우기" onPress={() => onChange("")} hitSlop={10}>
-        <Ionicons name="close-circle" size={20} color="#737373" />
+        <Ionicons name="close-circle" size={20} color={colors.muted} />
+      </Pressable>}
+    </View>
+  );
+}
+
+export function YearFilter({ year, onChange }: { year?: string; onChange: (year?: string) => void }) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [draft, setDraft] = useState(year ?? "");
+  function changeYear(text: string) {
+    const digits = text.replace(/[^0-9]/g, "").replace(/^0+/, "");
+    setDraft(digits);
+    if (digits.length === 4) onChange(digits);
+    else if (year) onChange(undefined);
+  }
+  return (
+    <View style={styles.year}>
+      <TextInput value={draft} onChangeText={changeYear} placeholder="개봉 연도" maxLength={4}
+        placeholderTextColor={colors.muted} keyboardType="number-pad" style={styles.yearInput} accessibilityLabel="개봉 연도 네 자리" />
+      {!!draft && <Pressable accessibilityLabel="연도 지우기" onPress={() => changeYear("")} hitSlop={8}>
+        <Ionicons name="close-circle" size={18} color={colors.muted} />
       </Pressable>}
     </View>
   );
 }
 
 export function Pager({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
+  const styles = useStyles();
   if (total < 2) return null;
   return (
     <View style={styles.pager}>
@@ -74,6 +100,7 @@ export function Pager({ page, total, onChange }: { page: number; total: number; 
 }
 
 export function CatalogStatus({ catalog }: { catalog: ReturnType<typeof useCatalog> }) {
+  const styles = useStyles();
   if (!catalog.result) return <ActivityIndicator color="#ff4b21" style={styles.loading} />;
   if (catalog.result.error) return (
     <View style={styles.pager}>
@@ -86,6 +113,7 @@ export function CatalogStatus({ catalog }: { catalog: ReturnType<typeof useCatal
 }
 
 export function MoviePicker({ exclude, onAdd }: { exclude: Set<string>; onAdd: (movie: Movie) => void }) {
+  const styles = useStyles();
   const { origin, archive } = useArchive();
   const [own, setOwn] = useState(false);
   const catalog = useCatalog(origin, !own);
@@ -115,14 +143,16 @@ export function MoviePicker({ exclude, onAdd }: { exclude: Set<string>; onAdd: (
   );
 }
 
-const styles = StyleSheet.create({
-  input: { backgroundColor: "#fff", alignItems: "center", paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: "#ddd", flexDirection: "row", gap: 8 },
-  field: { flex: 1, color: "#171717", fontSize: 16, minHeight: 48, padding: 0 },
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  input: { backgroundColor: colors.card, alignItems: "center", paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: colors.border, flexDirection: "row", gap: 8 },
+  year: { borderWidth: 1, borderRadius: 24, borderColor: colors.border, backgroundColor: colors.card, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 5 },
+  yearInput: { color: colors.text, fontSize: 14, padding: 0, minHeight: 38, minWidth: 60 },
+  field: { flex: 1, color: colors.text, fontSize: 16, minHeight: 48, padding: 0 },
   loading: { margin: 28 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   pager: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 15, paddingVertical: 12 },
-  text: { fontSize: 14, color: "#5d5d5d", textAlign: "center", paddingVertical: 9 },
-  title: { flex: 1, fontSize: 15, fontWeight: "600", color: "#181818" },
+  text: { fontSize: 14, color: colors.muted, textAlign: "center", paddingVertical: 9 },
+  title: { flex: 1, fontSize: 15, fontWeight: "600", color: colors.text },
   picker: { gap: 12 },
   poster: { width: 40, height: 58, borderRadius: 6 },
-});
+}));

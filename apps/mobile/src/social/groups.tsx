@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { useAppearance } from "../appearance";
+import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { BackHandler, Image, Pressable, Text, TextInput, View } from "react-native";
 import { fromByteArray } from "base64-js";
 import type {
   GroupAction, GroupDetail, GroupMovieCategory, GroupOverview, SocialList,
@@ -7,9 +9,10 @@ import type {
 import { socialQuery, toggleSelection } from "./model";
 import { pickPhoto } from "./photo";
 import { GroupPolls } from "./polls";
+import { ReportAction } from "./report";
 import { Resource, useAccount, useMutation } from "./requests";
 import { GroupShares } from "./shares";
-import { Action, Avatar, Choices, confirmAction, Page, Pager, SearchField, styles } from "./ui";
+import { Action, Avatar, Choices, confirmAction, Page, Pager, SearchField, useSocialStyles } from "./ui";
 
 type GroupResult = { id: string } | { ok: true };
 export interface GroupControls {
@@ -29,6 +32,7 @@ function GroupPhoto({ group }: { group: GroupDetail["group"] }) {
     async function loadPhoto() {
       const response = await fetch(origin + "/api/groups?id=" + encodeURIComponent(group.id) + "&photo=1", {
         signal,
+        redirect: "error",
         headers: { Authorization: "Bearer " + token },
       });
       if (!response.ok) return;
@@ -40,7 +44,7 @@ function GroupPhoto({ group }: { group: GroupDetail["group"] }) {
     return () => controller.abort();
   }, [group.hasPhoto, group.id, origin, token]);
 
-  return <Avatar name={group.name} uri={uri} />;
+  return <Avatar name={group.name} uri={group.hasPhoto ? uri : undefined} />;
 }
 
 function InviteFriends({ excluded, selected, onSelect }: {
@@ -48,6 +52,7 @@ function InviteFriends({ excluded, selected, onSelect }: {
   selected: string[];
   onSelect: (ids: string[]) => void;
 }) {
+  const styles = useSocialStyles();
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   return (
@@ -86,6 +91,8 @@ function InviteFriends({ excluded, selected, onSelect }: {
 }
 
 function CreateGroup({ onOpen }: { onOpen: (id: string) => void }) {
+  const styles = useSocialStyles();
+  const { colors } = useAppearance();
   const { save, saving } = useMutation();
   const [name, setName] = useState("");
   const [invitees, setInvitees] = useState<string[]>([]);
@@ -107,7 +114,7 @@ function CreateGroup({ onOpen }: { onOpen: (id: string) => void }) {
       <TextInput
         accessibilityLabel="그룹 이름"
         placeholder="그룹 이름"
-        placeholderTextColor="#75716d"
+        placeholderTextColor={colors.muted}
         value={name}
         maxLength={60}
         style={styles.field}
@@ -129,6 +136,7 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
   onChange: () => void;
   revision: number;
 }) {
+  const styles = useSocialStyles();
   const { save, saving } = useMutation();
   const [creating, setCreating] = useState(false);
   async function respond(groupId: string, action: "accept" | "decline") {
@@ -146,16 +154,18 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
       <Resource<GroupOverview> key={revision} path="/api/groups" refreshWhileVisible>
         {({ groups, invitations }) => (
           <>
+            {invitations.length > 0 && <Text style={styles.title}>받은 초대 {invitations.length}개</Text>}
             {invitations.map(group => (
               <View key={group.id} style={styles.card}>
                 <Text style={styles.title}>{group.name}</Text>
                 <Text style={styles.note}>{group.inviterName}님이 초대했어요.</Text>
                 <View style={styles.wrap}>
-                  <Action label="참여" primary disabled={saving} onPress={() => respond(group.id, "accept")} />
+                  <Action label="수락" primary disabled={saving} onPress={() => respond(group.id, "accept")} />
                   <Action label="거절" disabled={saving} onPress={() => respond(group.id, "decline")} />
                 </View>
               </View>
             ))}
+            <Text style={styles.title}>내 그룹 {groups.length}개</Text>
             {groups.map(group => (
               <Pressable
                 accessibilityRole="button"
@@ -179,7 +189,10 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
   );
 }
 
+const departureNotice = "투표한 표와 올린 리스트는 그룹에서 빠지고, 추천한 영화와 함께 본 기록은 남아요.";
+
 function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
+  const styles = useSocialStyles();
   const { userId } = useAccount();
   const [invitees, setInvitees] = useState<string[]>([]);
   const { group, members, pendingInvites } = detail;
@@ -210,11 +223,14 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
         const isPending = pendingInvites.some(invite => invite.id === member.id);
         const label = isPending ? "초대 취소" : "내보내기";
         const isOwner = group.ownerId === member.id;
+        const message = isPending
+          ? member.name + "님에게 보낸 초대를 취소할까요?"
+          : member.name + "님을 그룹에서 내보낼까요?\n" + departureNotice;
         return (
           <View key={member.id} style={styles.row}>
             <Avatar name={member.name} uri={member.avatarUrl} />
             <View style={styles.grow}>
-              <Text style={styles.label}>{member.name}</Text>
+              <Text style={styles.label}>{member.name}{member.id === userId && " (나)"}</Text>
               {isOwner && <Text style={styles.accent}>방장</Text>}
               {isPending && <Text style={styles.caption}>초대 중</Text>}
             </View>
@@ -222,7 +238,7 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
               <Action
                 label={label}
                 disabled={saving}
-                onPress={() => confirmAction(label, member.name + "님을 그룹에서 제외할까요?", () =>
+                onPress={() => confirmAction(label, message, () =>
                   onSubmit({ action: "removeMember", groupId, memberId: member.id }))}
               />
             )}
@@ -247,7 +263,7 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
         <Action
           label="그룹 나가기"
           disabled={saving}
-          onPress={() => confirmAction("그룹 나가기", "내 투표와 공유 리스트는 그룹에서 사라져요.", () =>
+          onPress={() => confirmAction("그룹 나가기", departureNotice, () =>
             onSubmit({ action: "leaveGroup", groupId }))}
         />
       )}
@@ -258,12 +274,23 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
 type Section = "polls" | GroupMovieCategory | "lists";
 
 export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => void }) {
+  const styles = useSocialStyles();
   const { save, saving } = useMutation();
   const [revision, setRevision] = useState(0);
   const [section, setSection] = useState<Section>("polls");
   const [showMembers, setShowMembers] = useState(false);
   const [pollId, setPollId] = useState<string>();
   const refresh = () => setRevision(current => current + 1);
+
+  useFocusEffect(useCallback(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showMembers) setShowMembers(false);
+      else if (section === "polls" && pollId) setPollId(undefined);
+      else onBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [showMembers, section, pollId, onBack]));
 
   async function submit(action: GroupAction) {
     const result = await save<GroupResult>("/api/groups", "POST", action);
@@ -274,7 +301,10 @@ export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => 
     }
     if (action.action === "createPoll" && "id" in result) setPollId(result.id);
     if (action.action === "deletePoll") setPollId(undefined);
-    if (action.action === "markPollWatched") setSection("watched");
+    if (action.action === "markPollWatched") {
+      setPollId(undefined);
+      setSection("watched");
+    }
     refresh();
     return result;
   }
@@ -284,6 +314,7 @@ export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => 
       <View style={styles.wrap}>
         <Action label="‹ 내 그룹" onPress={onBack} />
         <Action label="새로고침" disabled={saving} onPress={refresh} />
+        <ReportAction label="그룹 신고" />
       </View>
       <Resource<GroupDetail> key={revision} path={"/api/groups?id=" + encodeURIComponent(groupId)} refreshWhileVisible>
         {detail => (
@@ -301,7 +332,10 @@ export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => 
             <Choices
               labels={{ polls: "투표", recommendation: "추천", watched: "함께 봄", lists: "리스트" }}
               selected={section}
-              onSelect={setSection}
+              onSelect={next => {
+                if (next !== "polls") setPollId(undefined);
+                setSection(next);
+              }}
             />
             {section === "polls"
               ? <GroupPolls detail={detail} saving={saving} onSubmit={submit} pollId={pollId} onOpen={setPollId} />

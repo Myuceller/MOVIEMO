@@ -1,33 +1,63 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useSyncExternalStore } from "react";
-import Link from "next/link";
+import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
-import { useCloudArchive } from "@/hooks/use-cloud-archive";
-import { isSceneLogWebView } from "@/lib/native-webview";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import type { User } from "@supabase/supabase-js";
+import { readView } from "./workspace-navigation";
+import { WorkspaceLoading } from "./workspace-skeleton";
 
-function PublicLoading() {
-  return <main id="main" style={{ padding: "64px 24px", maxWidth: 1200, margin: "auto" }}>
-    <Link href="/">Moviemo</Link><h1>오늘은 어떤 영화를 만날까요?</h1>
-    <p>영화와 공개 기록은 로그인 없이 볼 수 있어요.</p>
-    <Link href="/films">영화 목록 보기 →</Link>
-  </main>;
+const loadWorkspace = () => import("./cloud-workspace");
+type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
+
+// 저장된 세션이 있는 첫 방문은 React가 화면을 준비하는 동안 인증 모듈도 받는다.
+// 세션 확인과 로딩 오류 처리는 useSupabaseUser에서 담당한다.
+if (typeof document !== "undefined" && document.querySelector("script[data-saved-session]")) {
+  void loadWorkspace().catch(() => undefined);
+  void import("@/lib/supabase/client").catch(() => undefined);
 }
 
-const CloudWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.CloudWorkspace), { loading: PublicLoading, ssr: false });
-const GuestWorkspace = dynamic(() => import("./cloud-workspace").then(module => module.GuestWorkspace), { loading: PublicLoading });
+const SignupCompletion = dynamic(() => import("@/components/auth/signup-completion").then(module => module.SignupCompletion), {
+  loading: WorkspaceLoading,
+});
 
-function AuthenticatedWorkspace({ user }: { user: User }) {
-  const store = useCloudArchive(user);
-  return <CloudWorkspace user={user} store={store} />;
+// 첫 프레임이 표시되기 전에 캐릭터가 새 DOM으로 교체되지 않게 한다.
+// 탭이 숨겨지면 프레임 콜백이 멈추므로 화면 표시를 기다리지 않는다.
+function waitForDiscoveryPaint(signal: AbortSignal) {
+  return new Promise<void>(resolve => {
+    function finish() {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", finish);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(finish);
+    });
+    document.addEventListener("visibilitychange", finish);
+    signal.addEventListener("abort", finish);
+  });
 }
 
 export function MoviemoApp() {
-  const session = useSupabaseUser({ startMobileGuest: true });
-  const native = useSyncExternalStore(subscribeToPlatform, isSceneLogWebView, () => false);
+  const session = useSupabaseUser({ deferGuestAuth: true });
+  const [workspace, setWorkspace] = useState<WorkspaceModule | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    const workspaceModule = loadWorkspace();
+    if (document.hidden || readView() !== "discover") {
+      workspaceModule.then(setWorkspace, setLoadError);
+      return;
+    }
+
+    // 본문 다운로드와 첫 화면 그리기를 겹치고 탭 이동과 세션 변경을 우선한다.
+    const controller = new AbortController();
+    Promise.all([workspaceModule, waitForDiscoveryPaint(controller.signal)]).then(([module]) => {
+      if (!controller.signal.aborted) startTransition(() => setWorkspace(module));
+    }, setLoadError);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     // Here the fragment selects a workspace view. Skip to its main landmark
@@ -46,28 +76,9 @@ export function MoviemoApp() {
     return () => skipLink?.removeEventListener("click", skipToWorkspace);
   }, []);
 
-  // Public reads are independent of session initialization. Only the personal
-  // archive is mounted after an authenticated user is available.
-  if (native && session.loading) {
-    return <main id="main" style={{ display: "grid", minHeight: "100svh", placeItems: "center" }}>
-      <LoadingIndicator compact label="기록을 확인하는 중…" />
-    </main>;
-  }
-  const workspace = session.user
-    ? <AuthenticatedWorkspace key={session.user.id} user={session.user} />
-    : <GuestWorkspace checkingSession={session.loading} />;
-  if (!session.error || !native) return workspace;
-  return <>
-    <div role="alert" style={{ padding: 16, background: "#fff2ec", fontSize: 14 }}>
-      {session.error}{" "}
-      <button type="button" onClick={() => window.location.reload()}>다시 시도</button>
-      {" "}<Link href="/login">계정 확인</Link>
-    </div>
-    {workspace}
-  </>;
-}
-
-// WebView 여부는 문서가 열린 동안 변하지 않는다.
-function subscribeToPlatform() {
-  return () => {};
+  if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
+  if (loadError) throw loadError;
+  if (session.loading || !workspace) return <WorkspaceLoading />;
+  const { Workspace } = workspace;
+  return <Workspace key={session.user?.id} user={session.user} />;
 }

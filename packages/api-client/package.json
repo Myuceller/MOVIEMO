@@ -6,7 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./guest-session": "./src/guest-session.ts"
+    "./guest-session": "./src/guest-session.ts",
+    "./account-deletion": "./src/account-deletion.ts"
   },
   "dependencies": {
     "@moviemo/types": "*",

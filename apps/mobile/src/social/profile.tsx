@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { File } from "expo-file-system";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Alert, Share, Text, TextInput, View } from "react-native";
 import {
   achievements, findAchievement, formatOwnershipPercent, summarizeAchievements,
   type AchievementCollection,
@@ -8,12 +8,18 @@ import {
 import type { CollectionVisibility, FilmListSummary, OwnProfile, TierListSummary } from "@moviemo/types";
 import { pickPhoto } from "./photo";
 import { Resource, useAccount, useMutation } from "./requests";
-import { Action, Avatar, Choices, confirmAction, Pager, SearchField, styles } from "./ui";
+import { Action, Avatar, Choices, confirmAction, Pager, SearchField, useSocialStyles } from "./ui";
 
 const visibilityLabels: Record<CollectionVisibility, string> = {
   private: "나만 보기",
-  friends: "친구만",
+  friends: "친구만 보기",
   public: "전체 공개",
+};
+
+const visibilityDescriptions: Record<CollectionVisibility, string> = {
+  private: "내 별점과 리뷰를 나만 볼 수 있어요.",
+  friends: "수락한 친구가 내 별점과 리뷰를 볼 수 있어요.",
+  public: "로그인하지 않은 사람도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.",
 };
 
 interface ProfileEditorProps {
@@ -22,13 +28,25 @@ interface ProfileEditorProps {
 }
 
 export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps) {
+  const styles = useSocialStyles();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
   const [visibility, setVisibility] = useState(profile.collectionVisibility);
-  const [savedVisibility, setSavedVisibility] = useState(profile.collectionVisibility);
+  const [savedProfile, setSavedProfile] = useState(profile);
+  const { origin } = useAccount();
   const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
   const [titlesVisible, setTitlesVisible] = useState(Boolean(showAchievements));
   const { save, saving } = useMutation();
+
+  const hasChanges = displayName.trim() !== savedProfile.displayName || visibility !== savedProfile.collectionVisibility;
+
+  async function shareProfile() {
+    try {
+      await Share.share({ message: origin + "/people/" + encodeURIComponent(profile.id) });
+    } catch {
+      Alert.alert("프로필 링크를 공유하지 못했어요.");
+    }
+  }
 
   async function saveProfile() {
     const updated = await save<OwnProfile>("/api/social", "PATCH", {
@@ -36,17 +54,17 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
       collectionVisibility: visibility,
     });
     if (!updated) return;
-    setSavedVisibility(updated.collectionVisibility);
+    setSavedProfile(updated);
     setDisplayName(updated.displayName);
     Alert.alert("프로필을 저장했어요.");
   }
 
   function confirmSave() {
-    if (visibility === savedVisibility || visibility === "private") {
+    if (visibility === savedProfile.collectionVisibility || visibility === "private") {
       void saveProfile();
       return;
     }
-    Alert.alert("기록 공개 범위 변경", "이전에 쓴 별점과 감상에도 새 공개 범위가 적용돼요.", [
+    Alert.alert("기록 공개 범위 변경", visibilityDescriptions[visibility] + " 이전 기록에도 적용돼요.", [
       { text: "취소", style: "cancel" },
       { text: "저장", onPress: saveProfile },
     ]);
@@ -87,7 +105,7 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
             />
           )}
         </View>
-        <Text style={styles.caption}>닉네임</Text>
+        <Text style={styles.caption}>공개 닉네임</Text>
         <TextInput
           style={styles.field}
           value={displayName}
@@ -95,11 +113,21 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
           editable={!saving}
           onChangeText={setDisplayName}
           autoCorrect={false}
-          accessibilityLabel="닉네임"
+          accessibilityLabel="공개 닉네임"
         />
-        <Text style={styles.label}>별점과 감상을 볼 수 있는 사람</Text>
-        <Choices labels={visibilityLabels} selected={visibility} onSelect={setVisibility} />
-        <Action label="프로필 저장" primary disabled={!displayName.trim() || saving} onPress={confirmSave} />
+        <Text style={styles.label}>컬렉션 공개 범위</Text>
+        <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>
+        <Choices labels={visibilityLabels} selected={visibility} disabled={saving} onSelect={setVisibility} />
+        <Text style={styles.note} accessibilityLiveRegion="polite">{visibilityDescriptions[visibility]}</Text>
+        <Action
+          label="프로필 저장"
+          primary
+          disabled={!hasChanges || !displayName.trim() || saving}
+          onPress={confirmSave}
+        />
+        {savedProfile.collectionVisibility === "public" && visibility === "public" && (
+          <Action label="공개 프로필 링크 공유" onPress={shareProfile} disabled={saving} />
+        )}
       </View>
       <Action
         label={titlesVisible ? "도전과제 닫기" : "도전과제 · 칭호 바꾸기"}
@@ -117,6 +145,7 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
 }
 
 function ProfileLists() {
+  const styles = useSocialStyles();
   const { onOpenList, onOpenTier } = useAccount();
   const [open, setOpen] = useState<"lists" | "tiers">();
   return (
@@ -151,6 +180,7 @@ function TitleGallery({ initial, onEquipped }: {
   initial: AchievementCollection;
   onEquipped: (id: string) => void;
 }) {
+  const styles = useSocialStyles();
   const { save, saving } = useMutation();
   const [collection, setCollection] = useState(initial);
   const [unlockedOnly, setUnlockedOnly] = useState(true);

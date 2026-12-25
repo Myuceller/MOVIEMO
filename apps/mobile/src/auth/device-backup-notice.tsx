@@ -1,3 +1,4 @@
+import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text } from "react-native";
 import { useArchive } from "../archive";
@@ -7,6 +8,7 @@ import { authMessage } from "./messages";
 
 // 인증 서버가 복구되어 이전 세션이 돌아와도 따로 작성한 기기 기록은 동의 없이 올리지 않는다.
 export function DeviceBackupNotice() {
+  const styles = useStyles();
   const { session, deviceArchive, project } = useAuth();
   const { saving, refresh } = useArchive();
   const [revision, setRevision] = useState<number>();
@@ -54,7 +56,7 @@ export function DeviceBackupNotice() {
   );
 }
 
-const styles = StyleSheet.create({
-  notice: { backgroundColor: "#fff0ea", padding: 14 },
-  text: { fontWeight: "700", fontSize: 14, textAlign: "center", color: "#9b330f" },
-});
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  notice: { backgroundColor: colors.tint, padding: 14 },
+  text: { fontWeight: "700", fontSize: 14, textAlign: "center", color: colors.muted },
+}));

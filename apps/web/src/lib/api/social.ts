@@ -1,12 +1,12 @@
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 
-export const SOCIAL_UPDATED = "scenelog:social-updated";
+export const SOCIAL_UPDATED = "moviemo:social-updated";
 export function publishSocialUpdate(userId: string) {
   window.dispatchEvent(new CustomEvent(SOCIAL_UPDATED, { detail: { userId } }));
 }
 
 export async function requestSocial<T>(userId: string, query = "", options?: { method: "PUT" | "PATCH"; body: unknown }, signal?: AbortSignal): Promise<T> {
+  const { getSupabaseClient } = await import("@/lib/supabase/client");
   const { data, error } = await getSupabaseClient().auth.getSession();
   if (error) throw new Error(authMessage(error));
   if (!data.session || data.session.user.id !== userId) throw new Error("다시 로그인해 주세요.");

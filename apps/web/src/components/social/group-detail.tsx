@@ -9,7 +9,7 @@ import type { GroupSection } from "@/lib/group-navigation";
 import type { GroupAction, GroupDetail, GroupPoll } from "@/types/group";
 import { GroupDetailHeader } from "./group-detail-header";
 import { GroupMembersSheet } from "./group-members-sheet";
-import { GroupPollForm } from "./group-poll-form";
+import { GroupPollForm, type PollDraft } from "./group-poll-form";
 import { GroupPollList } from "./group-poll-list";
 import { GroupPollSheet } from "./group-poll-sheet";
 import { GroupShareSheet, type GroupShareKind } from "./group-share-sheet";
@@ -109,7 +109,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
     onSectionChange(nextSection);
   }
 
-  async function handleCreatePoll(poll: { title: string; closesAt: string | null; allowsMultiple: boolean }) {
+  async function handleCreatePoll(poll: PollDraft) {
     const pollId = await onCreatePoll({ action: "createPoll", groupId, ...poll });
     if (pollId) setOpenSheet({ type: "poll", pollId });
   }
@@ -164,6 +164,9 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
     {openSheet?.type === "newPoll" && <GroupPollForm isSaving={isSaving} errorMessage={errorMessage}
       onCreate={(poll) => void handleCreatePoll(poll)} onClose={closeSheet} />}
     {openPoll && <GroupPollSheet key={openPoll.id} userId={userId} groupId={groupId} poll={openPoll}
+      watchedMovieIds={detail.shares.flatMap(share =>
+        share.movie && share.movieCategory === "watched" ? [share.movie.id] : []
+      )}
       members={detail.members} suggestions={suggestions} isSaving={isSaving} errorMessage={errorMessage}
       onAction={onAction} onMovie={onMovie} onClose={closeSheet} />}
     {openSheet?.type === "pastPolls" && <PastPolls polls={detail.polls.filter(isPastPoll)}
@@ -177,7 +180,17 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
     {openShare && <GroupWatcherSheet key={openShare.id} userId={userId} groupId={groupId} share={openShare}
       members={detail.members} isSaving={isSaving} errorMessage={errorMessage}
       onAction={onAction} onMovie={onMovie} onClose={closeSheet} />}
-    {openSheet?.type === "share" && <GroupShareSheet kind={openSheet.kind} userId={userId} groupId={groupId}
-      members={detail.members} isSaving={isSaving} errorMessage={errorMessage} onAction={onAction} onClose={closeSheet} />}
+    {openSheet?.type === "share" && (
+      <GroupShareSheet
+        key={groupId}
+        kind={openSheet.kind}
+        userId={userId}
+        detail={detail}
+        isSaving={isSaving}
+        errorMessage={errorMessage}
+        onAction={onAction}
+        onClose={closeSheet}
+      />
+    )}
   </div>;
 }

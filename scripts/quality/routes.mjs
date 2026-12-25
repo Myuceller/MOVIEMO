@@ -6,10 +6,9 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
   const guestCatalog = 'section[aria-labelledby="discover-title"] article button';
   const guestTabs = [
     ['diary', '달력에 남은'],
-    ['collection', '나의 영화'],
-    ['themes', '좋아하는 데는'],
-    ['friends', '함께 보는 영화 기록'],
-    ['print', 'Print it.'],
+    ['collection', '나의 영화', 'main input[aria-label="영화 기록 검색"]'],
+    ['friends', '함께 보는 영화 기록', publicRecords],
+    ['print', 'Print it.', 'main input[aria-label="프린트 제목"]'],
   ];
   return [
     { id: 'landing', path: '/', selector: 'main [aria-label="영화 기록 미리보기"]' },
@@ -29,15 +28,24 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
       diagnostic: !tierListId,
     },
     { id: 'login', path: '/login', selector: loginForm, noindex: true },
+    { id: 'terms', path: '/terms', selector: 'main article #membership', heading: '서비스 이용약관', noindex: true },
+    { id: 'privacy', path: '/privacy', selector: 'main article #protection', heading: '개인정보 처리방침', noindex: true },
+    { id: 'support', path: '/support', selector: 'main #account', heading: '문의와 신고', noindex: true },
+    { id: 'account-deletion', path: '/account/delete', selector: 'main #deletion-guide', heading: '회원 탈퇴', noindex: true },
     { id: 'settings-guest', path: '/settings', selector: loginForm, noindex: true },
     { id: 'app', path: '/app', selector: guestCatalog, noindex: true },
     { id: 'discover', template: '/app', path: '/app#discover', selector: guestCatalog, noindex: true },
-    ...guestTabs.map(([id, heading]) => ({
+    {
+      id: 'themes', template: '/app', path: '/app#themes', noindex: true,
+      // Verify the active tab and the guest recommendation view, independent of its localized copy.
+      selector: 'body:has(nav a[href="#themes"][aria-current="page"]) main:not([aria-busy="true"]) header:has(+ button[type="button"]) > h1:not(:empty)',
+    },
+    ...guestTabs.map(([id, heading, selector = 'main h1']) => ({
       id, template: '/app', path: '/app#' + id, heading, noindex: true,
-      selector: id === 'friends' ? publicRecords : 'main h1',
+      selector,
     })),
     { id: 'callback-invalid-link', path: '/auth/callback', selector: 'main [role="alert"]', heading: '로그인 확인', noindex: true },
     { id: 'reset-invalid-link', path: '/auth/reset-password', selector: 'main [role="alert"]', heading: '비밀번호 재설정', noindex: true },
-    { id: 'not-found', template: 'not-found', path: '/__scenelog_quality_missing__', selector: 'main h1', heading: '기록되지 않은', status: 404, diagnostic: true },
+    { id: 'not-found', template: 'not-found', path: '/__moviemo_quality_missing__', selector: 'main h1', heading: '기록되지 않은', status: 404, diagnostic: true },
   ];
 }

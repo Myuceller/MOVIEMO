@@ -3,7 +3,7 @@
 ## UI font
 
 The UI uses self-hosted subsets of the original `apps/web/public/fonts/PretendardVariable.woff2`.
-The derivative's internal and CSS family is `SceneLog Sans` to respect the OFL
+The derivative's internal and CSS family is `Moviemo Sans` to respect the OFL
 Reserved Font Name; character outlines, advance widths, line metrics and the
 variable weight axis are preserved. The original OFL is in `apps/web/public/fonts/OFL.txt`.
 
@@ -23,6 +23,27 @@ python3 apps/web/scripts/subset-ui-font.py
 Commit the generated stylesheet, font files and manifest together. Python is not
 required for application builds. Newly added UI characters still work through
 the remaining subsets; regeneration moves them into the core file.
+
+The public and workspace entry screens also use smaller variable-font files for
+their initial UI. Keep the source lists in `apps/web/scripts/subset-landing-font.py`
+in sync with shared controls such as the footer policy links. Rebuild both variants
+after editing shared copy and check the first navigation in the Network panel.
+A single new glyph can otherwise fetch an additional font. User text still uses
+the existing fallback families. Film list and detail pages share a three-glyph
+wordmark subset. Generate it again if the public header brand changes.
+
+The workspace command builds two files from the same variable typeface.
+Only the shared entry text in `ENTRY_SOURCES` is preloaded. A second face
+with a disjoint Unicode range supplies the remaining workspace characters
+on demand. Keep both files, the CSS, URL export and manifest in sync.
+Check login and the empty public feed in a fresh browser context after
+copy changes. Neither should need the extra workspace file.
+
+```sh
+python3 apps/web/scripts/subset-landing-font.py
+python3 apps/web/scripts/subset-landing-font.py --workspace
+python3 apps/web/scripts/subset-landing-font.py --wordmark
+```
 
 Canvas exports must call `loadUiFont(actualText)` or `loadJournalFonts(items)`
 before drawing. `document.fonts.ready` alone cannot load ranges used only by

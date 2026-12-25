@@ -1,6 +1,8 @@
 {
   "expo": {
-    "name": "Moviemo",
+    "name": "무비모",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
     "slug": "scenelog",
     "scheme": "com.myuceller.scenelog",
     "ios": { "bundleIdentifier": "com.myuceller.scenelog" },

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabaseAuth } from "@/server/supabase/auth";
 import { ApiError } from "@/server/http/errors";
+import { needsSignupConsent } from "@/lib/signup-policy";
 
 type AuthVerifier = Pick<SupabaseClient["auth"], "getUser">;
 export function createAuthenticator(
@@ -20,11 +21,8 @@ export function createAuthenticator(
         }
         throw error;
       }
-      if (!data.user?.id || data.user.deleted_at) {
+      if (!data.user?.id || data.user.deleted_at || (!options.allowAnonymous && data.user.is_anonymous)) {
         throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
-      }
-      if (!options.allowAnonymous && data.user.is_anonymous) {
-        throw new ApiError(403, "ACCOUNT_LINK_REQUIRED", "계정을 연동한 후 이용해 주세요.");
       }
       return data.user;
     } catch (error) {
@@ -33,6 +31,28 @@ export function createAuthenticator(
     }
   };
 }
-export const authenticate = createAuthenticator();
-// 익명 계정은 개인 기록 API만 사용할 수 있다. 친구·공유·프로필은 기본 인증을 거친다.
-export const authenticateArchive = createAuthenticator(getSupabaseAuth, { allowAnonymous: true });
+
+// 가입 완료와 본인 탈퇴는 가입 동의 전에도 가능하다. 일반 회원 API는 동의 기록을 확인한다.
+export const verifySession = createAuthenticator();
+
+export function requireSignupConsent(user: User) {
+  if (needsSignupConsent(user)) {
+    throw new ApiError(403, "SIGNUP_CONSENT_REQUIRED", "가입 동의를 완료해 주세요.");
+  }
+  return user;
+}
+
+export async function authenticate(request: Request) {
+  return requireSignupConsent(await verifySession(request));
+}
+
+// 개인 기록은 검증된 익명 세션에만 가입 동의 예외를 둔다. 회원은 웹·앱에 같은 규칙을 적용한다.
+const verifyArchiveSession = createAuthenticator(getSupabaseAuth, { allowAnonymous: true });
+
+export function requireArchiveAccess(user: User) {
+  return user.is_anonymous ? user : requireSignupConsent(user);
+}
+
+export async function authenticateArchive(request: Request) {
+  return requireArchiveAccess(await verifyArchiveSession(request));
+}

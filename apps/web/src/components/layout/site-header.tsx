@@ -6,9 +6,9 @@ export function SiteHeader() {
   return (
     <header className={styles.header}>
       <div className={`container ${styles.headerInner}`}>
-        <Link href="/" className={styles.logo} aria-label="MOVIEMO 홈">
+        <Link href="/" className={styles.logo} aria-label="무비모 홈">
           <Clapperboard size={25} aria-hidden="true" />
-          MOVIEMO<span>.</span>
+          무비모<span>.</span>
         </Link>
         <nav aria-label="주 메뉴">
           <a href="#movies" className={styles.navLink}>영화 둘러보기</a>

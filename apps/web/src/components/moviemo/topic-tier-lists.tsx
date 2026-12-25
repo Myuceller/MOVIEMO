@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Plus, ArrowLeft, ImageDown } from "lucide-react";
 import { trackFeature } from "@/lib/analytics/events";
+import { listStoredKeys, readStoredValue, removeStoredValue } from "@/lib/browser-storage";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -41,12 +42,12 @@ type RecentlyOpenedTierList = {
 };
 
 function draftStorageKey(userId: string) {
-  return `scenelog:tier-list-draft:${userId}`;
+  return `moviemo:tier-list-draft:${userId}`;
 }
 
 function readSavedDraft(storageKey: string): SavedTierListDraft | null {
   try {
-    const stored = sessionStorage.getItem(storageKey);
+    const stored = readStoredValue(sessionStorage, storageKey);
     if (!stored) return null;
     const parsed = JSON.parse(stored) as SavedTierListDraft;
     if (!parsed?.draftList || typeof parsed.draftList.title !== "string" ||
@@ -60,8 +61,7 @@ function readSavedDraft(storageKey: string): SavedTierListDraft | null {
 function readAccountDrafts(userId: string): SavedTierListDraft[] {
   try {
     const keyPrefix = draftStorageKey(userId);
-    return Object.keys(sessionStorage)
-      .filter((key) => key === keyPrefix || key.startsWith(`${keyPrefix}:`))
+    return listStoredKeys(Object.keys(sessionStorage), keyPrefix)
       .map(readSavedDraft)
       .filter((draft) => draft !== null);
   } catch {
@@ -71,8 +71,11 @@ function readAccountDrafts(userId: string): SavedTierListDraft[] {
 
 function saveDraftToSession(storageKey: string, draft: SavedTierListDraft | null) {
   try {
-    if (draft) sessionStorage.setItem(storageKey, JSON.stringify(draft));
-    else sessionStorage.removeItem(storageKey);
+    if (draft) {
+      sessionStorage.setItem(storageKey, JSON.stringify(draft));
+    } else {
+      removeStoredValue(sessionStorage, storageKey);
+    }
     return true;
   } catch {
     // Storage can be unavailable or full; the open editor still retains its state.

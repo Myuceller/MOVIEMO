@@ -127,3 +127,16 @@ export function matchesQuery(movie: Movie, entries: FilmLog[], query: string) {
   return fields.some(text => text.toLowerCase().includes(term))
     || entries.some(entry => entry.review.toLowerCase().includes(term));
 }
+
+// 별점을 드래그할 때마다 전체 기록을 다시 정렬하지 않도록 영화별 최신 기록을 0.1점 단위로 묶는다.
+export function indexRatingPeers(archive: PersonalArchive, currentMovieId: string) {
+  const byScore = new Map<number, { movie: ArchiveMovie; log: FilmLog }[]>();
+  for (const { movie, log } of collectionRows(archive, "recorded", false)) {
+    if (movie.id === currentMovieId || log?.rating == null) continue;
+    const score = Math.round(log.rating * 10);
+    const peers = byScore.get(score);
+    if (peers) peers.push({ movie, log });
+    else byScore.set(score, [{ movie, log }]);
+  }
+  return byScore;
+}

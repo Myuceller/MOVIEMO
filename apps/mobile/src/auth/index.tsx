@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState } from "react-native";
+import type { PendingTransfer } from "@moviemo/api-client/guest-session";
 import type { Session } from "@supabase/supabase-js";
 import { createDeviceArchive, hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
 import { createAccount, type Account } from "./account";
-import { loadPublicConfig } from "./config";
+import { requiresConsent } from "./consent";
+import type { WithdrawalTarget } from "./withdrawal";
+import { WithdrawalSheet } from "./withdrawal-sheet";
+import { authFailure, loadPublicConfig } from "./config";
 import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
 import { BackupUnavailable, LoginSheet } from "./login-sheet";
@@ -17,8 +21,19 @@ interface AuthValue {
   loading: boolean;
   loginVisible: boolean;
   openLogin: () => void;
+  openWithdrawal: () => void;
   signOut: () => Promise<void>;
 }
+
+async function blockArchiveDuringTransfer(): Promise<never> {
+  throw authFailure("device_backup_pending");
+}
+
+const lockedArchive: LocalArchive = {
+  read: blockArchiveDuringTransfer,
+  write: blockArchiveDuringTransfer,
+  connect: blockArchiveDuringTransfer,
+};
 
 const AuthContext = createContext<AuthValue | null>(null);
 
@@ -34,6 +49,9 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [loginVisible, setLoginVisible] = useState(false);
+  const [pendingTransfer, setPendingTransfer] = useState<PendingTransfer>();
+  const [withdrawal, setWithdrawal] = useState<WithdrawalTarget>();
+  const pendingSignup = session && requiresConsent(session) ? session : undefined;
   const [problem, setProblem] = useState<{ message: string; project?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -50,21 +68,24 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const storage = await createDeviceStorage(origin, project);
       if (!active) return;
       const current = createAccount(origin, config, storage);
-      const { auth, guests } = current;
+      const { auth } = current;
       disconnect = () => { void auth.dispose(); };
       // 기존 기기 기록이 있으면 익명 가입이 나중에 열려도 새 빈 계정으로 바꾸지 않는다.
       const canCreateGuest = await deviceArchive.read().then(snapshot => !hasDeviceRecords(snapshot), () => false);
       if (!active) return;
-      const restored = await guests.open({ createAnonymous: canCreateGuest });
+      const restored = await current.restoreAccount(canCreateGuest);
       if (!active) return;
       setAccount(current);
-      setSession(restored);
-      if (restored && !restored.user.is_anonymous) setLoginVisible(false);
+      setSession(restored.session);
+      setPendingTransfer(restored.pendingTransfer);
+      if (restored.pendingTransfer) setLoginVisible(true);
+      else if (restored.session && !restored.session.user.is_anonymous) setLoginVisible(requiresConsent(restored.session));
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
         if (event === "SIGNED_OUT") {
           setLoading(true);
+          setLoginVisible(false);
           setAccount(null);
           setAttempt(value => value + 1);
         }
@@ -131,6 +152,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     setLoginVisible(true);
   }
 
+  function openWithdrawal() {
+    if (!account || !session || loading || session.user.is_anonymous) return;
+    setWithdrawal({ account, member: session, installed: true });
+  }
+
   async function signOut() {
     if (!account || !session || loading) return;
     if (session.user.is_anonymous) {
@@ -147,7 +173,14 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
 
   const damagedProject = problem?.project;
   return (
-    <AuthContext.Provider value={{ session, loading, loginVisible, openLogin, signOut, deviceArchive, project: account?.project }}>
+    <AuthContext.Provider key={pendingTransfer ? "transfer" : "active"} value={{
+      // 이전 완료 여부를 모르는 동안 게스트 기록과 기기 기록 모두 쓰지 않는다.
+      session: pendingSignup || pendingTransfer ? null : session,
+      loading: loading || Boolean(pendingTransfer),
+      loginVisible: loginVisible || Boolean(withdrawal),
+      deviceArchive: pendingTransfer ? lockedArchive : deviceArchive,
+      openLogin, openWithdrawal, signOut, project: account?.project,
+    }}>
       {children}
       {loginVisible && !account && (
         <BackupUnavailable
@@ -162,13 +195,25 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
         <LoginSheet
           account={account}
           deviceArchive={deviceArchive}
-          guestId={session?.user.is_anonymous ? session.user.id : undefined}
+          pendingSignup={pendingSignup}
+          onWithdrawLinked={member => {
+            setLoginVisible(false);
+            setWithdrawal({ account, member, installed: true });
+          }}
+          guestId={pendingTransfer?.sourceId ?? (session?.user.is_anonymous ? session.user.id : undefined)}
+          resumeTargetId={pendingTransfer?.targetId}
           onClose={() => setLoginVisible(false)}
           onResumeMerge={() => {
             setLoginVisible(false);
             retry();
           }}
         />
+      )}
+      {withdrawal && (
+        <WithdrawalSheet {...withdrawal} onClose={deleted => {
+          setWithdrawal(undefined);
+          if (!deleted && pendingSignup) setLoginVisible(true);
+        }} />
       )}
     </AuthContext.Provider>
   );

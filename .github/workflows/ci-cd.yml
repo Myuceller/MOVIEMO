@@ -35,7 +35,7 @@ jobs:
         run: npm run build:mobile
       - name: Check page audit coverage
         run: npm run quality:pages -- --list
-      # main is built with production environment variables in the deployment job.
+      # Vercel builds main with the production secrets available only there.
       - name: Build PR or development branch
         if: github.ref != 'refs/heads/main'
         run: npm run build
@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: scenelogenv
-      url: ${{ steps.deploy.outputs.url }}
+      url: ${{ steps.stage.outputs.url }}
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
@@ -70,19 +70,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
       - name: Install Vercel CLI
         run: npm install --global vercel@65.16.0
-      - name: Pull production configuration
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - name: Check production environment variables
-        run: node --env-file=.vercel/.env.production.local apps/web/scripts/check-deployment-env.mjs
-      - name: Check production database migrations
-        env:
-          TSX_TSCONFIG_PATH: apps/web/tsconfig.json
-        run: node --env-file=.vercel/.env.production.local --conditions=react-server --import tsx apps/web/scripts/db.ts check-deployment
-      - name: Build production artifacts
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Check production DB and build on Vercel without switching domains
+        id: stage
+        shell: bash
+        run: |
+          deployment_url=$(vercel deploy --prod --skip-domain --force --with-cache --yes --token="$VERCEL_TOKEN")
+          if [[ ! "$deployment_url" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
+            echo "::error::Vercel did not return a deployment URL."
+            exit 1
+          fi
+          echo "url=$deployment_url" >> "$GITHUB_OUTPUT"
       - name: Prevent deployment of an outdated main commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,10 +91,10 @@ jobs:
             echo "::error::main has changed. Deploy the latest main workflow instead."
             exit 1
           fi
-      - name: Deploy production artifacts
-        id: deploy
+      - name: Promote the checked deployment
+        env:
+          DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}
         shell: bash
         run: |
-          deployment_url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
-          echo "url=$deployment_url" >> "$GITHUB_OUTPUT"
-          printf 'Production deployment: %s\nCommit: %s\n' "$deployment_url" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/promote-vercel.mjs
+          printf 'Production deployment: %s\nCommit: %s\n' "$DEPLOYMENT_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

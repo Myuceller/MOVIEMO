@@ -1,3 +1,4 @@
+import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -29,7 +30,7 @@ interface AvailabilityResult {
   availability: KoreanMovieWatchAvailability | null;
 }
 
-function useWatchAvailability(baseUrl: string, movieId: string) {
+export function useWatchAvailability(baseUrl: string, movieId: string) {
   const [requestId, setRequestId] = useState(0);
   const [result, setResult] = useState<AvailabilityResult | null>(null);
   const current = result?.requestId === requestId ? result : null;
@@ -99,6 +100,7 @@ async function openExternalLink(url: string) {
 }
 
 function ProviderOffer({ provider, sourceUrl }: { provider: WatchProvider; sourceUrl: string | null }) {
+  const styles = useStyles();
   const [hasLogoError, setHasLogoError] = useState(false);
   const logoUrl = getHttpsUrl(provider.logoUrl);
   const offerUrl = getHttpsUrl(provider.url) ?? getHttpsUrl(sourceUrl);
@@ -142,6 +144,7 @@ function ProviderOffer({ provider, sourceUrl }: { provider: WatchProvider; sourc
 }
 
 function OfferList({ availability }: { availability: KoreanMovieWatchAvailability }) {
+  const styles = useStyles();
   const groups = getOfferGroups(availability);
   const justWatchUrl = getHttpsUrl(availability.justWatchUrl);
   if (groups.length === 0) {
@@ -190,13 +193,13 @@ function OfferList({ availability }: { availability: KoreanMovieWatchAvailabilit
 }
 
 interface MovieWatchAvailabilityProps {
-  baseUrl: string;
-  movieId: string;
+  offers: ReturnType<typeof useWatchAvailability>;
   title: string;
 }
 
-export function MovieWatchAvailability({ baseUrl, movieId, title }: MovieWatchAvailabilityProps) {
-  const { availability, isLoading, recheck } = useWatchAvailability(baseUrl, movieId);
+export function MovieWatchAvailability({ offers, title }: MovieWatchAvailabilityProps) {
+  const styles = useStyles();
+  const { availability, isLoading, recheck } = offers;
   const canSearchYouTube = !isLoading && (!availability || !hasYouTubeOffer(availability));
   const youtubeSearch = new URLSearchParams({ search_query: title, gl: "KR", hl: "ko" });
 
@@ -247,15 +250,15 @@ export function MovieWatchAvailability({ baseUrl, movieId, title }: MovieWatchAv
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   availability: {
     marginVertical: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: "#e6e6ea",
+    borderColor: colors.border,
     borderRadius: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.card,
   },
   titleRow: {
     flexDirection: "row",
@@ -264,7 +267,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  title: { fontSize: 16, fontWeight: "700", letterSpacing: -0.2, color: "#111" },
+  title: { fontSize: 16, fontWeight: "700", letterSpacing: -0.2, color: colors.text },
   actions: { flexDirection: "row", alignItems: "center", gap: 6 },
   searchLink: {
     flexDirection: "row",
@@ -273,17 +276,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     gap: 6,
   },
-  searchIcon: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: "#55555e" },
+  searchIcon: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: colors.muted },
   searchHandle: {
     position: "absolute",
     bottom: -2,
     right: -4,
     width: 5,
     height: 1.5,
-    backgroundColor: "#55555e",
+    backgroundColor: colors.action,
     transform: [{ rotate: "45deg" }],
   },
-  searchLabel: { color: "#55555e", fontSize: 12 },
+  searchLabel: { color: colors.muted, fontSize: 12 },
   refresh: {
     width: 36,
     height: 36,
@@ -291,15 +294,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#e6e6ea",
-    backgroundColor: "#f7f7f9",
+    borderColor: colors.border,
+    backgroundColor: colors.subtle,
   },
-  refreshIcon: { color: "#111", fontSize: 21 },
+  refreshIcon: { color: colors.text, fontSize: 21 },
   pressed: { opacity: 0.55 },
-  message: { fontSize: 13, lineHeight: 20, color: "#202024", marginVertical: 6, flexShrink: 1 },
+  message: { fontSize: 13, lineHeight: 20, color: colors.text, marginVertical: 6, flexShrink: 1 },
   groups: { gap: 8, marginVertical: 6 },
   row: { flexDirection: "row", gap: 8 },
-  groupLabel: { width: 46, paddingVertical: 13, color: "#55555e", fontWeight: "600", fontSize: 13 },
+  groupLabel: { width: 46, paddingVertical: 13, color: colors.muted, fontWeight: "600", fontSize: 13 },
   providers: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 8 },
   offer: { minWidth: 44, minHeight: 44, alignItems: "center", gap: 3, padding: 5 },
   logo: {
@@ -308,14 +311,14 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 7,
-    backgroundColor: "#f1f1f4",
+    backgroundColor: colors.subtle,
     overflow: "hidden",
   },
   logoImage: { width: 34, height: 34 },
-  initials: { fontSize: 12, fontWeight: "600", color: "#202024" },
-  price: { fontSize: 12, color: "#51515b", fontWeight: "600", fontVariant: ["tabular-nums"] },
+  initials: { fontSize: 12, fontWeight: "600", color: colors.text },
+  price: { fontSize: 12, color: colors.muted, fontWeight: "600", fontVariant: ["tabular-nums"] },
   attributions: { flexDirection: "row", justifyContent: "flex-end", gap: 4, marginBottom: -4 },
   sourceLink: { minHeight: 32, justifyContent: "center", paddingHorizontal: 4 },
-  sourceName: { fontSize: 11, color: "#55555e" },
-  justWatch: { fontSize: 11, fontWeight: "900", color: "#856400", textTransform: "uppercase" },
-});
+  sourceName: { fontSize: 11, color: colors.muted },
+  justWatch: { fontSize: 11, fontWeight: "900", color: colors.muted, textTransform: "uppercase" },
+}));

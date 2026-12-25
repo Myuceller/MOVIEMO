@@ -1,5 +1,6 @@
 import { AuthClient, type Session, type SupportedStorage } from "@supabase/supabase-js";
 import { createGuestSessionManager } from "@moviemo/api-client/guest-session";
+import { requireBackupMember } from "./consent";
 import { authFailure, type PublicConfig } from "./config";
 import type { LoginRequest, LoginResult } from "../social-login";
 
@@ -44,11 +45,27 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     storageKey,
     requireStorage: storage.requireAvailable,
     request: (_, init) => request(origin + "/api/archive/merge", init),
-    restoreTarget: tokens => installSession(createCandidate(), tokens),
+    restoreTarget: async tokens => {
+      const target = await installSession(createCandidate(), tokens);
+      requireBackupMember(target);
+      return target;
+    },
   });
 
+  async function restoreAccount(createAnonymous: boolean) {
+    try {
+      const session = await guests.open({ createAnonymous });
+      return { session, pendingTransfer: undefined };
+    } catch (error) {
+      // 이전 대상의 토큰 만료·가입 동의 누락이 있어도 원래 게스트와 이전 잠금은 보존한다.
+      const pendingTransfer = await guests.pendingTransfer();
+      if (!pendingTransfer) throw error;
+      return { session: null, pendingTransfer };
+    }
+  }
+
   async function acceptSession(member: Session, guestId?: string) {
-    if (member.user.is_anonymous) throw authFailure("account_changed");
+    requireBackupMember(member);
     if (guestId) return guests.merge(guestId, member);
     const { data, error } = await auth.getSession();
     if (error) throw error;
@@ -98,7 +115,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     return member;
   }
 
-  return { auth, guests, createCandidate, acceptSession, signInWithProvider, origin, project: config.url };
+  return { auth, guests, restoreAccount, createCandidate, acceptSession, signInWithProvider, origin, project: config.url };
 }
 
 export type Account = ReturnType<typeof createAccount>;

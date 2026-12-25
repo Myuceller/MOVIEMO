@@ -4,6 +4,7 @@ import { findAchievement } from "@/lib/achievements";
 import type { User } from "@supabase/supabase-js";
 import { initialProfileName } from "@/lib/profile-name";
 import { getDatabasePool, type DatabaseClient } from "@/server/db/pool";
+import { cancelGroupInvitationsBetween, INVITATION_FRIENDSHIP } from "@/server/groups/invitations";
 import { ApiError } from "@/server/http/errors";
 import type { ServerTiming } from "@/server/http/server-timing";
 import type { CollectionVisibility, SocialSummary, FriendshipAction, FriendshipState, OwnProfile, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialTab } from "@/types/social";
@@ -65,7 +66,19 @@ async function withSocial<T>(actor: SocialActor, work: (client: DatabaseClient) 
 export function readSocialProfile(actor: SocialActor, target = actorId(actor), page = 1): Promise<SocialCollection> {
   const uid = actorId(actor);
   return withSocial(actor, async client => {
-    const { rows: [profile] } = await client.query<WithAvatarPath<SocialProfile>>(`SELECT ${PROFILE} FROM moviemo.profiles p WHERE p.user_id = $2`, [uid, target]);
+    const { rows: [profile] } = await client.query<WithAvatarPath<SocialProfile>>(
+      `SELECT profile.*,
+         CASE WHEN profile.friendship = 'friends' THEN ARRAY(
+           SELECT g.name FROM moviemo.friend_groups g
+           JOIN moviemo.group_members viewer ON viewer.group_id = g.id
+           JOIN moviemo.group_members friend ON friend.group_id = g.id
+           WHERE viewer.user_id = $1 AND viewer.status = 'member'
+             AND friend.user_id = $2 AND friend.status = 'member'
+           ORDER BY g.name
+         ) ELSE ARRAY[]::text[] END AS "commonGroupNames"
+       FROM (SELECT ${PROFILE} FROM moviemo.profiles p WHERE p.user_id = $2) profile`,
+      [uid, target],
+    );
     if (!profile) throw new ApiError(404, "PROFILE_NOT_FOUND", "사용자를 찾을 수 없습니다.");
     // Repeat the visibility check in the records query, including after a privacy change.
     const { rows } = await client.query<WithAvatarPath<SocialRecord>>(`SELECT ${RECORD} FROM (
@@ -151,8 +164,11 @@ export async function saveFriendship(actor: SocialActor, target: string, action:
     return await inTransaction(getDatabasePool(), async client => {
       await client.query(`INSERT INTO moviemo.profiles (user_id, display_name) VALUES ($1, $2)
         ON CONFLICT DO NOTHING`, [uid, actorName(actor)]);
-      // Lock both profiles in a consistent order, including when no relationship exists yet.
-      const { rows: people } = await client.query("SELECT user_id FROM moviemo.profiles WHERE user_id IN ($1, $2) ORDER BY user_id FOR UPDATE", [uid, target]);
+      // 친구 요청끼리는 순서대로 처리하되 그룹 초대를 저장할 때의 프로필 외래 키 검사는 허용한다.
+      const { rows: people } = await client.query(
+        "SELECT user_id FROM moviemo.profiles WHERE user_id IN ($1, $2) ORDER BY user_id FOR NO KEY UPDATE",
+        [uid, target],
+      );
       if (people.length !== 2) throw new ApiError(404, "PROFILE_NOT_FOUND", "사용자를 찾을 수 없습니다.");
       const pair = "(requester_id = $1 AND recipient_id = $2) OR (requester_id = $2 AND recipient_id = $1)";
       const { rows: [existing] } = await client.query<{ requester_id: string; recipient_id: string; status: "pending" | "accepted" }>(
@@ -175,6 +191,9 @@ export async function saveFriendship(actor: SocialActor, target: string, action:
         const allowed = action === "remove" ? existing.status === "accepted"
           : existing.status === "pending" && (action === "cancel" ? existing.requester_id === uid : existing.recipient_id === uid);
         if (!allowed) throw conflict();
+        if (action === "remove") {
+          await cancelGroupInvitationsBetween(client, uid, target);
+        }
         await client.query(`DELETE FROM moviemo.friendships WHERE ${pair}`, [uid, target]);
       }
       return { userId: target, friendship };
@@ -190,8 +209,9 @@ export function readSocialSummary(actor: SocialActor): Promise<SocialSummary> {
     const { rows: [summary] } = await client.query<SocialSummary>(`SELECT
       (SELECT count(*)::int FROM moviemo.friendships
        WHERE recipient_id = $1 AND status = 'pending') AS "incomingRequests",
-      (SELECT count(*)::int FROM moviemo.group_members
-       WHERE user_id = $1 AND status = 'invited') AS "incomingGroupInvitations"`, [actorId(actor)]);
+      (SELECT count(*)::int FROM moviemo.group_members invitation
+       WHERE invitation.user_id = $1 AND invitation.status = 'invited'
+         AND EXISTS (${INVITATION_FRIENDSHIP})) AS "incomingGroupInvitations"`, [actorId(actor)]);
     return summary;
   });
 }

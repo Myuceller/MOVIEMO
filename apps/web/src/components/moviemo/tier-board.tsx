@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Hand, X } from "lucide-react";
+import { readStoredValue } from "@/lib/browser-storage";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { ratingToTier, getTodayInSeoul, personalTiers, type FilmLog, type Tier } from "@/lib/scene-model";
 import {
@@ -40,14 +41,15 @@ function tierAt(x: number, y: number): Tier | null {
   return ((hit as HTMLElement | undefined)?.dataset.tierDrop as Tier | undefined) ?? null;
 }
 
-const TIP_KEY = "scenelog-tier-tip-dismissed";
+const TIP_KEY = "moviemo-tier-tip-dismissed";
+const TIP_CHANGED = "moviemo-tier-tip";
 function subscribeTip(listener: () => void) {
-  window.addEventListener("scenelog-tier-tip", listener);
-  return () => window.removeEventListener("scenelog-tier-tip", listener);
+  window.addEventListener(TIP_CHANGED, listener);
+  return () => window.removeEventListener(TIP_CHANGED, listener);
 }
 function tipDismissed() {
   try {
-    return localStorage.getItem(TIP_KEY) === "1";
+    return readStoredValue(localStorage, TIP_KEY) === "1";
   } catch {
     return false;
   }
@@ -117,7 +119,7 @@ export function TierBoard({
     } catch {
       /* the tip just comes back next time */
     }
-    window.dispatchEvent(new Event("scenelog-tier-tip"));
+    window.dispatchEvent(new Event(TIP_CHANGED));
   }
 
   function cancelHold() {

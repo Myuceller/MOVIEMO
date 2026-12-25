@@ -4,6 +4,7 @@ import type { ArchiveLog, ArchiveMovie, ArchiveResponse, PersonalArchive } from 
 import {
   calendarCells,
   collectionRows,
+  indexRatingPeers,
   matchesQuery,
   seoulDate,
   shiftMonth,
@@ -194,4 +195,20 @@ test("컬렉션은 재관람을 한 편으로 묶고 날짜 미정인 기록도 
   assert.equal(matchesQuery(movie, rows[0].entries, "새로운 감상"), true);
   assert.equal(matchesQuery(movie, rows[0].entries, "cinema"), true);
   assert.equal(matchesQuery(movie, rows[0].entries, "없는 영화"), false);
+});
+
+test("별점 비교는 현재 영화와 미평가를 빼고 재관람의 최근 점수·감상만 비교한다", () => {
+  const archive = {
+    catalog: [movie, { ...movie, id: "11" }, { ...movie, id: "12" }],
+    logs: [
+      log,
+      { ...log, id: "earlier", movieId: "11" },
+      { ...log, id: "recent", movieId: "11", rating: 4.4, review: "다시 보니 더 좋았다" },
+      { ...log, id: "unrated", movieId: "12", rating: null },
+    ],
+    watchlist: [],
+  };
+  const peers = indexRatingPeers(archive, movie.id);
+  assert.deepEqual([...peers.keys()], [44]);
+  assert.deepEqual(peers.get(44)?.map(item => item.log.review), ["다시 보니 더 좋았다"]);
 });

@@ -9,7 +9,7 @@ import { GroupDirectory, GroupPage } from "./groups";
 import type { SocialScreenProps } from "./model";
 import { ProfileEditor } from "./profile";
 import { Resource, SocialContext, useAccount } from "./requests";
-import { Action, Choices, confirmAction, Loading, Page, styles } from "./ui";
+import { Action, Choices, confirmAction, Loading, Page, useSocialStyles } from "./ui";
 
 function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: SocialScreenProps & { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -27,6 +27,7 @@ function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: 
 }
 
 function ConnectForFriends() {
+  const styles = useSocialStyles();
   const { openLogin } = useAuth();
   const { saving } = useArchive();
   return (
@@ -38,20 +39,40 @@ function ConnectForFriends() {
   );
 }
 
-type ProfileProps = SocialScreenProps & { showAchievements?: boolean };
+interface ProfileActions {
+  showAchievements?: boolean;
+  onSettings: () => void;
+  onCollection: () => void;
+}
+
+type ProfileProps = SocialScreenProps & ProfileActions;
 
 export function ProfileScreen(props: ProfileProps) {
   return (
     <AccountBoundary {...props}>
-      <MyProfile showAchievements={props.showAchievements} />
+      <MyProfile {...props} />
     </AccountBoundary>
   );
 }
 
-function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
+function MyProfile({ showAchievements, onSettings, onCollection }: ProfileActions) {
+  const styles = useSocialStyles();
   const { userId } = useAccount();
   const { session, signOut } = useAuth();
-  if (!userId) return <Page><ConnectForFriends /></Page>;
+  const shortcuts = (
+    <View style={styles.wrap}>
+      <Action label="내 컬렉션" onPress={onCollection} />
+      <Action label={userId ? "설정 · 회원 탈퇴" : "설정"} onPress={onSettings} />
+    </View>
+  );
+  if (!userId) {
+    return (
+      <Page>
+        {shortcuts}
+        <ConnectForFriends />
+      </Page>
+    );
+  }
   const providers = session?.user.identities?.map(identity => identity.provider) ?? [];
   const methods = [];
   if (providers.includes("google")) methods.push("Google");
@@ -60,6 +81,7 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
   return (
     <Page>
       <Text style={styles.heading}>내 프로필</Text>
+      {shortcuts}
       <Resource<OwnProfile> path="/api/profile">
         {profile => <ProfileEditor profile={profile} showAchievements={showAchievements} />}
       </Resource>
@@ -79,41 +101,39 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
   );
 }
 
-type Tab = "news" | "friends" | "groups" | "public";
-type InitialSelection = { initialTab?: Tab; initialProfileId?: string };
+type Tab = "friends" | "groups" | "public";
+interface InitialSelection {
+  initialTab?: Tab;
+  initialProfileId?: string;
+  onSettings?: () => void;
+}
 
 export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome initialTab={props.initialTab} initialProfileId={props.initialProfileId} />
+      <FriendsHome {...props} />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
+function FriendsHome({ initialTab, initialProfileId, onSettings }: InitialSelection) {
+  const styles = useSocialStyles();
   const { userId } = useAccount();
-  const [tab, setTab] = useState<Tab>(initialTab ?? "news");
-  const [directory, setDirectory] = useState<"friends" | "discover" | "incoming">("friends");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
   const [profileId, setProfileId] = useState(initialProfileId);
   const [groupId, setGroupId] = useState<string>();
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(count => count + 1);
   const community = !userId || tab === "public";
 
-  function openDirectory(section: typeof directory) {
-    setTab("friends");
-    setDirectory(section);
-  }
-
   useFocusEffect(useCallback(() => {
+    if (!profileId) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (profileId) setProfileId(undefined);
-      else if (groupId) setGroupId(undefined);
-      else return false;
+      setProfileId(undefined);
       return true;
     });
     return () => subscription.remove();
-  }, [groupId, profileId]));
+  }, [profileId]));
 
   if (profileId) {
     return (
@@ -134,45 +154,40 @@ function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
         <View style={styles.grow}>
           <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
         </View>
+        {onSettings && <Action label="설정" onPress={onSettings} />}
         <Action label="새로고침" onPress={refresh} />
       </View>
       {userId && (
-        <>
-          <Choices
-            labels={{ news: "소식", groups: "그룹", friends: "친구", public: "공개" }}
-            selected={tab}
-            onSelect={item => {
-              if (item === "friends") openDirectory("friends");
-              else setTab(item);
-            }}
-          />
-          <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible>
-            {summary => (
-              <>
-                {summary.incomingRequests > 0 && tab !== "friends" && (
-                  <Action label={"받은 요청 " + summary.incomingRequests} onPress={() => openDirectory("incoming")} />
-                )}
-                {summary.incomingGroupInvitations > 0 && tab !== "groups" && (
-                  <Action label={"그룹 초대 " + summary.incomingGroupInvitations} onPress={() => setTab("groups")} />
-                )}
-              </>
-            )}
-          </Resource>
-        </>
+        <Choices
+          labels={{ groups: "그룹", friends: "친구", public: "공개" }}
+          selected={tab}
+          onSelect={setTab}
+        />
+      )}
+      {userId && tab !== "friends" && (
+        <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible>
+          {summary => (
+            <>
+              {summary.incomingRequests > 0 && (
+                <Action label={"받은 친구 요청 " + summary.incomingRequests} onPress={() => setTab("friends")} />
+              )}
+              {tab !== "groups" && summary.incomingGroupInvitations > 0 && (
+                <Action label={"받은 그룹 초대 " + summary.incomingGroupInvitations} onPress={() => setTab("groups")} />
+              )}
+            </>
+          )}
+        </Resource>
       )}
       {!userId && tab !== "public" && <ConnectForFriends />}
       {community && <Community key={revision} onProfile={setProfileId} />}
       {userId && tab === "groups" && (
         <GroupDirectory revision={revision} onChange={refresh} onOpen={setGroupId} />
       )}
-      {userId && (tab === "news" || tab === "friends") && (
+      {userId && tab === "friends" && (
         <FriendDirectory
-          key={directory}
-          initialDirectory={directory}
-          news={tab === "news"}
           onProfile={setProfileId}
           onChange={refresh}
-          onFindFriends={() => openDirectory("discover")}
+          onOpenGroups={() => setTab("groups")}
           revision={revision}
         />
       )}

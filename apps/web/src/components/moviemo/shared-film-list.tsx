@@ -1,64 +1,82 @@
-"use client";
-
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { useSupabaseUser } from "@/hooks/use-supabase-user";
-import { requestLists } from "@/lib/api/film-lists";
-import { loginHref } from "@/lib/supabase/auth-return-path";
-import { listVisibilityLabels, type FilmList } from "@/types/film-list";
-import { ListFilms } from "./film-list-gallery";
-import { ListLoading } from "./list-loading";
-import styles from "./film-lists.module.css";
-
+'use client';
+import Link from 'next/link';
+import { loginHref } from '@/lib/supabase/auth-return-path';
+import { useEffect, useState } from 'react';
+import { useSupabaseUser } from '@/hooks/use-supabase-user';
+import { requestLists } from '@/lib/api/film-lists';
+import { listVisibilityLabels, type FilmList } from '@/types/film-list';
+import { ListFilms } from './film-list-gallery';
+import { ListLoading } from './list-loading';
+import styles from './film-lists.module.css';
 export function SharedFilmList({ id }: { id: string }) {
   const { user, loading } = useSupabaseUser();
-  const memberId = user?.is_anonymous ? null : user?.id ?? null;
+  const viewerId = user?.id ?? null;
   const [result, setResult] = useState<{ key: string; list?: FilmList; error?: string } | null>(null);
-  const [retry, setRetry] = useState(0);
-  const key = `${id}:${memberId ?? "guest"}:${retry}`;
+  const [refreshCount, setRefreshCount] = useState(0);
+  const key = JSON.stringify([id, viewerId, refreshCount]);
+  const current = result?.key === key ? result : null;
 
   useEffect(() => {
     if (loading) return;
     const controller = new AbortController();
-    requestLists<FilmList>(memberId, `/${encodeURIComponent(id)}`, undefined, controller.signal)
-      .then(list => {
+    async function loadList() {
+      try {
+        const list = await requestLists<FilmList>(viewerId, `/${encodeURIComponent(id)}`, undefined, controller.signal);
         if (!controller.signal.aborted) setResult({ key, list });
-      })
-      .catch(error => {
-        if (!controller.signal.aborted) setResult({ key, error: error.message });
-      });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const message = error instanceof Error ? error.message : "리스트를 불러오지 못했어요.";
+          setResult({ key, error: message });
+        }
+      }
+    }
+    void loadList();
     return () => controller.abort();
-  }, [id, memberId, loading, key]);
+  }, [id, viewerId, loading, key]);
 
-  const current = result?.key === key ? result : null;
-  const list = current?.list;
+  const ownerId = current?.list?.ownerId;
+  useEffect(() => {
+    if (!ownerId || ownerId === viewerId) return;
+    // 다른 탭에서 공개 범위나 친구 관계가 바뀌었다면 기존 메모를 계속 표시하지 않는다.
+    function recheckAccess() {
+      if (document.visibilityState === "visible") setRefreshCount(value => value + 1);
+    }
+    function restorePage(event: PageTransitionEvent) {
+      if (event.persisted) recheckAccess();
+    }
+    window.addEventListener("focus", recheckAccess);
+    window.addEventListener("pageshow", restorePage);
+    document.addEventListener("visibilitychange", recheckAccess);
+    return () => {
+      window.removeEventListener("focus", recheckAccess);
+      window.removeEventListener("pageshow", restorePage);
+      document.removeEventListener("visibilitychange", recheckAccess);
+    };
+  }, [ownerId, viewerId]);
+
   return (
     <main id="main" className={`${styles.root} ${styles.shared}`}>
-      <Link href="/">MOVIEMO · 홈으로</Link>
+      <Link href="/">무비모 · 홈으로</Link>
       {!current && <ListLoading detail />}
       {current?.error && (
         <>
           <p role="alert">{current.error}</p>
-          <button onClick={() => setRetry(value => value + 1)}>다시 확인</button>
-          {!memberId && (
-            <p>
-              <Link href={loginHref(`/lists/${encodeURIComponent(id)}`)}>
-                {user?.is_anonymous ? "계정 연동하고 이 리스트 다시 보기" : "로그인하고 이 리스트 다시 보기"}
-              </Link>
-            </p>
+          <button onClick={() => setRefreshCount(value => value + 1)}>다시 확인</button>
+          {!user && (
+            <p><Link href={loginHref(`/lists/${encodeURIComponent(id)}`)}>로그인하고 이 리스트 다시 보기</Link></p>
           )}
         </>
       )}
-      {list && (
+      {current?.list && (
         <>
           <div className={styles.heading}>
-            <h1>{list.title}</h1>
-            <span className={styles.badge}>{listVisibilityLabels[list.visibility]}</span>
+            <h1>{current.list.title}</h1>
+            <span className={styles.badge}>{listVisibilityLabels[current.list.visibility]}</span>
           </div>
-          {list.description && <p className={styles.description}>{list.description}</p>}
-          <p className={styles.muted}>{list.ownerName} · {list.items.length}편</p>
-          <ListFilms list={list} />
-          {!list.items.length && <p>아직 담긴 영화가 없어요.</p>}
+          {current.list.description && <p className={styles.description}>{current.list.description}</p>}
+          <p className={styles.muted}>{current.list.ownerName} · {current.list.items.length}편</p>
+          <ListFilms list={current.list} />
+          {!current.list.items.length && <p>아직 담긴 영화가 없어요.</p>}
         </>
       )}
     </main>

@@ -1,18 +1,21 @@
+import { useAppearance } from "../appearance";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { findAchievement, formatWatchedDate } from "@moviemo/domain";
 import type {
-  FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialTab,
+  FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialSummary, SocialTab,
 } from "@moviemo/types";
 import { friendshipActions, publicQuery, readSharedCollection, socialQuery } from "./model";
+import { ReportAction } from "./report";
 import { Resource, useAccount, useMutation } from "./requests";
-import { Action, Avatar, Choices, confirmAction, MovieRow, Pager, SearchField, styles } from "./ui";
+import { Action, Avatar, confirmAction, MovieRow, Pager, SearchField, useSocialStyles } from "./ui";
 
 type OpenProfile = (id: string) => void;
 
 function Review({ record, onProfile }: { record: SocialRecord; onProfile?: OpenProfile }) {
-  const { onMovie } = useAccount();
-  const [revealed, setRevealed] = useState(!record.spoiler);
+  const styles = useSocialStyles();
+  const { onMovie, userId } = useAccount();
+  const [revealed, setRevealed] = useState(false);
   return (
     <View style={styles.card}>
       {onProfile && (
@@ -31,31 +34,50 @@ function Review({ record, onProfile }: { record: SocialRecord; onProfile?: OpenP
         onPress={onMovie}
       />
       {!!record.review && (
-        revealed
+        !record.spoiler || revealed
           ? <Text style={styles.note}>{record.review}</Text>
           : <Action label="스포일러 포함 · 감상 보기" onPress={() => setRevealed(true)} />
       )}
+      {userId !== record.userId && <ReportAction label="기록 신고" />}
     </View>
   );
 }
 
 const actionLabels: Record<FriendshipAction, string> = {
-  request: "친구 신청", accept: "수락", decline: "거절", cancel: "신청 취소", remove: "친구 끊기",
+  request: "친구 요청", accept: "수락", decline: "거절", cancel: "요청 취소", remove: "친구 삭제",
 };
+
+function describeCollection(person: SocialProfile) {
+  if (person.canViewCollection) {
+    return "평가 " + (person.ratedCount ?? 0) + "편 · 감상 " + (person.reviewCount ?? 0) + "개";
+  }
+  return person.collectionVisibility === "friends" ? "친구에게만 공개된 컬렉션이에요." : "비공개 컬렉션이에요.";
+}
 
 function FriendCard({ person, onChange, onProfile }: {
   person: SocialProfile;
   onChange: () => void;
   onProfile?: OpenProfile;
 }) {
+  const styles = useSocialStyles();
   const { save, saving } = useMutation();
   const { userId } = useAccount();
+  const isProfileDetail = !onProfile;
+  const actions = friendshipActions[person.friendship].filter(action => action !== "remove" || isProfileDetail);
+
   async function modifyFriendship(action: FriendshipAction) {
     if (await save("/api/social", "PUT", { userId: person.id, action })) onChange();
   }
   function handleAction(action: FriendshipAction) {
     if (action === "remove") {
-      confirmAction("친구 끊기", person.displayName + "님과 친구를 끊을까요?", () => modifyFriendship(action));
+      const notice = [
+        person.displayName + "님을 친구에서 삭제할까요?",
+        "서로 주고받은 그룹 초대 중 아직 수락하지 않은 초대는 모두 취소돼요.",
+      ];
+      if (person.commonGroupNames?.length) {
+        notice.push("이미 함께 가입한 그룹에는 두 사람 모두 남아요.", person.commonGroupNames.join(" · "));
+      }
+      confirmAction("친구 삭제", notice.join("\n"), () => modifyFriendship(action));
       return;
     }
     void modifyFriendship(action);
@@ -76,14 +98,12 @@ function FriendCard({ person, onChange, onProfile }: {
         </View>
         {onProfile && <Text style={styles.title}>›</Text>}
       </Pressable>
-      <Text style={styles.caption}>
-        {person.canViewCollection
-          ? "평가 " + (person.ratedCount ?? 0) + "편 · 감상 " + (person.reviewCount ?? 0) + "개"
-          : "이 계정의 관람 기록은 공개되지 않았어요."}
-      </Text>
+      <Text style={styles.caption}>{describeCollection(person)}</Text>
       {userId !== person.id && (
         <View style={styles.wrap}>
-          {friendshipActions[person.friendship].map(action => (
+          {person.friendship === "friends" && <Text style={styles.accent}>친구</Text>}
+          {person.friendship === "outgoing" && <Text style={styles.caption}>요청 보냄</Text>}
+          {actions.map(action => (
             <Action
               key={action}
               label={actionLabels[action]}
@@ -92,6 +112,7 @@ function FriendCard({ person, onChange, onProfile }: {
               onPress={() => handleAction(action)}
             />
           ))}
+          {isProfileDetail && <ReportAction label="회원 신고" />}
         </View>
       )}
     </View>
@@ -99,18 +120,21 @@ function FriendCard({ person, onChange, onProfile }: {
 }
 
 export function MemberProfile({ id, onChange }: { id: string; onChange: () => void }) {
+  const styles = useSocialStyles();
   const [page, setPage] = useState(1);
   const params = new URLSearchParams({ profile: id, page: String(page) });
   return (
-    <Resource<SocialCollection> path={"/api/social?" + params}>
+    <Resource<SocialCollection> path={"/api/social?" + params} refreshWhileVisible>
       {collection => (
         <>
           <FriendCard person={collection.profile} onChange={onChange} />
-          {collection.records.map(record => <Review key={record.id} record={record} />)}
-          {collection.profile.canViewCollection && !collection.records.length && (
-            <Text style={styles.caption}>아직 기록한 영화가 없어요.</Text>
+          {collection.profile.canViewCollection && (
+            <>
+              {collection.records.map(record => <Review key={record.id} record={record} />)}
+              {!collection.records.length && <Text style={styles.caption}>아직 기록한 영화가 없어요.</Text>}
+              <Pager page={page} hasNext={collection.hasNext} onPage={setPage} />
+            </>
           )}
-          <Pager page={page} hasNext={collection.hasNext} onPage={setPage} />
         </>
       )}
     </Resource>
@@ -118,6 +142,8 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
 }
 
 function SharedLinkEntry() {
+  const styles = useSocialStyles();
+  const { colors } = useAppearance();
   const { origin, onOpenList, onOpenTier } = useAccount();
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
@@ -137,7 +163,7 @@ function SharedLinkEntry() {
             style={styles.field}
             accessibilityLabel="공유 링크"
             placeholder="받은 주소 붙여넣기"
-            placeholderTextColor="#75716d"
+            placeholderTextColor={colors.muted}
             autoCorrect={false}
             autoCapitalize="none"
             keyboardType="url"
@@ -157,8 +183,12 @@ function SharedLinkEntry() {
 }
 
 export function Community({ onProfile, profileId }: { onProfile: OpenProfile; profileId?: string }) {
+  const styles = useSocialStyles();
+  const { userId } = useAccount();
   const [query, setQuery] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
+  const showProfiles = Boolean(profileId || (userId && query));
+
   function search(text: string) {
     setCursors([]);
     setQuery(text);
@@ -166,11 +196,12 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
   return (
     <>
       {!profileId && <SharedLinkEntry />}
-      {!profileId && <SearchField placeholder="공개 프로필 검색" onSearch={search} />}
+      {userId && !profileId && <SearchField placeholder="공개 프로필 검색" onSearch={search} />}
+      {!userId && !profileId && <Text style={styles.caption}>계정을 연결하면 닉네임으로 검색할 수 있어요.</Text>}
       <Resource<PublicSocial> path={publicQuery(query, profileId, cursors.at(-1))}>
         {({ profiles, records, nextCursor, page }) => (
           <>
-            {profiles.length > 0 && (
+            {showProfiles && profiles.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
                 {profiles.map(profile => (
                   <Pressable
@@ -188,6 +219,7 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
                 ))}
               </ScrollView>
             )}
+            {profileId && profiles.length > 0 && <ReportAction label="회원 신고" />}
             {!records.length && <Text style={styles.caption}>표시할 공개 기록이 없어요.</Text>}
             {records.map(record => (
               <Review
@@ -212,61 +244,83 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
 }
 
 type DirectoryTab = Exclude<SocialTab, "feed">;
-const directoryTabs: Record<DirectoryTab, string> = {
-  friends: "내 친구", discover: "친구 찾기", incoming: "받은 요청", outgoing: "보낸 요청",
+const emptyMessages: Record<DirectoryTab, string> = {
+  friends: "아직 친구가 없어요. 위에서 닉네임으로 찾아보세요.",
+  discover: "검색 결과가 없어요.",
+  incoming: "받은 친구 요청이 없어요.",
+  outgoing: "보낸 친구 요청이 없어요.",
 };
 
-export function FriendDirectory({ initialDirectory, news, onProfile, onChange, onFindFriends, revision }: {
-  initialDirectory: DirectoryTab;
-  news: boolean;
+interface DirectoryProps {
   onProfile: OpenProfile;
   onChange: () => void;
-  onFindFriends: () => void;
   revision: number;
+}
+
+function PeopleList({ tab, query = "", onProfile, onChange, revision }: DirectoryProps & {
+  tab: DirectoryTab;
+  query?: string;
 }) {
-  const [tab, setTab] = useState<DirectoryTab>(initialDirectory);
+  const styles = useSocialStyles();
   const [page, setPage] = useState(1);
-  const [query, setQuery] = useState("");
-  function search(text: string) {
-    setPage(1);
-    setQuery(text);
-  }
   return (
-    <>
-      {!news && (
+    <Resource<SocialList> key={revision} path={socialQuery(tab, query, page)}>
+      {({ users, hasNext }) => (
         <>
-          <Choices
-            labels={directoryTabs}
-            selected={tab}
-            onSelect={next => {
-              setTab(next);
-              search("");
-            }}
-          />
-          <SearchField key={tab} placeholder="닉네임으로 찾기" onSearch={search} />
+          {users.map(person => (
+            <FriendCard key={person.id} person={person} onProfile={onProfile} onChange={onChange} />
+          ))}
+          {!users.length && <Text style={styles.caption}>{emptyMessages[tab]}</Text>}
+          <Pager page={page} hasNext={hasNext} onPage={setPage} />
         </>
       )}
-      <Resource<SocialList> key={revision} path={socialQuery(news ? "feed" : tab, query, page)}>
-        {({ records, users, hasNext }) => (
+    </Resource>
+  );
+}
+
+export function FriendDirectory({ onOpenGroups, ...props }: DirectoryProps & { onOpenGroups: () => void }) {
+  const styles = useSocialStyles();
+  const [query, setQuery] = useState("");
+  const [showSent, setShowSent] = useState(false);
+
+  return (
+    <>
+      <SearchField key={query} placeholder="닉네임으로 친구 찾기" initialQuery={query} onSearch={setQuery} />
+      <Resource<SocialSummary> key={props.revision} path="/api/social?tab=summary" refreshWhileVisible>
+        {summary => (
           <>
-            {records.map(record => (
-              <Review key={record.userId + ":" + record.id} record={record} onProfile={onProfile} />
-            ))}
-            {users.map(user => (
-              <FriendCard key={user.id} person={user} onProfile={onProfile} onChange={onChange} />
-            ))}
-            {!records.length && !users.length && (
-              <View style={styles.center}>
-                <Text style={styles.caption}>
-                  {news ? "친구들이 남긴 별점과 감상을 여기서 볼 수 있어요." : "표시할 회원이 없어요."}
-                </Text>
-                {news && <Action label="친구 찾기" onPress={onFindFriends} />}
-              </View>
+            {summary.incomingGroupInvitations > 0 && (
+              <Action label={"받은 그룹 초대 " + summary.incomingGroupInvitations + "개  ›"} onPress={onOpenGroups} />
             )}
-            <Pager page={page} hasNext={hasNext} onPage={setPage} />
+            {!query && summary.incomingRequests > 0 && (
+              <>
+                <Text style={styles.title}>받은 요청 {summary.incomingRequests}개</Text>
+                <PeopleList {...props} key={summary.incomingRequests} tab="incoming" />
+              </>
+            )}
           </>
         )}
       </Resource>
+      {query ? (
+        <>
+          <View style={styles.row}>
+            <Text style={[styles.title, styles.grow]}>‘{query}’ 검색 결과</Text>
+            <Action label="목록으로" onPress={() => setQuery("")} />
+          </View>
+          <PeopleList {...props} key={query} tab="discover" query={query} />
+        </>
+      ) : (
+        <>
+          <Text style={styles.title}>내 친구</Text>
+          <PeopleList {...props} tab="friends" />
+          <Action
+            label={showSent ? "보낸 요청 닫기" : "보낸 요청 보기"}
+            selected={showSent}
+            onPress={() => setShowSent(!showSent)}
+          />
+          {showSent && <PeopleList {...props} tab="outgoing" />}
+        </>
+      )}
     </>
   );
 }

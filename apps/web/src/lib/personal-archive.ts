@@ -1,3 +1,4 @@
+import { personalArchiveState } from "@moviemo/domain";
 import type { SceneState } from "./scene-model";
 import type { PersonalArchive, RecordResponse } from "@/types/archive";
 import { mergeMovieCatalog } from "./archive-movies";
@@ -22,9 +23,5 @@ export function toPersonalArchive(state: SceneState): PersonalArchive {
   return { logs, watchlist, catalog: (state.catalog ?? []).filter((movie) => ids.has(movie.id)) };
 }
 export function fromPersonalArchive(uid: string, archive: PersonalArchive): SceneState {
-  return {
-    version: 1, userId: uid, logs: archive.logs.map((log) => ({ ...log, userId: uid })),
-    watchlist: archive.watchlist.map((movieId) => ({ movieId, userId: uid })), catalog: archive.catalog,
-    friends: [], recommendations: [], groups: [], comments: [],
-  };
+  return personalArchiveState(uid, archive);
 }

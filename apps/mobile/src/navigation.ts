@@ -1,11 +1,14 @@
+import type { BoardDraft } from "./list-model";
+
 export type AppRoutes = {
-  Home: undefined;
+  Home: { tab: "discover" | "diary" | "collection" | "themes" | "friends"; insightId?: string } | undefined;
+  Settings: undefined;
   Movies: { query: string; page: number };
   Movie: { id: string };
-  Community: undefined;
+  Community: { profileId: string } | undefined;
   Profile: undefined;
   Print: undefined;
-  Lists: { kind: "lists" | "tier-lists"; id?: string };
+  Lists: { kind: "lists" | "tier-lists"; id?: string; guestTier?: BoardDraft };
 };
 
 export function readServerOrigin(configuredUrl: string | undefined, developmentHost?: string) {

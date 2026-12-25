@@ -9,8 +9,8 @@
   max-width:var(--bubble-width);
   padding:13px 16px 14px;
   border:0;
-  background:#fff;
-  color:#0d0f2e;
+  background:var(--surface);
+  color:light-dark(#0d0f2e, #e6e7ff);
   font:inherit;
   font-size:var(--fs-15);
   font-weight:700;
@@ -25,11 +25,11 @@
 .bubble[data-placement="below"] { transform-origin:0 0; }
 .bubble:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .bubble:active { transform:scale(.96); }
-.action { font-size:var(--fs-13); font-weight:650; color:var(--accent); }
+.action { font-size:var(--fs-13); font-weight:650; color:light-dark(#c73412, #ff7454); }
 
 /* 말하는 말풍선: 긴 꼬리가 아바타의 입을 가리킨다. */
 .speech { border-radius:22px; }
-.speech::after { content:""; position:absolute; background:#fff; }
+.speech::after { content:""; position:absolute; background:var(--surface); }
 /* 머리 옆: 왼쪽 꼬리 */
 .speech[data-placement="side"]::after { right:calc(100% - 2px); top:17px; width:28px; height:22px; clip-path:polygon(100% 0, 100% 100%, 0 30%); }
 /* 턱 아래: 왼쪽 위 꼬리 */
@@ -39,8 +39,8 @@
 /* 옆이나 아래로 삐져나온 동그라미까지 무대 안에 들어오게 왼쪽 위치를 제한한다. */
 .thought { left:min(var(--bubble-left), calc(100% - 196px)); width:170px; max-width:none; padding:12px 20px; justify-items:center; background:none; text-align:center; white-space:nowrap; }
 .thoughtText { font-weight:700; }
-.puffs { position:absolute; inset:0; z-index:-1; border-radius:36px; background:#fff; pointer-events:none; }
-.puffs i { position:absolute; aspect-ratio:1; border-radius:50%; background:#fff; }
+.puffs { position:absolute; inset:0; z-index:-1; border-radius:36px; background:var(--surface); pointer-events:none; }
+.puffs i { position:absolute; aspect-ratio:1; border-radius:50%; background:var(--surface); }
 .puffs i:nth-child(1) { width:30%; left:6%; top:-20%; }
 .puffs i:nth-child(2) { width:42%; left:28%; top:-38%; }
 .puffs i:nth-child(3) { width:32%; right:8%; top:-24%; }

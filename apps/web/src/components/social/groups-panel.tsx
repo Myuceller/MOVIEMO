@@ -1,14 +1,23 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { trackFeature } from "@/lib/analytics/events";
 import {
+  GroupRequestError,
   fetchGroupOverview,
   fetchGroupDetail,
   fetchSharedGroupList,
   applyGroupAction,
 } from "@/lib/api/groups";
 import { publishSocialUpdate } from "@/lib/api/social";
-import { formatGroupLocation, navigateToHash, type GroupLocation, type GroupSection } from "@/lib/group-navigation";
+import {
+  formatGroupLocation,
+  navigateToHash,
+  parseGroupLocation,
+  readLocationHash,
+  subscribeToLocation,
+  type GroupLocation,
+  type GroupSection,
+} from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmList } from "@/types/film-list";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
@@ -42,16 +51,33 @@ export function GroupsPanel({
   const [revision, setRevision] = useState(0);
   /** The open sheet: a new group, or more friends for the open one. */
   const [inviteSheet, setInviteSheet] = useState<"create" | "invite" | null>(null);
-  const [openedList, setOpenedList] = useState<FilmList | null>(null);
+  const [openedList, setOpenedList] = useState<{ shareId: string; filmList: FilmList } | null>(null);
   const [isLoadingSharedList, setLoadingSharedList] = useState(false);
   const sharedListRequestRef = useRef<AbortController | null>(null);
   const isGroupBusy = isSubmittingGroupAction || isLoadingSharedList;
   const currentGroupDetailError =
     groupDetailError?.groupId === groupId ? groupDetailError.message : "";
 
+  const closeSharedFilmList = useCallback(() => {
+    sharedListRequestRef.current?.abort();
+    sharedListRequestRef.current = null;
+    setLoadingSharedList(false);
+    setOpenedList(null);
+  }, []);
+
   useEffect(() => {
-    return () => sharedListRequestRef.current?.abort();
-  }, [userId, groupId]);
+    function closeListOutsideListsTab() {
+      const currentLocation = parseGroupLocation(readLocationHash());
+      if (currentLocation?.groupId !== groupId || currentLocation?.section !== "lists") {
+        closeSharedFilmList();
+      }
+    }
+    const unsubscribeLocation = subscribeToLocation(closeListOutsideListsTab);
+    return () => {
+      unsubscribeLocation();
+      sharedListRequestRef.current?.abort();
+    };
+  }, [userId, groupId, closeSharedFilmList]);
 
   useEffect(() => {
     if (isGroupBusy) {
@@ -102,11 +128,15 @@ export function GroupsPanel({
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
+          if (error instanceof GroupRequestError && [401, 403, 404].includes(error.status)) {
+            closeSharedFilmList();
+            setGroupDetail(null);
+          }
           setGroupDetailError({ groupId, message: error.message });
         }
       });
     return () => controller.abort();
-  }, [userId, groupId, revision]);
+  }, [userId, groupId, revision, closeSharedFilmList]);
   /** Saves the change, then reloads the open group so the screen shows it before this resolves. */
   async function submitGroupAction(action: GroupAction) {
     setSubmittingGroupAction(true);
@@ -155,13 +185,6 @@ export function GroupsPanel({
     return response && "id" in response ? response.id : null;
   }
 
-  function closeSharedFilmList() {
-    sharedListRequestRef.current?.abort();
-    sharedListRequestRef.current = null;
-    setLoadingSharedList(false);
-    setOpenedList(null);
-  }
-
   function selectGroup(nextGroupId: string | null) {
     closeSharedFilmList();
     setError("");
@@ -172,6 +195,7 @@ export function GroupsPanel({
 
   function selectSection(nextSection: GroupSection) {
     if (!groupId) return;
+    if (nextSection !== "lists") closeSharedFilmList();
     navigateToHash(formatGroupLocation({ groupId, section: nextSection }));
   }
 
@@ -185,7 +209,8 @@ export function GroupsPanel({
   }
 
   async function openSharedFilmList(listId: string) {
-    if (!groupId) {
+    const share = groupDetail?.shares.find((entry) => entry.listId === listId);
+    if (!groupId || section !== "lists" || !share) {
       return;
     }
     closeSharedFilmList();
@@ -194,7 +219,9 @@ export function GroupsPanel({
     setLoadingSharedList(true);
     setError("");
     function isCurrentRequest() {
-      return sharedListRequestRef.current === controller && !controller.signal.aborted;
+      const currentLocation = parseGroupLocation(readLocationHash());
+      return sharedListRequestRef.current === controller && !controller.signal.aborted
+        && currentLocation?.groupId === groupId && currentLocation.section === "lists";
     }
     try {
       const filmList = await fetchSharedGroupList({
@@ -204,11 +231,12 @@ export function GroupsPanel({
         signal: controller.signal,
       });
       if (isCurrentRequest()) {
-        setOpenedList(filmList);
+        setOpenedList({ shareId: share.id, filmList });
       }
     } catch (error) {
       if (isCurrentRequest()) {
         setError(error instanceof Error ? error.message : "리스트를 불러오지 못했어요.");
+        setRevision((value) => value + 1);
       }
     } finally {
       if (isCurrentRequest()) {
@@ -227,8 +255,13 @@ export function GroupsPanel({
     setInviteSheet(null);
   }
 
-  if (openedList) {
-    return <GroupSharedList list={openedList} onBack={closeSharedFilmList} onMovie={onMovie} />;
+  // 같은 리스트가 다시 공유돼도 취소된 공유의 메모를 보여주지 않는다.
+  if (
+    section === "lists" &&
+    openedList &&
+    groupDetail?.shares.some((share) => share.id === openedList.shareId)
+  ) {
+    return <GroupSharedList list={openedList.filmList} onBack={closeSharedFilmList} onMovie={onMovie} />;
   }
 
   if (groupId && groupDetail?.group.id === groupId) {

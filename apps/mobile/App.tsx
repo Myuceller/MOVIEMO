@@ -1,26 +1,27 @@
-import { NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
+import { useEffect, useRef } from "react";
+import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
-import Constants from "expo-constants";
+import { serverOrigin } from "./src/server-origin";
 import { StatusBar } from "expo-status-bar";
-import { Platform, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ArchiveProvider, useArchive } from "./src/archive";
 import { AuthProvider, useAuth } from "./src/auth";
 import { MovieDetailPage } from "./src/movie-detail/movie-detail-page";
 import { FilmsPage } from "./src/movie-search";
-import { readServerOrigin, type AppRoutes } from "./src/navigation";
+import { type AppRoutes } from "./src/navigation";
 import { MovieLayout } from "./src/movie-layout";
 import { FriendsScreen, ProfileScreen } from "./src/social";
 import { MainTabs } from "./src/main-tabs";
+import type { BoardDraft } from "./src/list-model";
 import { ListsScreen } from "./src/lists";
 import { PrintScreen } from "./src/print-screen";
+import { SettingsScreen } from "./src/settings";
+import { AppearanceProvider, useAppearance } from "./src/appearance";
 import { GuideProvider } from "./src/onboarding";
 
-const localHost = Platform.OS === "android" ? "10.0.2.2" : "localhost";
-const developmentHost = __DEV__ ? Constants.expoConfig?.hostUri || localHost : undefined;
-const serverOrigin = readServerOrigin(process.env.EXPO_PUBLIC_API_URL, developmentHost);
 const Stack = createNativeStackNavigator<AppRoutes>();
-type PageProps = NativeStackScreenProps<AppRoutes>;
+type PageProps = NativeStackScreenProps<AppRoutes, "Profile"> | NativeStackScreenProps<AppRoutes, "Community">;
 
 function MovieScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "Movie">) {
   const { origin, openMovie } = useArchive();
@@ -49,6 +50,7 @@ function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "
         baseUrl={origin}
         query={query}
         page={page}
+        onProfile={profileId => navigation.push("Community", { profileId })}
         onSearch={nextQuery => navigation.setParams({ query: nextQuery, page: 1 })}
         onPage={nextPage => navigation.setParams({ page: nextPage })}
         onDetails={id => navigation.push("Movie", { id })}
@@ -61,46 +63,81 @@ function AccountScreen({ route, navigation }: PageProps) {
   const { origin } = useArchive();
   const props = {
     origin,
+    onSettings: () => navigation.push("Settings"),
     onMovie: (id: string) => navigation.push("Movie", { id }),
     onOpenList: (id: string) => navigation.push("Lists", { kind: "lists", id }),
     onOpenTier: (id: string) => navigation.push("Lists", { kind: "tier-lists", id }),
   };
-  return route.name === "Profile" ? <ProfileScreen {...props} /> : <FriendsScreen {...props} initialTab="public" />;
+  if (route.name === "Profile") {
+    return <ProfileScreen {...props} onCollection={() => navigation.popTo("Home", { tab: "collection" })} />;
+  }
+  return <FriendsScreen {...props} initialTab="public"
+    initialProfileId={route.name === "Community" ? route.params?.profileId : undefined} />;
 }
 
 function NativeApp({ origin }: { origin: string }) {
+  const { colors, isDark } = useAppearance();
   const navigation = useNavigationContainerRef<AppRoutes>();
-  const { session } = useAuth();
+  const { session, openLogin, loginVisible, loading } = useAuth();
+  const pendingTier = useRef<BoardDraft | null>(null);
+
+  // 계정 연결 시 ArchiveProvider가 이전 계정의 화면을 초기화한다.
+  // 사용자가 명시적으로 넘긴 티어표만 되돌리고 새 계정의 저장 확인을 기다린다.
+  function resumeTier() {
+    if (!session || session.user.is_anonymous || !pendingTier.current) return;
+    const guestTier = pendingTier.current;
+    pendingTier.current = null;
+    navigation.navigate("Lists", { kind: "tier-lists", id: "new", guestTier });
+  }
+
+  useEffect(() => {
+    if (loginVisible || loading || !pendingTier.current) return;
+    // 취소했거나 익명 계정을 그대로 회원으로 바꿔 편집기가 유지된 경우에는 복사본이 필요 없다.
+    if (!session || session.user.is_anonymous || navigation.getCurrentRoute()?.name === "Lists") {
+      pendingTier.current = null;
+    }
+  }, [loginVisible, loading, session, navigation]);
+
+  function connectForTier(draft: BoardDraft) {
+    pendingTier.current = draft;
+    openLogin();
+  }
+
   return (
     <ArchiveProvider origin={origin} onDetails={movie => {
       if (navigation.isReady()) navigation.navigate("Movie", { id: movie.id });
     }}>
-      <NavigationContainer ref={navigation}>
+      <NavigationContainer ref={navigation} onReady={resumeTier} theme={isDark ? DarkTheme : DefaultTheme}>
         <Stack.Navigator screenOptions={{
-          headerTintColor: "#161616",
+          headerTintColor: colors.text,
+          headerStyle: { backgroundColor: colors.background },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: "minimal",
-          contentStyle: styles.screen,
+          contentStyle: { backgroundColor: colors.background },
         }}>
           <Stack.Screen name="Home" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: "영화 검색" }} />
           <Stack.Screen name="Movie" component={MovieScreen} options={{ title: "영화 상세" }} />
           <Stack.Screen name="Community" component={AccountScreen} options={{ title: "공개 기록" }} />
           <Stack.Screen name="Profile" component={AccountScreen} options={{ title: session ? "내 프로필" : "내 계정" }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "설정" }} />
           <Stack.Screen name="Print" component={PrintScreen} options={{ title: "프린트룸" }} />
-          <Stack.Screen name="Lists" component={ListsScreen} options={({ route }) => ({
+          <Stack.Screen name="Lists" options={({ route }) => ({
             title: route.params.kind === "lists" ? "영화 리스트" : "티어표",
-          })} />
+          })}>
+            {props => <ListsScreen {...props} onConnectForTier={connectForTier} />}
+          </Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
     </ArchiveProvider>
   );
 }
 
-export default function App() {
+function Root() {
+  const { isDark } = useAppearance();
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? "light" : "dark"} />
       {serverOrigin ? (
         <GuideProvider>
           <AuthProvider origin={serverOrigin}>
@@ -114,6 +151,10 @@ export default function App() {
       )}
     </SafeAreaProvider>
   );
+}
+
+export default function App() {
+  return <AppearanceProvider><Root /></AppearanceProvider>;
 }
 
 const styles = StyleSheet.create({
