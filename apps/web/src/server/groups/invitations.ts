@@ -6,6 +6,7 @@ import { ApiError } from "@/server/http/errors";
 export const INVITATION_FRIENDSHIP = `
   SELECT 1 FROM moviemo.friendships f
   WHERE f.status = 'accepted' AND f.created_at <= invitation.created_at
+    AND NOT moviemo.members_blocked(invitation.user_id, invitation.invited_by)
     AND ((f.requester_id = invitation.invited_by AND f.recipient_id = invitation.user_id)
       OR (f.recipient_id = invitation.invited_by AND f.requester_id = invitation.user_id))`;
 
@@ -19,7 +20,7 @@ export async function inviteFriends(
     // 초대를 저장하는 동안 친구 삭제가 먼저 완료되지 않게 한다.
     const { rows: [friendship] } = await client.query<{ createdAt: string }>(
       `SELECT created_at::text AS "createdAt" FROM moviemo.friendships
-       WHERE status = 'accepted' AND (
+       WHERE status = 'accepted' AND NOT moviemo.members_blocked($1, $2) AND (
          (requester_id = $1 AND recipient_id = $2)
          OR (requester_id = $2 AND recipient_id = $1)
        ) FOR SHARE`,

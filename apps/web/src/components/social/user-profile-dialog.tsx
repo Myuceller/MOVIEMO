@@ -9,7 +9,8 @@ import { useSocialResource } from "@/hooks/use-social-resource";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { Modal } from "@/components/moviemo/ui";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { Pagination, RecordCard, ReportLink } from "./social-cards";
+import { Pagination, RecordCard } from "./social-cards";
+import { SafetyActions } from "./safety-actions";
 import { FriendshipActions } from "./friendship-actions";
 import styles from "./friends-tab.module.css";
 
@@ -35,11 +36,12 @@ export function UserProfileDialog({ userId, profileId, onClose, onMovie }: {
         <span>{findAchievement(data.profile.equippedTitle).title}</span>
         <p>친구 {data.profile.friendCount}명</p>
         <FriendshipActions key={data.profile.id} userId={userId} person={data.profile} allowRemove />
-        {data.profile.id !== userId && <ReportLink label={`${data.profile.displayName} 회원`} />}
+        <SafetyActions viewerId={userId} target={{ targetType: "profile", targetUserId: data.profile.id }}
+          label={`${data.profile.displayName} 회원`} onBlocked={onClose} />
       </div>
       {data.profile.canViewCollection ? <>
         <div className={styles.counts}><span>평가한 영화 <b>{data.profile.ratedCount ?? 0}편</b></span><span>작성한 리뷰 <b>{data.profile.reviewCount ?? 0}개</b></span></div>
-        <div className={styles.profileRecords}>{data.records.map(record => <RecordCard key={record.id} record={record} onMovie={() => { onClose(); onMovie(record.movie); }} />)}</div>
+        <div className={styles.profileRecords}>{data.records.map(record => <RecordCard key={record.id} record={record} viewerId={userId} onBlocked={onClose} onMovie={() => { onClose(); onMovie(record.movie); }} />)}</div>
         {!data.records.length && <p className={styles.empty}>아직 기록한 영화가 없어요.</p>}
         <Pagination page={page} hasNext={data.hasNext} onChange={setPage} />
       </> : <p className={styles.private}><LockKeyhole size={20} aria-hidden="true" />{data.profile.collectionVisibility === "friends" ? "친구에게만 공개된 컬렉션입니다." : "비공개 컬렉션입니다."}</p>}

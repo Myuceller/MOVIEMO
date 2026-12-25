@@ -39,6 +39,10 @@ export default function SupportPage() {
           {supportTopics.map(topic => (
             <section key={topic.id} aria-labelledby={topic.id}>
               <h2 id={topic.id} tabIndex={-1}>{topic.title}</h2>
+              {topic.id === "reports" && <p>
+                로그인한 회원은 프로필·감상 기록·그룹 공유 글에서 신고 사유를 선택해 접수할 수 있어요.
+                계정 설정에서 신고 상태와 차단한 회원을 확인하세요. 차단하거나 로그아웃해 대상이 보이지 않으면 이메일을 이용해 주세요.
+              </p>}
               <p>{topic.description}</p>
               <div className={styles.actions}>
                 {contactEmail && (

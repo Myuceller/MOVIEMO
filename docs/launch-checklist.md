@@ -1,6 +1,18 @@
 # 무비모 출시 점검표
 
-2026년 12월 23일 기준. 국내에서 무료 영화 기록 웹 서비스를 운영하는 경우를 먼저 다룬다. 앱 마켓 심사와 유료 전환 준비는 별도로 확인한다. 아래 체크는 저장소 구현 상태를 뜻한다. 실제 운영 설정과 법 적용 범위는 공개할 서비스와 사업 형태에 맞춰 검토한다.
+2026년 12월 25일 기준. 국내 무료 웹과 iOS·Android 앱을 대상으로 한다. 체크된 항목은 저장소에 구현된 범위를 표시한다. 운영 설정과 실제 법 적용 범위, 마켓 승인 여부는 각각 확인한다.
+
+## 진행 순서
+
+| 순서 | 작업 | 통과 기준 |
+| --- | --- | --- |
+| 1 | [코드와 설정 점검](launch-check.md) | 깨끗한 설치 후 lint, 타입, 테스트, 웹 빌드와 앱 양쪽 번들이 통과하고 출시 환경의 필수 설정 오류를 해소한다. |
+| 2 | [격리 DB 검증](database.md#0026부터-0028까지-회원-보호와-카카오-알림) | 0028까지 순서대로 적용한다. 신규 가입, 기존 회원, 공개 범위, 차단, 탈퇴, 복구를 격리 계정으로 재현한다. |
+| 3 | [회원 보호와 운영 준비](launch-operations.md) | 신고 검토, 제한 해제, 메일 회신, 카카오 알림, 개인정보 파기와 복구를 담당자가 연습한다. |
+| 4 | [웹 공개](deployment.md) | 약관 변경을 안내하고 운영 DB와 API를 먼저 준비한다. 실제 도메인에서 회원·비회원 경로를 확인한다. |
+| 5 | [앱 검증과 마켓 등록](mobile-release.md) | 서명한 iOS·Android 앱을 실기기에서 확인한 뒤 개인정보·지원·삭제 URL, 심사 자료와 함께 제출한다. |
+
+운영 계정과 기존 테스트 계정은 점검 과정에서 삭제하지 않는다. 탈퇴 검증은 격리 환경에서 새로 만든 전용 계정만 사용한다.
 
 ## 웹 공개 전
 
@@ -8,8 +20,12 @@
 - [x] 계정 설정과 가입 마무리 화면에서 [직접 탈퇴](../apps/web/src/app/account/delete/page.tsx)로 이동할 수 있다. 재로그인과 문구 확인을 거쳐 본인 기록을 정리한다. 일부만 처리된 경우 [대기 목록과 복구 절차](database.md#0025-탈퇴-정리)가 있다.
 - [x] [문의와 신고](../apps/web/src/app/support/page.tsx)에서 계정, 개인정보, 게시물·회원 신고, 이의신청 메일을 작성할 수 있다. 메일 앱에서 이용자가 직접 전송한다. 발송 전에는 접수되지 않는다.
 - [x] [TMDB 공식 로고 및 고지](https://developer.themoviedb.org/docs/faq)를 푸터에 표시한다. 시청처 화면의 [JustWatch 출처](https://developer.themoviedb.org/reference/movie-watch-providers)도 유지한다.
+- [x] 회원은 프로필과 감상 기록, 그룹 공유 글을 신고할 수 있다. 계정 설정에서 본인이 신고한 내역과 차단 목록을 확인한다. [운영자 도구](moderation.md)에서 신고를 검토하고 조치하거나 기각한다. 제한 기간은 7일이며 조기 해제할 수 있다.
+- [x] 친구·그룹·링크·검색에 [회원 차단](permissions-review.md)을 적용했다. 비공개 원문은 유지하고 일부 위협·반복 광고를 공유 화면에서 거른다. 차단해도 같은 그룹 명단에는 남고 전체 공개 글은 비회원이 열람할 수 있다.
+- [x] [카카오 연결 해제 수신과 수동 검토](kakao-unlink.md)를 구현했다. 운영 설정과 테스트 알림 확인은 별도다.
+- [x] `npm run launch:check`로 공개 설정과 서버 키 혼용 등을 검사한다. `-- --database`를 추가하면 DB 이력과 미처리 건수만 별도로 조회한다.
 - [ ] 격리한 Supabase 프로젝트에서 [마이그레이션과 키 설정](deployment.md)을 확인하고 아래 탈퇴 검증을 통과한다. 운영 DB 변경과 운영 배포는 별도 작업이다. 미리보기에는 운영 관리자 키와 운영 DB를 연결하지 않는다.
-- [ ] [카카오 연결 해제](https://developers.kakao.com/docs/ko/kakaologin/rest-api)를 같은 앱의 테스트 계정으로 확인한다. 카카오 쪽에서 먼저 연결을 해제했을 때 받을 [웹훅](https://developers.kakao.com/docs/ko/kakaologin/callback)과 처리 기준도 준비한다. Google 로그인은 [브랜드·권한·토큰 폐기 정책](https://developers.google.com/identity/protocols/oauth2/policies)과 실제 토큰 저장 범위를 대조한다. 무비모 탈퇴 화면에서는 Google 연결 관리 방법을 안내하며 외부 계정 자체는 삭제하지 않는다.
+- [ ] [카카오 연결 해제](https://developers.kakao.com/docs/ko/kakaologin/rest-api)를 같은 앱의 테스트 계정으로 확인한다. 카카오 쪽에서 먼저 연결을 해제했을 때 받을 [웹훅](https://developers.kakao.com/docs/ko/kakaologin/callback)을 등록하고 검토 대기열에 한 건만 생성되는지 확인한다. Google 로그인은 [브랜드·권한·토큰 폐기 정책](https://developers.google.com/identity/protocols/oauth2/policies)과 실제 토큰 저장 범위를 대조한다. 무비모 탈퇴 화면에서는 Google 연결 관리 방법을 안내하며 외부 계정 자체는 삭제하지 않는다.
 - [ ] 약관 변경 사유와 적용일을 공지하고 재동의 필요성을 검토한다. [운영 설정](policy-operations.md)과 공개 문구를 대조한다. 개인 휴대폰은 공개하지 않는다. 책임자와 이메일 외에 업무용 연락 수단이 필요한지 [개인정보 보호법 제30조](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1025127653)를 기준으로 확인한다.
 - [ ] [파기 기준](https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1029335641)에 맞춰 미완료 가입, 발송함의 인증 메일 사본, 처리한 문의, 미완료 탈퇴 건의 담당자와 점검 주기를 정한다. 인증번호 만료나 로그아웃으로 삭제됐다고 간주하지 않는다. 기존 계정에 자동 삭제를 적용하기 전 가입 상태와 제외 대상을 별도로 검증한다.
 - [ ] 권한을 최소화하고 관리자 계정의 다중 인증, 접근기록 보관·점검, 유출 대응 담당자와 통지·신고 절차를 확인한다. [안전성 확보조치 기준](https://www.law.go.kr/LSW/admRulLsInfoP.do?admRulId=73493&efYd=0)에 따른 관리자 접근기록을 이용자 통계·단기 런타임 로그와 구분한다. DB와 사진 복구를 연습하고 복구 후 탈퇴 자료가 되살아나지 않도록 확인한다.
@@ -34,8 +50,10 @@
 
 ## 앱 마켓 제출 전
 
-- [ ] 공개 리뷰·프로필·그룹에서 앱 내 신고 접수와 회원 차단·해제, 게시 전 필터, 운영자 검토·제재와 이의 처리를 구현한다. 차단 후 친구 요청·초대·검색·그룹·공개 링크가 각각 어떻게 보일지 먼저 정한다. 이메일 접수만으로 심사를 통과한다고 가정하지 않는다. [Apple 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content)와 [Google Play 사용자 제작 콘텐츠](https://support.google.com/googleplay/android-developer/answer/9876937?hl=ko)를 확인한다.
-- [ ] 앱 설정에서 직접 삭제를 시작할 수 있게 하고, 앱을 재설치하지 않아도 열리는 운영 도메인의 `/account/delete`를 등록한다. 수동 처리 시 예상 기간과 완료 안내를 준비한다. [Apple 계정 삭제](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion), [Google Play 계정 삭제](https://support.google.com/googleplay/android-developer/answer/13327111?hl=ko)
+- [x] 모바일에서 만 14세 이상 확인·가입 동의, 미완료 계정 정리, 계정 백업과 직접 탈퇴를 제공한다. 비회원도 약관·개인정보·문의·웹 탈퇴 안내를 연다.
+- [x] 앱 내 회원·감상 기록·그룹 공유 글의 신고, 차단·해제와 내 신고 상태 확인을 제공한다. 카메라·마이크 등 사용하지 않는 권한을 제외했다.
+- [ ] 사진·그룹 활동을 포함한 신고 경로, 필터 누락과 오탐, 운영자의 처리·통지·이의 절차를 실제 앱에서 점검한다. [Apple 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content)와 [Google Play 사용자 제작 콘텐츠](https://support.google.com/googleplay/android-developer/answer/9876937?hl=ko)를 확인한다.
+- [ ] 앱 설정에서 직접 삭제를 검증하고 앱을 재설치하지 않아도 열리는 운영 도메인의 `/account/delete`를 등록한다. 수동 처리 시 예상 기간과 완료 안내를 준비한다. [Apple 계정 삭제](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion), [Google Play 계정 삭제](https://support.google.com/googleplay/android-developer/answer/13327111?hl=ko)
 - [ ] 외부 로그인 사용 시 [Apple 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services)의 동등한 로그인 선택지와 예외를 확인한다. 추적, 사진 접근, 분석 SDK 실제 동작을 [App Store 개인정보](https://developer.apple.com/app-store/app-privacy-details/)와 [Google Play 데이터 보안](https://support.google.com/googleplay/android-developer/answer/10787469?hl=ko) 양식에 맞춘다.
 - [ ] 실제 기기에서 권한 거절·철회, 소셜 로그인 복귀, 탈퇴와 계정 전환을 검사한다. 심사용 테스트 계정, 지원 URL, 콘텐츠 등급과 대상 연령을 준비한다.
 

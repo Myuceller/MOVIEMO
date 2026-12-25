@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Moviemo",
+    "slug": "scenelog",
+    "icon": "./assets/icon.png",
+    "scheme": "com.myuceller.scenelog",
+    "ios": {
+      "bundleIdentifier": "com.myuceller.scenelog",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.myuceller.scenelog",
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
+      ]
+    },
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "plugins": [
+      ["expo-secure-store", { "faceIDPermission": false }],
+      ["expo-image-picker", {
+        "photosPermission": "프로필과 그룹에 사용할 사진을 선택합니다.",
+        "cameraPermission": false,
+        "microphonePermission": false
+      }]
+    ]
+  }
+}

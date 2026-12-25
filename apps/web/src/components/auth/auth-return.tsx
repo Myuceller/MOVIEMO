@@ -10,6 +10,7 @@ import { SignupCompletion } from "./signup-completion";
 import styles from "./auth.module.css";
 
 export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean }) {
+  const [appHref, setAppHref] = useState("");
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,14 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
     void callbackResult.current.then((result) => {
       if (!active) return;
       window.history.replaceState(window.history.state, "", window.location.pathname);
-      if (result.status === "signed-in") {
+      if (result.status === "return-to-app") {
+        setAppHref(result.href);
+        try {
+          window.location.replace(result.href);
+        } catch {
+          // 자동 이동을 지원하지 않는 브라우저에는 직접 열기 링크를 남긴다.
+        }
+      } else if (result.status === "signed-in") {
         window.location.replace(result.destination);
       } else if (result.status === "signup") {
         setSignup(result);
@@ -53,6 +61,12 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
     } catch (error) { setError(authMessage(error)); }
     finally { setBusy(false); }
   }
+
+  if (appHref) return <main id="main" tabIndex={-1} className={styles.form} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
+    <h1>무비모 앱으로 돌아가기</h1>
+    <p>앱이 자동으로 열리지 않으면 아래 링크를 눌러 주세요.</p>
+    <a href={appHref} rel="noreferrer">무비모 앱 열기</a>
+  </main>;
 
   if (signup) return <SignupCompletion {...signup} />;
 
