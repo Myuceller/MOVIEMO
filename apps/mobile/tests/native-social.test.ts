@@ -47,14 +47,14 @@ test("단일 투표는 기존 표를 교체하고 복수 투표와 함께 봄은
 });
 
 test("개표 전, 동률, 무득표, 방장 선택 및 단독 1위를 구분한다", () => {
-  const first = { id: "a", voterIds: ["friend"] };
-  const second = { id: "b", voterIds: ["me"] };
+  const first = { id: "a", voteCount: 1 };
+  const second = { id: "b", voteCount: 1 };
   const poll = { isClosed: true, decidedCandidateId: null, candidates: [first, second] };
   assert.equal(findPollWinner(poll), null);
   assert.deepEqual(findLeadingCandidates(poll.candidates), [first, second]);
   assert.equal(findPollWinner({ ...poll, decidedCandidateId: "b" }), second);
   assert.equal(findPollWinner({ ...poll, candidates: [first] }), first);
-  assert.equal(findPollWinner({ ...poll, candidates: [{ id: "a", voterIds: [] }] }), null);
+  assert.equal(findPollWinner({ ...poll, candidates: [{ id: "a", voteCount: 0 }] }), null);
   assert.equal(findPollWinner({ ...poll, isClosed: false, candidates: [first] }), null);
 });
 
@@ -75,4 +75,13 @@ test("공유 주소는 현재 서버에서 받은 리스트와 티어표 ID만 �
   assert.equal(readSharedCollection("https://name@unit.test" + list, origin), null);
   assert.equal(readSharedCollection(origin + list + "/posters", origin), null);
   assert.equal(readSharedCollection(origin + "/lists/invalid", origin), null);
+});
+
+test("익명 투표는 투표자 ID 없이도 공개된 득표수로만 당선작을 정한다", () => {
+  const winner = { id: "b", voteCount: 3, voterIds: null };
+  const poll = {
+    isClosed: true, decidedCandidateId: null, candidates: [{ id: "a", voteCount: 1, voterIds: null }, winner],
+  };
+  assert.equal(findPollWinner(poll), winner);
+  assert.equal(findPollWinner({ ...poll, isClosed: false }), null);
 });

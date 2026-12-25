@@ -1,8 +1,13 @@
 import { failureCode } from "./recovery";
 
 const messages: Record<string, string> = {
+  CONSENT_REQUIRED: "현재 약관의 필수 항목을 확인해 주세요. 문서가 변경된 경우 앱을 업데이트해 주세요.",
+  CONSENT_SAVE_FAILED: "동의 내용을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  SIGNUP_CONSENT_REQUIRED: "가입 동의를 완료한 후 기록을 옮길 수 있어요.",
+  INVALID_SESSION: "인증이 만료됐어요. 계정을 다시 연결해 주세요.",
   insecure_origin: "계정을 연결하려면 HTTPS 서버가 필요해요. 지금은 기기에 기록할 수 있어요.",
   supabase_not_configured: "계정 연결 설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+  legacy_guest_session: "이전 테스트 앱의 익명 계정은 자동으로 옮길 수 없어요. 서버에 보관한 기록이 있다면 새로 연결하기 전에 계정 문의를 이용해 주세요. 이 기기의 기록은 그대로 남아요.",
   session_storage_unavailable: "기기에 저장된 계정을 읽거나 저장할 수 없어요. 잠금을 해제한 뒤 다시 시도해 주세요.",
   account_changed: "사용 중인 계정이 바뀌었어요. 화면을 닫고 다시 열어 주세요.",
   merge_pending: "연결 결과를 확인할 수 없어요. 같은 계정으로 다시 시도해 주세요.",

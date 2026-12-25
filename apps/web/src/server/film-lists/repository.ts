@@ -30,7 +30,8 @@ const POSTERS_IN_RANGE = `(
     WITH ORDINALITY AS selected(movie, position)
 )`;
 const FILM_LIST_SELECT_COLUMNS = `l.id, l.owner_id AS "ownerId", p.display_name AS "ownerName", l.title, l.description, l.visibility, l.items, l.revision, l.updated_at::text AS "updatedAt"`;
-const CAN_VIEW_FILM_LIST_SQL = `(l.owner_id = $2 OR l.visibility = 'public' OR (l.visibility = 'friends' AND EXISTS (
+const CAN_VIEW_FILM_LIST_SQL = `NOT moviemo.members_blocked($2, l.owner_id)
+  AND (l.owner_id = $2 OR l.visibility = 'public' OR (l.visibility = 'friends' AND EXISTS (
   SELECT 1 FROM moviemo.friendships f WHERE f.status = 'accepted' AND
   ((f.requester_id = $2 AND f.recipient_id = l.owner_id) OR (f.recipient_id = $2 AND f.requester_id = l.owner_id)))))`;
 function throwFilmListError(error: unknown): never {

@@ -11,6 +11,7 @@ import { FilmsPage } from "./src/movie-search";
 import { readServerOrigin, type AppRoutes } from "./src/navigation";
 import { MovieLayout } from "./src/movie-layout";
 import { FriendsScreen, ProfileScreen } from "./src/social";
+import { SocialRefreshProvider } from "./src/social/requests";
 import { MainTabs } from "./src/main-tabs";
 import { ListsScreen } from "./src/lists";
 import { PrintScreen } from "./src/print-screen";
@@ -18,7 +19,9 @@ import { GuideProvider } from "./src/onboarding";
 
 const localHost = Platform.OS === "android" ? "10.0.2.2" : "localhost";
 const developmentHost = __DEV__ ? Constants.expoConfig?.hostUri || localHost : undefined;
-const serverOrigin = readServerOrigin(process.env.EXPO_PUBLIC_API_URL, developmentHost);
+const serverOrigin = readServerOrigin(
+  process.env.EXPO_PUBLIC_API_URL, developmentHost, process.env.EXPO_PUBLIC_BUILD_CHANNEL,
+);
 const Stack = createNativeStackNavigator<AppRoutes>();
 type PageProps = NativeStackScreenProps<AppRoutes>;
 
@@ -104,7 +107,9 @@ export default function App() {
       {serverOrigin ? (
         <GuideProvider>
           <AuthProvider origin={serverOrigin}>
-            <NativeApp origin={serverOrigin} />
+            <SocialRefreshProvider>
+              <NativeApp origin={serverOrigin} />
+            </SocialRefreshProvider>
           </AuthProvider>
         </GuideProvider>
       ) : (

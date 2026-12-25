@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requireShareableText } from "@/server/moderation/content-filter";
 import { validateNickname } from "@/lib/profile-name";
 import { authenticate } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
@@ -53,6 +54,7 @@ export async function PATCH(request: Request) {
   try {
     const user = await authenticate(request);
     const data = await readBody(request, profileSchema);
+    requireShareableText(data.displayName);
     return Response.json(await saveSocialProfile(user, data.displayName, data.collectionVisibility), { headers });
   } catch (error) { return errorResponse(error); }
 }

@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
-import { createDeviceArchive, hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
+import { createDeviceArchive, type LocalArchive } from "../archive/device-archive";
 import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
 import { createAccount, type Account } from "./account";
 import { loadPublicConfig } from "./config";
+import { MembershipBoundary } from "./account-settings";
 import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
 import { BackupUnavailable, LoginSheet } from "./login-sheet";
@@ -52,10 +53,8 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const current = createAccount(origin, config, storage);
       const { auth, guests } = current;
       disconnect = () => { void auth.dispose(); };
-      // 기존 기기 기록이 있으면 익명 가입이 나중에 열려도 새 빈 계정으로 바꾸지 않는다.
-      const canCreateGuest = await deviceArchive.read().then(snapshot => !hasDeviceRecords(snapshot), () => false);
-      if (!active) return;
-      const restored = await guests.open({ createAnonymous: canCreateGuest });
+      // 기존 회원 계정만 복원하고, 처음 방문한 사람은 별도 가입 없이 기기에 기록한다.
+      const restored = await guests.open({ createAnonymous: false });
       if (!active) return;
       setAccount(current);
       setSession(restored);
@@ -148,9 +147,14 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   const damagedProject = problem?.project;
   return (
     <AuthContext.Provider value={{ session, loading, loginVisible, openLogin, signOut, deviceArchive, project: account?.project }}>
-      {children}
+      {session && !session.user.is_anonymous ? (
+        <MembershipBoundary key={session.user.id} member={session} origin={origin} onExit={signOut}>
+          {children}
+        </MembershipBoundary>
+      ) : children}
       {loginVisible && !account && (
         <BackupUnavailable
+          origin={origin}
           loading={loading}
           message={problem?.message}
           onClose={() => setLoginVisible(false)}

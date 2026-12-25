@@ -87,7 +87,7 @@ function fixture({ guestEnabled = true, sameId = false } = {}) {
   };
 }
 
-for (const provider of ["google", "kakao"] as const) {
+for (const provider of ["google", "kakao", "apple"] as const) {
   test(provider + " 인증 취소 후 재시도하면 PKCE로 교환하고 재실행과 로그아웃에 반영한다", async () => {
     const scenario = fixture({ guestEnabled: false });
     const account = scenario.start();

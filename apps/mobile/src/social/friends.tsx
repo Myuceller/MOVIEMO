@@ -5,6 +5,7 @@ import type {
   FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialTab,
 } from "@moviemo/types";
 import { friendshipActions, publicQuery, readSharedCollection, socialQuery } from "./model";
+import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
 import { Action, Avatar, Choices, confirmAction, MovieRow, Pager, SearchField, styles } from "./ui";
 
@@ -35,6 +36,10 @@ function Review({ record, onProfile }: { record: SocialRecord; onProfile?: OpenP
           ? <Text style={styles.note}>{record.review}</Text>
           : <Action label="스포일러 포함 · 감상 보기" onPress={() => setRevealed(true)} />
       )}
+      <SafetyActions
+        name={record.displayName}
+        target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }}
+      />
     </View>
   );
 }
@@ -94,6 +99,7 @@ function FriendCard({ person, onChange, onProfile }: {
           ))}
         </View>
       )}
+      <SafetyActions name={person.displayName} target={{ targetType: "profile", targetUserId: person.id }} />
     </View>
   );
 }
@@ -157,6 +163,7 @@ function SharedLinkEntry() {
 }
 
 export function Community({ onProfile, profileId }: { onProfile: OpenProfile; profileId?: string }) {
+  const { userId } = useAccount();
   const [query, setQuery] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
   function search(text: string) {
@@ -166,7 +173,7 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
   return (
     <>
       {!profileId && <SharedLinkEntry />}
-      {!profileId && <SearchField placeholder="공개 프로필 검색" onSearch={search} />}
+      {userId && !profileId && <SearchField placeholder="공개 프로필 검색" onSearch={search} />}
       <Resource<PublicSocial> path={publicQuery(query, profileId, cursors.at(-1))}>
         {({ profiles, records, nextCursor, page }) => (
           <>

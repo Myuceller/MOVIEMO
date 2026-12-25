@@ -7,7 +7,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
-import type { Account } from "./account";
+import type { Account, SocialProvider } from "./account";
+import { PendingAccount, ServiceInfo, SignupAgreements } from "./account-settings";
+import { emptyAgreements, hasAllAgreements, prepareMembership, saveAgreements, type Agreements } from "./membership";
 import { authorize, createAuthState } from "./browser";
 import { authFailure } from "./config";
 import {
@@ -30,6 +32,7 @@ type Screen =
   | { type: "verify"; challenge: EmailChallenge }
   | { type: "password"; client: EmailClient }
   | { type: "merge"; member: Session; deviceRevision?: number; summary?: string }
+  | { type: "consent"; member: Session }
   | { type: "pending" };
 
 const titles: Record<Screen["type"], string> = {
@@ -41,6 +44,7 @@ const titles: Record<Screen["type"], string> = {
   recover: "비밀번호 재설정",
   password: "새 비밀번호",
   merge: "이 계정에 백업할까요?",
+  consent: "회원가입 마무리",
   pending: "기록 이전 확인이 필요해요",
 };
 
@@ -77,6 +81,7 @@ function BackupIntro() {
 }
 
 interface BackupUnavailableProps {
+  origin: string;
   loading: boolean;
   message?: string;
   onClose: () => void;
@@ -84,7 +89,7 @@ interface BackupUnavailableProps {
   onRecover?: () => void;
 }
 
-export function BackupUnavailable({ loading, message, onClose, onRetry, onRecover }: BackupUnavailableProps) {
+export function BackupUnavailable({ origin, loading, message, onClose, onRetry, onRecover }: BackupUnavailableProps) {
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.fill}>
@@ -103,6 +108,7 @@ export function BackupUnavailable({ loading, message, onClose, onRetry, onRecove
             </>
           )}
           <Button disabled={false} tone="text" onPress={onClose}>나중에 할게요</Button>
+          <ServiceInfo origin={origin} />
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -112,6 +118,7 @@ export function BackupUnavailable({ loading, message, onClose, onRetry, onRecove
 export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeMerge }: LoginProps) {
   const firstScreen = guestId ? "link" : "backup";
   const [screen, setScreen] = useState<Screen>({ type: firstScreen });
+  const [agreements, setAgreements] = useState(emptyAgreements);
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
@@ -135,6 +142,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     setRepeat("");
     setOtp("");
     setError("");
+    setAgreements(emptyAgreements());
     setScreen(next);
   }
 
@@ -156,7 +164,18 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     }
   }
 
-  async function finish(member: Session, signal: AbortSignal) {
+  async function finish(member: Session, signal: AbortSignal, accepted?: Agreements) {
+    if (signal.aborted) return;
+    const status = await prepareMembership(account.origin, member, signal, accepted);
+    if (signal.aborted) return;
+    if (status === "consent") {
+      show({ type: "consent", member });
+      return;
+    }
+    await connectApprovedMember(member, signal);
+  }
+
+  async function connectApprovedMember(member: Session, signal: AbortSignal) {
     if (signal.aborted) return;
     if (guestId) {
       show({ type: "merge", member });
@@ -173,7 +192,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     onClose();
   }
 
-  function social(provider: "google" | "kakao") {
+  function social(provider: SocialProvider) {
     void run(async signal => {
       const linkId = isLink && provider === "google" ? guestId : undefined;
       const member = await account.signInWithProvider(
@@ -206,6 +225,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
         return;
       }
       if (isSignup) {
+        if (!hasAllAgreements(agreements)) throw authFailure("CONSENT_REQUIRED");
         validatePassword(password, repeat);
         await requireNickname(account.origin, nickname);
       }
@@ -216,8 +236,9 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
         })
         : await client.signInWithPassword({ email: address, password });
       if (result.error && result.error.code !== "email_not_confirmed") throw result.error;
-      if (result.data.session) await finish(result.data.session, signal);
-      else show({ type: "verify", challenge: { ...challenge, purpose: "signup" } });
+      const accepted = isSignup ? agreements : undefined;
+      if (result.data.session) await finish(result.data.session, signal, accepted);
+      else show({ type: "verify", challenge: { ...challenge, purpose: "signup", agreements: accepted } });
     });
   }
 
@@ -235,7 +256,10 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
       }
       if (!member) return;
       if (challenge.purpose === "recovery") show({ type: "password", client: challenge.client });
-      else await finish(member, signal);
+      else {
+        const sameAddress = member.user.email?.toLowerCase() === challenge.email.toLowerCase();
+        await finish(member, signal, sameAddress ? challenge.agreements : undefined);
+      }
     });
   }
 
@@ -263,6 +287,15 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     const target = { project: account.project, userId: member.user.id, accessToken: member.access_token };
     return deviceArchive.connect(target, approvedRevision, async () => {
       await account.acceptSession(member);
+    });
+  }
+
+  function signInWithoutUploading() {
+    if (screen.type !== "merge" || guestId || screen.deviceRevision === undefined) return;
+    void run(async () => {
+      // 백업 동의를 미루면 이 기기의 원본은 그대로 두고 회원 세션만 연결한다.
+      await account.acceptSession(screen.member);
+      onClose();
     });
   }
 
@@ -300,6 +333,19 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
                 </Text>
               </>
             )}
+            {screen.type === "consent" && (
+              <PendingAccount
+                member={screen.member}
+                origin={account.origin}
+                onExit={onClose}
+                busy={busy}
+                setBusy={setBusy}
+                onAccept={value => void run(async signal => {
+                  await saveAgreements(account.origin, screen.member, value);
+                  await connectApprovedMember(screen.member, signal);
+                })}
+              />
+            )}
             {screen.type === "merge" && (
               <>
                 <Text style={styles.introTitle}>
@@ -309,7 +355,11 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
                   {screen.summary ?? "관람 기록과 찜"}을 기존 기록에 더해요. 별점과 감상은 이 계정의 공개 설정에 따라 친구나 다른 사람에게 보일 수 있어요.
                 </Text>
                 <Button disabled={busy} onPress={merge}>기록 합치고 백업하기</Button>
-                <Button disabled={busy} tone="text" onPress={onClose}>나중에 할게요</Button>
+                {guestId ? (
+                  <Button disabled={busy} tone="text" onPress={onClose}>나중에 할게요</Button>
+                ) : (
+                  <Button disabled={busy} tone="text" onPress={signInWithoutUploading}>백업은 나중에 하고 로그인</Button>
+                )}
               </>
             )}
             {screen.type === "pending" && (
@@ -320,6 +370,9 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
             )}
             {showSocial && (
               <>
+                {process.env.EXPO_PUBLIC_APPLE_SIGN_IN === "true" && (
+                  <Button disabled={busy} onPress={() => social("apple")}>Apple로 로그인</Button>
+                )}
                 <Button tone="light" disabled={busy} onPress={() => social("google")}>
                   Google 계정 연결
                 </Button>
@@ -336,6 +389,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
                 )}
               </>
             )}
+            {isBackup && <ServiceInfo origin={account.origin} />}
             {showEmail && (
               <>
                 {showSocial && <Text style={styles.divider}>또는 이메일로</Text>}
@@ -357,8 +411,11 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
               <TextInput style={styles.input} value={repeat} onChangeText={setRepeat} secureTextEntry
                 accessibilityLabel="비밀번호 확인" placeholder="비밀번호 확인" placeholderTextColor="#727272" editable={!busy} />
             )}
+            {isSignup && (
+              <SignupAgreements origin={account.origin} value={agreements} onChange={setAgreements} disabled={busy} />
+            )}
             {(showEmail || screen.type === "password") && (
-              <Button disabled={busy} onPress={submitEmail}>{isLogin ? "이메일로 연결하기" : titles[screen.type]}</Button>
+              <Button disabled={busy || (isSignup && !hasAllAgreements(agreements))} onPress={submitEmail}>{isLogin ? "이메일로 연결하기" : titles[screen.type]}</Button>
             )}
             {screen.type === "verify" && (
               <>
@@ -377,7 +434,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
                 <Button disabled={busy} tone="text" onPress={() => show({ type: "recover" })}>비밀번호 찾기</Button>
               </View>
             )}
-            {!isBackup && screen.type !== "merge" && screen.type !== "pending" && (
+            {!isBackup && screen.type !== "merge" && screen.type !== "pending" && screen.type !== "consent" && (
               <Button disabled={busy} tone="text" onPress={() => show({ type: isLogin ? firstScreen : "login" })}>
                 {isLogin ? "백업으로 돌아가기" : "계정 연결로 돌아가기"}
               </Button>

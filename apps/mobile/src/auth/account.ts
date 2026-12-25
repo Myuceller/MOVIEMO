@@ -3,7 +3,7 @@ import { createGuestSessionManager } from "@moviemo/api-client/guest-session";
 import { authFailure, type PublicConfig } from "./config";
 import type { LoginRequest, LoginResult } from "../social-login";
 
-type SocialProvider = "google" | "kakao";
+export type SocialProvider = "google" | "kakao" | "apple";
 type Tokens = Pick<Session, "access_token" | "refresh_token">;
 type Storage = SupportedStorage & { requireAvailable: () => Promise<void> };
 
@@ -84,7 +84,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     if (error) throw error;
     if (!data.url) throw authFailure("oauth_failed");
 
-    const reply = await openBrowser({ state, url: data.url, linkProvider: linkGuestId ? provider : undefined });
+    const reply = await openBrowser({ state, url: data.url, linkProvider: linkGuestId ? "google" : undefined });
     if (reply.state !== state) throw authFailure("oauth_failed");
     if (reply.status !== "success") {
       if (linkGuestId && reply.status === "error") throw authFailure("link_failed");

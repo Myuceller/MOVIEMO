@@ -4,9 +4,11 @@ import { BackHandler, Text, View } from "react-native";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
+import { ServiceInfo, Withdrawal } from "../auth/account-settings";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
 import type { SocialScreenProps } from "./model";
+import { SafetySettings } from "./safety";
 import { ProfileEditor } from "./profile";
 import { Resource, SocialContext, useAccount } from "./requests";
 import { Action, Choices, confirmAction, Loading, Page, styles } from "./ui";
@@ -49,11 +51,12 @@ export function ProfileScreen(props: ProfileProps) {
 }
 
 function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
-  const { userId } = useAccount();
+  const { userId, origin } = useAccount();
   const { session, signOut } = useAuth();
-  if (!userId) return <Page><ConnectForFriends /></Page>;
+  if (!userId || !session) return <Page><ConnectForFriends /><ServiceInfo origin={origin} /></Page>;
   const providers = session?.user.identities?.map(identity => identity.provider) ?? [];
   const methods = [];
+  if (providers.includes("apple")) methods.push("Apple");
   if (providers.includes("google")) methods.push("Google");
   if (providers.includes("kakao")) methods.push("카카오");
   if (providers.includes("email")) methods.push("이메일");
@@ -71,6 +74,9 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
           관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
         </Text>
       </View>
+      <SafetySettings />
+      <ServiceInfo origin={origin} />
+      <Withdrawal origin={origin} member={session} onExit={signOut} />
       <Action
         label="이 기기에서 로그아웃"
         onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}

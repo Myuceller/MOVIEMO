@@ -53,6 +53,7 @@ export async function readGroupPolls(
       ))) AS "canManage"
     FROM moviemo.group_polls p JOIN moviemo.friend_groups g ON g.id = p.group_id
     WHERE p.group_id = $1 AND ($3::uuid IS NULL OR p.id = $3::uuid)
+      AND NOT moviemo.members_blocked($2, p.creator_id)
     ORDER BY p.created_at, p.id`,
     [groupId, userId, pollId],
   );

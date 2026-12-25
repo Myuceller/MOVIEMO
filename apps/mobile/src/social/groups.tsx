@@ -7,6 +7,7 @@ import type {
 import { socialQuery, toggleSelection } from "./model";
 import { pickPhoto } from "./photo";
 import { GroupPolls } from "./polls";
+import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
 import { GroupShares } from "./shares";
 import { Action, Avatar, Choices, confirmAction, Page, Pager, SearchField, styles } from "./ui";
@@ -217,6 +218,7 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
               <Text style={styles.label}>{member.name}</Text>
               {isOwner && <Text style={styles.accent}>방장</Text>}
               {isPending && <Text style={styles.caption}>초대 중</Text>}
+              <SafetyActions name={member.name} target={{ targetType: "profile", targetUserId: member.id }} />
             </View>
             {owner && !isOwner && (
               <Action

@@ -1,4 +1,5 @@
 import type { Account } from "./account";
+import type { Agreements } from "./membership";
 import { authFailure } from "./config";
 import { readCallbackCode } from "../social-login";
 
@@ -8,6 +9,7 @@ export interface EmailChallenge {
   email: string;
   purpose: "signup" | "recovery";
   client: EmailClient;
+  agreements?: Agreements;
 }
 
 export function validateEmail(email: string) {

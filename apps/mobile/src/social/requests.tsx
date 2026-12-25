@@ -8,6 +8,24 @@ import { ApiError, requestJson } from "../native-api";
 import type { SocialScreenProps } from "./model";
 import { Action, Loading, styles } from "./ui";
 
+const SocialRefreshContext = createContext<{ revision: number; refresh: () => void } | null>(null);
+
+// 이미 열려 있는 다른 탭에서도 차단 전의 프로필이나 기록을 다시 표시하지 않는다.
+export function SocialRefreshProvider({ children }: { children: ReactNode }) {
+  const [revision, setRevision] = useState(0);
+  return (
+    <SocialRefreshContext.Provider value={{ revision, refresh: () => setRevision(value => value + 1) }}>
+      {children}
+    </SocialRefreshContext.Provider>
+  );
+}
+
+export function useSocialRefresh() {
+  const context = useContext(SocialRefreshContext);
+  if (!context) throw new Error("SocialRefreshProvider가 필요해요.");
+  return context;
+}
+
 export interface SocialAccount extends SocialScreenProps {
   userId: string | null;
   token?: string;
@@ -40,10 +58,11 @@ interface ResourceProps<T> {
 }
 
 export function Resource<T>(props: ResourceProps<T>) {
+  const { revision } = useSocialRefresh();
   const [attempt, setAttempt] = useState(0);
   return (
     <Request<T>
-      key={props.path + ":" + attempt}
+      key={props.path + ":" + attempt + ":" + (props.path === "/api/profile" ? 0 : revision)}
       {...props}
       onRetry={() => setAttempt(count => count + 1)}
     />
@@ -55,7 +74,6 @@ function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourcePr
   const [result, setResult] = useState<ResponseState<T>>({ status: "loading" });
   const focused = useIsFocused();
   const enabled = !refreshWhileVisible || focused;
-  const accessToken = path.startsWith("/api/public/") ? undefined : token;
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
@@ -65,7 +83,7 @@ function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourcePr
       if (loading || signal.aborted) return;
       loading = true;
       try {
-        const data = await requestJson<T>(origin, path, accessToken, { signal });
+        const data = await requestJson<T>(origin, path, token, { signal });
         if (!signal.aborted) setResult({ status: "ready", data });
       } catch (error) {
         if (signal.aborted) return;
@@ -94,7 +112,7 @@ function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourcePr
       clearInterval(timer);
       controller.abort();
     };
-  }, [origin, path, accessToken, enabled, refreshWhileVisible]);
+  }, [origin, path, token, enabled, refreshWhileVisible]);
 
   if (result.status === "loading") return <Loading />;
   if (result.status === "error") {
@@ -130,6 +148,7 @@ export function useMutation() {
     path: string,
     method: "POST" | "PATCH" | "PUT" | "DELETE",
     body?: unknown,
+    onSuccess?: () => void,
   ): Promise<T | undefined> {
     if (!token || active.current || !mounted.current) return;
     const controller = new AbortController();
@@ -137,7 +156,9 @@ export function useMutation() {
     setSaving(true);
     try {
       const data = await requestJson<T>(origin, path, token, { method, body, signal: controller.signal });
-      if (!controller.signal.aborted) return data;
+      if (controller.signal.aborted) return;
+      onSuccess?.();
+      return data;
     } catch (error) {
       if (!controller.signal.aborted) Alert.alert("저장하지 못했어요", messageForError(error));
     } finally {

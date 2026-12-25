@@ -8,7 +8,7 @@ import type { GroupPoll, GroupPollCandidate } from "@moviemo/types";
 import type { GroupControls } from "./groups";
 import { pollDeadline, toggleSelection, type Deadline } from "./model";
 import { useAccount } from "./requests";
-import { MoviePicker } from "./shares";
+import { MoviePicker, Watchers } from "./shares";
 import { Action, Choices, confirmAction, MovieRow, styles } from "./ui";
 
 const deadlines: Record<Deadline, string> = {
@@ -17,6 +17,7 @@ const deadlines: Record<Deadline, string> = {
 
 function CreatePoll({ detail, saving, onSubmit }: GroupControls) {
   const [title, setTitle] = useState("");
+  const [isAnonymous, setAnonymous] = useState(false);
   const [allowsMultiple, setAllowsMultiple] = useState(true);
   const [choice, setChoice] = useState<Deadline>("threeDays");
   const [date, setDate] = useState("");
@@ -29,6 +30,7 @@ function CreatePoll({ detail, saving, onSubmit }: GroupControls) {
       groupId: detail.group.id,
       title: title.trim(),
       allowsMultiple,
+      isAnonymous,
       closesAt,
     });
   }
@@ -67,6 +69,11 @@ function CreatePoll({ detail, saving, onSubmit }: GroupControls) {
         onPress={() => setAllowsMultiple(!allowsMultiple)}
       />
       <Action
+        label={isAnonymous ? "익명 투표 · 개표 후에도 이름 숨김" : "기명 투표 · 개표 후 이름 공개"}
+        selected={isAnonymous}
+        onPress={() => setAnonymous(!isAnonymous)}
+      />
+      <Action
         label="만들고 후보 넣기"
         primary
         disabled={saving || !title.trim() || closesAt === undefined}
@@ -84,6 +91,7 @@ function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
   const { onMovie, userId } = useAccount();
   const groupId = detail.group.id;
   const pollId = poll.id;
+  const [watcherIds, setWatcherIds] = useState(() => userId ? [userId] : []);
   const [selecting, setSelecting] = useState(!poll.candidates.length);
   const saved = poll.candidates.filter(candidate => candidate.isMyVote).map(candidate => candidate.id);
   const [draft, setDraft] = useState<string[]>();
@@ -95,9 +103,10 @@ function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
   const memberNames = new Map(detail.members.map(member => [member.id, member.name]));
 
   function describeVotes(candidate: GroupPollCandidate) {
-    if (!candidate.voterIds) return undefined;
-    const voters = candidate.voterIds.map(id => memberNames.get(id)).filter(Boolean);
-    return [candidate.voterIds.length + "표", ...voters].join(" · ");
+    if (candidate.voteCount === null) return undefined;
+    const visibleIds = poll.isAnonymous ? [] : candidate.voterIds ?? [];
+    const voters = visibleIds.map(id => memberNames.get(id)).filter(Boolean);
+    return [candidate.voteCount + "표", ...voters].join(" · ");
   }
 
   function deleteCandidate(candidate: GroupPollCandidate) {
@@ -110,7 +119,7 @@ function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
       <View style={styles.card}>
         <Text style={styles.title}>{poll.title}</Text>
         <Text style={styles.caption}>
-          {poll.allowsMultiple ? "여러 편 선택" : "한 편 선택"} · {poll.voterCount}명 참여
+          {poll.isAnonymous ? "익명 투표" : "기명 투표"} · {poll.allowsMultiple ? "여러 편 선택" : "한 편 선택"} · {poll.voterCount}명 참여
         </Text>
         <Text style={styles.caption}>{poll.isClosed ? "마감" : formatPollDeadline(poll.closesAt)}</Text>
         {winner && <Text style={styles.accent}>선정작 · {winner.movie.title}</Text>}
@@ -174,13 +183,16 @@ function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
         />
       )}
       {winner && !poll.watchedAt && (
-        <Action
-          label="함께 본 영화로 기록"
-          primary
-          disabled={saving}
-          onPress={() => confirmAction("함께 봄", winner.movie.title + "을 그룹에 기록할까요?", () =>
-            onSubmit({ action: "markPollWatched", groupId, pollId }))}
-        />
+        <View style={styles.card}>
+          <Watchers members={detail.members} selected={watcherIds} onSelect={setWatcherIds} />
+          <Action
+            label="함께 본 영화로 기록"
+            primary
+            disabled={saving}
+            onPress={() => confirmAction("함께 봄", winner.movie.title + "을 그룹에 기록할까요?", () =>
+              onSubmit({ action: "markPollWatched", groupId, pollId, watcherIds }))}
+          />
+        </View>
       )}
       {poll.canManage && (
         <View style={styles.wrap}>
