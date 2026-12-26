@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, LockKeyhole, Trophy } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import {
   achievements,
   summarizeAchievements,
@@ -18,6 +18,9 @@ import type { OwnProfile } from "@/types/social";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { Modal } from "@/components/moviemo/ui";
 import { UserAvatar } from "./user-avatar";
+import {
+  AchievementDescription, AchievementIntro, AchievementsSkeleton, initialAchievementCount,
+} from "./achievement-preview";
 import styles from "./achievements.module.css";
 
 export function AchievementsPanel({
@@ -39,7 +42,7 @@ export function AchievementsPanel({
   const [selected, setSelected] = useState<AchievementId | null>(null);
   const [filter, setFilter] = useState("전체");
   const [search, setSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(24);
+  const [visibleCount, setVisibleCount] = useState(initialAchievementCount);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [notice, setNotice] = useState("");
@@ -136,45 +139,10 @@ export function AchievementsPanel({
   if (!active) return null;
   if (!data) {
     return (
-      <section className={styles.panel} aria-label="나의 도전과제">
-        <div className={styles.summary}>
-          <div>
-            <h3>기록이 나의 모습이 돼요.</h3>
-            <p>칭호를 둘러보는 동안 나의 진행도를 불러올게요.</p>
-          </div>
-          <span className={styles.total}>— / {achievements.length}</span>
-        </div>
-        {failure || <LoadingIndicator label="나의 진행도를 불러오고 있어요…" />}
-        <div className={styles.grid} aria-busy={!error}>
-          {achievements.slice(0, 24).map((item) => (
-            <article key={item.id} className={styles.card}>
-              <span className={styles.preview}>
-                <UserAvatar
-                  userId={userId}
-                  name={name}
-                  imageUrl={profile?.avatarUrl}
-                  titleId={item.id}
-                  size="large"
-                />
-              </span>
-              <span className={styles.rank}>
-                {item.ornament?.label}
-                {item.metric === "genre" || item.metric === "movies"
-                  ? ` · ${item.target.toLocaleString("ko-KR")}편`
-                  : ""}
-              </span>
-              <strong>{item.title}</strong>
-              <span className={styles.condition}>{item.condition}</span>
-              {error ? <small>진행도를 불러오지 못했어요</small> : (
-                <>
-                  <span className={styles.progress} aria-hidden="true" />
-                  <small className={styles.progressPlaceholder} aria-hidden="true" />
-                </>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
+      <AchievementsSkeleton
+        viewer={{ userId, name, imageUrl: profile?.avatarUrl }}
+        failure={failure}
+      />
     );
   }
   const summary = summarizeAchievements(data);
@@ -198,65 +166,33 @@ export function AchievementsPanel({
     `회원의 ${formatOwnershipPercent(count, data.population.totalMembers)}가 보유하고 있어요.`;
   return (
     <section className={styles.panel} aria-label="나의 도전과제">
-      <div className={styles.summary}>
-        <div>
-          <span className={styles.eyebrow}>MY SCENE COLLECTION</span>
-          <h3>기록이 나의 모습이 돼요.</h3>
-          <p>한 달에 한 편도 좋아요. 나만의 속도로 모아보세요.</p>
-        </div>
-        <span className={styles.total}>
-          <Trophy size={18} aria-hidden="true" />
-          <b>{summary.unlocked}</b> / {summary.total}
-        </span>
-      </div>
-      {failure}
-      <div className={styles.current}>
-        <UserAvatar
-          userId={userId}
-          name={name}
-          imageUrl={profile?.avatarUrl}
-          titleId={equipped}
-          size="large"
-        />
-        <div>
-          <small>지금 장착한 칭호</small>
-          <strong>{findAchievement(equipped).title}</strong>
-          <span>내 사진은 그대로, 취향을 더해요.</span>
-        </div>
-      </div>
-      <label className={styles.search}>
-        <span>도전과제 찾기</span>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setVisibleCount(24);
-          }}
-          placeholder="칭호, 장르, 달성 조건 검색"
-        />
-      </label>
-      <div className={styles.filters} role="group" aria-label="도전과제 분류">
-        {["전체", "획득", "시작", "누적 관람", "취향", "기록", "꾸준함", "황금"].map((value) => (
-          <button
-            type="button"
-            key={value}
-            aria-pressed={filter === value}
-            onClick={() => {
-              setFilter(value);
-              setVisibleCount(24);
-            }}
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-      <p className={styles.notice} role="status">
-        {notice}
-      </p>
-      <p className={styles.results}>
-        {items.length}개 도전과제 · {Math.min(visibleCount, items.length)}개 표시
-      </p>
+      <AchievementIntro
+        unlocked={summary.unlocked}
+        failure={failure}
+        currentAvatar={
+          <UserAvatar
+            userId={userId}
+            name={name}
+            imageUrl={profile?.avatarUrl}
+            titleId={equipped}
+            size="large"
+          />
+        }
+        currentTitle={findAchievement(equipped).title}
+        notice={notice}
+        search={search}
+        filter={filter}
+        onSearch={value => {
+          setSearch(value);
+          setVisibleCount(initialAchievementCount);
+        }}
+        onFilter={value => {
+          setFilter(value);
+          setVisibleCount(initialAchievementCount);
+        }}
+        resultCount={items.length}
+        visibleCount={visibleCount}
+      />
       <div className={styles.grid}>
         {items.slice(0, visibleCount).map((item) => {
           const status = progressById.get(item.id)!;
@@ -290,7 +226,7 @@ export function AchievementsPanel({
                   </>
                 )}
               </span>
-              <span className={styles.preview}>
+              <AchievementDescription item={item}>
                 <UserAvatar
                   userId={userId}
                   name={name}
@@ -298,20 +234,7 @@ export function AchievementsPanel({
                   titleId={item.id}
                   size="large"
                 />
-              </span>
-              {item.ornament?.metal && (
-                <span className={styles.metalLabel} data-metal={item.ornament.metal}>
-                  {{ bronze: "동색", silver: "은색", gold: "금색" }[item.ornament.metal]} 칭호
-                </span>
-              )}
-              <span className={styles.rank}>
-                {item.ornament?.label}
-                {item.metric === "genre" || item.metric === "movies"
-                  ? ` · ${item.target.toLocaleString("ko-KR")}편`
-                  : ""}
-              </span>
-              <strong>{item.title}</strong>
-              <span className={styles.condition}>{item.condition}</span>
+              </AchievementDescription>
               <span className={styles.progress}>
                 <span
                   style={{
@@ -333,7 +256,7 @@ export function AchievementsPanel({
         <button
           type="button"
           className={styles.more}
-          onClick={() => setVisibleCount((count) => count + 24)}
+          onClick={() => setVisibleCount((count) => count + initialAchievementCount)}
         >
           도전과제 더 보기 ({items.length - visibleCount}개 남음)
         </button>

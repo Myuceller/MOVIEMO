@@ -1,16 +1,18 @@
-import { useCallback, useState, type ReactNode } from "react";
-import { useFocusEffect } from "@react-navigation/native";
-import { BackHandler, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Text, View } from "react-native";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import { ServiceInfo, Withdrawal } from "../auth/account-settings";
+import type { AppRoutes } from "../navigation";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
 import type { SocialScreenProps } from "./model";
 import { SafetySettings } from "./safety";
 import { ProfileEditor } from "./profile";
-import { Resource, SocialContext, useAccount } from "./requests";
+import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
 import { Action, Choices, confirmAction, Loading, Page, styles } from "./ui";
 
 function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: SocialScreenProps & { children: ReactNode }) {
@@ -62,7 +64,6 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
   if (providers.includes("email")) methods.push("이메일");
   return (
     <Page>
-      <Text style={styles.heading}>내 프로필</Text>
       <Resource<OwnProfile> path="/api/profile">
         {profile => <ProfileEditor profile={profile} showAchievements={showAchievements} />}
       </Resource>
@@ -85,23 +86,49 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
   );
 }
 
-type Tab = "news" | "friends" | "groups" | "public";
-type InitialSelection = { initialTab?: Tab; initialProfileId?: string };
-
-export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
+export function MemberProfileScreen(props: SocialScreenProps & { profileId: string }) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome initialTab={props.initialTab} initialProfileId={props.initialProfileId} />
+      <Page>
+        <ViewedProfile profileId={props.profileId} />
+      </Page>
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
+function ViewedProfile({ profileId }: { profileId: string }) {
+  const { userId } = useAccount();
+  const { refresh } = useSocialRefresh();
+  if (!userId) {
+    return <Community profileId={profileId} />;
+  }
+  return <MemberProfile id={profileId} onChange={refresh} />;
+}
+
+export function GroupScreen(props: SocialScreenProps & { groupId: string; onLeave: () => void }) {
+  return (
+    <AccountBoundary {...props}>
+      <GroupPage groupId={props.groupId} onLeave={props.onLeave} />
+    </AccountBoundary>
+  );
+}
+
+type Tab = "news" | "friends" | "groups" | "public";
+type InitialSelection = { initialTab?: Tab };
+
+export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
+  return (
+    <AccountBoundary {...props}>
+      <FriendsHome initialTab={props.initialTab} />
+    </AccountBoundary>
+  );
+}
+
+function FriendsHome({ initialTab }: InitialSelection) {
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { userId } = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab ?? "news");
   const [directory, setDirectory] = useState<"friends" | "discover" | "incoming">("friends");
-  const [profileId, setProfileId] = useState(initialProfileId);
-  const [groupId, setGroupId] = useState<string>();
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(count => count + 1);
   const community = !userId || tab === "public";
@@ -111,34 +138,19 @@ function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
     setDirectory(section);
   }
 
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (profileId) setProfileId(undefined);
-      else if (groupId) setGroupId(undefined);
-      else return false;
-      return true;
-    });
-    return () => subscription.remove();
-  }, [groupId, profileId]));
+  // 목록을 교체하지 않고 상세 화면을 쌓아 검색어, 페이지, 스크롤 위치를 유지한다.
+  function openProfile(id: string) {
+    navigation.push("MemberProfile", { id });
+  }
 
-  if (profileId) {
-    return (
-      <Page>
-        <Action label="‹ 목록으로" onPress={() => setProfileId(undefined)} />
-        {userId
-          ? <MemberProfile key={revision} id={profileId} onChange={refresh} />
-          : <Community profileId={profileId} onProfile={setProfileId} />}
-      </Page>
-    );
-  }
-  if (groupId && userId) {
-    return <GroupPage groupId={groupId} onBack={() => setGroupId(undefined)} />;
-  }
+  const hasPublicHeader = initialTab === "public" && community;
   return (
     <Page key={tab}>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
+          {!hasPublicHeader && (
+            <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
+          )}
         </View>
         <Action label="새로고침" onPress={refresh} />
       </View>
@@ -167,16 +179,20 @@ function FriendsHome({ initialTab, initialProfileId }: InitialSelection) {
         </>
       )}
       {!userId && tab !== "public" && <ConnectForFriends />}
-      {community && <Community key={revision} onProfile={setProfileId} />}
+      {community && <Community key={revision} onProfile={openProfile} />}
       {userId && tab === "groups" && (
-        <GroupDirectory revision={revision} onChange={refresh} onOpen={setGroupId} />
+        <GroupDirectory
+          revision={revision}
+          onChange={refresh}
+          onOpen={id => navigation.push("Group", { id })}
+        />
       )}
       {userId && (tab === "news" || tab === "friends") && (
         <FriendDirectory
           key={directory}
           initialDirectory={directory}
           news={tab === "news"}
-          onProfile={setProfileId}
+          onProfile={openProfile}
           onChange={refresh}
           onFindFriends={() => openDirectory("discover")}
           revision={revision}

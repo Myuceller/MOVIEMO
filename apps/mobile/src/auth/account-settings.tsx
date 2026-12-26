@@ -30,7 +30,11 @@ function ServiceLink({ origin, path }: { origin: string; path: keyof typeof page
     });
   }
   return (
-    <Pressable accessibilityRole="link" hitSlop={6} onPress={openPage}>
+    <Pressable
+      accessibilityRole="link"
+      style={{ minHeight: 44, maxWidth: "100%", justifyContent: "center" }}
+      onPress={openPage}
+    >
       <Text style={styles.accent}>{pages[path]} ↗</Text>
     </Pressable>
   );

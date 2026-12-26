@@ -122,24 +122,55 @@ export function ListCover({ list, userId, onRefresh }: {
 
 type FilmGridRow={id:string;items:FilmListItem[];start:number};
 const gridRowKey=(row:FilmGridRow)=>row.id;
+
+// 공유 페이지와 컬렉션은 같은 화면 너비에서도 갤러리의 실제 폭이 다르다.
+function useFilmGalleryLayout() {
+  const container = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(360);
+  useLayoutEffect(() => {
+    const node = container.current;
+    if (!node) return;
+    const measure = () => setWidth(node.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const columns = Math.max(3, Math.min(8, Math.floor((width + 12) / 112)));
+  const gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  return { container, width, columns, gridTemplateColumns };
+}
+
+export function ListFilmsSkeleton({ itemCount }: { itemCount?: number }) {
+  const { container, columns, gridTemplateColumns } = useFilmGalleryLayout();
+  const total = Math.min(itemCount ?? columns * 2, columns * 2);
+  return (
+    <div ref={container} className={styles.filmGallery} role="status" aria-label="리스트를 불러오는 중" aria-busy="true">
+      {Array.from({ length: Math.ceil(total / columns) }, (_, rowIndex) => (
+        <div key={rowIndex} className={styles.filmGridRow} style={{ gridTemplateColumns }} aria-hidden="true">
+          {Array.from({ length: Math.min(columns, total - rowIndex * columns) }, (_, index) => (
+            <div key={index} className={styles.filmTile}>
+              <div className={`${styles.filmPoster} ${styles.skeleton}`} />
+              <h3 className={styles.skeleton} />
+              <small className={styles.skeleton} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ListFilms({list,onOpen}:{list:FilmList;onOpen?:(movie:ArchiveMovie)=>void}) {
-  const container=useRef<HTMLDivElement>(null);
-  const [width,setWidth]=useState(360);
-  useLayoutEffect(()=>{
-    const node=container.current;if(!node)return;
-    const measure=()=>setWidth(node.clientWidth);
-    measure();const observer=new ResizeObserver(measure);observer.observe(node);
-    return()=>observer.disconnect();
-  },[]);
-  const columns=Math.max(3,Math.min(8,Math.floor((width+12)/112)));
+  const { container, width, columns, gridTemplateColumns } = useFilmGalleryLayout();
   const rows=useMemo(()=>{
     const result:FilmGridRow[]=[];
     for(let i=0;i<list.items.length;i+=columns)result.push({id:`${columns}:${list.items[i].movie.id}`,items:list.items.slice(i,i+columns),start:i});
     return result;
   },[list.items,columns]);
-  const render=useCallback((row:FilmGridRow)=><div className={styles.filmGridRow} style={{gridTemplateColumns:`repeat(${columns},minmax(0,1fr))`}}>{row.items.map((item,index)=>{
+  const render=useCallback((row:FilmGridRow)=><div className={styles.filmGridRow} style={{ gridTemplateColumns }}>{row.items.map((item,index)=>{
     const content=<><div className={styles.filmPoster}><LoadingPoster key={item.movie.poster} src={item.movie.poster} alt=""/><span>{row.start+index+1}</span></div><h3 title={item.movie.title}>{item.movie.title}</h3><small>{item.movie.year??'개봉일 미정'}</small></>;
     return <article key={item.movie.id} className={styles.filmTile}>{onOpen?<button type="button" className={styles.filmTileButton} onClick={()=>onOpen(item.movie)}>{content}</button>:content}{item.note&&<p>{item.note}</p>}</article>;
-  })}</div>,[columns,onOpen]);
+  })}</div>,[gridTemplateColumns,onOpen]);
   return <div ref={container} className={styles.filmGallery}><WindowedList key={columns} items={rows} itemKey={gridRowKey} estimate={Math.max(0,(width-12*(columns-1))/columns)*1.5+76} renderItem={render} label="리스트에 담긴 모든 영화"/></div>;
 }

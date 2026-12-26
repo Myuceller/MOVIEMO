@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { HomeLogo } from "@/components/layout/home-logo";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { isCurrentSignupConsent, needsSignupConsent, type SignupConsent } from "@/lib/signup-policy";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -82,6 +83,7 @@ export function SignupCompletion({ session, consent, destination }: SignupComple
 
   return (
     <main id="main" className={styles.completion}>
+      <HomeLogo />
       {saving ? <LoadingIndicator label="가입 동의를 저장하고 있어요…" /> : (
         <>
           <h1>무비모 가입 마무리</h1>

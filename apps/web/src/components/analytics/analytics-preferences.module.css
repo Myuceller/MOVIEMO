@@ -20,13 +20,20 @@
 
 .trigger[data-variant="settings"] {
   width: 100%;
-  padding: 22px 20px;
-  border: 1px solid light-dark(#e7e7eb,#37373e);
-  border-radius: 20px;
-  background: var(--surface);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -.3px;
+  gap: 12px;
+  min-height: var(--menu-row-height, 56px);
+  font-size: 14px;
+  letter-spacing: -.2px;
+}
+
+.trigger[data-variant="settings"] > svg {
+  color: var(--muted);
+  width: 18px;
+}
+
+.trigger[data-variant="settings"]:hover,
+.trigger[data-variant="settings"]:hover > svg {
+  color: var(--control-accent);
 }
 
 .status {

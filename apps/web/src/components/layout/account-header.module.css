@@ -1,0 +1,27 @@
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 24px;
+}
+.heading h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 790;
+  letter-spacing: -.045em;
+}
+.home { margin-left: auto; }
+.back {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.back:hover { background: var(--soft); }
+@media (max-width: 800px) {
+  .heading { gap: 10px; margin-bottom: 18px; }
+  .heading h1 { font-size: 23px; }
+}

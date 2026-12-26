@@ -1,9 +1,96 @@
-import styles from './film-lists.module.css';
+import { Plus } from "lucide-react";
+import { defaultTierListRanks } from "@/types/tier-list";
+import film from "./film-lists.module.css";
+import tier from "./topic-tier-lists.module.css";
 
-export function ListLoading({detail=false}:{detail?:boolean}) {
-  return <div role="status" aria-label="리스트를 불러오는 중" aria-busy="true">
-    <p className={styles.loadingStatus}><span className={styles.loadingSpinner} aria-hidden="true"/>리스트를 불러오는 중…</p>
-    {detail?<div className={styles.loadingFilmGrid} aria-hidden="true">{Array.from({length:9},(_,i)=><div key={i}><div className={`${styles.skeleton} ${styles.skeletonPoster}`}/><div className={`${styles.skeleton} ${styles.skeletonLine}`}/></div>)}</div>
-    :<div className={styles.grid} aria-hidden="true">{Array.from({length:2},(_,i)=><div className={styles.card} key={i}><div className={`${styles.skeleton} ${styles.skeletonTitle}`}/><div className={`${styles.skeleton} ${styles.skeletonLine}`}/><div className={styles.skeletonRail}>{Array.from({length:4},(_,j)=><div key={j} className={`${styles.skeleton} ${styles.skeletonPoster}`}/>)}</div><div className={`${styles.skeleton} ${styles.skeletonLine}`}/></div>)}</div>}
-  </div>;
+export function FilmListsHeading({ onCreate }: { onCreate?: () => void }) {
+  return (
+    <div className={film.heading}>
+      <div>
+        <h2>나만의 영화 플레이리스트</h2>
+        <p className={film.muted}>좋아하는 영화들을 주제와 마음으로 묶어보세요.</p>
+      </div>
+      <button type="button" className={film.primary} disabled={!onCreate} onClick={onCreate}>
+        <Plus size={18} /> 새 리스트
+      </button>
+    </div>
+  );
+}
+
+export function FilmListCardsSkeleton() {
+  return (
+    <div className={film.grid} role="status" aria-label="리스트를 불러오는 중" aria-busy="true">
+      {Array.from({ length: 3 }, (_, index) => (
+        <div className={film.card} key={index} aria-hidden="true">
+          <div className={film.heading}>
+            <div className={film.skeletonTitle}><span className={film.skeleton} /></div>
+            <span className={`${film.skeleton} ${film.badge}`} />
+          </div>
+          <div className={film.cover}>
+            <div className={`${film.posterTrack} ${film.skeletonRail}`}>
+              {Array.from({ length: 4 }, (_, slot) => (
+                <div key={slot} className={`${film.posterSlot} ${film.skeleton}`} />
+              ))}
+            </div>
+          </div>
+          <div className={film.cardFooter}>
+            <span className={film.skeleton} />
+            <span className={film.skeleton} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function FilmListsSkeleton() {
+  return (
+    <div className={film.root}>
+      <FilmListsHeading />
+      <FilmListCardsSkeleton />
+    </div>
+  );
+}
+
+export function TierListsHeading({ showCreate = true, onCreate }: {
+  showCreate?: boolean;
+  onCreate?: () => void;
+}) {
+  return (
+    <div className={tier.heading}>
+      <h2>내 티어표</h2>
+      {showCreate && (
+        <button type="button" className={tier.primary} disabled={!onCreate} onClick={onCreate}>
+          <Plus size={17} /> 새 티어리스트
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function TierListCardsSkeleton() {
+  return (
+    <div className={tier.cards} role="status" aria-label="티어표 목록을 불러오는 중" aria-busy="true">
+      {Array.from({ length: 3 }, (_, index) => (
+        <div key={index} className={tier.card} aria-hidden="true">
+          <div className={tier.cardHeader}>
+            <strong className={film.skeleton} />
+            <span className={film.skeleton} />
+          </div>
+          <div className={tier.preview}>
+            {defaultTierListRanks.map(rank => <i key={rank.id} className={film.skeleton} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TierListsSkeleton() {
+  return (
+    <div className={tier.root}>
+      <TierListsHeading />
+      <TierListCardsSkeleton />
+    </div>
+  );
 }

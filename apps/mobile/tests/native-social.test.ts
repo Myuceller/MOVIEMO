@@ -4,8 +4,30 @@ import {
   achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner,
 } from "@moviemo/domain";
 import {
-  friendshipActions, pollDeadline, publicQuery, readSharedCollection, sharedListQuery, socialQuery, toggleSelection,
+  friendshipActions, getProfileChanges, pollDeadline, publicQuery, readSharedCollection,
+  sharedListQuery, socialQuery, toggleSelection,
 } from "../src/social/model";
+
+test("닉네임만 저장하면 다른 기기에서 바꾼 나만 보기 설정을 덮어쓰지 않는다", () => {
+  const saved = { displayName: "처음", collectionVisibility: "public" } as const;
+  const changes = getProfileChanges(saved, { ...saved, displayName: "  영화친구  " });
+  assert.deepEqual(changes, { displayName: "영화친구" });
+  const updated = { displayName: "영화친구", collectionVisibility: "private" } as const;
+  assert.equal(getProfileChanges(updated, updated), null);
+  assert.deepEqual(getProfileChanges(updated, { ...updated, collectionVisibility: "friends" }), {
+    collectionVisibility: "friends",
+  });
+});
+
+test("이름과 공개 범위 변경은 함께 저장하며 빈 이름이나 앞뒤 공백만 바꿨을 때는 저장하지 않는다", () => {
+  const saved = { displayName: "관객", collectionVisibility: "friends" } as const;
+  assert.deepEqual(getProfileChanges(saved, { displayName: "단골", collectionVisibility: "private" }), {
+    displayName: "단골",
+    collectionVisibility: "private",
+  });
+  assert.equal(getProfileChanges(saved, { ...saved, displayName: " 관객 " }), null);
+  assert.equal(getProfileChanges(saved, { displayName: "   ", collectionVisibility: "public" }), null);
+});
 
 test("친구 관계마다 신청·수락·거절·취소·해제 중 가능한 동작만 제공한다", () => {
   assert.deepEqual(friendshipActions.incoming, ["accept", "decline"]);

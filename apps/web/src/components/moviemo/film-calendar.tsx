@@ -4,38 +4,32 @@ import Image from "next/image";
 import { useId } from "react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { getDayCover } from "@/lib/taste-profile";
-import { getTodayInSeoul, type AccountId, type FilmLog } from "@/lib/scene-model";
+import { CalendarGrid } from "./calendar-grid";
+import type { AccountId, FilmLog } from "@/lib/scene-model";
 import styles from "./film-calendar.module.css";
 
 interface CalendarData { logs: FilmLog[]; movies: ArchiveMovie[]; user: AccountId; covers?: Record<string, string> }
 
 export function FilmCalendar({ month, logs, movies, user, covers, onDay }: CalendarData & { month: string; onDay: (day: string) => void }) {
   const calendarId = useId();
-  const [year, number] = month.split("-").map(Number);
-  const firstDay = new Date(year, number - 1, 1).getDay();
-  const days = new Date(year, number, 0).getDate();
-  const currentDate = getTodayInSeoul();
-  return <div className={styles.calendar}>
-    <div className={styles.weekdays}>{["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map(day => <span key={day}>{day}</span>)}</div>
-    <div className={styles.grid}>
-      {Array.from({ length: Math.ceil((firstDay + days) / 7) * 7 }, (_, index) => {
-        const day = index - firstDay + 1;
-        if (day < 1 || day > days) return <div className={styles.empty} key={index} />;
-        const date = `${month}-${String(day).padStart(2, "0")}`;
+  return (
+    <CalendarGrid
+      month={month}
+      renderDay={({ year, monthNumber, day, date, isToday }) => {
         const entries = logs.filter(log => log.userId === user && log.watchedOn === date);
         const cover = getDayCover(logs, user, date, covers?.[date]);
         const movie = movies.find(movie => movie.id === cover?.movieId);
         const descriptionId = `${calendarId}-${date}`;
-        return <button key={index} className={`${styles.day} ${movie ? styles.hasPoster : ""} ${date === currentDate ? styles.today : ""}`} aria-current={date === currentDate ? "date" : undefined} aria-describedby={descriptionId} onClick={() => onDay(date)}>
-          <span id={descriptionId} hidden>{year}년 {number}월 {day}일, {entries.length}편 기록</span>
+        return <button key={date} className={`${styles.day} ${movie ? styles.hasPoster : ""} ${isToday ? styles.today : ""}`} aria-current={isToday ? "date" : undefined} aria-describedby={descriptionId} onClick={() => onDay(date)}>
+          <span id={descriptionId} hidden>{year}년 {monthNumber}월 {day}일, {entries.length}편 기록</span>
           {movie && <span className={styles.poster}><Image src={movie.poster} alt="" fill sizes="(max-width: 600px) 14vw, 180px" /><span className={styles.shade} /></span>}
           <span className={styles.number}>{day}</span>
           {entries.length > 1 && <span className={styles.more}>+{entries.length - 1}</span>}
           {movie && cover && <><span className={styles.caption}><strong>{movie.title}</strong><span><i className={styles.star}>★</i> {cover.rating?.toFixed(1) ?? "—"}</span></span><span aria-hidden="true" className={styles.tooltip}><strong>{movie.title} <span>★ {cover.rating?.toFixed(1) ?? "미평가"}</span></strong><span>{cover.review || "이날의 기록을 열어보세요."}</span>{entries.length > 1 && <small>총 {entries.length}편 · 눌러서 대표 포스터 변경</small>}</span></>}
         </button>;
-      })}
-    </div>
-  </div>;
+      }}
+    />
+  );
 }
 
 export function DayRecords({ date, logs, movies, user, covers, onCover, onOpen }: CalendarData & {

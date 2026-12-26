@@ -64,6 +64,18 @@ function ProviderRow({ label, providers, sourceUrl }: {
   );
 }
 
+export function WatchAvailabilitySkeleton() {
+  return (
+    <section className={styles.availability} aria-hidden="true">
+      <div className={styles.titleRow}>
+        <h2>국내 OTT 시청처</h2>
+        <span className={styles.refresh} />
+      </div>
+      <p className={styles.pendingLine} />
+    </section>
+  );
+}
+
 export function MovieWatchAvailability({ movieId, title }: { movieId: string; title: string }) {
   const { availability, isLoading, recheck } = useMovieWatchAvailability(movieId);
   const offerGroups = availability ? [

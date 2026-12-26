@@ -1,11 +1,28 @@
 import { deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
-import type { FriendshipAction, FriendshipState, SocialTab } from "@moviemo/types";
+import type { FriendshipAction, FriendshipState, OwnProfile, SocialTab } from "@moviemo/types";
 
 export interface SocialScreenProps {
   origin: string;
   onMovie: (id: string) => void;
   onOpenList: (id: string) => void;
   onOpenTier: (id: string) => void;
+}
+
+type ProfileSettings = Pick<OwnProfile, "displayName" | "collectionVisibility">;
+
+// 다른 기기에서 바꾼 공개 범위나 닉네임을 이전 값으로 덮어쓰지 않는다.
+export function getProfileChanges(saved: ProfileSettings, draft: ProfileSettings) {
+  const displayName = draft.displayName.trim();
+  if (!displayName) return null;
+
+  const changes: Partial<ProfileSettings> = {};
+  if (displayName !== saved.displayName) {
+    changes.displayName = displayName;
+  }
+  if (draft.collectionVisibility !== saved.collectionVisibility) {
+    changes.collectionVisibility = draft.collectionVisibility;
+  }
+  return Object.keys(changes).length ? changes : null;
 }
 
 export function toggleSelection(ids: string[], id: string, multiple = true) {

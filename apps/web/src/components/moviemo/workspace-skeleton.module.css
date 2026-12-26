@@ -1,16 +1,17 @@
 @import "../../app/workspace-font.css";
 
 :global(body):has(.loading) { font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-.eyebrow, .titleLine, .titleShort, .action, .month, .headingDescription, .pendingRows > span { background:var(--soft); border-radius:8px; }
+.eyebrow, .titleLine, .titleShort, .action, .month { background:var(--soft); border-radius:8px; }
 .eyebrow { display:inline-block; width:180px; height:.8em; }
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }
 .titleLine { width:8em; }
 .titleShort { width:5.5em; }
-.headingDescription { display:inline-block; width:min(380px, 74vw); height:.8em; }
 /* The server cannot see the URL fragment. Never fetch the discovery art for a deep link. */
 .entry[data-other-tab] ~ .loading [data-initial] .discover,
 .entry:not([data-themes]) ~ .loading [data-initial] .themes { display:none; }
-/* Only the themes intro needs the final typeface and a notice below the main content. */
+/* Keep the discovery poster ahead of optional fonts on first paint. */
+.entry[data-other-tab] ~ .loading { font-family:"Moviemo Workspace",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+/* The themes intro places the guest notice below the main content. */
 .entry[data-themes] ~ .loading [data-initial],
 .loading [data-themes] {
   display:grid;
@@ -24,7 +25,4 @@
 .loading [data-pending] { order:1; }
 .action { width:200px; background:var(--soft); }
 .month { width:150px; }
-.pendingRows { display:grid; gap:16px; }
-.pendingRows > span { display:block; width:min(340px,80%); height:18px; }
-.pendingRows > span + span { width:min(240px,60%); }
 @media(max-width:760px) { .action { width:100%; } .month { align-self:center; } }

@@ -13,6 +13,7 @@ import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
 import { checkTierMobile } from '../../apps/web/tests/tier-mobile.browser.mjs';
 import { checkGuestFriendsLayout } from '../../apps/web/tests/friends-layout.browser.mjs';
 import { checkDelayedMemberDirectory } from '../../apps/web/tests/member-directory.browser.mjs';
+import { checkSocialSkeletonLayout } from '../../apps/web/tests/skeleton-layout.browser.mjs';
 import { checkDeferredWorkspaceAuth } from '../../apps/web/tests/workspace-auth.browser.mjs';
 import { checkMovieProvidersLayout } from '../../apps/web/tests/movie-providers.browser.mjs';
 
@@ -79,6 +80,16 @@ async function waitForMenuHighlight(page) {
   }, {}, nav);
 }
 
+// The loading header can be replaced between locating a link and dispatching a tap.
+// Tap the original screen coordinates so a moving target still fails the test.
+async function tapMenuPosition(page, selector) {
+  const center = await page.$eval(selector, link => {
+    const { x, y, width, height } = link.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  });
+  await page.touchscreen.tap(center.x, center.y);
+}
+
 async function checkNavigation(page, device) {
   await openView(page, 'discover');
   // The entry shell and the live workspace each render their own menu.
@@ -87,7 +98,8 @@ async function checkNavigation(page, device) {
   const initialHistoryLength = await page.evaluate(() => history.length);
   for (const view of ['diary', 'collection', 'collection']) {
     const link = nav + ' a[href="#' + view + '"]';
-    await activate(page, link, device);
+    if (device === 'mobile') await tapMenuPosition(page, link);
+    else await activate(page, link, device);
     await page.waitForSelector(link + '[aria-current="page"]');
   }
   assert.equal(await page.evaluate(() => history.length) - initialHistoryLength, 2, 'Changing views adds one entry per distinct view');
@@ -391,14 +403,19 @@ try {
       await checkDeferredWorkspaceAuth(browser, base, viewport);
       console.log('PASS', device, 'Deferred guest auth, login modal and signup consent across tabs');
 
-      const memberContext = await browser.createBrowserContext();
-      try {
-        const page = await memberContext.newPage();
-        await page.setViewport(viewport);
-        const positions = await checkDelayedMemberDirectory(page, base);
-        console.log('PASS', device, 'Delayed member requests and group invitations', positions);
-      } finally {
-        await memberContext.close();
+      for (const [name, check] of [
+        ['Delayed member requests and group invitations', checkDelayedMemberDirectory],
+        ['Social loading, navigation, record editor and image export controls', checkSocialSkeletonLayout],
+      ]) {
+        const memberContext = await browser.createBrowserContext();
+        try {
+          const page = await memberContext.newPage();
+          await page.setViewport(viewport);
+          await check(page, base);
+          console.log('PASS', device, name);
+        } finally {
+          await memberContext.close();
+        }
       }
     }
   }

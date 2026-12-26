@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { completeAuthReturn } from "@/lib/supabase/complete-auth-return";
+import { HomeLogo } from "@/components/layout/home-logo";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { SignupCompletion } from "./signup-completion";
 import styles from "./auth.module.css";
@@ -62,21 +63,56 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
     finally { setBusy(false); }
   }
 
-  if (appHref) return <main id="main" tabIndex={-1} className={styles.form} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
-    <h1>무비모 앱으로 돌아가기</h1>
-    <p>앱이 자동으로 열리지 않으면 아래 링크를 눌러 주세요.</p>
-    <a href={appHref} rel="noreferrer">무비모 앱 열기</a>
-  </main>;
+  if (appHref) {
+    return (
+      <main id="main" tabIndex={-1} className={styles.returnPage}>
+        <HomeLogo />
+        <h1>무비모 앱으로 돌아가기</h1>
+        <p>앱이 자동으로 열리지 않으면 아래 링크를 눌러 주세요.</p>
+        <a className={styles.returnAction} href={appHref} rel="noreferrer">무비모 앱 열기</a>
+      </main>
+    );
+  }
 
   if (signup) return <SignupCompletion {...signup} />;
 
-  return <main id="main" tabIndex={-1} style={{ maxWidth: 440, margin: "80px auto", padding: 24 }}>
-    <h1>{resetPassword ? "비밀번호 재설정" : "로그인 확인"}</h1>
-    {error && <p role="alert" className={styles.error}>{error}</p>}
-    {done ? <p role="status">비밀번호를 변경했습니다.</p> : ready ? <form className={styles.form} onSubmit={submit}>
-      <label>새 비밀번호<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} /></label>
-      <button className={styles.primary} disabled={busy}>{busy ? <LoadingIndicator size="small" label="변경 중…" /> : "비밀번호 변경"}</button>
-    </form> : !error && <LoadingIndicator label="로그인 중…" />}
-    <p><Link href={error && !ready ? retryHref : "/"}>{error && !ready ? "로그인 화면으로 돌아가기" : "무비모로 돌아가기"}</Link></p>
-  </main>;
+  return (
+    <main id="main" tabIndex={-1} className={styles.returnPage}>
+      <HomeLogo />
+      <h1>{resetPassword ? "비밀번호 재설정" : "로그인 확인"}</h1>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {done && (
+        <>
+          <p role="status">비밀번호를 변경했습니다.</p>
+          <Link className={styles.returnAction} href="/app" prefetch={false} replace>
+            무비모로 돌아가기
+          </Link>
+        </>
+      )}
+      {ready && !done && (
+        <form className={styles.form} onSubmit={submit}>
+          <label>
+            새 비밀번호
+            <input
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={128}
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <button className={styles.primary} disabled={busy}>
+            {busy ? <LoadingIndicator size="small" label="변경 중…" /> : "비밀번호 변경"}
+          </button>
+        </form>
+      )}
+      {!ready && !error && <LoadingIndicator label="로그인 중…" />}
+      {!ready && error && (
+        <Link className={styles.returnAction} href={retryHref}>로그인 화면으로 돌아가기</Link>
+      )}
+    </main>
+  );
 }

@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   search: { paddingVertical: 18, gap: 12 },
   chips: { gap: 7 },
   heading: { fontSize: 23, fontWeight: "800", color: "#161616", letterSpacing: -0.9 },
-  row: { gap: "2.6%", marginBottom: 20 },
+  row: { gap: "2.5%", marginBottom: 20 },
   movie: { color: "#161616", marginTop: 7, marginBottom: 4, fontSize: 14, fontWeight: "700" },
   poster: { width: "100%", aspectRatio: 2 / 3, borderRadius: 12 },
   heart: { position: "absolute", right: 4, top: 5, borderRadius: 22, width: 35, height: 35, backgroundColor: "#0009", justifyContent: "center", alignItems: "center" },

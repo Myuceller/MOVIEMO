@@ -43,7 +43,10 @@ async function sendProfileRequest(
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
-    throw new Error(result?.error?.message ?? "프로필을 저장하지 못했습니다. 다시 시도해 주세요.");
+    const fallback = method === "GET"
+      ? "프로필을 불러오지 못했어요."
+      : "프로필을 저장하지 못했어요. 다시 시도해 주세요.";
+    throw new Error(result?.error?.message ?? fallback);
   }
   return result;
 }

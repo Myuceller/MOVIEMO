@@ -20,7 +20,7 @@ function ShareMenu({ share, userId, isSaving, onRemove }: ShareMenuProps) {
 
   if (share.authorId !== userId) {
     return <div className={styles.menu}>
-      <SafetyActions viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
+      <SafetyActions iconOnly viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
         target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} />
     </div>;
   }
@@ -66,9 +66,11 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
           ?? { id: share.authorId, name: share.authorName, avatarUrl: null };
         return share.movie && <article key={share.id} className={styles.film}>
           <FilmPoster movie={share.movie} onMovie={onMovie} />
-          <ShareMenu share={share} {...menuProps} />
           {share.note && <p className={styles.say}>{share.note}</p>}
-          <p className={styles.by}><MemberFace member={author} />{share.authorName}</p>
+          <div className={styles.filmActions}>
+            <p className={styles.by}><MemberFace member={author} />{share.authorName}</p>
+            <ShareMenu share={share} {...menuProps} />
+          </div>
         </article>;
       })}
     </div>

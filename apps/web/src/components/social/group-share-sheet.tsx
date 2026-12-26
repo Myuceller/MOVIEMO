@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/moviemo/ui";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import { fetchFilmListChoices } from "@/lib/api/film-lists";
 import type { FilmListChoice } from "@/types/film-list";
 import type { GroupAction, GroupDetail } from "@/types/group";
@@ -40,13 +40,12 @@ function ListChoices({ userId, detail, isSaving, onShare }: {
   }, [userId]);
 
   if (loadError) return <p role="alert">{loadError}</p>;
-  if (!lists) return <ContentSkeleton variant="rows" count={3} label="리스트를 불러오는 중" />;
 
   const sharedListIds = new Set(detail.shares.map((share) => share.listId));
-  const availableLists = lists.filter((filmList) => !sharedListIds.has(filmList.id));
-  const selectedList = availableLists.find((filmList) => filmList.id === selectedListId);
+  const availableLists = lists?.filter((filmList) => !sharedListIds.has(filmList.id));
+  const selectedList = availableLists?.find((filmList) => filmList.id === selectedListId);
 
-  if (!availableLists.length) {
+  if (availableLists?.length === 0) {
     return (
       <p>
         이 그룹에 새로 올릴 리스트가 없어요.
@@ -61,20 +60,32 @@ function ListChoices({ userId, detail, isSaving, onShare }: {
         〈{detail.group.name}〉에 올리면 친구가 아닌 멤버와 나중에 들어오는 멤버도
         영화별 메모와 이후 수정한 내용을 볼 수 있어요. ‘나만 보기’ 리스트는 올릴 수 없어요.
       </p>
-      <div className={panelStyles.results}>
-        {availableLists.map((filmList) => (
-          <button
-            key={filmList.id}
-            type="button"
-            className={panelStyles.listChoice}
-            aria-pressed={selectedListId === filmList.id}
-            disabled={isSaving}
-            onClick={() => setSelectedListId(filmList.id)}
-          >
-            {filmList.title} · {filmList.itemCount}편
-          </button>
-        ))}
-      </div>
+      {availableLists ? (
+        <div className={panelStyles.results}>
+          {availableLists.map((filmList) => (
+            <button
+              key={filmList.id}
+              type="button"
+              className={panelStyles.listChoice}
+              aria-pressed={selectedListId === filmList.id}
+              disabled={isSaving}
+              onClick={() => setSelectedListId(filmList.id)}
+            >
+              {filmList.title} · {filmList.itemCount}편
+            </button>
+          ))}
+        </div>
+      ) : (
+        <LoadingRegion label="리스트를 불러오는 중">
+          <div className={panelStyles.results}>
+            {Array.from({ length: 3 }, (_, index) => (
+              <button key={index} type="button" tabIndex={-1} className={panelStyles.listChoice}>
+                <TextPlaceholder width="55%" />
+              </button>
+            ))}
+          </div>
+        </LoadingRegion>
+      )}
       <div className={styles.foot}>
         <button
           type="button"

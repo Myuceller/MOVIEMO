@@ -17,10 +17,9 @@ import {
 } from "lucide-react";
 import { Modal } from "./ui";
 import { WindowedList } from "./windowed-list";
-import { ListCover, ListFilms } from "./film-list-gallery";
-import { ListLoading } from "./list-loading";
+import { ListCover, ListFilms, ListFilmsSkeleton } from "./film-list-gallery";
+import { FilmListCardsSkeleton, FilmListsHeading } from "./list-loading";
 import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
@@ -220,7 +219,8 @@ export function FilmLists({
     setDeleteConfirmationOpen(false);
   }
   const visibleError = selectedListId ? detailError : overviewError;
-  const selectedHeader = selectedList ?? (selectedListId && filmLists?.find(list => list.id === selectedListId));
+  const selectedSummary = selectedListId ? filmLists?.find(list => list.id === selectedListId) : undefined;
+  const selectedHeader = selectedList ?? selectedSummary;
   return (
     <div className={styles.root}>
       {visibleError && (
@@ -229,10 +229,7 @@ export function FilmLists({
         </div>
       )}
       {!selectedListId && filmLists && isRefreshingLists && (
-        <p role="status" className={styles.loadingStatus}>
-          <span className={styles.loadingSpinner} aria-hidden="true" />
-          리스트를 새로 불러오는 중…
-        </p>
+        <span role="status" className="sr-only">리스트를 새로 불러오는 중…</span>
       )}
       {selectedListId && (
         <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}><BackIcon /> 내 리스트</button>
@@ -246,34 +243,39 @@ export function FilmLists({
           {selectedHeader.description && <p className={styles.description}>{selectedHeader.description}</p>}
         </>
       )}
-      {selectedList ? (
+      {selectedHeader && (selectedList || !detailError) && (
         <>
           <p className={styles.muted}>
-            {selectedList.items.length}편 · {selectedList.ownerName}
+            {selectedList ? selectedList.items.length : selectedSummary?.itemCount}편 ·{" "}
+            {selectedList?.ownerName ?? <span className={`${styles.skeleton} ${styles.pendingOwner}`} aria-hidden="true" />}
           </p>
           <div className={styles.toolbar}>
-            <button className={styles.primary} onClick={editSelectedList}>
+            <button className={styles.primary} disabled={!selectedList} onClick={editSelectedList}>
               <Plus size={16} /> 영화 추가 · 편집
             </button>
-            {selectedList.visibility !== "private" && (
-              <button onClick={copyListLink}>
+            {selectedHeader.visibility !== "private" && (
+              <button disabled={!selectedList} onClick={copyListLink}>
                 <LinkIcon size={16} /> 링크 복사
               </button>
             )}
-            <button onClick={() => setDeleteConfirmationOpen(true)}>리스트 삭제</button>
+            <button disabled={!selectedList} onClick={() => setDeleteConfirmationOpen(true)}>리스트 삭제</button>
           </div>
-          {notice?.kind === "copy-failed" && (
+          {selectedList && notice?.kind === "copy-failed" && (
             <input
               readOnly
               aria-label="공유 주소"
               value={`${location.origin}/lists/${selectedList.id}`}
             />
           )}
-          {selectedList.visibility === "private" && (
+          {selectedHeader.visibility === "private" && (
             <p className={styles.muted}>
               공유하려면 편집에서 친구만 보기 또는 전체 공개로 바꿔주세요.
             </p>
           )}
+        </>
+      )}
+      {selectedList ? (
+        <>
           {isDeleteConfirmationOpen && (
             <div className={styles.confirm}>
               <p>
@@ -302,19 +304,11 @@ export function FilmLists({
           )}
         </>
       ) : selectedListId ? (
-        !detailError && <ListLoading detail />
+        !detailError && <ListFilmsSkeleton itemCount={selectedSummary?.itemCount} />
       ) : (
         <>
-          <div className={styles.heading}>
-            <div>
-              <h2>나만의 영화 플레이리스트</h2>
-              <p className={styles.muted}>좋아하는 영화들을 주제와 마음으로 묶어보세요.</p>
-            </div>
-            <button className={styles.primary} onClick={startNewList}>
-              <Plus size={18} /> 새 리스트
-            </button>
-          </div>
-          {!filmLists && isRefreshingLists && <ListLoading />}
+          <FilmListsHeading onCreate={startNewList} />
+          {!filmLists && isRefreshingLists && <FilmListCardsSkeleton />}
           {filmLists?.length === 0 && (
             <div className={styles.empty}>
               <ListVideo size={32} />
@@ -541,21 +535,22 @@ function FilmListEditor({
       beforeClose={confirmCloseEditor}
       wide
     >
-      <div className={styles.root}>
-        {restoredDraft && <p role="status">이 탭에서 작성하던 새 리스트를 불러왔어요.</p>}
-        {hasUnsavedChanges && isDraftStorageUnavailable && (
-          <p role="alert" className={styles.error}>
-            이 탭에 초안을 보관할 수 없어요. 새로고침하기 전에 리스트를 저장해 주세요.
-          </p>
-        )}
-        <p className={styles.muted}>영화는 지금 담아도, 리스트를 만든 뒤 추가해도 좋아요.</p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void saveFilmList();
-          }}
-        >
+      <form
+        className={`${styles.root} ${styles.editor}`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveFilmList();
+        }}
+      >
+        <div className={styles.editorBody}>
           <fieldset disabled={isSavingList || isDiscarding} className={styles.fields}>
+            {restoredDraft && <p role="status">이 탭에서 작성하던 새 리스트를 불러왔어요.</p>}
+            {hasUnsavedChanges && isDraftStorageUnavailable && (
+              <p role="alert" className={styles.error}>
+                이 탭에 초안을 보관할 수 없어요. 새로고침하기 전에 리스트를 저장해 주세요.
+              </p>
+            )}
+            <p className={styles.muted}>영화는 지금 담아도, 리스트를 만든 뒤 추가해도 좋아요.</p>
             <label>
               리스트 이름
               <input
@@ -654,18 +649,18 @@ function FilmListEditor({
                 {error}
               </p>
             )}
-            <button
-              className={`${styles.primary} ${styles.save}`}
-              disabled={!draft.title.trim() || isSavingList}
-              type="submit"
-            >
-              {isSavingList
-                ? <LoadingIndicator size="small" label="저장 중…" />
-                : list ? "변경 저장" : "리스트 만들기"}
-            </button>
           </fieldset>
-        </form>
-      </div>
+        </div>
+        <button
+          className={`${styles.primary} ${styles.save}`}
+          disabled={!draft.title.trim() || isSavingList || isDiscarding}
+          type="submit"
+        >
+          {isSavingList
+            ? <LoadingIndicator size="small" label="저장 중…" />
+            : list ? "변경 저장" : "리스트 만들기"}
+        </button>
+      </form>
     </Modal>
   );
 }
@@ -765,6 +760,24 @@ const PickerMovieRow = memo(function PickerMovieRow({
     </button>
   );
 });
+
+function MoviePickerRowsSkeleton() {
+  return (
+    <div role="status" aria-label="영화를 검색하는 중" aria-busy="true">
+      {Array.from({ length: 5 }, (_, index) => (
+        <div key={index} className={styles.result} aria-hidden="true">
+          <div className={`${styles.skeleton} ${styles.resultPoster}`} />
+          <span className={styles.resultText}>
+            <strong className={styles.skeleton} />
+            <small className={styles.skeleton} />
+          </span>
+          <span className={styles.checkMark} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function FilmListMoviePicker({
   watchedMovies,
   watchedLogs,
@@ -1039,7 +1052,7 @@ export function FilmListMoviePicker({
             {source === "search" && !searchInput.trim() ? (
               <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
             ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
-              <ContentSkeleton variant="rows" count={4} label="영화를 검색하는 중" />
+              <MoviePickerRowsSkeleton />
             ) : source === "search" && result?.status === "error" ? (
               <p className={styles.pickerMessage} role="alert">
                 {result.message}{" "}
