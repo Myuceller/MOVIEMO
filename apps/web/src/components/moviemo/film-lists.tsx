@@ -816,6 +816,15 @@ export function FilmListMoviePicker({
     },
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
+  function changeMovieSource(nextSource: typeof source) {
+    if (nextSource === source) return;
+    setSource(nextSource);
+    setSearchInput("");
+    setPage(1);
+    setSelectedYear("");
+    setSelectedGenre("");
+  }
+
   return (
     <section
       className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`}
@@ -826,26 +835,14 @@ export function FilmListMoviePicker({
           <button
             type="button"
             aria-pressed={source === "watched"}
-            onClick={() => {
-              setSource("watched");
-              setSearchInput("");
-              setPage(1);
-              setSelectedYear("");
-              setSelectedGenre("");
-            }}
+            onClick={() => changeMovieSource("watched")}
           >
             내가 본 영화
           </button>
           <button
             type="button"
             aria-pressed={source === "search"}
-            onClick={() => {
-              setSource("search");
-              setSearchInput("");
-              setPage(1);
-              setSelectedYear("");
-              setSelectedGenre("");
-            }}
+            onClick={() => changeMovieSource("search")}
           >
             전체 검색
           </button>

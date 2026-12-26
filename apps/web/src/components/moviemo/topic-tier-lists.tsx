@@ -266,15 +266,21 @@ export function TopicTierLists({
     });
     return () => controller.abort();
   }, [userId, reload]);
+  function handleBoardChange(content: TierListContent) {
+    if (selectedRankId && !content.ranks.some(rank => rank.id === selectedRankId)) {
+      setSelectedRankId(null);
+    }
+    setDraftList(content);
+  }
+
   function addMovies(movies: ArchiveMovie[]) {
     if (!draftList) return;
     const existingIds = new Set(draftList.items.map(item => item.movie.id));
-    const targetRankId = draftList.ranks.some(rank => rank.id === selectedRankId) ? selectedRankId : null;
     setDraftList({
       ...draftList,
       items: [...draftList.items, ...movies.filter(movie => !existingIds.has(movie.id)).map(movie => ({
         movie,
-        rankId: targetRankId
+        rankId: selectedRankId
       }))]
     });
   }
@@ -597,7 +603,7 @@ export function TopicTierLists({
       {activeList?.isDefault && <p className={styles.autoNotice}>새로 별점을 남긴 영화는 이 티어표에 자동으로 추가되며, 선택한 공개 범위에 따라 보입니다.</p>}
       {!userId && <p className={styles.autoNotice}>로그인하면 이 브라우저에서 작성한 티어표를 이어서 저장할 수 있어요.</p>}
       {!!userId && guestDraftId && <p className={styles.autoNotice} role="status">로그인 전에 작성한 티어표를 불러왔어요. {defaultList ? "기존 기본 티어표는 그대로 두고 새 티어표로 저장합니다." : "저장하면 내 별점 티어표로 사용할 수 있어요."}</p>}
-      <TierListBoard content={draftList} editable={!isSaving} onChange={setDraftList} />
+      <TierListBoard content={draftList} editable={!isSaving} onChange={handleBoardChange} />
       <div className={styles.sectionHeading}>
         <div>
           <h3>영화 추가 <span>{draftList.items.length}편</span></h3>
@@ -605,7 +611,7 @@ export function TopicTierLists({
         </div>
       </div>
       <div className={styles.rankPicker} role="group" aria-label="영화를 담을 등급">
-        <button type="button" aria-pressed={!draftList.ranks.some(rank => rank.id === selectedRankId)} onClick={() => setSelectedRankId(null)}>미분류</button>
+        <button type="button" aria-pressed={selectedRankId === null} onClick={() => setSelectedRankId(null)}>미분류</button>
         {draftList.ranks.map(rank => <button type="button" key={rank.id} aria-pressed={selectedRankId === rank.id} onClick={() => setSelectedRankId(rank.id)}>{rank.name || "이름 없는 등급"}</button>)}
       </div>
       <FilmListMoviePicker

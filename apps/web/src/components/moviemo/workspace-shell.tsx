@@ -6,6 +6,7 @@ import { useSyncExternalStore, type MouseEvent } from "react";
 import { Printer, Search } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
+import type { RecordFilter } from "@/lib/collection-insights";
 import type { OwnProfile, SocialSummary } from "@/types/social";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { MovieCredits } from "@/components/layout/movie-credits";
@@ -40,7 +41,7 @@ export function WorkspaceHeader({
   saving?: boolean;
   collectionView?: string;
   diaryMonth?: string;
-  onOpenCollectionRecords: () => void;
+  onOpenCollectionRecords: (filter: RecordFilter) => void;
   stats?: { ratedMovies: number; reviews: number };
   onRequestStats?: () => void;
   onOpenMovie?: (movie: Movie) => void;

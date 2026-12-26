@@ -27,9 +27,17 @@
 .row:first-child .rank { border-top-left-radius:13px; }
 .row:last-child .rank { border-bottom-left-radius:13px; }
 .rank:focus-within { z-index:4; }
-.rankLabel { display:grid; min-height:42px; align-items:center; text-align:center; }
+.rankLabel { display:grid; min-width:0; min-height:42px; align-items:center; text-align:center; }
 .rank strong { max-width:100%; color:#292929; font-size:14px; overflow-wrap:anywhere; }
-.rankLabel textarea { box-sizing:border-box; width:100%; min-height:32px; padding:6px 4px; border:1px solid transparent; border-radius:7px; outline:none; resize:none; overflow:auto; background:transparent; color:#292929; font:inherit; font-size:14px; font-weight:700; line-height:1.35; text-align:center; overflow-wrap:anywhere; }
+/* 같은 폭과 글꼴로 이름을 줄바꿈해 입력칸 높이를 맞춘다. */
+.rankLabel[data-rank-name] { min-height:32px; }
+.rankLabel[data-rank-name]::after { content:attr(data-rank-name) " "; visibility:hidden; }
+.rankLabel[data-rank-name]::after,.rankLabel textarea {
+  grid-area:1 / 1; align-self:stretch; box-sizing:border-box; width:100%; min-width:0;
+  padding:6px 4px; border:1px solid transparent; font:inherit; font-size:14px;
+  font-weight:700; line-height:1.35; text-align:center; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.rankLabel textarea { border-radius:7px; outline:none; resize:none; background:transparent; color:#292929; }
 .rankLabel textarea:hover { background:#ffffff70; }
 .rankLabel textarea:focus { border-color:#57575e; background:#fff; box-shadow:0 0 0 2px #ffffffaa; }
 .films { position:relative; display:flex; flex:1; flex-wrap:wrap; align-content:flex-start; align-items:flex-start; gap:6px; min-width:0; padding:6px; }
@@ -46,8 +54,9 @@
 .emptyRow { display:flex; min-height:42px; align-items:center; color:light-dark(#777781, #b5b5bf); font-size:12px; }
 .dragPreview { position:fixed; z-index:100; width:var(--tier-poster-width); transform:translate(-50%,-50%) scale(1.05); pointer-events:none; filter:drop-shadow(0 12px 16px #0005); }
 .dragPreview img { border-radius:6px; }
+:global(body):has(.dialogBackdrop) { overflow:hidden; }
 .dialogBackdrop { position:fixed; z-index:200; inset:0; display:flex; align-items:center; justify-content:center; padding:20px; background:#0007; }
-.dialog { box-sizing:border-box; width:min(100%,400px); max-height:min(80vh,640px); overflow:auto; padding:22px; border-radius:18px; background:var(--surface); box-shadow:0 16px 48px #0003; }
+.dialog { box-sizing:border-box; width:min(100%,400px); max-height:min(80vh,640px); overflow:auto; overscroll-behavior:contain; padding:22px; border-radius:18px; background:var(--surface); box-shadow:0 16px 48px #0003; }
 .dialogHeading { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
 .dialogHeading strong { font-size:17px; overflow-wrap:anywhere; }
 .dialogHeading p { margin:6px 0 0; color:light-dark(#777781, #b5b5bf); font-size:13px; }
@@ -58,10 +67,14 @@
 .destinationLabel { color:light-dark(#777781, #b5b5bf); font-size:12px; font-weight:600; }
 .destinations { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .destinations button { min-width:55px; overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  /* 모바일 입력칸의 확대 방지 크기와 동일하게 유지한다. */
+  .rankLabel[data-rank-name]::after { font-size:16px; }
+}
 @media (max-width:600px) {
   .board,.dragPreview { --tier-poster-width:64px; }
   .rank { flex-basis:58px; padding-inline:4px; }
-  .rank strong,.rankLabel textarea { font-size:13px; }
+  .rank strong { font-size:13px; }
 }
 @media (pointer:coarse) {
   .pointerHint { display:none; }

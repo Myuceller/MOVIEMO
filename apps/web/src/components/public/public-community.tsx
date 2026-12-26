@@ -74,19 +74,27 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommuni
   const requestedPage = result?.cursors === pageCursors ? result : null;
   const pageData = initialPageData ?? requestedPage?.data;
   const pageError = requestedPage?.error;
-  const reservePageHeight = !pageData && previousPageHeight > 0;
+  const reservePageHeight = !requestedPage && !initialPageData && previousPageHeight > 0;
 
   function changePage(targetPage: number) {
-    setPreviousPageHeight(feedRef.current?.getBoundingClientRect().height ?? 0);
     if (targetPage === page - 1 && pageCursors?.length) {
       setPageCursors(pageCursors.slice(0, -1));
     } else if (targetPage === page + 1 && pageData?.nextCursor) {
       setPageCursors([...(pageCursors ?? []), pageData.nextCursor]);
+    } else {
+      return;
     }
+    // Move once on intent. A slow response must not interrupt someone already scrolling.
+    const feed = feedRef.current;
+    if (!feed) return;
+    setPreviousPageHeight(feed.getBoundingClientRect().height);
+    feed.focus({ preventScroll: true });
+    feed.scrollIntoView({ block: "start", behavior: "instant" });
   }
 
   return <section
     ref={feedRef}
+    tabIndex={-1}
     className={`${styles.page} public-community ${reservePageHeight ? styles.pendingFeed : ""}`}
     style={reservePageHeight ? { minHeight: previousPageHeight } : undefined}
     aria-labelledby="public-records-title"
@@ -138,7 +146,7 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommuni
       hasNext={Boolean(pageData?.nextCursor)}
       onChange={changePage}
       ariaLabel="공개 기록 페이지"
-      isLoading={reservePageHeight && !pageError}
+      isLoading={reservePageHeight}
     />
   </section>;
 }

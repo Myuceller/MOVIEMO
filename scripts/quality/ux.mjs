@@ -10,6 +10,7 @@ import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.brows
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
+import { checkTierMobile } from '../../apps/web/tests/tier-mobile.browser.mjs';
 import { checkGuestFriendsLayout } from '../../apps/web/tests/friends-layout.browser.mjs';
 import { checkDelayedMemberDirectory } from '../../apps/web/tests/member-directory.browser.mjs';
 import { checkDeferredWorkspaceAuth } from '../../apps/web/tests/workspace-auth.browser.mjs';
@@ -80,6 +81,8 @@ async function waitForMenuHighlight(page) {
 
 async function checkNavigation(page, device) {
   await openView(page, 'discover');
+  // The entry shell and the live workspace each render their own menu.
+  await page.waitForSelector('main:not([aria-busy])');
   await waitForMenuHighlight(page);
   const initialHistoryLength = await page.evaluate(() => history.length);
   for (const view of ['diary', 'collection', 'collection']) {
@@ -95,6 +98,51 @@ async function checkNavigation(page, device) {
   await waitForMenuHighlight(page);
   await page.setViewport({ ...page.viewport(), width: device === 'mobile' ? 430 : 1024 });
   await waitForMenuHighlight(page);
+}
+
+async function checkTabScroll(page, device) {
+  await page.goto(new URL('/app?collection=tier#collection', base).href, { waitUntil: 'domcontentloaded' });
+  await activate(page, 'main button:has(strong)', device);
+  await page.waitForSelector('main [aria-label="영화를 담을 등급"]', { visible: true });
+
+  const target = nav + ' a[href="#themes"]';
+  const initialScrollY = await page.$eval(target, link => {
+    // Focus before scrolling so the desktop keyboard check cannot scroll the menu into view.
+    link.focus({ preventScroll: true });
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    return window.scrollY;
+  });
+  assert.ok(initialScrollY > 0, 'The tier editor must be scrolled down before switching tabs');
+  if (device === 'mobile') await page.tap(target);
+  else await page.keyboard.press('Enter');
+
+  // Check the first active frame, before a smooth scroll could finish.
+  await page.waitForSelector(target + '[aria-current="page"]');
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'The new tab starts at the top');
+  await waitForMenuHighlight(page);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'The page stays at the top after the transition');
+}
+
+async function checkDialogBack(page, device) {
+  await openView(page, 'diary');
+  await page.waitForSelector('main:not([aria-busy])');
+  await activate(page, nav + ' a[href="#discover"]', device);
+  const poster = 'article button[aria-label$=" 기록 열기"]';
+  await activate(page, poster, device);
+  const movieDialog = 'dialog[open][data-history-key="moviemoMovie"]';
+  await page.waitForSelector(movieDialog);
+  await page.$eval(movieDialog, dialog => Promise.allSettled(dialog.getAnimations().map(animation => animation.finished)).then(() => {}));
+  await activate(page, movieDialog + ' ::-p-aria([name="로그인하고 기록하기"][role="button"])', device);
+  await page.waitForSelector('dialog[open] input[autocomplete="current-password"]');
+  for (const remaining of [1, 0]) {
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(count => document.querySelectorAll('dialog[open]').length === count, {}, remaining);
+    assert.equal(new URL(page.url()).hash, '#discover', 'Back closes one dialog while staying on the same tab');
+    if (remaining) assert.ok(await page.$(movieDialog));
+  }
+  assert.ok(await page.$eval(poster, button => button === document.activeElement));
+  await page.goBack({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(nav + ' a[href="#diary"][aria-current="page"]');
 }
 
 async function checkMenuAndSkipLink(page) {
@@ -261,7 +309,10 @@ try {
     for (const [name, check] of [
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
+      ['Back through login and movie before changing tabs', checkDialogBack],
       ['Back and Forward through workspace tabs', checkNavigation],
+      ['Start themes at the top after scrolling in the tier editor', checkTabScroll],
+      ...(device === 'mobile' ? [['Edit ranks, keep search filters and drag a poster while scrolling', page => checkTierMobile(page, base)]] : []),
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],
       ['Guest recommendation prompt opens sign-in', checkGuestRecommendations],
       ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
