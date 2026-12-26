@@ -5,6 +5,9 @@
 .cardGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .card,.row { display:flex; align-items:center; gap:14px; min-width:0; padding:18px; border:1px solid light-dark(#e9e9ed,#36363d); background:var(--surface); border-radius:16px; }
 .row { border:0; border-radius:0; padding:12px 4px; }
+.root[data-variant="people"] .cardGrid { gap:0 32px; }
+.root[data-variant="people"] .card { gap:12px; padding:14px 0; border:0; border-bottom:1px solid light-dark(#e6e6e3,#38383e); border-radius:0; background:none; }
+.root[data-variant="people"] .avatar { width:34px; height:34px; }
 .lines { display:grid; flex:1; min-width:0; gap:10px; }
 .line,.short,.medium,.title { height:11px; max-width:100%; }
 .line { width:85%; margin-top:9px; }.short { width:38%; }.medium { width:65%; }.title { width:60%; height:18px; }

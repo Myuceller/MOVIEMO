@@ -96,7 +96,7 @@ export async function checkDelayedMemberDirectory(page, base) {
       await archive.promise;
       return json({ archive: { logs: [], catalog: [], watchlist: [] }, revision: 1 });
     }
-    if (path === "/api/profile") return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null });
+    if (path === "/api/profile") return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null, collectionVisibility: "private" });
     if (path === "/api/groups") {
       await groups.promise;
       return json({ groups: [], invitations: [invitation] });
@@ -184,10 +184,12 @@ export async function checkDelayedMemberDirectory(page, base) {
     await friendTop();
     assert.ok(Math.abs(await readTop(page, menu, "친구") - menuTop) <= 1, "The friends menu stays in place");
     await page.click("main article button:has(strong)");
-    await readTop(page, "dialog[open] h2", "예시 친구");
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("dialog[open]", { hidden: true });
+    await readTop(page, "main header h1", "예시 친구");
+    assert.equal(new URL(page.url()).hash, "#friends/user/fixture-friends-0");
+    assert.equal(await page.$(menu), null);
+    await page.click("main [data-collapsed] > button:first-child");
     await friendTop();
+    assert.equal(new URL(page.url()).hash, "#friends");
     return { friendTop: [before, notified, loaded], createGroupTop: [pending, ready], footerTop };
   } finally {
     directoryModule?.resolve();

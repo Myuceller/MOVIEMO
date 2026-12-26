@@ -25,7 +25,7 @@ export function ContentSkeleton({ variant, label, count }: {
     ? styles.posterGrid
     : variant === 'people' || variant === 'records' ? styles.cardGrid : styles.stack;
 
-  return <div className={styles.root} role="status" aria-label={label} aria-busy="true">
+  return <div className={styles.root} data-variant={variant} role="status" aria-label={label} aria-busy="true">
     <span className={styles.srOnly}>{label}</span>
     <div aria-hidden="true">
       {showIntro && <div className={`${styles.intro} ${variant === 'profile' ? styles.center : ''}`}>

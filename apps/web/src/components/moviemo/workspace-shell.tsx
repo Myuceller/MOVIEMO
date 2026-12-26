@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useSyncExternalStore, type MouseEvent } from "react";
 import { Printer, Search } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
@@ -12,7 +12,7 @@ import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import { RequestBadge } from "@/components/social/request-badge";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
+import { formatProfileLocation, navigateToHash, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import { loginHref, workspaceAuthReturnPath } from "@/lib/supabase/auth-return-path";
 import { MainNav } from "./main-nav";
 import { workspaceViews as views, type View } from "./workspace-navigation";
@@ -23,9 +23,6 @@ const AuthControls = dynamic(() => import("@/components/auth/auth-controls").the
 });
 const GlobalSearch = dynamic(() => import("@/components/search/global-search").then(module => module.GlobalSearch), {
   loading: MovieSearchLink,
-});
-const UserProfileDialog = dynamic(() => import("@/components/social/user-profile-dialog").then(module => module.UserProfileDialog), {
-  loading: () => <LoadingIndicator />,
 });
 
 function MovieSearchLink() {
@@ -52,11 +49,14 @@ export function WorkspaceHeader({
   accountLoading?: boolean;
   onGuestLogin?: (sameTab: boolean) => string | null | undefined;
 }) {
-  const [profileId, setProfileId] = useState<string | null>(null);
   const { incomingRequests, incomingGroupInvitations } = socialSummary;
   const notificationCount = incomingRequests + incomingGroupInvitations;
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const guestLoginHref = loginHref(workspaceAuthReturnPath(locationHash, collectionView, diaryMonth));
+
+  function openProfile(profileId: string) {
+    navigateToHash(formatProfileLocation(profileId));
+  }
 
   function handleGuestLogin(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 && event.button !== 1) return;
@@ -109,7 +109,7 @@ export function WorkspaceHeader({
             <button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label="프린트룸" onClick={() => navigate("print")}>
               <Printer size={17} /><span>프린트룸</span>
             </button>
-            {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={setProfileId} /> : <MovieSearchLink />}
+            {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={openProfile} /> : <MovieSearchLink />}
             {!user && accountLoading && <LoadingIndicator compact label="계정 확인 중…" />}
             {user && (
               <AuthControls
@@ -130,15 +130,6 @@ export function WorkspaceHeader({
           </div>
         </div>
       </header>
-      {user && profileId && onOpenMovie && (
-        <UserProfileDialog
-          key={profileId}
-          userId={user.id}
-          profileId={profileId}
-          onClose={() => setProfileId(null)}
-          onMovie={onOpenMovie}
-        />
-      )}
     </>
   );
 }

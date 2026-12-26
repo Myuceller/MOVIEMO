@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { lazy, Suspense, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, Mail, Search, Settings } from "lucide-react";
-import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
-import type { ArchiveMovie } from "@/lib/archive-movies";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import {
+  formatGroupLocation, formatProfileLocation, navigateToHash, parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation,
+} from "@/lib/group-navigation";
+import type { ArchiveMovie } from "@/lib/archive-movies";
 import { RequestBadge } from "./request-badge";
+import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
 
 // 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
@@ -17,6 +20,10 @@ const FriendsDirectory = lazy(async () => {
 const GroupsPanel = lazy(async () => {
   const { GroupsPanel } = await import("./groups-panel");
   return { default: GroupsPanel };
+});
+const FriendProfilePage = lazy(async () => {
+  const { FriendProfilePage } = await import("./friend-profile-page");
+  return { default: FriendProfilePage };
 });
 
 type FriendsMenu = "groups" | "friends";
@@ -43,13 +50,37 @@ export function FriendsTab({
 }) {
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
+  const profileId = parseProfileLocation(locationHash);
   const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
   const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
-  // Inside a group the group's own header and tabs take over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
 
   function selectMenu(menu: FriendsMenu) {
     navigateToHash(menu === "groups" ? groupListHash : "#friends");
+  }
+
+  function openProfile(selectedProfileId: string) {
+    navigateToHash(formatProfileLocation(selectedProfileId));
+  }
+
+  function leaveProfile() {
+    navigateToHash("#friends");
+  }
+
+  if (profileId) {
+    return (
+      <section className={`${styles.page} ${styles.profilePage}`} aria-label="친구들의 장면">
+        <Suspense fallback={<ContentSkeleton variant="profile" label="프로필을 불러오는 중" />}>
+          <FriendProfilePage
+            key={profileId}
+            userId={userId}
+            profileId={profileId}
+            onBack={leaveProfile}
+            onMovie={onOpenMovie}
+          />
+        </Suspense>
+      </section>
+    );
   }
 
   const invitationNotice = (
@@ -89,6 +120,7 @@ export function FriendsTab({
       </div>
     </>}
     {isInsideGroup && invitationNotice}
+    {!groupLocation && <VisibilityLine userId={userId} />}
     {groupLocation ? (
       <Suspense fallback={
         <div className={styles.pendingGroup}>
@@ -113,7 +145,7 @@ export function FriendsTab({
           incomingRequests={incomingRequests}
           isSummaryPending={isSummaryPending}
           invitationNotice={invitationNotice}
-          onOpenMovie={onOpenMovie}
+          onOpenProfile={openProfile}
         />
       </Suspense>
     )}
