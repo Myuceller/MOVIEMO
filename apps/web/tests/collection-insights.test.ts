@@ -7,6 +7,22 @@ import type { FilmLog } from "../src/lib/scene-model";
 const movies = ["current", "a", "b", "c"].map(id => normalizeMovie({ id, title: id, originalTitle: id, year: 2026, source: "tmdb", rating: null, poster: null, description: "", genres: [] }));
 const log = (id: string, movieId: string, rating: number | null, extra: Partial<FilmLog> = {}): FilmLog => ({ id, movieId, rating, userId: "guma", watchedOn: "2026-11-06", createdAt: "2026-11-06T00:00:00Z", review: "", themes: {}, spoiler: false, ...extra });
 
+test("작성한 리뷰는 내 감상이 있는 영화만 보여주고 재관람 기록과 리뷰 날짜를 보존한다", () => {
+  const logs = [
+    log("review", "a", null, { watchedOn: "2026-09-01", review: "기억에 남는 장면" }),
+    log("rewatch", "a", 4, { createdAt: "2026-11-07T00:00:00Z" }),
+    log("blank", "b", 3, { review: "   " }),
+    log("friend", "c", 5, { userId: "gamja", review: "친구의 감상" }),
+  ];
+  for (const sort of ["watched", "record", "rating", "count"] as const) {
+    const reviews = viewingArchive(movies, logs, "guma", sort, "reviews");
+    assert.deepEqual(reviews.map(item => item.rowEntry.id), ["review"]);
+    assert.equal(reviews[0].entries.length, 2);
+    assert.equal(reviews[0].rowDay, sort === "record" ? "2026-11-06" : "2026-09-01");
+  }
+  assert.equal(viewingArchive(movies, logs, "guma").length, 2);
+});
+
 test("같은 별점 비교는 현재 영화와 다른 계정을 제외하고 소수 첫째 자리까지 일치한다", () => {
   const entries = [log("self", "current", 4.3), log("a", "a", 4.3), log("b", "b", 4.4), log("friend", "c", 4.3, { userId: "gamja" })];
   assert.deepEqual(ratingPeers(movies, entries, "guma", "current", 4.2 + .1).map(item => item.movie.id), ["a"]);

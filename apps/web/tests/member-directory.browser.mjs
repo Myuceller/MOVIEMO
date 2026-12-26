@@ -13,6 +13,22 @@ const user = {
   user_metadata: {},
 };
 const invitation = { id: "00000000-0000-4000-8000-000000000077", name: "테스트 상영회", inviterName: "예시 친구" };
+const group = {
+  id: "00000000-0000-4000-8000-000000000078", name: "리스트 모임", ownerId: user.id,
+  hasPhoto: false, hasPersonalPhoto: false,
+};
+const shares = Array.from({ length: 14 }, (_, index) => ({
+  id: `fixture-${index}`, authorId: user.id, authorName: "테스트 관객", movie: null,
+  listId: `list-${index}`, listTitle: `영화 모음 ${index + 1}`, listItemCount: 30, listPosters: [],
+  createdAt: "2026-12-01T00:00:00Z", note: "", watchers: [],
+}));
+const sharedList = {
+  id: shares.at(-1).listId, title: shares.at(-1).listTitle, ownerName: "테스트 관객", description: "",
+  items: Array.from({ length: 30 }, (_, index) => ({
+    movie: { id: String(index), title: `영화 ${index + 1}`, poster: "/images/poster-placeholder.svg", year: 2014 },
+    note: "",
+  })),
+};
 
 function directory(tab) {
   const names = { friends: ["예시 친구"], incoming: ["첫 요청", "둘째 요청"], outgoing: [] };
@@ -49,6 +65,44 @@ async function checkAccept(page, name, path, method, expected) {
   assert.deepEqual(JSON.parse(result.request().postData()), { action: "accept", ...expected });
 }
 
+async function checkSharedListNavigation(page) {
+  const shareButton = `#group-share-${shares.at(-1).id}`;
+  const groupButton = await page.waitForSelector('main [aria-label="내 그룹"] > button:has(strong)', { visible: true });
+  await groupButton.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await groupButton.click();
+  const listTab = await page.waitForSelector('main [aria-label="그룹 화면 메뉴"] ::-p-aria([name="리스트"][role="button"])');
+  await listTab.click();
+  const button = await page.waitForSelector(shareButton, { visible: true });
+  const initialScrollY = await button.evaluate(element => {
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+    return window.scrollY;
+  });
+  assert.ok(initialScrollY > 0);
+  if (page.viewport().hasTouch) await button.tap();
+  else await button.click();
+  await readTop(page, "main h1", sharedList.title);
+  assert.equal(await page.evaluate(() => scrollY), 0, "Opening a shared list starts at its title");
+
+  async function checkReturnPosition() {
+    await page.waitForSelector(shareButton, { visible: true });
+    const position = await page.$eval(shareButton, element => ({
+      scrollY, focused: element === document.activeElement,
+    }));
+    assert.ok(Math.abs(position.scrollY - initialScrollY) <= 1, "Restore the original list position");
+    assert.ok(position.focused, "Focus returns to the opened share");
+  }
+
+  await page.goBack();
+  await checkReturnPosition();
+  await page.goForward();
+  // The forward request fails once. Retrying should not create another history entry.
+  await page.waitForSelector('main [role="alert"] button', { visible: true });
+  await page.click('main [role="alert"] button');
+  await readTop(page, "main h1", sharedList.title);
+  await page.click('main ::-p-aria([name="리스트"][role="button"])');
+  await checkReturnPosition();
+}
+
 // Local fixture build only. The caller supplies and then closes a fresh, isolated context.
 export async function checkDelayedMemberDirectory(page, base) {
   assert.equal(new URL(base).href, origin + "/");
@@ -59,6 +113,7 @@ export async function checkDelayedMemberDirectory(page, base) {
   const incoming = Promise.withResolvers();
   const groups = Promise.withResolvers();
   const archive = Promise.withResolvers();
+  let sharedListRequests = 0;
   async function intercept(request) {
     const url = new URL(request.url());
     const path = url.pathname;
@@ -92,7 +147,18 @@ export async function checkDelayedMemberDirectory(page, base) {
     if (path === "/api/profile") return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null });
     if (path === "/api/groups") {
       await groups.promise;
-      return json({ groups: [], invitations: [invitation] });
+      if (url.searchParams.get("id") === group.id) {
+        if (!url.searchParams.has("list")) {
+          return json({ group, members: [{ id: user.id, name: "테스트 관객" }], shares, polls: [], pendingInvites: [] });
+        }
+        if (url.searchParams.get("list") !== sharedList.id) return reject();
+        sharedListRequests += 1;
+        if (sharedListRequests === 2) {
+          return request.respond({ status: 503, contentType: "application/json", body: "{}" });
+        }
+        return json(sharedList);
+      }
+      return json({ groups: [{ ...group, memberCount: 1 }], invitations: [invitation] });
     }
     if (path !== "/api/social") return reject();
     const tab = url.searchParams.get("tab");
@@ -137,6 +203,7 @@ export async function checkDelayedMemberDirectory(page, base) {
     const ready = await createTop();
     assert.ok(Math.abs(ready - pending) <= 1, "Group invitation moved the create button");
     await checkAccept(page, invitation.name, "/api/groups", "POST", { groupId: invitation.id });
+    await checkSharedListNavigation(page);
     await page.goto(origin + "/app#diary", { waitUntil: "domcontentloaded" });
     await page.waitForSelector('nav a[href="#diary"][aria-current="page"]');
     await page.waitForSelector('main[aria-busy="true"] h1', { visible: true });

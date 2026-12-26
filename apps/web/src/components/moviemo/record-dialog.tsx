@@ -77,7 +77,11 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
   const viewed = !readOnly && personal && !isEditing ? entry : undefined;
 
   function canLeaveRecord(action: LeaveAction) {
-    if (editorProps.saving || pendingAction) return false;
+    if (editorProps.saving) return false;
+    if (pendingAction) {
+      setPendingAction(null);
+      return false;
+    }
     if (!dirtyRef.current) return true;
     setPendingAction(action);
     return false;
@@ -100,7 +104,7 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
   }
 
   return <>
-    <Modal title={viewed ? "나의 기록" : movie.title} onClose={onClose} beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false} wide>
+    <Modal title={viewed ? "나의 기록" : movie.title} historyKey="moviemoMovie" onClose={onClose} beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false} wide>
       {viewed ? <RecordView movie={movie} entry={viewed} history={history} onSelect={setViewedId} onRewatch={editorProps.onRewatch}
         onEdit={() => { document.querySelector("dialog[open]")?.scrollTo(0, 0); setIsEditing(true); }} /> : <>
       <div className={styles.filmIntro}>

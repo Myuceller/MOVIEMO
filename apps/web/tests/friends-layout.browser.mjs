@@ -26,6 +26,21 @@ async function readFeedLayout(page) {
   });
 }
 
+async function turnFeedPage(page, direction) {
+  const button = `nav[aria-label="공개 기록 페이지"] button[aria-label="${direction} 페이지"]`;
+  await page.$eval(button, element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  assert.ok(await page.evaluate(() => scrollY > 0), "Start at the end of a long feed");
+  if (page.viewport().hasTouch) await page.tap(button);
+  else await page.click(button);
+  await page.waitForSelector('.public-community [role="status"]', { visible: true });
+  const position = await page.$eval(".public-community", feed => ({
+    top: feed.getBoundingClientRect().top,
+    focused: feed === document.activeElement,
+  }));
+  assert.ok(Math.abs(position.top) <= 1, "Pagination starts at the heading while loading");
+  assert.ok(position.focused, "Keyboard focus follows the new page");
+}
+
 // Run in a fresh guest page. Release each response only after Chrome has painted the loading state.
 export async function checkGuestFriendsLayout(page, base) {
   let response;
@@ -38,7 +53,7 @@ export async function checkGuestFriendsLayout(page, base) {
   page.on("request", interceptFeed);
 
   try {
-    for (const count of [0, 1, 6]) {
+    for (const count of [0, 1, 6, 12]) {
       response = Promise.withResolvers();
       if (count === 0) {
         await page.goto(new URL("/app#friends", base).href, { waitUntil: "domcontentloaded" });
@@ -59,7 +74,12 @@ export async function checkGuestFriendsLayout(page, base) {
         await page.waitForSelector('.public-community [role="status"]', { visible: true });
       }
 
-      response.resolve({ status: 200, body: publicFeed(count) });
+      const feed = publicFeed(count);
+      if (count === 12) {
+        feed.hasNext = true;
+        feed.nextCursor = "next";
+      }
+      response.resolve({ status: 200, body: feed });
       await page.waitForSelector('.public-community:not(:has([role="status"], [role="alert"]))');
       const loaded = await readFeedLayout(page);
       const records = await page.$$(".public-community article");
@@ -77,6 +97,29 @@ export async function checkGuestFriendsLayout(page, base) {
         assert.ok(loading.footerTop >= loading.viewportHeight - 1, "Records do not push a visible footer away");
       }
     }
+
+    response = Promise.withResolvers();
+    await turnFeedPage(page, "다음");
+    response.resolve({ status: 503, body: { error: { message: "페이지 요청 실패" } } });
+    const retry = await page.waitForSelector('.public-community [role="alert"] button', { visible: true });
+    assert.ok(await retry.isIntersectingViewport({ threshold: 1 }), "The retry button is on screen");
+
+    response = Promise.withResolvers();
+    await retry.click();
+    await page.waitForSelector('.public-community [role="status"]', { visible: true });
+    const readerY = await page.evaluate(() => {
+      window.scrollBy({ top: 120, behavior: "instant" });
+      return window.scrollY;
+    });
+    response.resolve({ status: 200, body: { ...publicFeed(12), page: 2 } });
+    await page.waitForSelector(".public-community article");
+    assert.equal(await page.evaluate(() => scrollY), readerY, "The response respects scrolling during loading");
+
+    response = Promise.withResolvers();
+    await turnFeedPage(page, "이전");
+    response.resolve({ status: 200, body: publicFeed(12) });
+    await page.waitForSelector(".public-community article");
+    assert.ok(await page.$eval(".public-community", feed => Math.abs(feed.getBoundingClientRect().top) <= 1));
   } finally {
     response?.resolve({ status: 200, body: publicFeed(0) });
     page.off("request", interceptFeed);
