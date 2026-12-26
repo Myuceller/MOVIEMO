@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import type { ReactNode } from "react";
 import type { GroupMember } from "@/types/group";
 import { MemberFace } from "./member-face";
@@ -17,7 +17,7 @@ export function GroupDetailHeader({ groupName, photo, members, onBack, onOpenMem
   return <header>
     <div className={styles.top}>
       <button type="button" className={styles.back} onClick={onBack}>
-        <ArrowLeft size={18} aria-hidden="true" /> 그룹
+        <BackIcon /> 그룹
       </button>
     </div>
     <div className={styles.identity}>

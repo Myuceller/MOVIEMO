@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { ListFilms } from "@/components/moviemo/film-list-gallery";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmList } from "@/types/film-list";
@@ -14,7 +14,7 @@ export function GroupSharedList({ list, onBack, onMovie }: {
   return <div className={styles.screen}>
     <div className={styles.top}>
       <button type="button" className={styles.back} onClick={onBack}>
-        <ArrowLeft size={18} aria-hidden="true" /> 리스트
+        <BackIcon /> 리스트
       </button>
     </div>
     <header className={styles.sharedListHeader}>

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Plus, ArrowLeft, ImageDown } from "lucide-react";
+import { Plus, ImageDown } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
 import { listStoredKeys, readStoredValue, removeStoredValue } from "@/lib/browser-storage";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
@@ -578,7 +579,7 @@ export function TopicTierLists({
 
   return <div className={styles.root}>
     <button type="button" className={styles.back} disabled={isSaving} onClick={returnToTierLists}>
-      <ArrowLeft size={16} /> 내 티어표
+      <BackIcon /> 내 티어표
     </button>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {draftList ? <fieldset className={styles.editor} disabled={isSaving}>
