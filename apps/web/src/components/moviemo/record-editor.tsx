@@ -114,6 +114,7 @@ function RecordForm({
   const [entry, setEntry] = useState(originalEntry);
   const [initialDraft, setInitialDraft] = useState(() => createRecordDraft(entry, initialDate ?? getTodayInSeoul()));
   const [draft, setDraft] = useState(initialDraft);
+  const [isAdjustingRating, setAdjustingRating] = useState(false);
   const [refresh, setRefresh] = useState<RecordRefresh | null>(null);
   const saveNoticeRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -205,8 +206,21 @@ function RecordForm({
         <span className={design.statusBadge} data-complete={history.length > 0}>{history.length > 0 ? "관람 완료" : "아직 안봄"}</span>
         <span className={design.statusBadge} data-complete={hasRating}>{hasRating ? "평가 완료" : "평가 전"}</span>
       </div></div><label className={design.later}><span>별점은 나중에</span><input type="checkbox" role="switch" checked={unrated} onChange={e => updateDraft({ unrated: e.target.checked })} /><i aria-hidden="true" /></label></div>
-      <PrecisionRating value={rating ?? 0} onChange={rating => updateDraft({ rating })} unselected={rating === null || unrated} disabled={unrated} />
-      <RatingComparison movies={movies} logs={state.logs} user={state.userId} movieId={movie.id} rating={unrated ? null : rating} />
+      <PrecisionRating
+        value={rating ?? 0}
+        onChange={rating => updateDraft({ rating })}
+        onAdjustingChange={setAdjustingRating}
+        unselected={rating === null || unrated}
+        disabled={unrated}
+      />
+      <RatingComparison
+        movies={movies}
+        logs={state.logs}
+        user={state.userId}
+        movieId={movie.id}
+        rating={unrated ? null : rating}
+        isAdjusting={isAdjustingRating}
+      />
       <div className={design.fields}><div className={design.field}><span className={design.fieldLabel}>관람일</span><WatchedDate value={watchedOn} max={getTodayInSeoul()} onChange={watchedOn => updateDraft({ watchedOn })} /></div><div className={design.field}><span className={design.fieldLabel}>나의 티어</span><TierMenu value={tier} onChange={tier => updateDraft({ tier })} /></div></div>
       <label className={design.field}><span className={design.fieldLabel}>기억하고 싶은 이야기</span><textarea className={design.textarea} aria-label="리뷰" value={review} onChange={e => updateDraft({ review: e.target.value })} maxLength={5000} placeholder="어떤 장면이 오래 남았나요?" rows={4} /></label>
       <label className={design.switchRow}><span>리뷰에 스포일러가 있어요</span><input type="checkbox" role="switch" checked={spoiler} onChange={e => updateDraft({ spoiler: e.target.checked })} /><i aria-hidden="true" /></label>
