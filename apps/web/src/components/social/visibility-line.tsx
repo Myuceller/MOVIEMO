@@ -46,7 +46,7 @@ function VisibilitySheet({ userId, profile, onClose }: { userId: string; profile
     try {
       const saved = await requestSocial<OwnProfile>(userId, "", {
         method: "PATCH",
-        body: { displayName: profile.displayName, collectionVisibility: visibility },
+        body: { collectionVisibility: visibility },
       });
       notifyProfileUpdated(saved);
       onClose();

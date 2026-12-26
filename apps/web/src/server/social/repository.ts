@@ -128,12 +128,26 @@ export function listSocial(actor: SocialActor, tab: SocialTab, query: string, pa
   });
 }
 
-export function saveSocialProfile(actor: SocialActor, displayName: string, visibility: CollectionVisibility) {
+export function saveSocialProfile(
+  actor: SocialActor,
+  displayName: string | undefined,
+  visibility: CollectionVisibility | undefined,
+) {
   const uid = actorId(actor);
   return withSocial(actor, async client => {
     try {
-      const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(`UPDATE moviemo.profiles SET display_name = $2, collection_visibility = $3, collection_public = ($3 = 'public'), updated_at = now() WHERE user_id = $1
-        RETURNING user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility", avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`, [uid, displayName, visibility]);
+      const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(
+        `UPDATE moviemo.profiles
+            SET display_name = COALESCE($2, display_name),
+                collection_visibility = COALESCE($3, collection_visibility),
+                collection_public = COALESCE($3 = 'public', collection_public),
+                updated_at = now()
+          WHERE user_id = $1
+          RETURNING user_id AS id, display_name AS "displayName",
+                    collection_visibility AS "collectionVisibility",
+                    avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`,
+        [uid, displayName ?? null, visibility ?? null],
+      );
       return withAvatar(profile);
     } catch (error) {
       if (isNicknameConflict(error)) throw new ApiError(409, "NICKNAME_TAKEN", "이미 사용 중인 닉네임이에요.");

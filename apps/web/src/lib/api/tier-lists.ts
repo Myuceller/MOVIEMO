@@ -1,4 +1,11 @@
 import { getSupabaseClient } from '@/lib/supabase/client';
+
+export class TierListRequestError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 export async function requestTierLists<T>(userId: string | null, path = '', options?: {
   method: 'POST' | 'PUT' | 'DELETE';
   body: unknown;
@@ -23,6 +30,8 @@ export async function requestTierLists<T>(userId: string | null, path = '', opti
     } : {})
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error?.message ?? '티어리스트 요청에 실패했어요.');
+  if (!response.ok) {
+    throw new TierListRequestError(response.status, payload?.error?.message ?? "티어리스트 요청에 실패했어요.");
+  }
   return payload;
 }
