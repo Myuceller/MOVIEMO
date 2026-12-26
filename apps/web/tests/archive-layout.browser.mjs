@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 
+function isNextChunkScript(request) {
+  if (request.resourceType() !== "script") return false;
+  const { pathname } = new URL(request.url());
+  // Vercel enables Next.js immutable assets, while local builds use the default path.
+  return pathname.startsWith("/_next/static/chunks/") || pathname.startsWith("/_next/static/immutable/chunks/");
+}
+
 async function readArchiveLayout(page) {
   return page.evaluate(async () => {
     const main = document.querySelector("main");
@@ -40,8 +47,7 @@ export async function checkArchiveLayout(page, base) {
   let pendingModule;
   let heldScripts = 0;
   async function holdModule(request) {
-    if (pendingModule && request.resourceType() === "script" &&
-      new URL(request.url()).pathname.startsWith("/_next/static/chunks/")) {
+    if (pendingModule && isNextChunkScript(request)) {
       heldScripts += 1;
       await pendingModule.promise;
     }

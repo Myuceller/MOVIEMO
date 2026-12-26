@@ -29,6 +29,7 @@ const MIN_SEEDS = 3;
 const SEEDS_BY_CATEGORY_RANK = [3, 2];
 const OVERALL_WEIGHT = 0.2;
 const MIN_CATEGORY_WEIGHT = 0.05;
+const DAILY_POOL_SIZE = 24;
 const NEW_GENRE_POOL = [
   "공포", "애니메이션", "코미디", "범죄", "판타지", "액션", "미스터리", "모험",
   "스릴러", "음악", "다큐멘터리", "SF", "역사", "전쟁", "드라마", "로맨스",
@@ -187,6 +188,31 @@ export function rankRecommendations(input: {
     };
   }).sort((a, b) => b.points - a.points || a.movie.id.localeCompare(b.movie.id));
   return spreadByPerson(ranked);
+}
+
+// 웹과 앱이 같은 날짜에 같은 순서로 추천하도록 날짜 문자열을 시드로 사용한다.
+function createSeededRandom(seed: string) {
+  let state = 2166136261;
+  for (const character of seed) {
+    state = Math.imul(state ^ character.charCodeAt(0), 16777619);
+  }
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** 상위 후보만 섞고 같은 제작자의 영화를 분산한다. 이후 후보의 점수 순서는 유지한다. */
+export function mixRecommendationsForDay(recommendations: Recommendation[], dayKey: string): Recommendation[] {
+  const random = createSeededRandom(dayKey);
+  const mixed = recommendations.slice(0, DAILY_POOL_SIZE);
+  for (let index = mixed.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [mixed[index], mixed[swapIndex]] = [mixed[swapIndex], mixed[index]];
+  }
+  return [...spreadByPerson(mixed), ...recommendations.slice(DAILY_POOL_SIZE)];
 }
 
 /** The `page`-th group of `count` items, wrapping around at the end. */

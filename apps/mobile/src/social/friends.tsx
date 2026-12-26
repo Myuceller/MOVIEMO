@@ -2,6 +2,7 @@ import { useAppearance } from "../appearance";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { findAchievement, formatWatchedDate } from "@moviemo/domain";
+import { getProfileTasteFacts } from "@moviemo/domain/social-taste";
 import type {
   FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialSummary, SocialTab,
 } from "@moviemo/types";
@@ -122,6 +123,24 @@ function FriendCard({ person, onChange, onProfile }: {
   );
 }
 
+function TasteFacts({ collection }: { collection: SocialCollection }) {
+  const styles = useSocialStyles();
+  const facts = getProfileTasteFacts(collection);
+  if (facts.length === 0) return null;
+
+  return (
+    <View style={styles.card}>
+      <Text accessibilityRole="header" style={styles.title}>이 친구의 취향</Text>
+      {facts.map(({ label, value }) => (
+        <View key={label} style={styles.row} accessible>
+          <Text style={[styles.caption, styles.grow]}>{label}</Text>
+          <Text style={[styles.label, styles.grow]}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function MemberProfile({ id, onChange }: { id: string; onChange: () => void }) {
   const styles = useSocialStyles();
   const [page, setPage] = useState(1);
@@ -133,6 +152,7 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
           <FriendCard person={collection.profile} onChange={onChange} />
           {collection.profile.canViewCollection && (
             <>
+              <TasteFacts collection={collection} />
               {collection.records.map(record => <Review key={record.id} record={record} />)}
               {!collection.records.length && <Text style={styles.caption}>아직 기록한 영화가 없어요.</Text>}
               <Pager page={page} hasNext={collection.hasNext} onPage={setPage} />

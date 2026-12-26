@@ -2,7 +2,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import { Modal } from "@/components/moviemo/ui";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { findPollWinner, isPastPoll } from "@/lib/group-poll";
 import type { GroupSection } from "@/lib/group-navigation";
@@ -55,14 +54,13 @@ function PastPolls({ polls, onOpen, onClose }: {
   </Modal>;
 }
 
-export function GroupDetailView({ userId, detail, section, photo, isSaving, errorMessage, isLoadingList, onSectionChange, onBack, onInvite, onLeave, onAction, onCreatePoll, onClearError, onMovie, onList, onCancelList }: {
+export function GroupDetailView({ userId, detail, section, photo, isSaving, errorMessage, onSectionChange, onBack, onInvite, onLeave, onAction, onCreatePoll, onClearError, onMovie, onList }: {
   userId: string;
   detail: GroupDetail;
   section: GroupSection;
   photo: ReactNode;
   isSaving: boolean;
   errorMessage: string;
-  isLoadingList: boolean;
   onSectionChange: (section: GroupSection) => void;
   onBack: () => void;
   onInvite: () => void;
@@ -72,8 +70,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
   onCreatePoll: (action: Extract<GroupAction, { action: "createPoll" }>) => Promise<string | null>;
   onClearError: () => void;
   onMovie: (movie: ArchiveMovie) => void;
-  onList: (listId: string) => void;
-  onCancelList: () => void;
+  onList: (shareId: string) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<OpenSheet | null>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
@@ -155,10 +152,6 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
       })}
       <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
     </div>
-    {isLoadingList && <p>
-      <LoadingIndicator size="small" label="리스트를 불러오는 중…" />{" "}
-      <button type="button" onClick={onCancelList}>취소</button>
-    </p>}
     <div ref={pageRef} key={section} className={styles.page}>{renderTab()}</div>
 
     {openSheet?.type === "newPoll" && <GroupPollForm isSaving={isSaving} errorMessage={errorMessage}

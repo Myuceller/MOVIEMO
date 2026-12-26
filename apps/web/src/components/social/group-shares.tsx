@@ -79,7 +79,7 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
 export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
   shares: GroupShare[];
   onAdd: () => void;
-  onList: (listId: string) => void;
+  onList: (shareId: string) => void;
 } & Omit<ShareMenuProps, "share">) {
   const listShares = shares.filter((share) => share.listId !== null);
 
@@ -89,7 +89,7 @@ export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
       <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
     </div>
     {listShares.map((share) => <article key={share.id} className={styles.list}>
-      <button type="button" className={styles.listOpen} onClick={() => share.listId && onList(share.listId)}>
+      <button type="button" id={`group-share-${share.id}`} className={styles.listOpen} onClick={() => onList(share.id)}>
         <span className={styles.stack} aria-hidden="true">
           {share.listPosters.map((poster, index) =>
             <Image key={`${index}-${poster}`} src={poster} width={44} height={66} alt="" />)}

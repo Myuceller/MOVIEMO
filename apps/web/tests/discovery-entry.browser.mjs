@@ -153,7 +153,9 @@ export async function checkDiscoveryEntry(page, base) {
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
     const friends = 'nav a[href="#friends"]';
     if (isMobile) await page.tap(friends);
-    else await page.click(friends);
+    // Chrome can still be restoring the previous scroll position on reload.
+    // The locator waits for the desktop target to stop moving before clicking.
+    else await page.locator(friends).click();
     await page.waitForSelector(friends + '[aria-current="page"]', { visible: true });
     assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
     workspaceScripts.resolve();

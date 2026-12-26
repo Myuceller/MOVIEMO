@@ -7,6 +7,7 @@ export {
   type SocialRecord,
   type SocialTab,
   type SocialList,
+  type SocialTasteSummary,
   type SocialCollection,
   type SocialSummary,
 } from "@moviemo/types";

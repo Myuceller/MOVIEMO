@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
 import { PublicCommunity } from "@/components/public/public-community";
+import { FriendsTab } from "@/components/social/friends-tab";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
@@ -13,9 +14,10 @@ import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { Movie as CatalogMovie } from "@/types/movie";
 import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collection-navigation";
+import type { RecordFilter } from "@/lib/collection-insights";
 import { buildDiaryMonthUrl, readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { workspaceViews as views, readView, subscribeView, navigateWorkspace as navigate, type View } from "./workspace-navigation";
-import { Empty, Modal } from "./ui";
+import { clearMovieLinkFromWorkspace, Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
@@ -53,7 +55,6 @@ const VhsArchive = dynamic(() => import("./collection-views").then(module => mod
 const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: () => <LoadingIndicator /> });
 const MonthImageDialog = dynamic(() => import("./month-image-dialog").then(module => module.MonthImageDialog));
 const FilmJournals = dynamic(() => import("./film-journal").then(module => module.FilmJournals), { loading: () => <LoadingIndicator /> });
-const FriendsTab = dynamic(() => import("@/components/social/friends-tab").then(module => module.FriendsTab), { loading: () => <LoadingIndicator /> });
 
 const sampleMovies = sampleCatalog.map(normalizeMovie);
 const WATCHLIST_MOVIES_PER_PAGE = 20;
@@ -105,19 +106,28 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const socialSummary = useSocialSummary(user?.id);
   const accountName = profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
   const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
+  const [recordFilter, setRecordFilter] = useState<RecordFilter>("all");
   // Moving to a menu further right slides the page in from the right, and the other way round. Derived while rendering, so no ref is read.
   const [pane, setPane] = useState<{ view: View; dir: "forward" | "back" | "fade" }>({ view, dir: "fade" });
   if (pane.view !== view) {
+    if (pane.view === "collection") setRecordFilter("all");
     const order = [...views.map(item => item.id), "print"] as View[];
     setPane({ view, dir: order.indexOf(view) > order.indexOf(pane.view) ? "forward" : "back" });
   }
   const [loginPrompt, setLoginPrompt] = useState<"workspace" | "record-link" | null>(null);
+  function beforeLoginClose() {
+    if (loginPrompt !== "record-link" || !history.state?.moviemoLogin) return true;
+    // Let popstate close login before the linked movie takes its place.
+    history.back();
+    return false;
+  }
+
   const requireLogin = () => {
     if (user) return false;
     if (selectedRecord) {
       const url = new URL(location.href);
       url.searchParams.set("movie", selectedRecord.movie.id);
-      history.replaceState(null, "", url);
+      history.replaceState(history.state, "", url);
     }
     setLoginPrompt("workspace"); return true;
   };
@@ -129,8 +139,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const [pendingBookmark, setPendingBookmark] = useState<{ movieId: string; saved: boolean } | null>(null);
   const isViewingWatchlist = view === "discover" && filter === "watchlist" && !!fullState;
   if (!isViewingWatchlist && retainedWatchlistMovies) setRetainedWatchlistMovies(null);
-  const focusWatchedPage = useRef(false);
-  const firstWatchedPosterRef = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<{ movie: Movie; entry?: FilmLog; date?: string } | null>(null);
@@ -182,7 +190,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     // 짧은 페이지에서 돌아올 때도 새 스켈레톤이 차지하는 높이를 기준으로 이동한다.
     catalogListRef.current?.focus({ preventScroll: true });
     discoverySectionRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
-  }, [page, watchlistPage]);
+  }, [page, watchedPage, watchlistPage]);
   const [catalogPageLayout, setCatalogPageLayout] = useState<{
     query: string;
     slots: number;
@@ -204,12 +212,13 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     const startRecording = url.searchParams.get("action") === "record";
     const controller = new AbortController();
     detailRequest.current = controller;
-    if (startRecording) {
+    const shouldRestoreLogin = isGuest && history.state?.moviemoLogin === true;
+    if (startRecording || shouldRestoreLogin) {
       queueMicrotask(() => {
         if (controller.signal.aborted) return;
         const currentUrl = new URL(location.href);
         currentUrl.searchParams.delete("action");
-        history.replaceState(null, "", currentUrl);
+        history.replaceState(history.state, "", currentUrl);
         if (isGuest) setLoginPrompt("record-link");
       });
     }
@@ -246,7 +255,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   useEffect(() => () => detailRequest.current?.abort(), []);
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
   function notify(message: string) { setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 4500); }
-  function changeCollectionView(nextCollectionView: string) {
+  function changeCollectionView(nextCollectionView: string, filter: RecordFilter = "all") {
+    setRecordFilter(filter);
     const currentUrl = new URL(window.location.href);
     const nextUrl = buildCollectionViewUrl(currentUrl, nextCollectionView);
     if (nextUrl.href !== currentUrl.href) {
@@ -254,8 +264,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     }
     setCollectionView(nextCollectionView);
   }
-  function openCollectionRecords() {
-    changeCollectionView("vhs");
+  function openCollectionRecords(filter: RecordFilter) {
+    changeCollectionView("vhs", filter);
     navigate("collection");
   }
   function changeDiaryMonth(selectedMonth: string) {
@@ -311,14 +321,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   });
   const watchedResult = watchedMovies.result;
   const isWatchedPageLoading = usesRemoteWatchedPage && !watchedResult && !watchedMovies.error;
-
-  useEffect(() => {
-    const poster = firstWatchedPosterRef.current;
-    if (!focusWatchedPage.current || !poster || isWatchedPageLoading) return;
-    focusWatchedPage.current = false;
-    poster.focus({ preventScroll: true });
-    poster.scrollIntoView({ block: "start", behavior: "instant" });
-  }, [watchedPage, watchedResult, isWatchedPageLoading]);
 
   const films = useMemo(() => {
     if (view !== "discover") return [];
@@ -396,7 +398,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }
 
   function changeSearchQuery(value: string) {
-    focusWatchedPage.current = false;
     setCatalogPageLayout(null);
     setQuery(value);
     setPage(1);
@@ -405,7 +406,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }
   function changeDiscoveryFilter(nextFilter: DiscoveryFilter) {
     if (nextFilter === filter) return;
-    focusWatchedPage.current = false;
     setFilter(nextFilter);
     setWatchedPage(1);
     setWatchlistPage(1);
@@ -415,7 +415,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     setWatchlistPage(nextPage);
   }
   function changeWatchedPage(nextPage: number) {
-    focusWatchedPage.current = true;
+    scrollToCatalogOnPageChange.current = true;
     setWatchedPage(nextPage);
   }
   async function openMovie(movieOrId: Movie | string, entry?: FilmLog, isNewRecord = false, initialDate?: string) {
@@ -465,11 +465,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }
   function closeRecord() {
     setSelectedRecord(null);
-    const url = new URL(location.href);
-    if (!url.searchParams.has("movie")) return;
-    url.searchParams.delete("movie");
-    url.searchParams.delete("action");
-    history.replaceState(null, "", url);
+    clearMovieLinkFromWorkspace();
   }
   async function toggleWatchlist(movie: Movie) {
     if (requireLogin() || saving || pendingBookmark) return;
@@ -546,7 +542,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
     {isOpeningRecord && (
-      <Modal title="영화 기록" onClose={() => { detailRequest.current?.abort(); setIsOpeningRecord(false); }}>
+      <Modal title="영화 기록" historyKey="moviemoMovie" onClose={() => { detailRequest.current?.abort(); setIsOpeningRecord(false); }}>
         <ContentSkeleton variant="movie-detail" count={2} label="감상 기록을 불러오고 있어요" />
       </Modal>
     )}
@@ -588,7 +584,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
             {filter === "all" && libraryMode === "tmdb" && !query.trim() && !apiQuery && <span className={styles.catalogOrdering}>국내 공개작 · TMDB 인기순</span>}
           </div>
           <DiscoveryPageFrame
-            enabled={isLiveCatalog || filter === "watchlist" || isWatchedPageLoading}
+            enabled={isLiveCatalog || filter !== "all"}
             listRef={catalogListRef}
             deferArtwork={isLiveCatalog}
             wasApproached={catalogWasApproached}
@@ -604,7 +600,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
               const saved = pendingBookmark?.movieId === movie.id ? pendingBookmark.saved : watchlistIds.has(movie.id);
               return (
                 <article className={styles.movieCard} key={movie.id}>
-                  <button className={styles.posterButton} ref={filter === "watched" && index === 0 ? firstWatchedPosterRef : undefined}
+                  <button className={styles.posterButton}
                     onClick={() => openMovie(movie)} aria-label={`${movie.title} 기록 열기`}>
                     {showArtwork && (
                       <Image width={300} height={450} sizes="(max-width: 640px) 45vw, 240px" src={movie.poster} alt={`${movie.title} 포스터`} />
@@ -641,7 +637,18 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
       {view === "collection" && <section className={styles.pageSection}><div className={styles.pageHeading}><div><p className={styles.eyebrow}>03 / COLLECTED BY {accountName.toUpperCase()}</p><h1>나의 영화 <em>컬렉션.</em></h1><p>좋아하는 만큼, 나만의 순서로. {myLogs.length}편의 취향이 모였어요.</p></div></div><div className={styles.collectionToolbar}><Segmented label="컬렉션 보기" items={collectionTabs} value={collectionView} onChange={changeCollectionView} /></div>
         {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
         {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
-        {collectionView === "vhs" && <VhsArchive key={state.userId} movies={movies} logs={state.logs} user={state.userId} onOpen={openMovie} onRewatch={movie => openMovie(movie, undefined, true)} />}
+        {collectionView === "vhs" && (
+          <VhsArchive
+            key={`${state.userId}:${recordFilter}`}
+            movies={movies}
+            logs={state.logs}
+            user={state.userId}
+            filter={recordFilter}
+            onShowAll={() => setRecordFilter("all")}
+            onOpen={openMovie}
+            onRewatch={movie => openMovie(movie, undefined, true)}
+          />
+        )}
         {collectionView === "tier" && <TopicTierLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} registerGuestLoginHandler={registerGuestTierLoginHandler} />}
       </section>}
 
@@ -712,7 +719,16 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         }))}
       />
     )}
-    {loginPrompt && <Modal title="로그인하고 기록을 남겨보세요" onClose={() => setLoginPrompt(null)}><LoginForm onSuccess={() => setLoginPrompt(null)} /></Modal>}
+    {loginPrompt && (
+      <Modal
+        title="로그인하고 기록을 남겨보세요"
+        historyKey="moviemoLogin"
+        beforeClose={beforeLoginClose}
+        onClose={() => setLoginPrompt(null)}
+      >
+        <LoginForm onSuccess={() => setLoginPrompt(null)} />
+      </Modal>
+    )}
     {isMonthImageDialogOpen && <MonthImageDialog summary={buildMonthSummary({ month, logs: allMyLogs, userId: state.userId, coverLogIds: state.calendarCovers?.[state.userId] })} movies={movies} userName={accountName} onClose={() => setIsMonthImageDialogOpen(false)} />}
     {selectedDay && <Modal title={`${Number(selectedDay.slice(5, 7))}월 ${Number(selectedDay.slice(8))}일의 장면`} onClose={() => setSelectedDay(null)}><DayRecords date={selectedDay} logs={state.logs} movies={movies} user={state.userId} covers={state.calendarCovers?.[state.userId]} onCover={logId => update(s => ({ ...s, calendarCovers: { ...s.calendarCovers, [s.userId]: { ...s.calendarCovers?.[s.userId], [selectedDay]: logId } } }))} onOpen={(movie, log) => { setSelectedDay(null); openMovie(movie, log); }} />{selectedDayLogs.length === 0 && <Empty title="아직 붙이지 않은 포스터">이날 본 영화가 있다면 기록해 보세요.</Empty>}<button className={`${styles.blackButton} ${styles.dayAction}`} disabled={selectedDay > getTodayInSeoul()} onClick={() => { chooseFilm(selectedDay); setSelectedDay(null); }}><Plus size={17} />{selectedDay > getTodayInSeoul() ? "관람 후에 기록할 수 있어요" : "이 날짜에 영화 기록"}</button></Modal>}
   </div>;

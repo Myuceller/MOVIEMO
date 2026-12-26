@@ -32,7 +32,21 @@ export interface SocialRecord {
 }
 export type SocialTab = "feed" | "discover" | "friends" | "incoming" | "outgoing";
 export interface SocialList { users: SocialProfile[]; records: SocialRecord[]; page: number; hasNext: boolean }
-export interface SocialCollection { profile: SocialProfile; records: SocialRecord[]; page: number; hasNext: boolean }
+export interface SocialTasteSummary {
+  favouriteGenres: string[];
+  averageRating: number | null;
+  topRated: { title: string; rating: number } | null;
+  /** 두 사람이 모두 기록한 영화 수. 본인 프로필에서는 null이다. */
+  sharedCount: number | null;
+}
+export interface SocialCollection {
+  profile: SocialProfile;
+  records: SocialRecord[];
+  /** 컬렉션을 볼 권한이 없으면 취향도 공개하지 않는다. */
+  taste: SocialTasteSummary | null;
+  page: number;
+  hasNext: boolean;
+}
 export interface SocialSummary {
   incomingRequests: number;
   incomingGroupInvitations: number;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail } from "lucide-react";
 import { contactEmail } from "@/components/policies/operator";
+import { PolicyMain } from "@/components/policies/policy-main";
 import { PublicLayout } from "@/components/public/public-layout";
 import { buildSupportMailto, supportTopics } from "./topics";
 import styles from "./page.module.css";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 export default function SupportPage() {
   return (
     <PublicLayout>
-      <main id="main" className={styles.page}>
+      <PolicyMain className={styles.page}>
         <header className={styles.heading}>
           <h1>문의와 신고</h1>
           {contactEmail ? (
@@ -56,7 +57,7 @@ export default function SupportPage() {
             </section>
           ))}
         </div>
-      </main>
+      </PolicyMain>
     </PublicLayout>
   );
 }

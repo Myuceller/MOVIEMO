@@ -1,8 +1,8 @@
 # 무비모 앱 출시까지 남은 일
 
-2026년 12월 26일 점검 · 국내 무료 출시 기준 · [앱 6d59244](https://github.com/Myuceller/MOVIEMO/commit/6d592447b36ee174992e0a5abb32736e4e9c9f6b) · [dev 8590417](https://github.com/Myuceller/MOVIEMO/commit/8590417)
+2026년 12월 26일 점검 · 국내 무료 출시 기준 · [앱 브랜치](https://github.com/Myuceller/MOVIEMO/tree/feat/monorepo-expo) · [반영한 dev fa495f1](https://github.com/Myuceller/MOVIEMO/commit/fa495f1a6f0076148588730f7a55d0daa07dc9d8)
 
-**다음 목표는 같은 버전의 앱을 iPhone과 Android에 설치해, 한 기기에서 쓴 감상을 다른 기기에서 확인하는 것이다.** 먼저 최신 웹 변경을 앱 브랜치에 반영하고 격리된 HTTPS 서버를 준비한다. 스토어 계정 확인과 테스터 모집은 개발과 병행한다.
+**다음 목표는 같은 버전의 앱을 iPhone과 Android에 설치해, 한 기기에서 쓴 감상을 다른 기기에서 확인하는 것이다.** 먼저 앱과 같은 버전의 격리된 HTTPS 서버를 준비한다. 스토어 계정 확인과 테스터 모집은 개발과 병행한다.
 
 [빌드·심사 절차](mobile-release.md) · [웹과 DB 출시 순서](launch-checklist.md) · [환경 검사](launch-check.md) · [운영 대응](launch-operations.md)
 
@@ -10,7 +10,7 @@
 
 | 구분 | 확인한 범위 | 남은 확인 |
 | --- | --- | --- |
-| 앱 브랜치 | `dev`의 #79까지 포함한다. #82까지의 변경과 병합을 미리 계산했을 때 두 파일에서 충돌했다. | 아래 두 변경을 반영하고 앱과 웹을 함께 검사한다. |
+| 앱 브랜치 | `dev`의 #83까지 반영했다. 일별 추천과 친구 취향 요약의 충돌을 공통 패키지에서 해결했다. | 실기기에서 추천과 프로필, 화면 이동을 확인한 뒤 `dev`에 합친다. |
 | 빌드 | 지난 검사에서 웹 빌드, 타입 검사, 린트, 자동 검사, iOS 시뮬레이터·Android 에뮬레이터 빌드와 두 플랫폼의 JS 번들 생성을 통과했다. | 서명한 배포 후보를 두 실기기에 설치한다. |
 | 화면과 저장 | 로컬 테스트 서버로 Android에서 3.8점과 감상이 재실행·업데이트 후 유지됐다. 별점 비교와 JSON 공유 취소도 확인했다. iOS는 첫 빌드에서 사용법과 홈을 확인하고 #79 반영 후 다시 빌드했다. | 최종 버전에서 실제 인증, 백업, 탈퇴와 기기 성능을 확인한다. |
 | 운영 웹 | [대표 주소](https://moviemo-app.vercel.app)에서 로그인 없이 `/privacy`, `/terms`, `/support`, `/account/delete`를 조회해 모두 HTTP 200을 받았다. | 문서 버전, 실제 문의 접수와 앱 없이 삭제를 요청하는 경로를 확인한다. |
@@ -27,10 +27,10 @@
 
 ## 2. 실기기에 올릴 버전 만들기
 
-- [ ] **최신 dev 반영**. 앱 브랜치에서 `git fetch origin dev` 후 `git merge-tree --write-tree --name-only HEAD origin/dev`로 충돌을 다시 확인한다. 앱 브랜치에서 충돌을 해결하고 아래 기능을 비교한다. 실기기 QA 뒤에 `dev`로 합친다.
-  - [ ] [추천 로직](../apps/web/src/lib/movie-recommendation.ts)과 [공유 모듈](../packages/domain/src/movie-recommendation.ts)에 #66의 일별 추천을 반영한다. 같은 후보와 서울 기준 날짜를 주면 웹과 앱의 순서가 같고, 다음 날 다시 열면 그날의 순서가 적용돼야 한다.
-  - [ ] [친구 타입](../apps/web/src/types/social.ts)과 [공유 타입](../packages/types/src/social.ts)에 #68의 취향 요약을 반영한다. 공개 범위에 따라 공통 영화 수와 취향을 표시하고, 비공개·차단 상태와 요약이 없는 응답에서도 이전 프로필 정보가 남지 않아야 한다.
-  - [ ] #81의 친구 목록 로딩과 재시도, [#82의 모바일 웹 수정 사례](https://github.com/Myuceller/MOVIEMO/blob/85904177e7e7eea7447c95a1dd5e25ffaf23b6f4/docs/mobile-web-ux.md)를 앱에서 재현한다. 그룹 공유 상세에서 원래 목록 위치로 복귀, 티어 이동 결과, 감상 편집 중 뒤로가기 취소, 리뷰 없는 재관람 뒤 이전 리뷰 찾기를 확인한다.
+- [x] **#83까지 앱 브랜치에 반영**. 병합 후 타입 검사, 린트, 자동 검사, 웹 빌드와 iOS·Android JS 번들 생성을 통과했다.
+  - [x] #66의 [일별 추천](../packages/domain/src/movie-recommendation.ts)을 웹과 앱에서 함께 사용한다. 기존 `dev`와 공통 함수를 31일, 후보 수 7가지로 비교해 추천 순서와 페이지별 결과가 일치했다.
+  - [x] #68의 [취향 요약 타입](../packages/types/src/social.ts)과 [표시 규칙](../packages/domain/src/social-taste.ts)을 공유한다. Android 에뮬레이터에 가상 응답을 주고 공개 프로필에서 공통 0편을 확인했다. 비공개나 요약이 없는 이전 서버로 전환하면 요약이 사라졌다.
+- [ ] **실기기에서 웹과 비교**. 같은 날짜의 추천, 친구 공개 범위와 차단 전후 프로필을 확인한다. #81의 친구 목록 로딩과 재시도, [#82·#83의 모바일 웹 수정 사례](mobile-web-ux.md) 중 그룹 상세에서 목록 위치로 복귀, 티어 이동, 감상 편집 취소, 영화 창 닫기 순서, 재관람 리뷰 찾기도 확인한다.
 - [ ] **같은 버전의 테스트 서버**. 격리된 웹·Supabase에서 [DB 이력](database.md)과 0026 차단·0027 신고·0028 카카오 연결 해제까지 확인한다. `npm run launch:check`와 대상 확인 후 `npm run launch:check -- --database`를 실행해 오류·검토·생략을 각각 확인한다. 이 명령은 EAS 환경이나 앱의 환경 파일을 직접 읽지 않는다.
 - [ ] **앱 설정과 콜백**. [빌드 프로필](../apps/mobile/eas.json)별로 `EXPO_PUBLIC_API_URL`을 지정한다. `preview`에는 격리 주소를 쓴다. 앱과 웹의 인증 프로젝트가 같고 휴대폰 브라우저에서도 접근 가능해야 한다. Supabase의 HTTPS `/auth/callback`과 앱 복귀 스킴을 대조한다. 앱에는 서버 비밀값을 넣지 않는다.
 - [ ] **빌드 검사**. 깨끗한 설치에서 [CI 검사](../.github/workflows/ci-cd.yml)를 다시 실행한다. 기능 브랜치 푸시만으로 이 워크플로가 자동 실행되지는 않는다. `npm run build:mobile`은 번들과 에셋을 만든다.

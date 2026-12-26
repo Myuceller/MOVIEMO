@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import type { Movie } from "@moviemo/types";
 import type { FilmLog } from "@moviemo/domain";
 import {
-  chooseNewGenres, describeBasis, describeReason, describeShortReason, rankRecommendations, takePage, toCrewRequests,
+  chooseNewGenres, describeBasis, describeReason, describeShortReason, mixRecommendationsForDay,
+  rankRecommendations, takePage, toCrewRequests,
   type CrewRequest,
 } from "@moviemo/domain/movie-recommendation";
 import { useArchive } from "./archive";
@@ -64,7 +65,8 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
   const history = useMemo(() => recommendationHistory(latest, archive.catalog, category), [latest, archive.catalog, category]);
   const overall = category === "overall";
   const pageSize = overall ? 5 : 3;
-  const offset = Math.floor(Date.parse(seoulDate()) / 86_400_000) + page;
+  const [dayKey] = useState(() => seoulDate());
+  const offset = Math.floor(Date.parse(dayKey) / 86_400_000) + page;
   const genres = overall ? chooseNewGenres(history.recordedGenres, offset) : [];
 
   // 두 목록은 서로의 응답을 기다리지 않고 준비가 끝나는 순서대로 보여준다.
@@ -72,11 +74,12 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
   const alternatives = useBatch(origin, genres, fetchGenre);
   const matches = useMemo(() => {
     if (!credits.result) return [];
-    return rankRecommendations({
+    const ranked = rankRecommendations({
       seeds: history.seeds, worksByMovie: new Map(credits.result.items), isSeen: history.isSeen,
       categories: history.categories, likedGenres: history.likedGenres,
     });
-  }, [history, credits.result]);
+    return mixRecommendationsForDay(ranked, dayKey);
+  }, [history, credits.result, dayKey]);
   const shown = takePage(matches, page, pageSize);
   const fresh = selectNewMovies(alternatives.result?.items ?? [], offset, history.isSeen, shown.map(item => item.movie.id));
   const basis = overall && describeBasis(history.categories);

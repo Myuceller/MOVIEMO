@@ -12,10 +12,11 @@ export function RecommendationHeader({ children }: { children: ReactNode }) {
 // Only the heading is common to guests and members until the session resolves.
 export function RecommendationSessionSkeleton() {
   return <div className={styles.page} aria-busy="true">
-    <div className={styles.spotlight}>
+    <div className={styles.sessionSpotlight}>
       <RecommendationHeader>
         <p className={styles.lead} aria-hidden="true"><span className={styles.pendingLine} /></p>
       </RecommendationHeader>
+      <span className={`${styles.pill} ${styles.firstRecord}`} aria-hidden="true" />
     </div>
   </div>;
 }

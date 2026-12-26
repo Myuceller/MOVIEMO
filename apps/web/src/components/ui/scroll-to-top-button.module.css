@@ -1,0 +1,6 @@
+/* On phones the bottom menu floats over the page, so the button sits above it. */
+.button { position:fixed; z-index:30; right:16px; bottom:calc(98px + env(safe-area-inset-bottom)); display:grid; place-items:center; width:48px; height:48px; padding:0; border:1px solid light-dark(#dcdcd8,#4a4a53); border-radius:50%; background:var(--surface); color:var(--ink); box-shadow:0 6px 18px #0000001f; opacity:0; pointer-events:none; transform:translateY(8px); transition:opacity .2s var(--ease), transform .2s var(--ease); }
+.button[data-visible="true"] { opacity:1; pointer-events:auto; transform:none; }
+.button:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+@media(min-width:901px) { .button { bottom:28px; right:28px; } }
+@media (prefers-reduced-motion: reduce) { .button { transition:none; } }

@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -211,7 +212,7 @@ export function FilmLists({
         </p>
       )}
       {selectedListId && (
-        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}>← 내 리스트</button>
+        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}><BackIcon /> 내 리스트</button>
       )}
       {selectedHeader && (
         <>
@@ -815,6 +816,15 @@ export function FilmListMoviePicker({
     },
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
+  function changeMovieSource(nextSource: typeof source) {
+    if (nextSource === source) return;
+    setSource(nextSource);
+    setSearchInput("");
+    setPage(1);
+    setSelectedYear("");
+    setSelectedGenre("");
+  }
+
   return (
     <section
       className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`}
@@ -825,26 +835,14 @@ export function FilmListMoviePicker({
           <button
             type="button"
             aria-pressed={source === "watched"}
-            onClick={() => {
-              setSource("watched");
-              setSearchInput("");
-              setPage(1);
-              setSelectedYear("");
-              setSelectedGenre("");
-            }}
+            onClick={() => changeMovieSource("watched")}
           >
             내가 본 영화
           </button>
           <button
             type="button"
             aria-pressed={source === "search"}
-            onClick={() => {
-              setSource("search");
-              setSearchInput("");
-              setPage(1);
-              setSelectedYear("");
-              setSelectedGenre("");
-            }}
+            onClick={() => changeMovieSource("search")}
           >
             전체 검색
           </button>
