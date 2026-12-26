@@ -15,6 +15,14 @@ export function Empty({ title, children, headingLevel = 3 }: { title: string; ch
 }
 type DialogHistoryKey = "moviemoMovie" | "moviemoLogin";
 
+export function clearMovieLinkFromWorkspace() {
+  const workspaceUrl = new URL(window.location.href);
+  if (!workspaceUrl.searchParams.has("movie")) return;
+  workspaceUrl.searchParams.delete("movie");
+  workspaceUrl.searchParams.delete("action");
+  history.replaceState(history.state, "", workspaceUrl);
+}
+
 // A login prompt can sit on top of a movie, which can itself sit on a shared group list.
 function useDialogHistory(key: DialogHistoryKey | undefined, close: () => boolean) {
   const closeFromBack = useEffectEvent(close);
@@ -23,8 +31,13 @@ function useDialogHistory(key: DialogHistoryKey | undefined, close: () => boolea
     const { history, location } = window;
     const hash = location.hash;
     const path = location.pathname;
-    const pushDialog = () => history.pushState({ ...history.state, [key]: true }, "", location.href);
-    if (!history.state?.[key]) pushDialog();
+    const dialogUrl = location.href;
+    const pushDialog = () => history.pushState({ ...history.state, [key]: true }, "", dialogUrl);
+    if (!history.state?.[key]) {
+      // Keep the movie URL on the dialog for sign-in and leave a clean page behind it.
+      if (key === "moviemoMovie") clearMovieLinkFromWorkspace();
+      pushDialog();
+    }
 
     const onPopState = (event: PopStateEvent) => {
       if (location.pathname !== path || location.hash !== hash || event.state?.[key]) return;
