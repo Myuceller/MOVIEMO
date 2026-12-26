@@ -44,7 +44,7 @@ const detail = {
   }],
 };
 
-function interceptRequests(waitForData) {
+function interceptRequests(waitForData, getIncomingCount) {
   return async request => {
     const url = new URL(request.url());
     const path = url.pathname;
@@ -92,7 +92,7 @@ function interceptRequests(waitForData) {
         }] });
       }
       const tab = url.searchParams.get("tab");
-      if (tab === "summary") return json({ incomingRequests: 120, incomingGroupInvitations: 0 });
+      if (tab === "summary") return json({ incomingRequests: getIncomingCount(), incomingGroupInvitations: 0 });
       if (tab === "friends") await waitForData();
       return json({ users: tab === "friends" ? friends : [], records: [], page: 1, hasNext: false });
     }
@@ -133,10 +133,12 @@ const views = [
 ];
 
 const groupAction = groupTabs + " + div > div:first-child > button";
-const dialogs = {
+const linkedViews = {
   friends: {
     trigger: "main article button:first-child", status: "프로필을 불러오는 중",
-    controls: ['dialog[open] [data-size="large"]'], items: "dialog[open] article", count: 1,
+    controls: ['main header [data-size="large"]', "main header + dl"],
+    pending: "header + dl + div + div > span", ready: 'main section[aria-label="기록"] button:has(img)', count: 1,
+    hash: "friends/user/" + friends[0].id,
   },
   groups: {
     trigger: 'main [aria-label="내 그룹"] > div:first-child > button', status: "친구 목록을 불러오는 중",
@@ -178,6 +180,8 @@ async function measure(page, view, loading) {
 async function compareAfterLoading(page, view, gate) {
   const status = `[role="status"][aria-label="${view.status}"]`;
   await page.waitForSelector(status, { visible: true });
+  // Lazy modules may first show the same skeleton without the active controls.
+  for (const selector of view.controls) await page.waitForSelector(selector, { visible: true });
   const before = await measure(page, view, true);
   gate.resolve();
   await page.waitForSelector(status, { hidden: true });
@@ -203,7 +207,8 @@ export async function checkSocialSkeletonLayout(page, base) {
   assert.equal((await page.browserContext().pages()).length, 1);
 
   let gate;
-  const intercept = interceptRequests(() => gate.promise);
+  let incomingCount = 0;
+  const intercept = interceptRequests(() => gate.promise, () => incomingCount);
   await page.setBypassServiceWorker(true);
   await page.setRequestInterception(true);
   page.on("request", intercept);
@@ -221,21 +226,23 @@ export async function checkSocialSkeletonLayout(page, base) {
       await page.goto(origin + "/app#" + view.hash, { waitUntil: "domcontentloaded" });
       await page.waitForSelector('main [aria-label="친구들의 장면"], main [aria-label="내 그룹"]', { visible: true });
       shifts[view.hash] = await compareAfterLoading(page, view, gate);
-      const dialog = dialogs[view.hash.split("/").at(-1)];
-      if (dialog) {
+      const linkedView = linkedViews[view.hash.split("/").at(-1)];
+      if (linkedView) {
         gate = Promise.withResolvers();
-        await page.click(dialog.trigger);
-        if (dialog.query) {
-          const [input] = dialog.controls;
+        await page.click(linkedView.trigger);
+        if (linkedView.query) {
+          const [input] = linkedView.controls;
           await page.waitForSelector(input, { visible: true });
-          await page.type(input, dialog.query);
+          await page.type(input, linkedView.query);
         }
-        const hash = view.hash + "/dialog";
-        shifts[hash] = await compareAfterLoading(page, { ...dialog, hash }, gate);
+        const hash = linkedView.hash ?? view.hash + "/dialog";
+        shifts[hash] = await compareAfterLoading(page, { ...linkedView, hash }, gate);
+        if (linkedView.hash) assert.equal(new URL(page.url()).hash, "#" + linkedView.hash);
       }
       // Force another data load even when only the hash changes between group tabs.
       await page.goto("about:blank");
     }
+    incomingCount = 120;
     await checkMemberControls(page, origin);
     return shifts;
   } finally {

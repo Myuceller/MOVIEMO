@@ -8,6 +8,7 @@
 .star svg { width:100%; height:100%; display:block; }
 .outline { color:light-dark(#dcdce2, #55555f); }
 .star>span { position:absolute; inset:0; color:var(--accent); transition:clip-path .12s; }
+.stars[data-dragging] .star>span { transition:none; }
 .fine { display:flex; justify-content:flex-end; margin-top:4px; }
 .zero { min-height:44px; padding:0 4px 0 14px; border:0; background:none; font-size:var(--fs-13); font-weight:600; color:light-dark(#8a8a92, #b5b5bf); text-decoration:underline; text-underline-offset:3px; }
 .zero:disabled { opacity:.3; }

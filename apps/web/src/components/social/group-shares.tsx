@@ -1,6 +1,5 @@
 "use client";
 import Image from "next/image";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { SafetyActions } from "./safety-actions";
 import { MoreHorizontal } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -79,31 +78,20 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
   </>;
 }
 
-export function GroupSharedLists({ shares, onAdd, onList, isLoadingList, onCancelList, ...menuProps }: {
-  isLoadingList: boolean;
-  onCancelList: () => void;
+export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
   shares: GroupShare[];
   onAdd: () => void;
-  onList: (listId: string) => void;
+  onList: (shareId: string) => void;
 } & Omit<ShareMenuProps, "share">) {
   const listShares = shares.filter((share) => share.listId !== null);
 
   return <>
     <div className={styles.bar}>
-      {isLoadingList ? (
-        <>
-          <LoadingIndicator size="small" label="리스트를 불러오는 중…" />
-          <button type="button" onClick={onCancelList}>취소</button>
-        </>
-      ) : (
-        <>
-          <span>리스트 {listShares.length}개</span>
-          <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
-        </>
-      )}
+      <span>리스트 {listShares.length}개</span>
+      <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
     </div>
     {listShares.map((share) => <article key={share.id} className={styles.list}>
-      <button type="button" className={styles.listOpen} onClick={() => share.listId && onList(share.listId)}>
+      <button type="button" id={`group-share-${share.id}`} className={styles.listOpen} onClick={() => onList(share.id)}>
         <span className={styles.stack} aria-hidden="true">
           {share.listPosters.map((poster, index) =>
             <Image key={`${index}-${poster}`} src={poster} width={44} height={66} alt="" />)}

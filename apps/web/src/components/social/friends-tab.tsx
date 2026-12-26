@@ -1,15 +1,30 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useSyncExternalStore } from "react";
 import { ArrowRight, Mail } from "lucide-react";
-import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
+import {
+  formatGroupLocation, formatProfileLocation, navigateToHash, parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation,
+} from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import type { ProfilePreview } from "./people-list";
-import { FriendsDirectory } from "./friends-directory";
-import { GroupsPanel } from "./groups-panel";
 import { FriendsHeader, type FriendsMenu } from "./friends-header";
-import { UserProfileDialog } from "./user-profile-dialog";
+import { FriendsDirectorySkeleton, GroupsPanelSkeleton } from "./friends-tab-skeleton";
+import { ProfilePageSkeleton } from "./user-profile-skeleton";
+import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
+
+// 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
+const FriendsDirectory = lazy(async () => {
+  const { FriendsDirectory } = await import("./friends-directory");
+  return { default: FriendsDirectory };
+});
+const GroupsPanel = lazy(async () => {
+  const { GroupsPanel } = await import("./groups-panel");
+  return { default: GroupsPanel };
+});
+const FriendProfilePage = lazy(async () => {
+  const { FriendProfilePage } = await import("./friend-profile-page");
+  return { default: FriendProfilePage };
+});
 
 const groupListHash = formatGroupLocation({ groupId: null, section: "polls" });
 
@@ -28,13 +43,36 @@ export function FriendsTab({
 }) {
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
+  const profileId = parseProfileLocation(locationHash);
   const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
-  const [selectedProfile, setSelectedProfile] = useState<ProfilePreview | null>(null);
-  // Inside a group the group's own header and tabs take over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
 
   function selectMenu(menu: FriendsMenu) {
     navigateToHash(menu === "groups" ? groupListHash : "#friends");
+  }
+
+  function openProfile(selectedProfileId: string) {
+    navigateToHash(formatProfileLocation(selectedProfileId));
+  }
+
+  function leaveProfile() {
+    navigateToHash("#friends");
+  }
+
+  if (profileId) {
+    return (
+      <section className={`${styles.page} ${styles.profilePage}`} aria-label="친구들의 장면">
+        <Suspense fallback={<ProfilePageSkeleton onBack={leaveProfile} />}>
+          <FriendProfilePage
+            key={profileId}
+            userId={userId}
+            profileId={profileId}
+            onBack={leaveProfile}
+            onMovie={onOpenMovie}
+          />
+        </Suspense>
+      </section>
+    );
   }
 
   const invitationNotice = (
@@ -53,32 +91,33 @@ export function FriendsTab({
       <FriendsHeader selectedMenu={selectedMenu} incomingRequests={incomingRequests} onSelect={selectMenu} />
     )}
     {isInsideGroup && invitationNotice}
+    {!groupLocation && <VisibilityLine userId={userId} />}
     {groupLocation ? (
-      <GroupsPanel
-        key={groupLocation.groupId ?? "group-list"}
-        userId={userId}
-        onMovie={onOpenMovie}
-        groupLocation={groupLocation}
-        incomingInvitations={incomingGroupInvitations}
-      />
+      <Suspense fallback={
+        <GroupsPanelSkeleton groupLocation={groupLocation} incomingInvitations={incomingGroupInvitations} />
+      }>
+        <GroupsPanel
+          key={groupLocation.groupId ?? "group-list"}
+          userId={userId}
+          onMovie={onOpenMovie}
+          groupLocation={groupLocation}
+          incomingInvitations={incomingGroupInvitations}
+        />
+      </Suspense>
     ) : (
-      <FriendsDirectory
-        userId={userId}
-        incomingRequests={incomingRequests}
-        isSummaryPending={isSummaryPending}
-        invitationNotice={invitationNotice}
-        onOpenProfile={setSelectedProfile}
-      />
-    )}
-    {selectedProfile && (
-      <UserProfileDialog
-        key={selectedProfile.id}
-        userId={userId}
-        profileId={selectedProfile.id}
-        canViewCollection={selectedProfile.canViewCollection}
-        onClose={() => setSelectedProfile(null)}
-        onMovie={onOpenMovie}
-      />
+      <Suspense fallback={
+        <FriendsDirectorySkeleton incomingRequests={incomingRequests} isSummaryPending={isSummaryPending}>
+          {invitationNotice}
+        </FriendsDirectorySkeleton>
+      }>
+        <FriendsDirectory
+          userId={userId}
+          incomingRequests={incomingRequests}
+          isSummaryPending={isSummaryPending}
+          invitationNotice={invitationNotice}
+          onOpenProfile={openProfile}
+        />
+      </Suspense>
     )}
   </section>;
 }

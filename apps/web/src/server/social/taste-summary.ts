@@ -1,0 +1,61 @@
+import type { DatabaseClient } from "@/server/db/pool";
+import type { SocialTasteSummary } from "@/types/social";
+
+const FAVOURITE_GENRE_COUNT = 2;
+
+interface TasteRow {
+  genres: string[] | null;
+  averageRating: string | null;
+  topTitle: string | null;
+  topRating: string | null;
+  sharedCount: number | null;
+}
+
+/**
+ * What a friend's records say about their taste: the genres they watch most, their average
+ * star rating, their highest rated film and how many films the viewer has also recorded.
+ * Only call this for a profile whose collection the viewer is allowed to see.
+ */
+export async function readTasteSummary(
+  client: DatabaseClient,
+  viewerId: string,
+  profileId: string,
+): Promise<SocialTasteSummary> {
+  const { rows: [row] } = await client.query<TasteRow>(`
+    WITH latest AS (
+      SELECT DISTINCT ON (movie_id) movie_id, rating_tenths, created_at
+      FROM moviemo.viewing_logs WHERE user_id = $2
+      ORDER BY movie_id, created_at DESC, position DESC
+    ), genre_counts AS (
+      SELECT genre, count(*) AS films FROM latest
+        JOIN moviemo.archive_movies m ON m.user_id = $2 AND m.movie_id = latest.movie_id,
+        jsonb_array_elements_text(COALESCE(m.metadata->'genres', '[]'::jsonb)) AS genre
+      GROUP BY genre
+    )
+    SELECT
+      (SELECT array_agg(genre ORDER BY films DESC, genre) FROM (
+        SELECT genre, films FROM genre_counts ORDER BY films DESC, genre LIMIT $3
+      ) favourite) AS genres,
+      (SELECT avg(rating_tenths) / 10.0 FROM latest WHERE rating_tenths IS NOT NULL)::text AS "averageRating",
+      top.title AS "topTitle",
+      top.rating AS "topRating",
+      CASE WHEN $1 = $2 THEN NULL ELSE (
+        SELECT count(DISTINCT own.movie_id)::int FROM moviemo.viewing_logs own
+        JOIN moviemo.viewing_logs theirs ON theirs.movie_id = own.movie_id AND theirs.user_id = $2
+        WHERE own.user_id = $1
+      ) END AS "sharedCount"
+    FROM (SELECT 1) one
+    LEFT JOIN LATERAL (
+      SELECT m.metadata->>'title' AS title, (latest.rating_tenths / 10.0)::text AS rating
+      FROM latest JOIN moviemo.archive_movies m ON m.user_id = $2 AND m.movie_id = latest.movie_id
+      WHERE latest.rating_tenths IS NOT NULL
+      ORDER BY latest.rating_tenths DESC, latest.created_at DESC LIMIT 1
+    ) top ON TRUE`, [viewerId, profileId, FAVOURITE_GENRE_COUNT]);
+
+  return {
+    favouriteGenres: row.genres ?? [],
+    averageRating: row.averageRating === null ? null : Number(row.averageRating),
+    topRated: row.topTitle === null || row.topRating === null ? null : { title: row.topTitle, rating: Number(row.topRating) },
+    sharedCount: row.sharedCount,
+  };
+}

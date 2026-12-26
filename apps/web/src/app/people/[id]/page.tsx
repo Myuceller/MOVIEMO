@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { BackLink } from "@/components/layout/back-link";
 import { PublicLayout } from "@/components/public/public-layout";
 import { PublicCommunity } from "@/components/public/public-community";
@@ -24,7 +24,7 @@ export default async function Page({ params }: Props) {
     <PublicLayout>
       <main id="main" className={styles.page}>
         <BackLink href="/community" className={styles.backLink}>
-          <ArrowLeft size={16} aria-hidden="true" />공개 기록으로
+          <BackIcon />공개 기록으로
         </BackLink>
         <PublicCommunity profileId={id} initialData={data} />
       </main>

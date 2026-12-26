@@ -1,41 +1,60 @@
-import { RecordPlaceholder } from "./record-skeletons";
+import { BackIcon } from "@/components/ui/back-icon";
+import shimmer from "@/components/ui/content-skeleton.module.css";
 import { AvatarPlaceholder, LoadingRegion, TextPlaceholder } from "./social-placeholder";
-import styles from "./friends-tab.module.css";
+import styles from "./friend-profile.module.css";
+import social from "./friends-tab.module.css";
 
-export function UserProfileSkeleton({ isOwnProfile, canViewCollection = true }: {
-  isOwnProfile?: boolean;
-  canViewCollection?: boolean;
-}) {
+export function ProfilePageSkeleton({ onBack }: { onBack?: () => void }) {
+  return (
+    <div className={styles.page}>
+      <div className={styles.top}>
+        <button type="button" className={styles.back} disabled={!onBack} onClick={onBack}><BackIcon /> 친구</button>
+      </div>
+      <UserProfileSkeleton />
+    </div>
+  );
+}
+
+export function UserProfileSkeleton() {
   return (
     <LoadingRegion label="프로필을 불러오는 중">
-      <div className={styles.profile}>
+      <header className={styles.who}>
         <AvatarPlaceholder large />
-        <h2><TextPlaceholder width="6em" /></h2>
-        <span><TextPlaceholder width="7em" /></span>
-        <p><TextPlaceholder width="5em" /></p>
-        {!isOwnProfile && (
-          <>
-            <div className={styles.actions}>
-              <span className={styles.state}><TextPlaceholder width="3em" /></span>
-              <span className={styles.actionPlaceholder} />
-            </div>
-            <span className={styles.report}><TextPlaceholder width="5em" /></span>
-          </>
-        )}
+        <h1><TextPlaceholder width="5em" /></h1>
+        <p className={styles.achievementTitle}><TextPlaceholder width="6em" /></p>
+        <p className={styles.friendCount}><TextPlaceholder width="4em" /></p>
+        <span className={styles.friendState}><TextPlaceholder width="3em" /></span>
+        <span className={social.report}><TextPlaceholder width="4em" /></span>
+      </header>
+      <dl className={styles.stats}>
+        <div><dd><TextPlaceholder width="2em" /></dd><dt>평가한 영화</dt></div>
+        <div><dd><TextPlaceholder width="2em" /></dd><dt>작성한 리뷰</dt></div>
+      </dl>
+      <div className={styles.sectionHead}>
+        <h2><TextPlaceholder width="5em" /></h2>
+        <button type="button" disabled><TextPlaceholder width="4em" /></button>
       </div>
-      {canViewCollection ? (
-        <>
-          <div className={styles.counts}>
-            <span>평가한 영화 <b><TextPlaceholder width="2em" /></b></span>
-            <span>작성한 리뷰 <b><TextPlaceholder width="2em" /></b></span>
+      <div className={styles.posters}>
+        {[0, 1, 2, 3].map(index => <span className={`${styles.pendingPoster} ${shimmer.block}`} key={index} />)}
+      </div>
+    </LoadingRegion>
+  );
+}
+
+export function ProfileRecordsSkeleton() {
+  return (
+    <LoadingRegion label="기록을 불러오는 중">
+      {[0, 1].map(index => (
+        <article className={styles.record} key={index}>
+          <div className={styles.recordFilm}>
+            <span className={`${styles.pendingPoster} ${shimmer.block}`} />
+            <span>
+              <strong><TextPlaceholder width="7em" /></strong>
+              <small><TextPlaceholder width="5em" /></small>
+            </span>
           </div>
-          <div className={styles.profileRecords}>
-            <RecordPlaceholder inProfile isOwnProfile={isOwnProfile} />
-          </div>
-        </>
-      ) : (
-        <p className={styles.private}><TextPlaceholder width="12em" /></p>
-      )}
+        </article>
+      ))}
     </LoadingRegion>
   );
 }

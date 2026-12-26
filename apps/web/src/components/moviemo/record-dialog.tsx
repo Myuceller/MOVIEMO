@@ -110,7 +110,14 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
     const { movie, showSavedRecord } = props.pending;
     const title = showSavedRecord ? "나의 기록" : movie?.title ?? "영화 기록";
     return (
-      <Modal title={title} beforeClose={props.beforeClose} onClose={props.onClose} wide scrollRef={scrollRef}>
+      <Modal
+        title={title}
+        historyKey="moviemoMovie"
+        beforeClose={props.beforeClose}
+        onClose={props.onClose}
+        wide
+        scrollRef={scrollRef}
+      >
         <span className="sr-only" role="status">감상 기록을 불러오고 있어요</span>
         {showSavedRecord ? <RecordViewSkeleton movie={movie} /> : (
           <div inert aria-hidden="true">
@@ -131,7 +138,11 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
   const viewed = !readOnly && personal && !isEditing ? entry : undefined;
 
   function canLeaveRecord(action: LeaveAction) {
-    if (editorProps.saving || pendingAction) return false;
+    if (editorProps.saving) return false;
+    if (pendingAction) {
+      setPendingAction(null);
+      return false;
+    }
     if (!dirtyRef.current) return true;
     setPendingAction(action);
     return false;
@@ -154,7 +165,14 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
   }
 
   return <>
-    <Modal title={viewed ? "나의 기록" : movie.title} onClose={onClose} beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false} wide scrollRef={scrollRef}>
+    <Modal
+      title={viewed ? "나의 기록" : movie.title}
+      historyKey="moviemoMovie"
+      onClose={onClose}
+      beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false}
+      wide
+      scrollRef={scrollRef}
+    >
       {viewed ? <RecordView movie={movie} entry={viewed} history={history} onSelect={setViewedId} onRewatch={editorProps.onRewatch}
         onEdit={() => {
           scrollRef.current?.scrollTo(0, 0);

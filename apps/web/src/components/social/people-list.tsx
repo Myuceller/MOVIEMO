@@ -4,12 +4,10 @@ import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { PeopleSkeletons } from "./people-skeletons";
 import { useSocialResource } from "@/hooks/use-social-resource";
-import type { SocialList, SocialProfile, SocialTab } from "@/types/social";
+import type { SocialList, SocialTab } from "@/types/social";
 import { FriendshipActions } from "./friendship-actions";
 import { Pagination } from "./social-cards";
 import styles from "./friends-tab.module.css";
-
-export type ProfilePreview = Pick<SocialProfile, "id" | "canViewCollection">;
 
 /** One paged list of people: friends, requests or search results. */
 export function usePeoplePage(userId: string, tab: SocialTab, options: { query?: string; revision?: number } = {}) {
@@ -27,7 +25,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
   people: ReturnType<typeof usePeoplePage>;
   loadingCount?: number;
   emptyContent: ReactNode;
-  onOpenProfile: (profile: ProfilePreview) => void;
+  onOpenProfile: (profileId: string) => void;
 }) {
   const { list, page, setPage, retry } = people;
   const listTop = useRef<HTMLDivElement>(null);
@@ -44,7 +42,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
     {list.data && <>
       <div className={styles.people}>
         {list.data.users.map(person => <article className={styles.person} key={person.id}>
-          <button type="button" className={styles.identity} onClick={() => onOpenProfile({ id: person.id, canViewCollection: person.canViewCollection })}>
+          <button type="button" className={styles.identity} onClick={() => onOpenProfile(person.id)}>
             <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
             <span>
               <strong>{person.displayName}</strong>

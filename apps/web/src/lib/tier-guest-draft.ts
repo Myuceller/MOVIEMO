@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readStoredValue, removeStoredValue } from "./browser-storage";
+import { draftMovieSchema } from "./draft-movie-schema";
 import type { TierList, TierListContent } from "@/types/tier-list";
 
 type GuestDraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -14,20 +15,7 @@ const guestDraftSchema = z.object({
   ranks: z.array(z.object({ id: z.string(), name: z.string() })),
   items: z.array(z.object({
     rankId: z.string().nullable(),
-    movie: z.object({
-      id: z.string(),
-      title: z.string(),
-      originalTitle: z.string(),
-      year: z.number().nullable(),
-      genres: z.array(z.string()),
-      rating: z.number().nullable(),
-      poster: z.string(),
-      description: z.string(),
-      source: z.enum(["tmdb", "sample"]),
-      director: z.string().nullable(),
-      runtime: z.number().nullable(),
-      detailLoaded: z.boolean(),
-    }).passthrough(),
+    movie: draftMovieSchema,
   })),
 });
 

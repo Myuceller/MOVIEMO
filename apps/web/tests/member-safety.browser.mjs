@@ -126,7 +126,9 @@ async function checkReportAndBlock(page, origin, state, publicFeed) {
   if (!publicFeed) {
     await page.waitForSelector("main article button:has(strong)", { visible: true });
     await page.click("main article button:has(strong)");
-    await waitForDialog(page, 'button[aria-label$="회원 신고 또는 차단"]');
+    await page.waitForSelector('main button[aria-label$="회원 신고 또는 차단"]', { visible: true });
+    assert.equal(new URL(page.url()).hash, `#friends/user/${author.id}`);
+    await clickText(page, 'main section[aria-label="기록"] button', "전체 보기 ›");
   }
   await page.waitForSelector(reviewButton, { visible: true });
   await page.click(reviewButton);
@@ -153,6 +155,7 @@ async function checkReportAndBlock(page, origin, state, publicFeed) {
     await expectText(page, ".public-community", "아직 공개된 영화 기록이 없어요");
     assert.deepEqual(state.feedReads, [true, true]);
   } else {
+    await page.waitForFunction(() => location.hash === "#friends");
     await page.waitForSelector("main article button:has(strong)", { hidden: true });
   }
 

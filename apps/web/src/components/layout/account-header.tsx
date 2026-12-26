@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { BackLink } from "./back-link";
 import { HomeLogo } from "./home-logo";
 import styles from "./account-header.module.css";
@@ -16,7 +16,7 @@ export function AccountHeader({ title, backHref }: AccountHeaderProps) {
         className={styles.back}
         label={backHref === "/settings" ? "계정 설정으로 돌아가기" : "무비모로 돌아가기"}
       >
-        <ArrowLeft size={21} aria-hidden="true" />
+        <BackIcon />
       </BackLink>
       <h1>{title}</h1>
       <HomeLogo className={styles.home} />

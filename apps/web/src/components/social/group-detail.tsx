@@ -48,14 +48,13 @@ function PastPolls({ polls, onOpen, onClose }: {
   </Modal>;
 }
 
-export function GroupDetailView({ userId, detail, section, photo, isSaving, errorMessage, isLoadingList, onSectionChange, onBack, onInvite, onLeave, onAction, onCreatePoll, onClearError, onMovie, onList, onCancelList }: {
+export function GroupDetailView({ userId, detail, section, photo, isSaving, errorMessage, onSectionChange, onBack, onInvite, onLeave, onAction, onCreatePoll, onClearError, onMovie, onList }: {
   userId: string;
   detail: GroupDetail;
   section: GroupSection;
   photo: ReactNode;
   isSaving: boolean;
   errorMessage: string;
-  isLoadingList: boolean;
   onSectionChange: (section: GroupSection) => void;
   onBack: () => void;
   onInvite: () => void;
@@ -65,8 +64,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
   onCreatePoll: (action: Extract<GroupAction, { action: "createPoll" }>) => Promise<string | null>;
   onClearError: () => void;
   onMovie: (movie: ArchiveMovie) => void;
-  onList: (listId: string) => void;
-  onCancelList: () => void;
+  onList: (shareId: string) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<OpenSheet | null>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
@@ -124,7 +122,6 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
     }
     if (section === "lists") {
       return <GroupSharedLists {...shareProps} shares={detail.shares}
-        isLoadingList={isLoadingList} onCancelList={onCancelList}
         onAdd={() => showSheet({ type: "share", kind: "lists" })} onList={onList} />;
     }
     return <GroupPollList polls={detail.polls} memberCount={detail.members.length}

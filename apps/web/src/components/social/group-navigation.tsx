@@ -1,5 +1,5 @@
 import type { CSSProperties, Ref } from "react";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import type { GroupSection } from "@/lib/group-navigation";
 import styles from "./group-detail.module.css";
 
@@ -14,7 +14,7 @@ export function GroupBackButton({ onBack }: { onBack?: () => void }) {
   return (
     <div className={styles.top}>
       <button type="button" className={styles.back} onClick={onBack}>
-        <ArrowLeft size={18} aria-hidden="true" /> 그룹
+        <BackIcon /> 그룹
       </button>
     </div>
   );

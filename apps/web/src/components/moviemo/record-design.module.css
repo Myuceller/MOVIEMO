@@ -41,6 +41,18 @@
 .switchRow input:checked + i::after { background:var(--on-ink); transform:translateX(16px); }
 .switchRow input:focus-visible + i { outline:2px solid var(--accent); outline-offset:3px; }
 .history { font-size:var(--fs-13); padding:4px 0 0; }
+.saveNotice { scroll-margin-bottom:90px; }
+.conflict {
+  padding:16px;
+  border-radius:14px;
+  background:light-dark(#fff0ea, #432922);
+  color:var(--ink);
+  font-size:var(--fs-14);
+  line-height:1.6;
+}
+.conflict p,.conflict dl { margin:6px 0 0; }
+.conflict dt { font-weight:700; margin-top:12px; }
+.conflict dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; max-height:10em; overflow:auto; }
 .history>small { display:block; margin-top:8px; font-size:var(--fs-13); color:light-dark(#6d6d78, #b5b5bf); }
 .pendingSubmit { background:var(--soft); border-radius:999px; min-height:56px; }
 .submit { width:100%; min-height:56px; font-size:var(--fs-15); box-shadow:0 10px 30px #0000003d; }

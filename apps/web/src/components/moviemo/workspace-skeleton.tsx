@@ -5,7 +5,7 @@ import app from "./workspace-shell.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";
-import { parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
+import { parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import { readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { getTodayInSeoul } from "@/lib/scene-model";
 import { readCollectionViewFromUrl } from "@/lib/collection-navigation";
@@ -19,7 +19,7 @@ import { readView, subscribeView, navigateWorkspace, type View } from "./workspa
 
 export function FriendsWorkspaceSkeleton() {
   const hash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
-  return <FriendsTabSkeleton groupLocation={parseGroupLocation(hash)} />;
+  return <FriendsTabSkeleton groupLocation={parseGroupLocation(hash)} profileId={parseProfileLocation(hash)} />;
 }
 
 /** Session and workspace module loading share the same geometry as the ready screen. */

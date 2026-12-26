@@ -24,8 +24,9 @@ export function readView(): View {
 }
 
 export function navigateWorkspace(view: View) {
+  const isChangingView = readView() !== view;
   const destination = `#${view}`;
   if (window.location.hash !== destination) window.location.hash = destination;
-  // The stylesheet applies smooth scrolling only when motion is enabled.
-  window.scrollTo({ top: 0, behavior: "auto" });
+  // Only a tap on the active tab should follow the page's smooth scroll setting.
+  window.scrollTo({ top: 0, behavior: isChangingView ? "instant" : "auto" });
 }

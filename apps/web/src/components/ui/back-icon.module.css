@@ -1,0 +1,2 @@
+/* The chevron has empty space inside its box; the margins pull it close to the label. The page clips anything left of its edge, so the arrow's tip must stay inside it. */
+.icon { flex:none; margin-left:-10px; margin-right:-7px; }

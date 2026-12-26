@@ -3,7 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { getMovie } from "@/server/movies/service";
 import { parseMovieId } from "@/server/movies/validation";
 import { ApiError } from "@/server/http/errors";
@@ -24,7 +24,7 @@ export default async function MoviePage({ params }: Props) {
   const movie = await read((await params).id);
   return <PublicLayout><main id="main" className={styles.page}>
     <BackLink href="/films" className={styles.backLink}>
-      <ArrowLeft size={16} aria-hidden="true" />돌아가기
+      <BackIcon />돌아가기
     </BackLink>
     <article className={styles.detail}>
     {movie.poster && <Image

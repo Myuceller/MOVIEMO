@@ -194,8 +194,9 @@ export function TierListBoard({ content, editable = false, onChange }: {
     function scrollWhileDragging() {
       if (!gesture.active || gestureRef.current !== gesture) return;
       const previousScrollY = window.scrollY;
-      if (gesture.y < 55) window.scrollBy(0, -12);
-      else if (gesture.y > window.innerHeight - 55) window.scrollBy(0, 12);
+      // 손가락이 멈춰 있어도 스크롤된 위치에서 같은 프레임에 대상 행을 다시 찾는다.
+      if (gesture.y < 55) window.scrollBy({ top: -12, behavior: "instant" });
+      else if (gesture.y > window.innerHeight - 55) window.scrollBy({ top: 12, behavior: "instant" });
       if (window.scrollY !== previousScrollY) updateDropTarget();
       animationFrame = requestAnimationFrame(scrollWhileDragging);
     }
@@ -204,7 +205,7 @@ export function TierListBoard({ content, editable = false, onChange }: {
       gesture.y = y;
       const distance = Math.hypot(gesture.x - gesture.startX, gesture.y - gesture.startY);
       if (!gesture.active && pointerType === "touch" && distance > movementThreshold) {
-        finishGesture(false);
+        finishGesture();
         return;
       }
       if (!gesture.active && pointerType === "pointer" && distance > movementThreshold) activateDrag();
@@ -221,18 +222,19 @@ export function TierListBoard({ content, editable = false, onChange }: {
       if (touch) updateGesture(touch.clientX, touch.clientY, () => moveEvent.preventDefault());
     }
     function handleUp(upEvent: PointerEvent) {
-      if (upEvent.pointerId === gesture.pointerId) finishGesture(true);
+      if (upEvent.pointerId === gesture.pointerId) finishGesture(upEvent);
     }
     function handleCancel(cancelEvent: PointerEvent) {
-      if (cancelEvent.pointerId === gesture.pointerId) finishGesture(false);
+      if (cancelEvent.pointerId === gesture.pointerId) finishGesture();
     }
     function handleTouchEnd(endEvent: TouchEvent) {
-      if ([...endEvent.changedTouches].some((touch) => touch.identifier === gesture.pointerId)) finishGesture(true);
+      const touch = [...endEvent.changedTouches].find((entry) => entry.identifier === gesture.pointerId);
+      if (touch) finishGesture(touch);
     }
     function handleTouchCancel(cancelEvent: TouchEvent) {
-      if ([...cancelEvent.changedTouches].some((touch) => touch.identifier === gesture.pointerId)) finishGesture(false);
+      if ([...cancelEvent.changedTouches].some((touch) => touch.identifier === gesture.pointerId)) finishGesture();
     }
-    function finishGesture(commit: boolean) {
+    function finishGesture(releasePoint?: PointerEvent | Touch) {
       if (gesture.timer) clearTimeout(gesture.timer);
       cancelAnimationFrame(animationFrame);
       window.removeEventListener("pointermove", handleMove);
@@ -243,14 +245,18 @@ export function TierListBoard({ content, editable = false, onChange }: {
       window.removeEventListener("touchcancel", handleTouchCancel);
       window.removeEventListener("blur", handleBlur);
       if (gesture.active) suppressClickUntilRef.current = performance.now() + 400;
-      if (gesture.active && commit && gesture.isOverBoard) {
-        onChange?.({ ...content, items: moveTierMovie(content.items, gesture.movieId, gesture.target.rankId, gesture.target.index) });
+      if (gesture.active && releasePoint) {
+        const target = findDropPosition(releasePoint.clientX, releasePoint.clientY, gesture.movieId);
+        if (target) {
+          const items = moveTierMovie(content.items, gesture.movieId, target.rankId, target.index);
+          onChange?.({ ...content, items });
+        }
       }
       gestureRef.current = null;
       stopGestureRef.current = null;
       setDrag(null);
     }
-    function handleBlur() { finishGesture(false); }
+    function handleBlur() { finishGesture(); }
     if (pointerType === "touch") {
       window.addEventListener("touchmove", handleTouchMove, { passive: false });
       window.addEventListener("touchend", handleTouchEnd);
@@ -261,7 +267,7 @@ export function TierListBoard({ content, editable = false, onChange }: {
       window.addEventListener("pointercancel", handleCancel);
     }
     window.addEventListener("blur", handleBlur);
-    stopGestureRef.current = () => finishGesture(false);
+    stopGestureRef.current = finishGesture;
     if (pointerType === "touch") gesture.timer = setTimeout(activateDrag, touchHoldMs);
   }
   function handlePosterPointerDown(event: ReactPointerEvent<HTMLButtonElement>, item: TierListItem) {
@@ -275,9 +281,12 @@ export function TierListBoard({ content, editable = false, onChange }: {
 
   function addRank() {
     const existingRankIds = new Set(content.ranks.map(rank => rank.id));
-    let rankNumber = 1;
-    while (existingRankIds.has(`rank-${rankNumber}`)) rankNumber += 1;
-    const rank = { id: `rank-${rankNumber}`, name: `등급 ${content.ranks.length + 1}` };
+    const existingRankNames = new Set(content.ranks.map(rank => rank.name.trim()));
+    let idNumber = 1;
+    while (existingRankIds.has(`rank-${idNumber}`)) idNumber += 1;
+    let nameNumber = content.ranks.length + 1;
+    while (existingRankNames.has(`등급 ${nameNumber}`)) nameNumber += 1;
+    const rank = { id: `rank-${idNumber}`, name: `등급 ${nameNumber}` };
     onChange?.({ ...content, ranks: [...content.ranks, rank] });
   }
   function moveRank(rankId: string, direction: -1 | 1) {
@@ -353,13 +362,13 @@ export function TierListBoard({ content, editable = false, onChange }: {
           data-drop-active={(drag?.isOverBoard && targetRankId === rankId) || undefined}
         >
           <div className={styles.rank} style={{ backgroundColor: rankId ? rankColors[index % rankColors.length] : "#f1f1f3" }}>
-            <div className={styles.rankLabel}>
+            <div className={styles.rankLabel} data-rank-name={editable && rankId ? rank.name : undefined}>
               {editable && rankId
                 ? <textarea
                     aria-label={`${rank.name || "이름 없는"} 등급 이름`}
                     value={rank.name}
                     maxLength={30}
-                    rows={Math.min(6, Math.max(1, Math.ceil(Array.from(rank.name).length / 5)))}
+                    rows={1}
                     spellCheck={false}
                     onChange={(event) => onChange?.({
                       ...content,

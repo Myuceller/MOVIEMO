@@ -1,0 +1,65 @@
+.page { --line:light-dark(#e6e6e3,#38383e); max-width:640px; margin:0 auto; padding-bottom:40px; }
+.top { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; min-height:56px; margin:0 -20px 6px; padding:0 20px; border-bottom:1px solid transparent; background:transparent; transition:border-color .2s, background-color .2s; }
+/* The bar only gets a background once it floats over the page, so the avatar's glow is not cut off by it. */
+.top[data-collapsed="true"] { border-bottom-color:var(--line); background:var(--background,#fafafa); }
+.pinnedName { display:flex; align-items:center; flex:1; gap:10px; min-width:0; opacity:0; transform:translateY(6px); transition:opacity .2s var(--ease), transform .2s var(--ease); pointer-events:none; }
+.top[data-collapsed="true"] .pinnedName { opacity:1; transform:none; }
+.pinnedName b { overflow:hidden; font-size:17px; font-weight:800; letter-spacing:-.4px; text-overflow:ellipsis; white-space:nowrap; }
+.page .back { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:6px 0; border:0; background:none; color:light-dark(#66666d,#b1b1ba); font-size:16px; font-weight:700; }
+.page .menuButton { margin-left:auto; display:grid; place-items:center; width:40px; height:40px; padding:0; border:0; border-radius:50%; background:var(--soft); color:var(--ink); font-size:20px; font-weight:800; letter-spacing:1px; }
+
+.who { display:flex; flex-direction:column; align-items:center; padding:8px 0 20px; text-align:center; }
+.who h1 { margin:14px 0 0; font-size:26px; font-weight:800; letter-spacing:-1px; overflow-wrap:anywhere; }
+.achievementTitle { margin:5px 0 0; color:light-dark(#8a8a92,#aaaab4); font-size:15px; font-weight:600; }
+.friendCount { margin:10px 0 0; color:light-dark(#66666d,#b1b1ba); font-size:15px; }
+.friendCount b { color:var(--ink); font-weight:700; }
+.friendState { display:inline-flex; align-items:center; gap:6px; height:40px; margin-top:14px; padding:0 16px; border:1px solid light-dark(#dcdcd8,#4a4a53); border-radius:99px; color:var(--ink); font-size:15px; font-weight:700; }
+.who > div { margin-top:14px; }
+
+.stats { display:flex; margin:0; border-block:1px solid var(--line); }
+.stats > div { min-width:0; overflow-wrap:anywhere; display:flex; flex-direction:column-reverse; flex:1; padding:14px 0; text-align:center; }
+.stats > div + div { border-left:1px solid var(--line); }
+.stats dd { margin:0 0 3px; font-size:24px; font-weight:800; letter-spacing:-.8px; }
+.stats dt { color:light-dark(#77777e,#aaaab4); font-size:14px; }
+
+.sectionHead { display:flex; align-items:baseline; justify-content:space-between; margin:26px 0 8px; }
+.sectionHead h2 { margin:0; font-size:19px; font-weight:800; letter-spacing:-.6px; }
+.page .sectionHead button { min-height:32px; padding:0; border:0; background:none; color:light-dark(#66666d,#b1b1ba); font-size:15px; font-weight:700; }
+
+.facts { margin:0; }
+.facts > div { display:flex; align-items:baseline; justify-content:space-between; gap:16px; padding:15px 0; border-top:1px solid var(--line); }
+.facts > div:first-child { border-top:0; }
+.facts dt { flex:none; color:light-dark(#66666d,#b1b1ba); font-size:15px; }
+.facts dd { margin:0; font-size:17px; font-weight:800; text-align:right; overflow-wrap:anywhere; }
+
+.posters { display:flex; gap:8px; margin:0 -20px; padding:0 20px; overflow-x:auto; scrollbar-width:none; }
+.posters::-webkit-scrollbar { display:none; }
+.page .posters button { flex:none; width:96px; padding:0; border:0; background:none; }
+.posters img,.posters .pendingPoster { display:block; width:96px; height:auto; aspect-ratio:2 / 3; border-radius:10px; object-fit:cover; background:var(--soft); }
+
+.record { padding:13px 0; border-top:1px solid var(--line); }
+.record:first-of-type { border-top:0; }
+.page .recordFilm { display:flex; align-items:center; gap:14px; width:100%; padding:0; border:0; background:none; color:inherit; text-align:left; }
+.recordFilm img,.recordFilm .pendingPoster { flex:none; width:56px; height:auto; aspect-ratio:2 / 3; border-radius:8px; object-fit:cover; background:var(--soft); }
+.recordFilm > span:last-child { min-width:0; }
+.recordFilm strong { display:block; font-size:17px; font-weight:750; overflow-wrap:anywhere; }
+.recordFilm small { display:block; margin-top:4px; color:light-dark(#8a8a92,#aaaab4); font-size:14px; }
+.recordFilm small b { color:var(--accent); font-weight:800; }
+.review { margin:12px 0 0; color:light-dark(#55555d,#c3c3cc); font-size:15px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+.page .spoiler { width:100%; min-height:44px; margin-top:12px; border:0; border-radius:12px; background:var(--soft); color:light-dark(#66666d,#b1b1ba); font-size:14px; }
+.page .moreButton { display:block; width:100%; min-height:54px; margin-top:10px; border:1px solid light-dark(#dcdcd8,#4a4a53); border-radius:99px; background:none; color:var(--ink); font-size:16px; font-weight:800; }
+
+.hidden { display:flex; flex-direction:column; align-items:center; gap:12px; margin:0; padding:44px 20px; color:light-dark(#77777e,#aaaab4); font-size:15px; line-height:1.6; text-align:center; white-space:pre-line; }
+.lockIcon { display:grid; place-items:center; width:52px; height:52px; border-radius:50%; background:var(--soft); }
+.empty { padding:32px 0; color:var(--muted); font-size:15px; text-align:center; }
+
+.sheet { overflow-wrap:anywhere; display:flex; flex-direction:column; gap:10px; padding-bottom:8px; }
+.confirmText { margin:4px 0 0; font-size:18px; font-weight:800; }
+.confirmNote { margin:0 0 8px; color:light-dark(#77777e,#aaaab4); font-size:14px; line-height:1.6; }
+.page .dangerButton, .sheet .dangerButton { min-height:54px; border:0; border-radius:99px; background:light-dark(#fff0ee,#432622); color:light-dark(#b42318,#ff998d); font-size:17px; font-weight:800; }
+.sheet .quietButton { min-height:48px; border:0; background:none; color:light-dark(#66666d,#b1b1ba); font-size:16px; font-weight:700; }
+.sheet button:disabled { opacity:.5; }
+.error { margin:16px 0; color:light-dark(#b42318,#ff998d); font-size:14px; line-height:1.7; }
+.error button { margin-left:8px; padding:8px 12px; border:0; border-radius:99px; background:var(--soft); color:var(--ink); }
+.page button:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+@media (prefers-reduced-motion: reduce) { .top, .pinnedName { transition:none; } }

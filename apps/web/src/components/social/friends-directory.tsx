@@ -3,10 +3,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { FriendsListSkeleton } from "./people-skeletons";
-import { PeopleList, usePeoplePage, type ProfilePreview } from "./people-list";
+import { PeopleList, usePeoplePage } from "./people-list";
 import styles from "./friends-tab.module.css";
 
-type ProfileOpener = (profile: ProfilePreview) => void;
+type ProfileOpener = (profileId: string) => void;
 type DirectoryOrder = "waiting" | "ready" | "summary-last" | "requests-last";
 const INITIAL_DIRECTORY_WAIT_MS = 3_000;
 const PEOPLE_PER_PAGE = 10;

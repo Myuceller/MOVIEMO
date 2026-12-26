@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Globe2, Info, LockKeyhole, UsersRound } from "lucide-react";
 import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
+import { buildProfileChanges } from "@/lib/profile-settings";
 import { validateNickname } from "@/lib/profile-name";
 import type { CollectionVisibility, OwnProfile } from "@/types/social";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -51,7 +52,9 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
   const name = draft.displayName ?? profile?.displayName ?? "";
   const visibility = draft.collectionVisibility ?? profile?.collectionVisibility;
   const nicknameError = !profile || name === profile.displayName ? undefined : validateNickname(name);
-  const changed = !!profile && (name.trim() !== profile.displayName || visibility !== profile.collectionVisibility);
+  const changes = profile && visibility
+    ? buildProfileChanges(profile, { displayName: name, collectionVisibility: visibility })
+    : null;
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -70,11 +73,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile || disabled || pending.current || !changed || nicknameError) return;
-    // 다른 기기에서 바꾼 공개 범위를 이전 값으로 덮지 않도록 수정한 항목만 보낸다.
-    const changes: ProfileChanges = {};
-    if (name.trim() !== profile.displayName) changes.displayName = name.trim();
-    if (visibility !== profile.collectionVisibility) changes.collectionVisibility = visibility;
+    if (!profile || disabled || pending.current || !changes || nicknameError) return;
     const controller = new AbortController();
     pending.current = controller;
     onSavingChange(true);
@@ -160,10 +159,10 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
       <div className={styles.actions}>
         {saved && <span className={styles.success} role="status"><Check size={16} />저장했어요.</span>}
         {error && <span className={styles.error} role="alert">{error}</span>}
-        {profile && (changed || name !== profile.displayName) && (
+        {profile && (changes || name !== profile.displayName) && (
           <button className={styles.cancel} type="button" disabled={disabled} onClick={() => editProfile({})}>취소</button>
         )}
-        <button className={styles.save} type="submit" disabled={disabled || !changed || !!nicknameError}>
+        <button className={styles.save} type="submit" disabled={disabled || !changes || !!nicknameError}>
           {isSaving ? <LoadingIndicator size="small" label="저장 중…" /> : "변경사항 저장"}
         </button>
       </div>
