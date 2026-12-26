@@ -8,6 +8,8 @@ import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
+import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
 import { checkGuestFriendsLayout } from '../../apps/web/tests/friends-layout.browser.mjs';
 import { checkDelayedMemberDirectory } from '../../apps/web/tests/member-directory.browser.mjs';
 import { checkDeferredWorkspaceAuth } from '../../apps/web/tests/workspace-auth.browser.mjs';
@@ -262,6 +264,8 @@ try {
       ['Back and Forward through workspace tabs', checkNavigation],
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],
       ['Guest recommendation prompt opens sign-in', checkGuestRecommendations],
+      ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
+      ['Landing and document layout during font loading', page => checkEntryFonts(page, base)],
       ['Responsive discovery artwork before hydration', page => checkDiscoveryEntry(page, base)],
       ['Guest settings during session and poster loading', page => checkGuestSettingsLayout(page, base)],
       ['Guest friends during loading, failure, retry and results', page => checkGuestFriendsLayout(page, base)],
