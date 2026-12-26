@@ -19,11 +19,15 @@ function findChoice(visibility: CollectionVisibility) {
   return visibilityChoices.find(choice => choice.value === visibility) ?? visibilityChoices[0];
 }
 
+export function VisibilityLineSkeleton() {
+  return <div className={styles.line} aria-hidden="true"><span className={styles.placeholder} /></div>;
+}
+
 /** One line at the top of the friends screen: who can see my records, with a sheet to change it. */
 export function VisibilityLine({ userId }: { userId: string }) {
   const { profile, loading } = useOwnProfile(userId);
   const [isOpen, setIsOpen] = useState(false);
-  if (loading) return <div className={styles.line} aria-hidden="true"><span className={styles.placeholder} /></div>;
+  if (loading) return <VisibilityLineSkeleton />;
   if (!profile) return null;
 
   return <>

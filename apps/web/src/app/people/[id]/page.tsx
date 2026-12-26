@@ -1,5 +1,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
+import { BackIcon } from "@/components/ui/back-icon";
+import { BackLink } from "@/components/layout/back-link";
 import { PublicLayout } from "@/components/public/public-layout";
 import { PublicCommunity } from "@/components/public/public-community";
 import { readPublicSocial } from "@/server/social/public-repository";
@@ -18,5 +20,14 @@ export async function generateMetadata({ params }: Props) {
 }
 export default async function Page({ params }: Props) {
   const { id } = await params; const data = await read(id);
-  return <PublicLayout><main id="main" className={styles.page}><PublicCommunity profileId={id} initialData={data} /></main></PublicLayout>;
+  return (
+    <PublicLayout>
+      <main id="main" className={styles.page}>
+        <BackLink href="/community" className={styles.backLink}>
+          <BackIcon />공개 기록으로
+        </BackLink>
+        <PublicCommunity profileId={id} initialData={data} />
+      </main>
+    </PublicLayout>
+  );
 }

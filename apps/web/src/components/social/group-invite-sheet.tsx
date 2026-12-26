@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
 import { UserAvatar } from "@/components/profile/user-avatar";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { AvatarPlaceholder, LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import { requestSocial } from "@/lib/api/social";
 import type { GroupAction } from "@/types/group";
 import type { SocialList, SocialProfile } from "@/types/social";
@@ -94,7 +94,17 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds =
         </label>
       </>}
       <span className={styles.label}>친구 선택 {inviteeIds.length > 0 && `· ${inviteeIds.length}명`}</span>
-      {!currentResult && <ContentSkeleton variant="rows" count={3} label="친구 목록을 불러오는 중" />}
+      {!currentResult && (
+        <LoadingRegion label="친구 목록을 불러오는 중">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className={styles.friendRow}>
+              <AvatarPlaceholder />
+              <span className={styles.friendName}><TextPlaceholder width="6em" /></span>
+              <span className={styles.check} />
+            </div>
+          ))}
+        </LoadingRegion>
+      )}
       {currentResult?.errorMessage && <p role="alert" className={styles.alert}>
         {currentResult.errorMessage}
       </p>}

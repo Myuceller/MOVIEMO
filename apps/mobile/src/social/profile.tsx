@@ -6,6 +6,7 @@ import {
   type AchievementCollection,
 } from "@moviemo/domain";
 import type { CollectionVisibility, FilmListSummary, OwnProfile, TierListSummary } from "@moviemo/types";
+import { getProfileChanges } from "./model";
 import { pickPhoto } from "./photo";
 import { Resource, useAccount, useMutation } from "./requests";
 import { Action, Avatar, Choices, confirmAction, Pager, SearchField, styles } from "./ui";
@@ -25,24 +26,24 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
   const [visibility, setVisibility] = useState(profile.collectionVisibility);
-  const [savedVisibility, setSavedVisibility] = useState(profile.collectionVisibility);
+  const [savedProfile, setSavedProfile] = useState(profile);
   const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
   const [titlesVisible, setTitlesVisible] = useState(Boolean(showAchievements));
   const { save, saving } = useMutation();
+  const changes = getProfileChanges(savedProfile, { displayName, collectionVisibility: visibility });
 
   async function saveProfile() {
-    const updated = await save<OwnProfile>("/api/social", "PATCH", {
-      displayName: displayName.trim(),
-      collectionVisibility: visibility,
-    });
+    if (!changes) return;
+    const updated = await save<OwnProfile>("/api/social", "PATCH", changes);
     if (!updated) return;
-    setSavedVisibility(updated.collectionVisibility);
+    setSavedProfile(updated);
     setDisplayName(updated.displayName);
+    setVisibility(selected => selected === visibility ? updated.collectionVisibility : selected);
     Alert.alert("프로필을 저장했어요.");
   }
 
   function confirmSave() {
-    if (visibility === savedVisibility || visibility === "private") {
+    if (!changes?.collectionVisibility || changes.collectionVisibility === "private") {
       void saveProfile();
       return;
     }
@@ -71,10 +72,10 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
     <>
       <View style={styles.card}>
         <View style={styles.row}>
-          <Avatar name={displayName || profile.displayName} uri={avatarUrl} />
+          <Avatar name={displayName || savedProfile.displayName} uri={avatarUrl} />
           <View style={styles.grow}>
             <Text style={styles.accent}>{findAchievement(equippedTitle).title}</Text>
-            <Text style={styles.title}>{displayName || profile.displayName}</Text>
+            <Text style={styles.title}>{displayName || savedProfile.displayName}</Text>
           </View>
         </View>
         <View style={styles.wrap}>
@@ -99,7 +100,7 @@ export function ProfileEditor({ profile, showAchievements }: ProfileEditorProps)
         />
         <Text style={styles.label}>별점과 감상을 볼 수 있는 사람</Text>
         <Choices labels={visibilityLabels} selected={visibility} onSelect={setVisibility} />
-        <Action label="프로필 저장" primary disabled={!displayName.trim() || saving} onPress={confirmSave} />
+        <Action label="프로필 저장" primary disabled={!changes || saving} onPress={confirmSave} />
       </View>
       <Action
         label={titlesVisible ? "도전과제 닫기" : "도전과제 · 칭호 바꾸기"}

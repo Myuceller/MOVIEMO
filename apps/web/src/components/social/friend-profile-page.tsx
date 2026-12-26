@@ -6,7 +6,7 @@ import { Check, LockKeyhole } from "lucide-react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { Modal } from "@/components/moviemo/ui";
 import { BackIcon } from "@/components/ui/back-icon";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { ProfileRecordsSkeleton, UserProfileSkeleton } from "./user-profile-skeleton";
 import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { useSocialResource } from "@/hooks/use-social-resource";
 import { findAchievement } from "@/lib/achievements";
@@ -64,7 +64,7 @@ export function FriendProfilePage({ userId, profileId, onBack, onMovie }: Friend
       </span>}
       {data?.profile.friendship === "friends" && <FriendMenu userId={userId} profile={data.profile} />}
     </div>
-    {loading && <ContentSkeleton variant="profile" label="프로필을 불러오는 중" />}
+    {loading && <UserProfileSkeleton />}
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRetryCount(count => count + 1)}>다시 시도</button></p>}
     {data && <>
       <ProfileHeader userId={userId} profile={data.profile} nameRef={nameRef} onBlocked={onBack} />
@@ -200,7 +200,7 @@ function RecordPages({ userId, profileId, page, firstPage, onMovie, onBlocked }:
 
   return <>
     {resource.error && <p className={styles.error} role="alert">{resource.error} <button type="button" onClick={() => setRetryCount(count => count + 1)}>다시 시도</button></p>}
-    {resource.loading && <ContentSkeleton variant="people" count={2} label="기록을 불러오는 중" />}
+    {resource.loading && <ProfileRecordsSkeleton />}
     {collection && <>
       {collection.records.map(record => <RecordRow key={record.id} viewerId={userId} record={record} onMovie={onMovie} onBlocked={onBlocked} />)}
       {collection.hasNext && !isNextOpen && <button type="button" className={styles.moreButton} onClick={() => setIsNextOpen(true)}>더 보기</button>}

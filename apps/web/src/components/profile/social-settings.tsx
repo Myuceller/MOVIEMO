@@ -1,175 +1,171 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Check, Globe2, Info, LockKeyhole, UsersRound } from "lucide-react";
 import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
 import { buildProfileChanges } from "@/lib/profile-settings";
+import { validateNickname } from "@/lib/profile-name";
 import type { CollectionVisibility, OwnProfile } from "@/types/social";
-import { AvatarEditor } from "./avatar-editor";
-import skeleton from "@/components/ui/content-skeleton.module.css";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import shimmer from "@/components/ui/content-skeleton.module.css";
 import styles from "./social-settings.module.css";
 
-export function SocialSettings({
-  profile,
-  error,
-  loading,
-  onRetry,
-  children,
-}: {
-  profile?: OwnProfile;
-  error?: string;
-  loading: boolean;
-  onRetry: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      {loading && (
-        <div className={styles.avatarEditor} role="status" aria-busy="true">
-          <span className="sr-only">프로필 설정을 불러오는 중</span>
-          <div className={styles.avatarRow} aria-hidden="true">
-            <span className={`${skeleton.block} ${styles.pendingAvatar}`} />
-            <span className={`${skeleton.block} ${styles.pendingPhotoAction}`} />
-          </div>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}{" "}
-          <button type="button" onClick={onRetry}>
-            다시 시도
-          </button>
-        </p>
-      )}
-      {profile && <AvatarEditor key={`avatar-${profile.id}`} profile={profile} />}
-      {children}
-      {loading && (
-        <div className={`${styles.form} ${styles.pendingForm}`} aria-hidden="true">
-          <span className={skeleton.block} />
-          <span className={skeleton.block} />
-          <span className={skeleton.block} />
-        </div>
-      )}
-      {profile && <ProfileForm key={profile.id} userId={profile.id} profile={profile} />}
-    </>
-  );
+const visibilityOptions = [
+  { value: "private", label: "나만 보기", icon: LockKeyhole },
+  { value: "friends", label: "친구만 보기", icon: UsersRound },
+  { value: "public", label: "전체 공개", icon: Globe2 },
+] as const;
+
+const visibilityDescriptions: Record<CollectionVisibility, string> = {
+  private: "내 별점과 리뷰는 나만 볼 수 있어요.",
+  friends: "친구만 내 별점과 리뷰를 볼 수 있어요.",
+  public: "비회원도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.",
+};
+const listVisibilityNote = "영화 리스트와 티어표는 각각 공개 범위를 설정해요.";
+
+interface SavingProps {
+  disabled: boolean;
+  isSaving: boolean;
+  onSavingChange: (saving: boolean) => void;
 }
 
-function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile }) {
-  const [displayName, setDisplayName] = useState(profile.displayName);
-  const [collectionVisibility, setCollectionVisibility] = useState(profile.collectionVisibility);
-  const [savedProfile, setSavedProfile] = useState(profile);
-  const changes = buildProfileChanges(savedProfile, { displayName, collectionVisibility });
-  const [busy, setBusy] = useState(false);
+interface SocialSettingsProps extends SavingProps {
+  profile?: OwnProfile;
+  loading: boolean;
+}
+
+export function SocialSettings({ profile, loading, ...formProps }: SocialSettingsProps) {
+  if (!loading && !profile) {
+    return <p className={styles.help}>프로필을 다시 불러오면 설정을 변경할 수 있어요.</p>;
+  }
+  return <ProfileForm key={profile?.id} profile={profile} {...formProps} />;
+}
+
+type ProfileChanges = Partial<Pick<OwnProfile, "displayName" | "collectionVisibility">>;
+
+function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProps & { profile?: OwnProfile }) {
+  const [draft, setDraft] = useState<ProfileChanges>({});
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [saved, setSaved] = useState(false);
   const pending = useRef<AbortController | null>(null);
-  const visibilityDescriptions: Record<CollectionVisibility, string> = {
-    private: "내 별점과 리뷰를 나만 볼 수 있어요.",
-    friends: "수락한 친구가 내 별점과 리뷰를 볼 수 있어요.",
-    public: "로그인하지 않은 사람도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.",
-  };
+  const name = draft.displayName ?? profile?.displayName ?? "";
+  const visibility = draft.collectionVisibility ?? profile?.collectionVisibility;
+  const nicknameError = !profile || name === profile.displayName ? undefined : validateNickname(name);
+  const changes = profile && visibility
+    ? buildProfileChanges(profile, { displayName: name, collectionVisibility: visibility })
+    : null;
+
   useEffect(() => () => pending.current?.abort(), []);
+
+  function editProfile(changes: ProfileChanges) {
+    if (!profile) return;
+    // 값을 원래대로 돌린 항목은 사진 변경 등으로 최신 프로필을 받으면 그 값을 따른다.
+    setDraft({
+      displayName: changes.displayName === profile.displayName ? undefined : changes.displayName,
+      collectionVisibility: changes.collectionVisibility === profile.collectionVisibility
+        ? undefined
+        : changes.collectionVisibility,
+    });
+    setError("");
+    setSaved(false);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || !displayName.trim() || !changes) {
-      return;
-    }
+    if (!profile || disabled || pending.current || !changes || nicknameError) return;
     const controller = new AbortController();
     pending.current = controller;
-    setBusy(true);
+    onSavingChange(true);
     setError("");
-    setNotice("");
+    setSaved(false);
     try {
-      const result = await requestSocial<OwnProfile>(
-        userId,
-        "",
-        { method: "PATCH", body: changes },
-        controller.signal,
+      const updated = await requestSocial<OwnProfile>(
+        profile.id, "", { method: "PATCH", body: changes }, controller.signal,
       );
-      if (!controller.signal.aborted) {
-        setDisplayName(result.displayName);
-        setCollectionVisibility(result.collectionVisibility);
-        setSavedProfile(result);
-        setNotice("저장했어요.");
-        notifyProfileUpdated(result);
-      }
+      if (controller.signal.aborted) return;
+      notifyProfileUpdated(updated);
+      setDraft({});
+      setSaved(true);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof Error ? error.message : "설정을 저장하지 못했습니다.");
+        setError(error instanceof Error ? error.message : "설정을 저장하지 못했어요. 다시 시도해 주세요.");
       }
     } finally {
       pending.current = null;
-      if (!controller.signal.aborted) {
-        setBusy(false);
-      }
+      if (!controller.signal.aborted) onSavingChange(false);
     }
   }
+
   return (
-    <form className={styles.form} onSubmit={submit}>
+    <form className={styles.form} onSubmit={submit} aria-busy={!profile} inert={!profile}>
       <label className={styles.name}>
         공개 닉네임
-        <input
-          name="displayName"
-          autoComplete="nickname"
-          value={displayName}
-          required
-          maxLength={30}
-          disabled={busy}
-          onChange={(event) => {
-            setDisplayName(event.target.value);
-            setNotice("");
-          }}
-        />
+        <span className={styles.inputBox}>
+          <input
+            name={profile ? "displayName" : undefined}
+            autoComplete="nickname"
+            value={name}
+            required
+            maxLength={30}
+            disabled={disabled || !profile}
+            aria-invalid={!!nicknameError}
+            aria-describedby={nicknameError ? "nickname-error" : undefined}
+            onChange={event => editProfile({ ...draft, displayName: event.target.value })}
+          />
+          <span className={styles.counter} aria-hidden="true">
+            {profile && `${name.length} / 30`}
+          </span>
+          {!profile && <span className={`${shimmer.block} ${styles.pendingNickname}`} />}
+        </span>
       </label>
-      <fieldset className={styles.sharing} disabled={busy}>
+      {nicknameError && <p id="nickname-error" role="alert" className={styles.error}>{nicknameError}</p>}
+      <fieldset className={styles.sharing} disabled={disabled || !profile} aria-describedby="visibility-help">
         <legend>컬렉션 공개 범위</legend>
-        <p className={styles.visibilityIntro}>별점과 리뷰의 공개 범위예요. 영화 리스트와 티어표는 각각 공개 범위를 설정해요.</p>
         <div className={styles.visibilityOptions}>
-          {(
-            [
-              ["private", "나만 보기"],
-              ["friends", "친구만 보기"],
-              ["public", "전체 공개"],
-            ] as const
-          ).map(([value, label]) => (
+          {visibilityOptions.map(({ value, label, icon: Icon }) => (
             <label key={value} className={styles.visibilityOption}>
               <input
                 type="radio"
                 name="collectionVisibility"
                 value={value}
-                checked={collectionVisibility === value}
-                onChange={() => {
-                  setCollectionVisibility(value);
-                  setNotice("");
-                }}
+                checked={visibility === value}
+                onChange={() => editProfile({ ...draft, collectionVisibility: value })}
               />
-              <span>{label}</span>
+              <Icon size={19} aria-hidden="true" />
+              {label}
+              <span className={styles.check} aria-hidden="true"><Check size={11} strokeWidth={3.5} /></span>
             </label>
           ))}
         </div>
-        <p className={styles.visibilityDescription} aria-live="polite">
-          {visibilityDescriptions[collectionVisibility]}
-        </p>
+        <div className={styles.explanation} id="visibility-help">
+          <Info size={15} aria-hidden="true" />
+          <div className={styles.visibilityDescription}>
+            <div aria-hidden="true">
+              <p>{visibilityDescriptions.public}</p>
+              <p>{listVisibilityNote}</p>
+            </div>
+            <div>
+              <p aria-live="polite">
+                {visibility ? visibilityDescriptions[visibility] : (
+                  <span className={`${shimmer.block} ${styles.pendingDescription}`} />
+                )}
+              </p>
+              <p>{listVisibilityNote}</p>
+            </div>
+          </div>
+        </div>
       </fieldset>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className={styles.success}>
-          {notice}
-        </p>
-      )}
-      <button
-        className={styles.save}
-        type="submit"
-        disabled={busy || !displayName.trim() || !changes}
-      >
-        {busy ? <LoadingIndicator size="small" label="저장 중…" /> : "저장"}
-      </button>
+      <div className={styles.actions}>
+        {saved && <span className={styles.success} role="status"><Check size={16} />저장했어요.</span>}
+        {error && <span className={styles.error} role="alert">{error}</span>}
+        {profile && (changes || name !== profile.displayName) && (
+          <button className={styles.cancel} type="button" disabled={disabled} onClick={() => editProfile({})}>취소</button>
+        )}
+        <button className={styles.save} type="submit" disabled={disabled || !changes || !!nicknameError}>
+          {isSaving ? <LoadingIndicator size="small" label="저장 중…" /> : "변경사항 저장"}
+        </button>
+      </div>
     </form>
   );
 }

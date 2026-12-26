@@ -49,6 +49,9 @@ export function useOwnProfile(userId?: string) {
     profile: current?.profile,
     error: current?.error,
     loading: !!userId && !current,
-    reload: () => setAttempt((value) => value + 1),
+    reload: () => {
+      setResult(null);
+      setAttempt(value => value + 1);
+    },
   };
 }

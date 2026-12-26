@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { PeopleSkeletons } from "./people-skeletons";
 import { useSocialResource } from "@/hooks/use-social-resource";
 import type { SocialList, SocialTab } from "@/types/social";
 import { FriendshipActions } from "./friendship-actions";
@@ -17,7 +17,7 @@ export function usePeoplePage(userId: string, tab: SocialTab, options: { query?:
   const search = new URLSearchParams({ tab, q: query, page: String(page) }).toString();
   const list = useSocialResource<SocialList>(userId, search, JSON.stringify([revision, retryCount]));
   const retry = () => setRetryCount(count => count + 1);
-  return { list, page, setPage, retry };
+  return { list, page, setPage, retry, tab };
 }
 
 export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenProfile }: {
@@ -38,7 +38,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
 
   return <div ref={listTop} className={styles.results} tabIndex={-1}>
     {list.error && <div className={styles.error} role="alert">{list.error} <button type="button" onClick={retry}>다시 시도</button></div>}
-    {list.loading && <ContentSkeleton variant="people" count={loadingCount} label="친구 정보를 불러오는 중" />}
+    {list.loading && <PeopleSkeletons tab={people.tab} count={loadingCount} />}
     {list.data && <>
       <div className={styles.people}>
         {list.data.users.map(person => <article className={styles.person} key={person.id}>

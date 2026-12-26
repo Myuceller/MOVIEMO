@@ -3,6 +3,8 @@ export type AppRoutes = {
   Movies: { query: string; page: number };
   Movie: { id: string };
   Community: undefined;
+  MemberProfile: { id: string };
+  Group: { id: string };
   Profile: undefined;
   Print: undefined;
   Lists: { kind: "lists" | "tier-lists"; id?: string };

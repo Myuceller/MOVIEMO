@@ -162,7 +162,11 @@ function SharedLinkEntry() {
   );
 }
 
-export function Community({ onProfile, profileId }: { onProfile: OpenProfile; profileId?: string }) {
+type CommunityProps =
+  | { profileId: string; onProfile?: never }
+  | { profileId?: never; onProfile: OpenProfile };
+
+export function Community({ onProfile, profileId }: CommunityProps) {
   const { userId } = useAccount();
   const [query, setQuery] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
@@ -185,7 +189,7 @@ export function Community({ onProfile, profileId }: { onProfile: OpenProfile; pr
                     style={[styles.card, { maxWidth: 230 }]}
                     accessibilityRole={profileId ? "text" : "button"}
                     disabled={!!profileId}
-                    onPress={() => onProfile(profile.id)}
+                    onPress={() => onProfile?.(profile.id)}
                   >
                     <Text style={styles.title} numberOfLines={1}>{profile.displayName}</Text>
                     <Text style={styles.caption}>

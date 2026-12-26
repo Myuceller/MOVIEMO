@@ -1,7 +1,22 @@
 import Image from "next/image";
 import { Check, Plus } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
+import skeleton from "@/components/ui/content-skeleton.module.css";
 import styles from "./tier-candidate-grid.module.css";
+
+export function TierCandidateGridSkeleton() {
+  return (
+    <div className={styles.grid} role="status" aria-label="영화를 불러오는 중" aria-busy="true">
+      {Array.from({ length: 16 }, (_, index) => (
+        <div key={index} className={styles.movieButton} aria-hidden="true">
+          <span className={`${styles.poster} ${skeleton.block}`} />
+          <span className={`${styles.title} ${skeleton.block}`} />
+          <span className={`${styles.year} ${skeleton.block}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function TierCandidateGrid({
   movies,

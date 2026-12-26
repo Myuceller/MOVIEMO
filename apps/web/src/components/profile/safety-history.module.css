@@ -1,0 +1,24 @@
+.history:not([hidden]), .list {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.history:not([hidden]) { gap: 18px; padding: 4px 0 18px; }
+.history h3, .history p { margin: 0; font-size: inherit; }
+.history p:not([role="alert"]), .report small { color: var(--muted); }
+.entry { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.entry button, .entry strong { flex: none; }
+.entry button:disabled { opacity: .55; cursor: default; }
+.entry strong {
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--control-accent);
+  background: var(--control-tint);
+}
+.report + .report { border-top: 1px solid var(--border); padding-top: 10px; }
+.report small { display: block; margin-top: 4px; font-size: 12px; }
+.history a { justify-self: start; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.history a:hover { color: var(--control-accent); }

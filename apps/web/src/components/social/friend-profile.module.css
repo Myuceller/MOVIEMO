@@ -17,7 +17,7 @@
 .who > div { margin-top:14px; }
 
 .stats { display:flex; margin:0; border-block:1px solid var(--line); }
-.stats > div { display:flex; flex-direction:column-reverse; flex:1; padding:14px 0; text-align:center; }
+.stats > div { min-width:0; overflow-wrap:anywhere; display:flex; flex-direction:column-reverse; flex:1; padding:14px 0; text-align:center; }
 .stats > div + div { border-left:1px solid var(--line); }
 .stats dd { margin:0 0 3px; font-size:24px; font-weight:800; letter-spacing:-.8px; }
 .stats dt { color:light-dark(#77777e,#aaaab4); font-size:14px; }
@@ -35,12 +35,13 @@
 .posters { display:flex; gap:8px; margin:0 -20px; padding:0 20px; overflow-x:auto; scrollbar-width:none; }
 .posters::-webkit-scrollbar { display:none; }
 .page .posters button { flex:none; width:96px; padding:0; border:0; background:none; }
-.posters img { display:block; width:96px; height:auto; aspect-ratio:2 / 3; border-radius:10px; object-fit:cover; background:var(--soft); }
+.posters img,.posters .pendingPoster { display:block; width:96px; height:auto; aspect-ratio:2 / 3; border-radius:10px; object-fit:cover; background:var(--soft); }
 
 .record { padding:13px 0; border-top:1px solid var(--line); }
 .record:first-of-type { border-top:0; }
 .page .recordFilm { display:flex; align-items:center; gap:14px; width:100%; padding:0; border:0; background:none; color:inherit; text-align:left; }
-.recordFilm img { flex:none; width:56px; height:auto; aspect-ratio:2 / 3; border-radius:8px; object-fit:cover; background:var(--soft); }
+.recordFilm img,.recordFilm .pendingPoster { flex:none; width:56px; height:auto; aspect-ratio:2 / 3; border-radius:8px; object-fit:cover; background:var(--soft); }
+.recordFilm > span:last-child { min-width:0; }
 .recordFilm strong { display:block; font-size:17px; font-weight:750; overflow-wrap:anywhere; }
 .recordFilm small { display:block; margin-top:4px; color:light-dark(#8a8a92,#aaaab4); font-size:14px; }
 .recordFilm small b { color:var(--accent); font-weight:800; }
@@ -52,7 +53,7 @@
 .lockIcon { display:grid; place-items:center; width:52px; height:52px; border-radius:50%; background:var(--soft); }
 .empty { padding:32px 0; color:var(--muted); font-size:15px; text-align:center; }
 
-.sheet { display:flex; flex-direction:column; gap:10px; padding-bottom:8px; }
+.sheet { overflow-wrap:anywhere; display:flex; flex-direction:column; gap:10px; padding-bottom:8px; }
 .confirmText { margin:4px 0 0; font-size:18px; font-weight:800; }
 .confirmNote { margin:0 0 8px; color:light-dark(#77777e,#aaaab4); font-size:14px; line-height:1.6; }
 .page .dangerButton, .sheet .dangerButton { min-height:54px; border:0; border-radius:99px; background:light-dark(#fff0ee,#432622); color:light-dark(#b42318,#ff998d); font-size:17px; font-weight:800; }

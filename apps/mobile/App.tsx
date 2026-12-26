@@ -10,7 +10,7 @@ import { MovieDetailPage } from "./src/movie-detail/movie-detail-page";
 import { FilmsPage } from "./src/movie-search";
 import { readServerOrigin, type AppRoutes } from "./src/navigation";
 import { MovieLayout } from "./src/movie-layout";
-import { FriendsScreen, ProfileScreen } from "./src/social";
+import { FriendsScreen, GroupScreen, MemberProfileScreen, ProfileScreen } from "./src/social";
 import { SocialRefreshProvider } from "./src/social/requests";
 import { MainTabs } from "./src/main-tabs";
 import { ListsScreen } from "./src/lists";
@@ -23,9 +23,13 @@ const serverOrigin = readServerOrigin(
   process.env.EXPO_PUBLIC_API_URL, developmentHost, process.env.EXPO_PUBLIC_BUILD_CHANNEL,
 );
 const Stack = createNativeStackNavigator<AppRoutes>();
-type PageProps = NativeStackScreenProps<AppRoutes>;
+type AccountScreenProps =
+  | NativeStackScreenProps<AppRoutes, "Profile">
+  | NativeStackScreenProps<AppRoutes, "Community">
+  | NativeStackScreenProps<AppRoutes, "MemberProfile">
+  | NativeStackScreenProps<AppRoutes, "Group">;
 
-function MovieScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "Movie">) {
+function MovieScreen({ route }: NativeStackScreenProps<AppRoutes, "Movie">) {
   const { origin, openMovie } = useArchive();
   return (
     <MovieLayout>
@@ -33,11 +37,6 @@ function MovieScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "M
         movieId={route.params.id}
         baseUrl={origin}
         onRecord={openMovie}
-        onBackToFilms={() => {
-          const { index, routes } = navigation.getState();
-          if (routes[index - 1]?.name === "Movies") navigation.goBack();
-          else navigation.replace("Movies", { query: "", page: 1 });
-        }}
       />
     </MovieLayout>
   );
@@ -60,7 +59,7 @@ function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "
   );
 }
 
-function AccountScreen({ route, navigation }: PageProps) {
+function AccountScreen({ route, navigation }: AccountScreenProps) {
   const { origin } = useArchive();
   const props = {
     origin,
@@ -68,7 +67,16 @@ function AccountScreen({ route, navigation }: PageProps) {
     onOpenList: (id: string) => navigation.push("Lists", { kind: "lists", id }),
     onOpenTier: (id: string) => navigation.push("Lists", { kind: "tier-lists", id }),
   };
-  return route.name === "Profile" ? <ProfileScreen {...props} /> : <FriendsScreen {...props} initialTab="public" />;
+  if (route.name === "Profile") {
+    return <ProfileScreen {...props} />;
+  }
+  if (route.name === "MemberProfile") {
+    return <MemberProfileScreen {...props} profileId={route.params.id} />;
+  }
+  if (route.name === "Group") {
+    return <GroupScreen {...props} groupId={route.params.id} onLeave={navigation.goBack} />;
+  }
+  return <FriendsScreen {...props} initialTab="public" />;
 }
 
 function NativeApp({ origin }: { origin: string }) {
@@ -89,6 +97,8 @@ function NativeApp({ origin }: { origin: string }) {
           <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: "영화 검색" }} />
           <Stack.Screen name="Movie" component={MovieScreen} options={{ title: "영화 상세" }} />
           <Stack.Screen name="Community" component={AccountScreen} options={{ title: "공개 기록" }} />
+          <Stack.Screen name="MemberProfile" component={AccountScreen} options={{ title: "회원 프로필" }} />
+          <Stack.Screen name="Group" component={AccountScreen} options={{ title: "그룹" }} />
           <Stack.Screen name="Profile" component={AccountScreen} options={{ title: session ? "내 프로필" : "내 계정" }} />
           <Stack.Screen name="Print" component={PrintScreen} options={{ title: "프린트룸" }} />
           <Stack.Screen name="Lists" component={ListsScreen} options={({ route }) => ({

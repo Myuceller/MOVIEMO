@@ -132,6 +132,11 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
 }) {
   const { save, saving } = useMutation();
   const [creating, setCreating] = useState(false);
+  function openCreatedGroup(groupId: string) {
+    setCreating(false);
+    onOpen(groupId);
+  }
+
   async function respond(groupId: string, action: "accept" | "decline") {
     const saved = await save("/api/groups", "POST", { action, groupId });
     if (saved) onChange();
@@ -143,7 +148,7 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
         onPress={() => setCreating(!creating)}
         selected={creating}
       />
-      {creating && <CreateGroup onOpen={onOpen} />}
+      {creating && <CreateGroup onOpen={openCreatedGroup} />}
       <Resource<GroupOverview> key={revision} path="/api/groups" refreshWhileVisible>
         {({ groups, invitations }) => (
           <>
@@ -259,7 +264,7 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
 
 type Section = "polls" | GroupMovieCategory | "lists";
 
-export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => void }) {
+export function GroupPage({ groupId, onLeave }: { groupId: string; onLeave: () => void }) {
   const { save, saving } = useMutation();
   const [revision, setRevision] = useState(0);
   const [section, setSection] = useState<Section>("polls");
@@ -271,7 +276,7 @@ export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => 
     const result = await save<GroupResult>("/api/groups", "POST", action);
     if (!result) return;
     if (action.action === "leaveGroup") {
-      onBack();
+      onLeave();
       return result;
     }
     if (action.action === "createPoll" && "id" in result) setPollId(result.id);
@@ -284,7 +289,6 @@ export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => 
   return (
     <Page key={section}>
       <View style={styles.wrap}>
-        <Action label="‹ 내 그룹" onPress={onBack} />
         <Action label="새로고침" disabled={saving} onPress={refresh} />
       </View>
       <Resource<GroupDetail> key={revision} path={"/api/groups?id=" + encodeURIComponent(groupId)} refreshWhileVisible>
