@@ -1,4 +1,5 @@
 "use client";
+import { SafetyActions } from "./safety-actions";
 import { useState } from "react";
 import { Modal } from "@/components/moviemo/ui";
 import type { GroupAction, GroupDetail, GroupMember } from "@/types/group";
@@ -62,6 +63,8 @@ export function GroupMembersSheet({ userId, detail, isSaving, errorMessage, onAc
           {member.id === detail.group.ownerId && <small>방장</small>}
           {member.id === userId && <small>나</small>}
         </span>
+        <SafetyActions viewerId={userId} target={{ targetType: "profile", targetUserId: member.id }}
+          label={`${member.name} 회원`} onBlocked={onClose} />
         {isOwner && member.id !== userId && <button type="button" className={styles.small}
           aria-label={`${member.name} 내보내기`} onClick={() => setDeparture({ type: "remove", member })}>
           내보내기

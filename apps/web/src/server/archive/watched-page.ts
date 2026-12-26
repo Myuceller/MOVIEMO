@@ -1,6 +1,6 @@
 import "server-only";
 import { movies as sampleMovies } from "@/data/movies";
-import { mergeMovieCatalog, normalizeMovie } from "@/lib/archive-movies";
+import { mergeArchiveMovie, normalizeMovie } from "@/lib/archive-movies";
 import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { WATCHED_MOVIES_PER_PAGE } from "@/types/discovery";
@@ -46,8 +46,8 @@ export function createWatchedPageReader(getPool: () => DatabasePool = getDatabas
       const movies = rows.map(row => {
         const storedMovie = archiveMovieSchema.parse(row.metadata);
         const sample = samplesById.get(storedMovie.id);
-        const movie = sample ? mergeMovieCatalog([sample], [storedMovie])[0] : storedMovie;
-        return { ...movie, detailLoaded: false };
+        const movie = mergeArchiveMovie(sample, storedMovie);
+        return { ...movie, description: "", detailLoaded: false };
       });
       return { movies, totalResults: rows[0]?.total ?? 0, page: rows[0]?.page ?? 1 };
     } finally {

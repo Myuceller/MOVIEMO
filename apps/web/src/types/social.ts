@@ -33,7 +33,15 @@ export interface SocialRecord {
 }
 export type SocialTab = "feed" | "discover" | "friends" | "incoming" | "outgoing";
 export interface SocialList { users: SocialProfile[]; records: SocialRecord[]; page: number; hasNext: boolean }
-export interface SocialCollection { profile: SocialProfile; records: SocialRecord[]; page: number; hasNext: boolean }
+/** What a friend's records say about their taste. `sharedCount` is the films both people recorded, null on your own profile. */
+export interface SocialTasteSummary {
+  favouriteGenres: string[];
+  averageRating: number | null;
+  topRated: { title: string; rating: number } | null;
+  sharedCount: number | null;
+}
+/** `taste` is null when the collection is not visible to the viewer. */
+export interface SocialCollection { profile: SocialProfile; records: SocialRecord[]; taste: SocialTasteSummary | null; page: number; hasNext: boolean }
 export interface SocialSummary {
   incomingRequests: number;
   incomingGroupInvitations: number;

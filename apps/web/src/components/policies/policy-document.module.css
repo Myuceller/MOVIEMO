@@ -177,6 +177,11 @@
   .section h2 { font-size: 20px; }
 }
 
+/* Keep the date on its own row while the Korean font replaces the fallback. */
+@media (max-width: 480px) {
+  .documentDate { flex-basis: 100%; }
+}
+
 @media print {
   .document { padding: 0; }
   .toolbar > nav, .contents, .backToTop { display: none; }

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Clapperboard, AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, X } from "lucide-react";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, personalTiers, type FilmLog, type SceneState, type ThemeKey, type Tier } from "@/lib/scene-store";
-import { createRecordDraft, hasRecordDraftChanges, type RecordDraft } from "@/lib/record-draft";
+import { createRecordDraft, hasRecordDraftChanges, mergeRecordDraft, type RecordConflict, type RecordDraft } from "@/lib/record-draft";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { Discussion } from "./ui";
 import { RatingComparison } from "./rating-comparison";
@@ -67,6 +67,7 @@ export type RecordEditorProps = {
   personal?: boolean;
   saving?: boolean;
   saveError?: string | null;
+  onRefreshArchive?: () => Promise<SceneState | null>;
   entry?: FilmLog;
   initialDate?: string;
   state: SceneState;
@@ -84,9 +85,42 @@ export function RecordEditor(props: GuardedEditorProps) {
   return <RecordForm {...props} />;
 }
 
-function RecordForm({ movie, movies, personal = false, saving = false, saveError, entry, initialDate, state, onSave, onRewatch, onComment, dirtyRef }: GuardedEditorProps) {
-  const [initialDraft] = useState(() => createRecordDraft(entry, initialDate ?? getTodayInSeoul()));
+type RecordRefresh = { status: "deleted" } | { status: "updated"; conflicts: RecordConflict[] };
+
+function RecordRefreshNotice({ refresh }: { refresh: RecordRefresh }) {
+  if (refresh.status === "deleted") {
+    return <p role="status">다른 곳에서 이 기록을 삭제했어요. 작성 중인 내용은 새 관람 기록으로 저장할 수 있어요.</p>;
+  }
+  if (!refresh.conflicts.length) {
+    return <p role="status">최신 기록을 불러왔어요. 작성 중인 내용은 그대로 두었어요. 확인 후 저장해 주세요.</p>;
+  }
+  return (
+    <div className={design.conflict} role="status">
+      <strong>양쪽에서 수정한 항목이 있어요</strong>
+      <p>아래 최신 값과 비교해 주세요. 저장하면 편집창에 입력한 내용으로 변경돼요.</p>
+      <dl>
+        {refresh.conflicts.map(({ label, latestValue }) => (
+          <div key={label}><dt>최신 {label}</dt><dd>{latestValue}</dd></div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function RecordForm({
+  movie, movies, personal = false, saving = false, saveError, entry: originalEntry,
+  initialDate, state, onSave, onRefreshArchive, onRewatch, onComment, dirtyRef,
+}: GuardedEditorProps) {
+  const [entry, setEntry] = useState(originalEntry);
+  const [initialDraft, setInitialDraft] = useState(() => createRecordDraft(entry, initialDate ?? getTodayInSeoul()));
   const [draft, setDraft] = useState(initialDraft);
+  const [isAdjustingRating, setAdjustingRating] = useState(false);
+  const [refresh, setRefresh] = useState<RecordRefresh | null>(null);
+  const saveNoticeRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 저장 버튼은 화면 하단에 고정되므로 충돌 안내가 화면 밖에 있을 수 있다.
+    saveNoticeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [saveError, refresh]);
   const { rating, unrated, watchedOn, review, themes: themeScores, spoiler, tier } = draft;
   const hasChanges = hasRecordDraftChanges(initialDraft, draft);
   useLayoutEffect(() => {
@@ -107,6 +141,51 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
     setDraft(current => ({ ...current, ...changes }));
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    if (onRefreshArchive) {
+      const latest = await onRefreshArchive();
+      if (!latest || latest.userId !== state.userId) return;
+      // 재관람 기록은 영화가 같아도 회차별로 구분한다.
+      const latestEntry = latest.logs.find(log => log.id === entry?.id && log.movieId === movie.id);
+      if (entry && !latestEntry) {
+        setEntry(undefined);
+        setInitialDraft(createRecordDraft(undefined, initialDate ?? getTodayInSeoul()));
+        setRefresh({ status: "deleted" });
+      } else if (latestEntry) {
+        const latestDraft = createRecordDraft(latestEntry, latestEntry.watchedOn);
+        const { merged, conflicts } = mergeRecordDraft(initialDraft, draft, latestDraft);
+        setEntry(latestEntry);
+        setInitialDraft(latestDraft);
+        setDraft(merged);
+        setRefresh({ status: "updated", conflicts });
+      } else {
+        setRefresh({ status: "updated", conflicts: [] });
+      }
+      return;
+    }
+    onSave({
+      id: entry?.id ?? newId(),
+      userId: state.userId,
+      movieId: movie.id,
+      rating: unrated ? null : rating,
+      watchedOn,
+      review: review.trim(),
+      themes: themeScores,
+      tier: tier || undefined,
+      spoiler,
+      createdAt: entry?.createdAt ?? new Date().toISOString(),
+    });
+  }
+
+  function submitLabel() {
+    if (onRefreshArchive) return "최신 기록 불러오기";
+    if (refresh?.status === "deleted") return "새 기록으로 저장";
+    if (refresh?.conflicts.length) return "작성한 내용으로 수정하기";
+    return entry ? "기록 수정하기" : "나의 장면으로 저장";
+  }
+
   function setThemeScore(theme: ThemeKey, score: number | undefined) {
     setDraft(current => {
       const scores = { ...current.themes };
@@ -122,13 +201,26 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
   const hasRating = savedEntry != null && savedEntry.rating !== null;
   return <>
     <div className={styles.tabs}><button className={tab === "record" ? styles.activeTab : ""} onClick={() => setTab("record")}>나의 기록</button>{!personal && <button className={tab === "talk" ? styles.activeTab : ""} onClick={() => setTab("talk")}>영화 이야기 <small>{state.comments.filter(c => c.scope === "public" && c.movieId === movie.id).length}</small></button>}</div>
-    {tab === "record" ? <form className={styles.recordForm} inert={saving} aria-busy={saving} onSubmit={e => { e.preventDefault(); onSave({ id: entry?.id ?? newId(), userId: state.userId, movieId: movie.id, rating: unrated ? null : rating, watchedOn, review: review.trim(), themes: themeScores, tier: tier || undefined, spoiler, createdAt: entry?.createdAt ?? new Date().toISOString() }); }}>
+    {tab === "record" ? <form className={styles.recordForm} inert={saving} aria-busy={saving} onSubmit={handleSubmit}>
       <div className={design.ratingHeading}><div className={design.ratingTitle}><h3>이 영화, 어땠나요?</h3><div className={design.statusBadges} aria-label="저장된 관람 및 평가 상태">
         <span className={design.statusBadge} data-complete={history.length > 0}>{history.length > 0 ? "관람 완료" : "아직 안봄"}</span>
         <span className={design.statusBadge} data-complete={hasRating}>{hasRating ? "평가 완료" : "평가 전"}</span>
       </div></div><label className={design.later}><span>별점은 나중에</span><input type="checkbox" role="switch" checked={unrated} onChange={e => updateDraft({ unrated: e.target.checked })} /><i aria-hidden="true" /></label></div>
-      <PrecisionRating value={rating ?? 0} onChange={rating => updateDraft({ rating })} unselected={rating === null || unrated} disabled={unrated} />
-      <RatingComparison movies={movies} logs={state.logs} user={state.userId} movieId={movie.id} rating={unrated ? null : rating} />
+      <PrecisionRating
+        value={rating ?? 0}
+        onChange={rating => updateDraft({ rating })}
+        onAdjustingChange={setAdjustingRating}
+        unselected={rating === null || unrated}
+        disabled={unrated}
+      />
+      <RatingComparison
+        movies={movies}
+        logs={state.logs}
+        user={state.userId}
+        movieId={movie.id}
+        rating={unrated ? null : rating}
+        isAdjusting={isAdjustingRating}
+      />
       <div className={design.fields}><div className={design.field}><span className={design.fieldLabel}>관람일</span><WatchedDate value={watchedOn} max={getTodayInSeoul()} onChange={watchedOn => updateDraft({ watchedOn })} /></div><div className={design.field}><span className={design.fieldLabel}>나의 티어</span><TierMenu value={tier} onChange={tier => updateDraft({ tier })} /></div></div>
       <label className={design.field}><span className={design.fieldLabel}>기억하고 싶은 이야기</span><textarea className={design.textarea} aria-label="리뷰" value={review} onChange={e => updateDraft({ review: e.target.value })} maxLength={5000} placeholder="어떤 장면이 오래 남았나요?" rows={4} /></label>
       <label className={design.switchRow}><span>리뷰에 스포일러가 있어요</span><input type="checkbox" role="switch" checked={spoiler} onChange={e => updateDraft({ spoiler: e.target.checked })} /><i aria-hidden="true" /></label>
@@ -141,12 +233,17 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
           : <button type="button" className={design.themeAdd} onClick={toggle}><Plus size={14} />평가 남기기</button>}</div>;
       })}</div></details>
       {history.length > 0 && <div className={design.history}><div className={styles.between}><span>이 영화와의 기록 · {history.length}회</span>{entry && <button type="button" className={styles.textButton} onClick={onRewatch}>＋ 재관람 기록 추가</button>}</div>{history.map(log => <small key={log.id}>{log.watchedOn || "관람일 미정"} · ★ {log.rating?.toFixed(1) ?? "미정"}</small>)}</div>}
-      {saveError && <p role="alert">{saveError}</p>}
+      {(saveError || refresh) && (
+        <div ref={saveNoticeRef} className={design.saveNotice}>
+          {saveError && <p role="alert">{saveError}</p>}
+          {!onRefreshArchive && refresh && <RecordRefreshNotice refresh={refresh} />}
+        </div>
+      )}
       <button className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
         {saving ? (
-          <LoadingIndicator size="small" label="저장 중…" />
+          <LoadingIndicator size="small" label={onRefreshArchive ? "불러오는 중…" : "저장 중…"} />
         ) : (
-          <><Check size={18} />{entry ? "기록 수정하기" : "나의 장면으로 저장"}</>
+          <><Check size={18} />{submitLabel()}</>
         )}
       </button>
     </form> : <Discussion comments={state.comments.filter(c => c.scope === "public" && c.movieId === movie.id)} onSubmit={onComment} />}

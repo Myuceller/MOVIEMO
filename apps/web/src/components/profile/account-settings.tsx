@@ -1,10 +1,13 @@
 "use client";
 
+import { SafetyHistory } from "./safety-history";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ArrowLeft, ChevronRight, KeyRound, LogOut } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { PolicyLinks } from "@/components/policies/policy-links";
@@ -56,7 +59,7 @@ export function AccountSettings({ user }: { user: User }) {
   const emailLogin = user.identities?.some(identity => identity.provider === "email");
 
   return <main id="main" className={styles.page}>
-    <Link href="/app" className={styles.back}><ArrowLeft size={18} aria-hidden="true" />무비모</Link>
+    <Link href="/app" className={styles.back}><BackIcon />무비모</Link>
     <header className={styles.heading}>
       <span>YOUR ACCOUNT</span>
       <h1>계정 설정</h1>
@@ -79,6 +82,10 @@ export function AccountSettings({ user }: { user: User }) {
         <p>이 기기에서 사용할 화면 모드를 선택하세요.</p>
       </div>
       <AppearancePicker />
+    </section>
+    <section className={styles.card} aria-labelledby="safety-heading">
+      <h2 id="safety-heading">신고 및 차단</h2>
+      <SafetyHistory key={user.id} viewerId={user.id} />
     </section>
     <AnalyticsPreferences variant="settings" />
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">

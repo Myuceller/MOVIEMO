@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Archive, Users, UserRoundMinus, HardDrive } from "lucide-react";
 import { AccountDeletionPanel } from "@/components/account-deletion/account-deletion-panel";
 import { PolicyLinks } from "@/components/policies/policy-links";
+import { PolicyMain } from "@/components/policies/policy-main";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -13,8 +14,8 @@ export const metadata: Metadata = {
 
 export default function DeleteAccountPage() {
   return (
-    <main id="main" className={styles.page}>
-      <Link href="/" className={styles.back}>
+    <PolicyMain className={styles.page}>
+      <Link href="/" prefetch={false} className={styles.back}>
         <ArrowLeft size={17} aria-hidden="true" /> 무비모 홈
       </Link>
       <header className={styles.heading}>
@@ -45,7 +46,7 @@ export default function DeleteAccountPage() {
             <dt><HardDrive aria-hidden="true" />탈퇴 후 남는 자료</dt>
             <dd>
               기기에 저장된 다이어리, 사진과 백업 파일은 직접 지워 주세요.
-              접속 기록과 통계는 <Link href="/privacy#retention">개인정보 처리방침</Link>에
+              접속 기록과 통계는 <Link href="/privacy#retention" prefetch={false}>개인정보 처리방침</Link>에
               안내한 기간 동안 남을 수 있어요.
             </dd>
           </dl>
@@ -54,11 +55,11 @@ export default function DeleteAccountPage() {
           <AccountDeletionPanel />
           <p className={styles.help}>
             로그인할 수 없거나 삭제에 도움이 필요하면{" "}
-            <Link href="/support#account">계정 문의</Link>에서 탈퇴를 요청해 주세요.
+            <Link href="/support#account" prefetch={false}>계정 문의</Link>에서 탈퇴를 요청해 주세요.
           </p>
         </div>
       </div>
       <PolicyLinks />
-    </main>
+    </PolicyMain>
   );
 }

@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabaseAuth } from "@/server/supabase/auth";
 import { ApiError } from "@/server/http/errors";
 import { needsSignupConsent } from "@/lib/signup-policy";
+import { requireCanContribute } from "@/server/moderation/restrictions";
 
 type AuthVerifier = Pick<SupabaseClient["auth"], "getUser">;
 export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAuth) {
@@ -38,6 +39,15 @@ export function requireSignupConsent(user: User) {
   return user;
 }
 
-export async function authenticate(request: Request) {
+// 신고와 차단은 작성 제한 중에도 이용할 수 있다.
+export async function authenticateMember(request: Request) {
   return requireSignupConsent(await verifySession(request));
+}
+
+export async function authenticate(request: Request) {
+  const user = await authenticateMember(request);
+  if (["PUT", "PATCH", "POST"].includes(request.method)) {
+    await requireCanContribute(user.id);
+  }
+  return user;
 }

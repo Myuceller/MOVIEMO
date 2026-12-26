@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail } from "lucide-react";
 import { contactEmail } from "@/components/policies/operator";
+import { PolicyMain } from "@/components/policies/policy-main";
 import { PublicLayout } from "@/components/public/public-layout";
 import { buildSupportMailto, supportTopics } from "./topics";
 import styles from "./page.module.css";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 export default function SupportPage() {
   return (
     <PublicLayout>
-      <main id="main" className={styles.page}>
+      <PolicyMain className={styles.page}>
         <header className={styles.heading}>
           <h1>문의와 신고</h1>
           {contactEmail ? (
@@ -39,6 +40,10 @@ export default function SupportPage() {
           {supportTopics.map(topic => (
             <section key={topic.id} aria-labelledby={topic.id}>
               <h2 id={topic.id} tabIndex={-1}>{topic.title}</h2>
+              {topic.id === "reports" && <p>
+                로그인한 회원은 프로필·감상 기록·그룹 공유 글에서 신고 사유를 선택해 접수할 수 있어요.
+                계정 설정에서 신고 상태와 차단한 회원을 확인하세요. 차단하거나 로그아웃해 대상이 보이지 않으면 이메일을 이용해 주세요.
+              </p>}
               <p>{topic.description}</p>
               <div className={styles.actions}>
                 {contactEmail && (
@@ -52,7 +57,7 @@ export default function SupportPage() {
             </section>
           ))}
         </div>
-      </main>
+      </PolicyMain>
     </PublicLayout>
   );
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { mergeArchiveMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import { getDatabasePool, type DatabaseClient, type DatabasePool } from "@/server/db/pool";
 import { inTransaction } from "@/server/db/transaction";
 import { ApiError } from "@/server/http/errors";
@@ -78,10 +79,12 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
             rows: [current],
           } = await client.query<{
             revision: number;
+            movie: ArchiveMovie | null;
           }>(
-            `SELECT revision::float8 AS revision
+            `SELECT revision::float8 AS revision,
+              (SELECT metadata FROM moviemo.archive_movies WHERE user_id = $1 AND movie_id = $2) AS movie
             FROM moviemo.archive_owners WHERE user_id = $1 FOR UPDATE`,
-            [userId],
+            [userId, body.saved ? movieId : null],
           );
           if (current.revision !== body.revision) {
             throw new ApiError(
@@ -91,6 +94,8 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
             );
           }
           if (body.saved) {
+            // 이전 웹 버전은 요약에서 찜할 때 빈 줄거리와 상세 조회 완료 표시를 함께 보낼 수 있다.
+            const movie = mergeArchiveMovie(current.movie ?? undefined, body.movie);
             const {
               rows: [result],
             } = await client.query<{ revision: number }>(
@@ -106,9 +111,9 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
               )
               UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now()
               WHERE user_id = $1 RETURNING revision::float8 AS revision`,
-              [userId, JSON.stringify(body.movie)],
+              [userId, JSON.stringify(movie)],
             );
-            return { ...result, saved: true, movieId, movie: body.movie, removedMovie: false };
+            return { ...result, saved: true, movieId, movie, removedMovie: false };
           }
           const {
             rows: [result],

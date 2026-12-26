@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { AccountId, FilmLog } from "@/lib/scene-model";
-import { viewingArchive, type ViewingArchiveSort } from "@/lib/collection-insights";
+import { viewingArchive, type RecordFilter, type ViewingArchiveSort } from "@/lib/collection-insights";
 import { Popover } from "./tool-strip";
 import { Empty } from "./ui";
 import strip from "./tool-strip.module.css";
@@ -14,8 +14,10 @@ import styles from "./collection-views.module.css";
 const PAGE_SIZES = [10, 20, 50] as const;
 const sortNames: Record<ViewingArchiveSort, string> = { watched: "본 날짜 순", record: "기록한 순", rating: "별점 높은 순", count: "많이 본 순" };
 
-export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
+export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRewatch }: {
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId;
+  filter: RecordFilter;
+  onShowAll: () => void;
   onOpen: (movie: ArchiveMovie, entry: FilmLog) => void; onRewatch: (movie: ArchiveMovie) => void;
 }) {
   const [rewatchedOnly, setRewatchedOnly] = useState(false);
@@ -27,7 +29,7 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
   const [menu, setMenu] = useState<"sort" | "size" | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const resultsRef = useRef<HTMLParagraphElement>(null);
-  const items = viewingArchive(movies, logs, user, sort);
+  const items = viewingArchive(movies, logs, user, sort, filter);
   const hasPersonalLogs = logs.some((filmLog) => filmLog.userId === user);
   const rewatched = items.filter(item => item.entries.length > 1).length;
   const term = query.trim().toLocaleLowerCase();
@@ -62,6 +64,12 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
   }
 
   return <>
+    {filter === "reviews" && (
+      <div className={styles.reviewFilter}>
+        <strong>작성한 리뷰</strong>
+        <button type="button" onClick={onShowAll}>전체 기록 보기</button>
+      </div>
+    )}
     <label className={styles.search}><Search size={18} aria-hidden="true" /><input aria-label="영화 기록 검색" value={query} onChange={event => { setQuery(event.target.value); resetPage(); }} placeholder="영화 제목, 장르, 감상 검색" />{query && <button type="button" onClick={() => { setQuery(""); resetPage(); }}>지우기</button>}</label>
     <div className={strip.controls}>
       <Popover open={menu === "sort"} onToggle={() => setMenu(current => current === "sort" ? null : "sort")} onClose={closeMenu} label={`정렬 ${sortNames[sort]}`}
@@ -106,8 +114,12 @@ export function VhsArchive({ movies, logs, user, onOpen, onRewatch }: {
       {pageNumbers.map(number => <button type="button" key={number} aria-label={`${number}페이지`} aria-current={number === currentPage ? "page" : undefined} onClick={() => changePage(number)}>{number}</button>)}
       <button type="button" aria-label="다음 페이지" disabled={currentPage === totalPages} onClick={() => changePage(currentPage + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
     </nav>}
-    {!visible.length && <p className={styles.empty}>{query ? "제목이나 감상에 일치하는 기록이 없어요." : rewatchedOnly ? "아직 다시 본 영화가 없어요." : "첫 관람 기록으로 나만의 영화 기록을 시작해보세요."}</p>}
-    {!hasPersonalLogs && (
+    {!visible.length && (filter === "reviews" || hasPersonalLogs) && (
+      <p className={styles.empty}>
+        {query ? "제목이나 감상에 일치하는 기록이 없어요." : rewatchedOnly ? "아직 다시 본 영화가 없어요." : "아직 작성한 리뷰가 없어요."}
+      </p>
+    )}
+    {!hasPersonalLogs && filter === "all" && (
       <Empty headingLevel={2} title="아직 비어 있는 컬렉션">
         첫 영화에 별점을 남겨보세요.
       </Empty>

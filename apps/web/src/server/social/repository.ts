@@ -1,5 +1,6 @@
 import { isNicknameConflict } from "./nickname-availability";
 import "server-only";
+import { filterSharedRecord } from "@/server/moderation/content-filter";
 import { findAchievement } from "@/lib/achievements";
 import type { User } from "@supabase/supabase-js";
 import { initialProfileName } from "@/lib/profile-name";
@@ -10,6 +11,8 @@ import type { ServerTiming } from "@/server/http/server-timing";
 import type { CollectionVisibility, SocialSummary, FriendshipAction, FriendshipState, OwnProfile, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialTab } from "@/types/social";
 import { avatarUrl } from "@/server/supabase/storage";
 import { inTransaction } from "@/server/db/transaction";
+import { lockMemberPair } from "./blocks";
+import { readTasteSummary } from "./taste-summary";
 
 type WithAvatarPath<T> = Omit<T, "avatarUrl"> & { avatarPath: string | null };
 function withAvatar<T extends { avatarPath: string | null; equippedTitle: string }>(row: T) {
@@ -23,23 +26,23 @@ function actorName(actor: SocialActor) { return initialProfileName(actorId(actor
 
 const PAGE_SIZE = 10;
 // Reused in profile statistics, records, search results and the friends feed.
-const CAN_VIEW = `(p.user_id = $1 OR p.collection_visibility = 'public' OR
+export const CAN_VIEW_COLLECTION_SQL = `(p.user_id = $1 OR p.collection_visibility = 'public' OR
   (p.collection_visibility = 'friends' AND EXISTS (SELECT 1 FROM moviemo.friendships access
     WHERE access.status = 'accepted' AND ((access.requester_id = $1 AND access.recipient_id = p.user_id)
       OR (access.recipient_id = $1 AND access.requester_id = p.user_id)))))`;
 const PROFILE = `p.user_id AS id, p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", p.collection_visibility AS "collectionVisibility",
-  ${CAN_VIEW} AS "canViewCollection",
+  ${CAN_VIEW_COLLECTION_SQL} AS "canViewCollection",
   COALESCE((SELECT CASE WHEN f.status = 'accepted' THEN 'friends'
     WHEN f.requester_id = $1 THEN 'outgoing' ELSE 'incoming' END FROM moviemo.friendships f
     WHERE (f.requester_id = $1 AND f.recipient_id = p.user_id)
        OR (f.recipient_id = $1 AND f.requester_id = p.user_id)), 'none') AS friendship,
   (SELECT count(*)::int FROM moviemo.friendships WHERE status = 'accepted'
     AND (requester_id = p.user_id OR recipient_id = p.user_id)) AS "friendCount",
-  CASE WHEN ${CAN_VIEW} THEN
+  CASE WHEN ${CAN_VIEW_COLLECTION_SQL} THEN
     (SELECT count(*)::int FROM (SELECT DISTINCT ON (movie_id) rating_tenths FROM moviemo.viewing_logs
       WHERE user_id = p.user_id ORDER BY movie_id, created_at DESC, position DESC) latest WHERE rating_tenths IS NOT NULL)
     ELSE NULL END AS "ratedCount",
-  CASE WHEN ${CAN_VIEW} THEN
+  CASE WHEN ${CAN_VIEW_COLLECTION_SQL} THEN
     (SELECT count(*)::int FROM moviemo.viewing_logs WHERE user_id = p.user_id AND btrim(review) <> '')
     ELSE NULL END AS "reviewCount"`;
 const RECORD = `l.id, l.user_id AS "userId", p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", m.metadata AS movie,
@@ -76,7 +79,8 @@ export function readSocialProfile(actor: SocialActor, target = actorId(actor), p
              AND friend.user_id = $2 AND friend.status = 'member'
            ORDER BY g.name
          ) ELSE ARRAY[]::text[] END AS "commonGroupNames"
-       FROM (SELECT ${PROFILE} FROM moviemo.profiles p WHERE p.user_id = $2) profile`,
+       FROM (SELECT ${PROFILE} FROM moviemo.profiles p
+             WHERE p.user_id = $2 AND NOT moviemo.members_blocked($1, p.user_id)) profile`,
       [uid, target],
     );
     if (!profile) throw new ApiError(404, "PROFILE_NOT_FOUND", "사용자를 찾을 수 없습니다.");
@@ -86,14 +90,15 @@ export function readSocialProfile(actor: SocialActor, target = actorId(actor), p
       ORDER BY movie_id, created_at DESC, position DESC
     ) l JOIN moviemo.profiles p ON p.user_id = l.user_id
       JOIN moviemo.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
-      WHERE ${CAN_VIEW}
+      WHERE ${CAN_VIEW_COLLECTION_SQL} AND NOT moviemo.members_blocked($1, p.user_id)
       ORDER BY l.created_at DESC, l.id DESC LIMIT $3 OFFSET $4`, [uid, target, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE]);
-    return { profile: withAvatar(profile), records: rows.slice(0, PAGE_SIZE).map(numericRating), page, hasNext: rows.length > PAGE_SIZE };
+    const taste = profile.canViewCollection ? await readTasteSummary(client, uid, target) : null;
+    return { profile: withAvatar(profile), records: rows.slice(0, PAGE_SIZE).map(numericRating), taste, page, hasNext: rows.length > PAGE_SIZE };
   });
 }
 
 function numericRating(record: WithAvatarPath<SocialRecord>): SocialRecord {
-  return { ...withAvatar(record), rating: record.rating === null ? null : Number(record.rating) };
+  return filterSharedRecord({ ...withAvatar(record), rating: record.rating === null ? null : Number(record.rating) });
 }
 
 export function listSocial(actor: SocialActor, tab: SocialTab, query: string, page: number): Promise<SocialList> {
@@ -105,7 +110,8 @@ export function listSocial(actor: SocialActor, tab: SocialTab, query: string, pa
         JOIN moviemo.friendships f ON f.status = 'accepted' AND
           ((f.requester_id = $1 AND f.recipient_id = l.user_id) OR (f.recipient_id = $1 AND f.requester_id = l.user_id))
         JOIN moviemo.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id
-        WHERE ${CAN_VIEW} ORDER BY l.created_at DESC, l.user_id, l.id DESC LIMIT $2 OFFSET $3`,
+        WHERE ${CAN_VIEW_COLLECTION_SQL} AND NOT moviemo.members_blocked($1, p.user_id)
+        ORDER BY l.created_at DESC, l.user_id, l.id DESC LIMIT $2 OFFSET $3`,
       [uid, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE]);
       return { users: [], records: rows.slice(0, PAGE_SIZE).map(numericRating), page, hasNext: rows.length > PAGE_SIZE };
     }
@@ -116,17 +122,32 @@ export function listSocial(actor: SocialActor, tab: SocialTab, query: string, pa
     if (tab === "discover" && !query.trim()) return { users: [], records: [], page, hasNext: false };
     const { rows } = await client.query<WithAvatarPath<SocialProfile>>(`SELECT ${PROFILE} FROM moviemo.profiles p
       WHERE p.user_id <> $1 AND ${condition} AND strpos(lower(p.display_name), lower($2)) > 0
+        AND NOT moviemo.members_blocked($1, p.user_id)
       ORDER BY p.display_name, p.user_id LIMIT $3 OFFSET $4`, [uid, query, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE]);
     return { users: rows.slice(0, PAGE_SIZE).map(withAvatar), records: [], page, hasNext: rows.length > PAGE_SIZE };
   });
 }
 
-export function saveSocialProfile(actor: SocialActor, displayName: string, visibility: CollectionVisibility) {
+export function saveSocialProfile(
+  actor: SocialActor,
+  displayName: string | undefined,
+  visibility: CollectionVisibility | undefined,
+) {
   const uid = actorId(actor);
   return withSocial(actor, async client => {
     try {
-      const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(`UPDATE moviemo.profiles SET display_name = $2, collection_visibility = $3, collection_public = ($3 = 'public'), updated_at = now() WHERE user_id = $1
-        RETURNING user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility", avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`, [uid, displayName, visibility]);
+      const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(
+        `UPDATE moviemo.profiles
+            SET display_name = COALESCE($2, display_name),
+                collection_visibility = COALESCE($3, collection_visibility),
+                collection_public = COALESCE($3 = 'public', collection_public),
+                updated_at = now()
+          WHERE user_id = $1
+          RETURNING user_id AS id, display_name AS "displayName",
+                    collection_visibility AS "collectionVisibility",
+                    avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`,
+        [uid, displayName ?? null, visibility ?? null],
+      );
       return withAvatar(profile);
     } catch (error) {
       if (isNicknameConflict(error)) throw new ApiError(409, "NICKNAME_TAKEN", "이미 사용 중인 닉네임이에요.");
@@ -164,12 +185,12 @@ export async function saveFriendship(actor: SocialActor, target: string, action:
     return await inTransaction(getDatabasePool(), async client => {
       await client.query(`INSERT INTO moviemo.profiles (user_id, display_name) VALUES ($1, $2)
         ON CONFLICT DO NOTHING`, [uid, actorName(actor)]);
-      // 친구 요청끼리는 순서대로 처리하되 그룹 초대를 저장할 때의 프로필 외래 키 검사는 허용한다.
-      const { rows: people } = await client.query(
-        "SELECT user_id FROM moviemo.profiles WHERE user_id IN ($1, $2) ORDER BY user_id FOR NO KEY UPDATE",
-        [uid, target],
+      await lockMemberPair(client, uid, target);
+      // 잠금을 기다리는 동안 확정된 차단도 새 쿼리에서 확인한다.
+      const { rows: [pairState] } = await client.query<{ blocked: boolean }>(
+        "SELECT moviemo.members_blocked($1, $2) AS blocked", [uid, target],
       );
-      if (people.length !== 2) throw new ApiError(404, "PROFILE_NOT_FOUND", "사용자를 찾을 수 없습니다.");
+      if (pairState.blocked) throw new ApiError(404, "PROFILE_NOT_FOUND", "사용자를 찾을 수 없습니다.");
       const pair = "(requester_id = $1 AND recipient_id = $2) OR (requester_id = $2 AND recipient_id = $1)";
       const { rows: [existing] } = await client.query<{ requester_id: string; recipient_id: string; status: "pending" | "accepted" }>(
         `SELECT requester_id, recipient_id, status FROM moviemo.friendships WHERE ${pair} FOR UPDATE`, [uid, target],
@@ -208,7 +229,8 @@ export function readSocialSummary(actor: SocialActor): Promise<SocialSummary> {
   return withSocial(actor, async client => {
     const { rows: [summary] } = await client.query<SocialSummary>(`SELECT
       (SELECT count(*)::int FROM moviemo.friendships
-       WHERE recipient_id = $1 AND status = 'pending') AS "incomingRequests",
+       WHERE recipient_id = $1 AND status = 'pending'
+         AND NOT moviemo.members_blocked($1, requester_id)) AS "incomingRequests",
       (SELECT count(*)::int FROM moviemo.group_members invitation
        WHERE invitation.user_id = $1 AND invitation.status = 'invited'
          AND EXISTS (${INVITATION_FRIENDSHIP})) AS "incomingGroupInvitations"`, [actorId(actor)]);

@@ -1,7 +1,10 @@
 "use client";
 import Image from "next/image";
+import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState,
+} from "react";
 import {
   Plus,
   ArrowUp,
@@ -21,6 +24,12 @@ import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
+import {
+  clearNewFilmListDraft,
+  hasFilmListDraftChanges,
+  readNewFilmListDraft,
+  saveNewFilmListDraft,
+} from "@/lib/film-list-draft";
 import { FilmListRequestError, fetchFilmListDetail, fetchFilmListSummaries, requestLists } from "@/lib/api/film-lists";
 import {
   FILM_LIST_COVER_SIZE,
@@ -38,6 +47,9 @@ import { filterTierMovieCandidates, getTierMovieFilterOptions } from "@/lib/tier
 import { TMDB_MOVIE_GENRES } from "@/lib/tmdb-genres";
 
 type ListNotice = { kind: "copied" | "copy-failed" | "deleted" | "saved"; message: string };
+type ListEditorState =
+  | { kind: "new"; restoredDraft?: FilmListContent }
+  | { kind: "edit"; list: FilmList };
 
 const listItemKey = (item: FilmListItem) => item.movie.id;
 const movieKey = (movie: ArchiveMovie) => movie.id;
@@ -82,7 +94,10 @@ export function FilmLists({
   const [selectedList, setSelectedList] = useState<FilmList | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   useEffect(() => () => detailRequest.current?.abort(), []);
-  const [listEditorState, setListEditorState] = useState<FilmList | "new" | null>(null);
+  const [listEditorState, setListEditorState] = useState<ListEditorState | null>(() => {
+    const restoredDraft = readNewFilmListDraft(userId);
+    return restoredDraft ? { kind: "new", restoredDraft } : null;
+  });
   const [notice, setNotice] = useState<ListNotice | null>(null);
   const [isDeleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
   const [isDeletingList, setDeletingList] = useState(false);
@@ -120,6 +135,15 @@ export function FilmLists({
   }
   function refreshOverview() {
     setRefresh(value => value + 1);
+  }
+  function startNewList() {
+    setListEditorState({ kind: "new" });
+    setNotice(null);
+  }
+  function editSelectedList() {
+    if (selectedList) {
+      setListEditorState({ kind: "edit", list: selectedList });
+    }
   }
   async function openList(id: string) {
     cancelOverviewRequest();
@@ -211,7 +235,7 @@ export function FilmLists({
         </p>
       )}
       {selectedListId && (
-        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}>← 내 리스트</button>
+        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}><BackIcon /> 내 리스트</button>
       )}
       {selectedHeader && (
         <>
@@ -228,7 +252,7 @@ export function FilmLists({
             {selectedList.items.length}편 · {selectedList.ownerName}
           </p>
           <div className={styles.toolbar}>
-            <button className={styles.primary} onClick={() => setListEditorState(selectedList)}>
+            <button className={styles.primary} onClick={editSelectedList}>
               <Plus size={16} /> 영화 추가 · 편집
             </button>
             {selectedList.visibility !== "private" && (
@@ -273,7 +297,7 @@ export function FilmLists({
             <div className={styles.empty}>
               <h3>첫 영화를 담아보세요.</h3>
               <p>본 영화도, 앞으로 보고 싶은 영화도 좋아요.</p>
-              <button onClick={() => setListEditorState(selectedList)}>영화 추가</button>
+              <button onClick={editSelectedList}>영화 추가</button>
             </div>
           )}
         </>
@@ -286,13 +310,7 @@ export function FilmLists({
               <h2>나만의 영화 플레이리스트</h2>
               <p className={styles.muted}>좋아하는 영화들을 주제와 마음으로 묶어보세요.</p>
             </div>
-            <button
-              className={styles.primary}
-              onClick={() => {
-                setListEditorState("new");
-                setNotice(null);
-              }}
-            >
+            <button className={styles.primary} onClick={startNewList}>
               <Plus size={18} /> 새 리스트
             </button>
           </div>
@@ -302,7 +320,7 @@ export function FilmLists({
               <ListVideo size={32} />
               <h3>어떤 영화들을 모아볼까요?</h3>
               <p>감성 충만, 비 오는 날, 친구에게 추천하고 싶은 영화…</p>
-              <button onClick={() => setListEditorState("new")}>첫 리스트 만들기</button>
+              <button onClick={startNewList}>첫 리스트 만들기</button>
             </div>
           )}
           <div className={styles.grid}>
@@ -339,9 +357,9 @@ export function FilmLists({
       {notice && <p role="status">{notice.message}</p>}
       {listEditorState && (
         <FilmListEditor
-          key={listEditorState === "new" ? "new" : listEditorState.id}
+          key={listEditorState.kind === "new" ? "new" : listEditorState.list.id}
           userId={userId}
-          list={listEditorState === "new" ? undefined : listEditorState}
+          editor={listEditorState}
           watchedMovies={watchedMovies}
           watchedLogs={watchedLogs}
           onClose={() => setListEditorState(null)}
@@ -363,37 +381,71 @@ export function FilmLists({
 }
 function FilmListEditor({
   userId,
-  list,
+  editor,
   watchedMovies,
   watchedLogs,
   onClose,
   onSaved,
 }: {
   userId: string;
-  list?: FilmList;
+  editor: ListEditorState;
   watchedMovies: ArchiveMovie[];
   watchedLogs: FilmLog[];
   onClose: () => void;
   onSaved: (l: FilmList) => void;
 }) {
+  const list = editor.kind === "edit" ? editor.list : undefined;
+  const restoredDraft = editor.kind === "new" ? editor.restoredDraft : undefined;
   const initial: FilmListContent = {
     title: list?.title ?? "",
     description: list?.description ?? "",
     visibility: list?.visibility ?? "private",
     items: list?.items ?? [],
   };
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(restoredDraft ?? initial);
   const [isSavingList, setSavingList] = useState(false);
+  const [isDiscarding, setDiscarding] = useState(false);
+  const [isDraftStorageUnavailable, setDraftStorageUnavailable] = useState(false);
   const [error, setError] = useState("");
   const [isItemEditorOpen, setItemEditorOpen] = useState(false);
   const isChangingToPrivate = initial.visibility !== "private" && draft.visibility === "private";
+  const hasUnsavedChanges = !isDiscarding && hasFilmListDraftChanges(initial, draft);
+
+  useLayoutEffect(() => {
+    if (!hasUnsavedChanges) {
+      if (!list) clearNewFilmListDraft(userId);
+      return;
+    }
+
+    function saveDraftToSession() {
+      if (!list) {
+        setDraftStorageUnavailable(!saveNewFilmListDraft(userId, draft));
+      }
+    }
+    function warnBeforeLeaving(event: BeforeUnloadEvent) {
+      saveDraftToSession();
+      event.preventDefault();
+      event.returnValue = true;
+    }
+
+    // 영화가 많은 리스트는 입력이 잠시 멈출 때 저장하고, 이탈 시에는 즉시 반영한다.
+    const timer = list ? undefined : window.setTimeout(saveDraftToSession, 400);
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    window.addEventListener("pagehide", saveDraftToSession);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      window.removeEventListener("pagehide", saveDraftToSession);
+    };
+  }, [draft, hasUnsavedChanges, list, userId]);
 
   function confirmCloseEditor() {
-    return (
-      !isSavingList &&
-      (JSON.stringify(draft) === JSON.stringify(initial) ||
-        window.confirm("저장하지 않은 변경 내용을 버릴까요?"))
-    );
+    if (isSavingList) return false;
+    if (!hasUnsavedChanges) return true;
+    if (!window.confirm("저장하지 않은 변경 내용을 버릴까요?")) return false;
+    // 닫기 애니메이션 도중 새로고침해도 버린 초안을 되살리지 않는다.
+    setDiscarding(true);
+    return true;
   }
   async function saveFilmList() {
     if (isChangingToPrivate && !window.confirm(
@@ -409,6 +461,7 @@ function FilmListEditor({
         body: list ? { content: draft, revision: list.revision } : draft,
       });
       trackFeature(list ? "film_list_updated" : "film_list_created");
+      if (!list) clearNewFilmListDraft(userId);
       onSaved(saved);
     } catch (error) {
       setError(error instanceof Error ? error.message : "저장하지 못했어요.");
@@ -489,6 +542,12 @@ function FilmListEditor({
       wide
     >
       <div className={styles.root}>
+        {restoredDraft && <p role="status">이 탭에서 작성하던 새 리스트를 불러왔어요.</p>}
+        {hasUnsavedChanges && isDraftStorageUnavailable && (
+          <p role="alert" className={styles.error}>
+            이 탭에 초안을 보관할 수 없어요. 새로고침하기 전에 리스트를 저장해 주세요.
+          </p>
+        )}
         <p className={styles.muted}>영화는 지금 담아도, 리스트를 만든 뒤 추가해도 좋아요.</p>
         <form
           onSubmit={(e) => {
@@ -496,7 +555,7 @@ function FilmListEditor({
             void saveFilmList();
           }}
         >
-          <fieldset disabled={isSavingList} className={styles.fields}>
+          <fieldset disabled={isSavingList || isDiscarding} className={styles.fields}>
             <label>
               리스트 이름
               <input
@@ -815,6 +874,15 @@ export function FilmListMoviePicker({
     },
     [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
   );
+  function changeMovieSource(nextSource: typeof source) {
+    if (nextSource === source) return;
+    setSource(nextSource);
+    setSearchInput("");
+    setPage(1);
+    setSelectedYear("");
+    setSelectedGenre("");
+  }
+
   return (
     <section
       className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`}
@@ -825,26 +893,14 @@ export function FilmListMoviePicker({
           <button
             type="button"
             aria-pressed={source === "watched"}
-            onClick={() => {
-              setSource("watched");
-              setSearchInput("");
-              setPage(1);
-              setSelectedYear("");
-              setSelectedGenre("");
-            }}
+            onClick={() => changeMovieSource("watched")}
           >
             내가 본 영화
           </button>
           <button
             type="button"
             aria-pressed={source === "search"}
-            onClick={() => {
-              setSource("search");
-              setSearchInput("");
-              setPage(1);
-              setSelectedYear("");
-              setSelectedGenre("");
-            }}
+            onClick={() => changeMovieSource("search")}
           >
             전체 검색
           </button>

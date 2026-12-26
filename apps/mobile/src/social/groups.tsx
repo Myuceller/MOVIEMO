@@ -1,0 +1,316 @@
+import { useEffect, useState } from "react";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { fromByteArray } from "base64-js";
+import type {
+  GroupAction, GroupDetail, GroupMovieCategory, GroupOverview, SocialList,
+} from "@moviemo/types";
+import { socialQuery, toggleSelection } from "./model";
+import { pickPhoto } from "./photo";
+import { GroupPolls } from "./polls";
+import { SafetyActions } from "./safety";
+import { Resource, useAccount, useMutation } from "./requests";
+import { GroupShares } from "./shares";
+import { Action, Avatar, Choices, confirmAction, Page, Pager, SearchField, styles } from "./ui";
+
+type GroupResult = { id: string } | { ok: true };
+export interface GroupControls {
+  detail: GroupDetail;
+  saving: boolean;
+  onSubmit: (action: GroupAction) => Promise<GroupResult | undefined>;
+}
+
+function GroupPhoto({ group }: { group: GroupDetail["group"] }) {
+  const { origin, token } = useAccount();
+  const [uri, setUri] = useState<string>();
+  // 개인 그룹 사진은 기기 공용 이미지 캐시에 계정별 데이터가 남지 않도록 메모리에서만 표시한다.
+  useEffect(() => {
+    if (!group.hasPhoto || !token) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function loadPhoto() {
+      const response = await fetch(origin + "/api/groups?id=" + encodeURIComponent(group.id) + "&photo=1", {
+        signal,
+        headers: { Authorization: "Bearer " + token },
+      });
+      if (!response.ok) return;
+      const bytes = await response.arrayBuffer();
+      if (!signal.aborted) setUri("data:image/webp;base64," + fromByteArray(new Uint8Array(bytes)));
+    }
+    // 사진 로딩이 실패해도 그룹명 첫 글자로 그룹을 구분할 수 있다.
+    void loadPhoto().catch(() => undefined);
+    return () => controller.abort();
+  }, [group.hasPhoto, group.id, origin, token]);
+
+  return <Avatar name={group.name} uri={uri} />;
+}
+
+function InviteFriends({ excluded, selected, onSelect }: {
+  excluded: string[];
+  selected: string[];
+  onSelect: (ids: string[]) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  return (
+    <>
+      <Text style={styles.label}>친구 초대 · {selected.length}명 선택</Text>
+      <SearchField
+        placeholder="내 친구 검색"
+        onSearch={text => {
+          setQuery(text);
+          setPage(1);
+        }}
+      />
+      <Resource<SocialList> path={socialQuery("friends", query, page)}>
+        {({ users, hasNext }) => (
+          <>
+            <View style={styles.wrap}>
+              {users.filter(person => !excluded.includes(person.id)).map(person => (
+                <Action
+                  key={person.id}
+                  label={person.displayName}
+                  selected={selected.includes(person.id)}
+                  disabled={selected.length >= 100 && !selected.includes(person.id)}
+                  onPress={() => onSelect(toggleSelection(selected, person.id))}
+                />
+              ))}
+              {users.every(person => excluded.includes(person.id)) && (
+                <Text style={styles.caption}>이 페이지에 초대 가능한 친구가 없어요.</Text>
+              )}
+            </View>
+            <Pager page={page} hasNext={hasNext} onPage={setPage} />
+          </>
+        )}
+      </Resource>
+    </>
+  );
+}
+
+function CreateGroup({ onOpen }: { onOpen: (id: string) => void }) {
+  const { save, saving } = useMutation();
+  const [name, setName] = useState("");
+  const [invitees, setInvitees] = useState<string[]>([]);
+  const [photoBase64, setPhotoBase64] = useState<string>();
+
+  async function create() {
+    const body: GroupAction = { action: "create", name: name.trim(), invitees, photoBase64 };
+    const created = await save<{ id: string }>("/api/groups", "POST", body);
+    if (created) onOpen(created.id);
+  }
+
+  async function choosePhoto() {
+    const photo = await pickPhoto(true);
+    if (photo?.base64) setPhotoBase64(photo.base64);
+  }
+
+  return (
+    <View style={styles.card}>
+      <TextInput
+        accessibilityLabel="그룹 이름"
+        placeholder="그룹 이름"
+        placeholderTextColor="#75716d"
+        value={name}
+        maxLength={60}
+        style={styles.field}
+        onChangeText={setName}
+      />
+      <View style={styles.wrap}>
+        {photoBase64 && <Image style={styles.avatar} source={{ uri: "data:image/jpeg;base64," + photoBase64 }} />}
+        <Action label="그룹 사진 선택" onPress={choosePhoto} />
+        {photoBase64 && <Action label="지우기" onPress={() => setPhotoBase64(undefined)} />}
+      </View>
+      <InviteFriends selected={invitees} excluded={[]} onSelect={setInvitees} />
+      <Action label="그룹 만들기" primary onPress={create} disabled={!name.trim() || saving} />
+    </View>
+  );
+}
+
+export function GroupDirectory({ onOpen, onChange, revision }: {
+  onOpen: (id: string) => void;
+  onChange: () => void;
+  revision: number;
+}) {
+  const { save, saving } = useMutation();
+  const [creating, setCreating] = useState(false);
+  async function respond(groupId: string, action: "accept" | "decline") {
+    const saved = await save("/api/groups", "POST", { action, groupId });
+    if (saved) onChange();
+  }
+  return (
+    <>
+      <Action
+        label={creating ? "만들기 닫기" : "＋ 새 그룹"}
+        onPress={() => setCreating(!creating)}
+        selected={creating}
+      />
+      {creating && <CreateGroup onOpen={onOpen} />}
+      <Resource<GroupOverview> key={revision} path="/api/groups" refreshWhileVisible>
+        {({ groups, invitations }) => (
+          <>
+            {invitations.map(group => (
+              <View key={group.id} style={styles.card}>
+                <Text style={styles.title}>{group.name}</Text>
+                <Text style={styles.note}>{group.inviterName}님이 초대했어요.</Text>
+                <View style={styles.wrap}>
+                  <Action label="참여" primary disabled={saving} onPress={() => respond(group.id, "accept")} />
+                  <Action label="거절" disabled={saving} onPress={() => respond(group.id, "decline")} />
+                </View>
+              </View>
+            ))}
+            {groups.map(group => (
+              <Pressable
+                accessibilityRole="button"
+                key={group.id}
+                style={[styles.card, styles.row]}
+                onPress={() => onOpen(group.id)}
+              >
+                <GroupPhoto group={group} />
+                <View style={styles.grow}>
+                  <Text style={styles.title}>{group.name}</Text>
+                  <Text style={styles.caption}>멤버 {group.memberCount}명</Text>
+                </View>
+                <Text style={styles.title}>›</Text>
+              </Pressable>
+            ))}
+            {!groups.length && <Text style={styles.caption}>그룹을 만들어 다음에 볼 영화를 골라 보세요.</Text>}
+          </>
+        )}
+      </Resource>
+    </>
+  );
+}
+
+function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
+  const { userId } = useAccount();
+  const [invitees, setInvitees] = useState<string[]>([]);
+  const { group, members, pendingInvites } = detail;
+  const owner = group.ownerId === userId;
+  const groupId = group.id;
+
+  async function choosePhoto() {
+    const photo = await pickPhoto(true);
+    if (photo?.base64) {
+      await onSubmit({ action: "setPersonalPhoto", groupId, photoBase64: photo.base64 });
+    }
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.caption}>내가 보는 그룹 사진만 변경돼요.</Text>
+      <View style={styles.wrap}>
+        <Action label="사진 선택" onPress={choosePhoto} disabled={saving} />
+        {group.hasPersonalPhoto && (
+          <Action
+            label="기본 사진으로"
+            disabled={saving}
+            onPress={() => onSubmit({ action: "setPersonalPhoto", groupId, photoBase64: null })}
+          />
+        )}
+      </View>
+      {[...members, ...pendingInvites].map(member => {
+        const isPending = pendingInvites.some(invite => invite.id === member.id);
+        const label = isPending ? "초대 취소" : "내보내기";
+        const isOwner = group.ownerId === member.id;
+        return (
+          <View key={member.id} style={styles.row}>
+            <Avatar name={member.name} uri={member.avatarUrl} />
+            <View style={styles.grow}>
+              <Text style={styles.label}>{member.name}</Text>
+              {isOwner && <Text style={styles.accent}>방장</Text>}
+              {isPending && <Text style={styles.caption}>초대 중</Text>}
+              <SafetyActions name={member.name} target={{ targetType: "profile", targetUserId: member.id }} />
+            </View>
+            {owner && !isOwner && (
+              <Action
+                label={label}
+                disabled={saving}
+                onPress={() => confirmAction(label, member.name + "님을 그룹에서 제외할까요?", () =>
+                  onSubmit({ action: "removeMember", groupId, memberId: member.id }))}
+              />
+            )}
+          </View>
+        );
+      })}
+      {owner ? (
+        <>
+          <InviteFriends
+            excluded={[...members, ...pendingInvites].map(item => item.id)}
+            selected={invitees}
+            onSelect={setInvitees}
+          />
+          <Action
+            label="선택한 친구 초대"
+            primary
+            disabled={!invitees.length || saving}
+            onPress={() => onSubmit({ action: "invite", groupId, invitees })}
+          />
+        </>
+      ) : (
+        <Action
+          label="그룹 나가기"
+          disabled={saving}
+          onPress={() => confirmAction("그룹 나가기", "내 투표와 공유 리스트는 그룹에서 사라져요.", () =>
+            onSubmit({ action: "leaveGroup", groupId }))}
+        />
+      )}
+    </View>
+  );
+}
+
+type Section = "polls" | GroupMovieCategory | "lists";
+
+export function GroupPage({ groupId, onBack }: { groupId: string; onBack: () => void }) {
+  const { save, saving } = useMutation();
+  const [revision, setRevision] = useState(0);
+  const [section, setSection] = useState<Section>("polls");
+  const [showMembers, setShowMembers] = useState(false);
+  const [pollId, setPollId] = useState<string>();
+  const refresh = () => setRevision(current => current + 1);
+
+  async function submit(action: GroupAction) {
+    const result = await save<GroupResult>("/api/groups", "POST", action);
+    if (!result) return;
+    if (action.action === "leaveGroup") {
+      onBack();
+      return result;
+    }
+    if (action.action === "createPoll" && "id" in result) setPollId(result.id);
+    if (action.action === "deletePoll") setPollId(undefined);
+    if (action.action === "markPollWatched") setSection("watched");
+    refresh();
+    return result;
+  }
+
+  return (
+    <Page key={section}>
+      <View style={styles.wrap}>
+        <Action label="‹ 내 그룹" onPress={onBack} />
+        <Action label="새로고침" disabled={saving} onPress={refresh} />
+      </View>
+      <Resource<GroupDetail> key={revision} path={"/api/groups?id=" + encodeURIComponent(groupId)} refreshWhileVisible>
+        {detail => (
+          <>
+            <View style={styles.row}>
+              <GroupPhoto group={detail.group} />
+              <View style={styles.grow}><Text style={styles.title}>{detail.group.name}</Text></View>
+              <Action
+                label={"멤버 " + detail.members.length}
+                selected={showMembers}
+                onPress={() => setShowMembers(!showMembers)}
+              />
+            </View>
+            {showMembers && <GroupMembers detail={detail} saving={saving} onSubmit={submit} />}
+            <Choices
+              labels={{ polls: "투표", recommendation: "추천", watched: "함께 봄", lists: "리스트" }}
+              selected={section}
+              onSelect={setSection}
+            />
+            {section === "polls"
+              ? <GroupPolls detail={detail} saving={saving} onSubmit={submit} pollId={pollId} onOpen={setPollId} />
+              : <GroupShares detail={detail} saving={saving} onSubmit={submit} category={section} />}
+          </>
+        )}
+      </Resource>
+    </Page>
+  );
+}

@@ -1,13 +1,14 @@
+import { signupDocuments } from "@moviemo/domain/signup-documents";
 import type { User } from "@supabase/supabase-js";
 
 export const signupPolicy = {
-  termsVersion: "2026-12-23.1",
-  privacyVersion: "2026-12-23.2",
+  ...signupDocuments,
   startsAt: "2026-12-22T11:40:00Z",
 } as const;
 
-// 탈퇴와 문의 경로 추가 전 서버에 저장된 문서 조합만 인정한다. 신규 제출은 현재 버전만 받는다.
+// 이전 가입 시점에 서버에 저장한 문서 조합만 인정한다. 신규 제출은 현재 버전만 받는다.
 const priorPolicies = [
+  { termsVersion: "2026-12-23.1", privacyVersion: "2026-12-23.2" },
   { termsVersion: "2026-12-22-draft.1", privacyVersion: "2026-12-22-draft.1" },
   { termsVersion: "2026-12-22-draft.1", privacyVersion: "2026-12-23.1" },
 ];

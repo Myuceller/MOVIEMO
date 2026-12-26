@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { SafetyActions } from "./safety-actions";
 import { MoreHorizontal } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { GroupMember, GroupShare } from "@/types/group";
@@ -15,9 +16,14 @@ interface ShareMenuProps {
 
 /** Only the member who shared something can take it back. */
 function ShareMenu({ share, userId, isSaving, onRemove }: ShareMenuProps) {
-  if (share.authorId !== userId) return null;
   const title = share.movie ? share.movie.title : share.listTitle;
 
+  if (share.authorId !== userId) {
+    return <div className={styles.menu}>
+      <SafetyActions viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
+        target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} />
+    </div>;
+  }
   return <details className={styles.menu}>
     <summary aria-label={`${title} 더보기`}><MoreHorizontal size={18} aria-hidden="true" /></summary>
     <div className={styles.menuPopup}>
@@ -73,7 +79,7 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
 export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
   shares: GroupShare[];
   onAdd: () => void;
-  onList: (listId: string) => void;
+  onList: (shareId: string) => void;
 } & Omit<ShareMenuProps, "share">) {
   const listShares = shares.filter((share) => share.listId !== null);
 
@@ -83,7 +89,7 @@ export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
       <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
     </div>
     {listShares.map((share) => <article key={share.id} className={styles.list}>
-      <button type="button" className={styles.listOpen} onClick={() => share.listId && onList(share.listId)}>
+      <button type="button" id={`group-share-${share.id}`} className={styles.listOpen} onClick={() => onList(share.id)}>
         <span className={styles.stack} aria-hidden="true">
           {share.listPosters.map((poster, index) =>
             <Image key={`${index}-${poster}`} src={poster} width={44} height={66} alt="" />)}

@@ -1,4 +1,6 @@
 /* Record tab: search, the shared tool strip, then films grouped by month. */
+.reviewFilter { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--fs-14); }
+.reviewFilter button { min-height:44px; padding:0 4px; background:none; border:0; text-decoration:underline; text-underline-offset:4px; }
 .search { display:flex; align-items:center; gap:10px; min-height:48px; padding:0 2px; color:light-dark(#8a8a92, #b5b5bf); }
 .search input { min-width:0; flex:1; border:0; background:none; font-size:var(--fs-14); color:var(--ink); outline-offset:6px; }
 .search button { min-height:44px; padding:0 4px; border:0; background:none; color:light-dark(#8a8a92, #b5b5bf); font-size:var(--fs-12); }

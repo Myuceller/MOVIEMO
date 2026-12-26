@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useCrewWorks } from "@/hooks/use-crew-works";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import {
-  findLikedGenres, rankRecommendations, summarizeCategories, toCrewRequests, type Seed,
+  findLikedGenres, mixRecommendationsForDay, rankRecommendations, summarizeCategories, toCrewRequests, type Seed,
 } from "@/lib/movie-recommendation";
-import type { FilmLog } from "@/lib/scene-model";
+import { getTodayInSeoul, type FilmLog } from "@/lib/scene-model";
 import type { Movie } from "@/types/movie";
 
 /** What the recommendations need to know about the user's records. `logs` holds the latest record of each movie. */
@@ -31,15 +31,17 @@ export function useViewingHistory(movies: ArchiveMovie[], logs: FilmLog[]) {
 
 export type ViewingHistory = ReturnType<typeof useViewingHistory>;
 
-/** `recommendations` stays undefined while the filmographies load. */
+/** `recommendations` stays undefined while the filmographies load. The order changes every day. */
 export function useRecommendations(seeds: Seed[], history: ViewingHistory) {
   const { worksByMovie, failed, retry } = useCrewWorks(toCrewRequests(seeds));
-  const recommendations = worksByMovie && rankRecommendations({
+  const [dayKey] = useState(getTodayInSeoul);
+  const ranked = worksByMovie && rankRecommendations({
     seeds,
     worksByMovie,
     categories: history.categories,
     likedGenres: history.likedGenres,
     isSeen: history.isSeen,
   });
+  const recommendations = ranked && mixRecommendationsForDay(ranked, dayKey);
   return { recommendations, failed, retry };
 }

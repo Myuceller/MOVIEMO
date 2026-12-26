@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { loginHref } from '@/lib/supabase/auth-return-path';
 import { useEffect, useState } from 'react';
+import { SafetyActions } from "@/components/social/safety-actions";
 import { useSupabaseUser } from '@/hooks/use-supabase-user';
 import { requestLists } from '@/lib/api/film-lists';
 import { listVisibilityLabels, type FilmList } from '@/types/film-list';
@@ -75,6 +76,9 @@ export function SharedFilmList({ id }: { id: string }) {
           </div>
           {current.list.description && <p className={styles.description}>{current.list.description}</p>}
           <p className={styles.muted}>{current.list.ownerName} · {current.list.items.length}편</p>
+          <SafetyActions viewerId={user?.id} label={`${current.list.ownerName} 회원`}
+            target={{ targetType: "profile", targetUserId: current.list.ownerId }}
+            onBlocked={() => setResult({ key, error: "작성자를 차단해 이 목록을 숨겼어요." })} />
           <ListFilms list={current.list} />
           {!current.list.items.length && <p>아직 담긴 영화가 없어요.</p>}
         </>

@@ -18,8 +18,9 @@ export async function GET(request: Request) {
     const parsed = schema.safeParse(Object.fromEntries(params));
     if (!parsed.success) throw new ApiError(400, "INVALID_QUERY", "검색 조건을 확인해 주세요.");
     // 공개 기록과 프로필 링크는 누구나 열 수 있지만 닉네임 검색은 회원만 이용한다.
-    if (parsed.data.q) await authenticate(request);
-    return Response.json(await readPublicSocial(parsed.data), {
+    const needsViewer = Boolean(parsed.data.q) || request.headers.has("authorization");
+    const viewer = needsViewer ? await authenticate(request) : null;
+    return Response.json(await readPublicSocial(parsed.data, viewer?.id), {
       headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
     });
   } catch (error) { return errorResponse(error); }

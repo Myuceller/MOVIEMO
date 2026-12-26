@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { RecordFilter } from "@/lib/collection-insights";
 import dynamic from "next/dynamic";
 import { findAchievement } from "@/lib/achievements";
 import { LoginForm } from "./login-screen";
@@ -23,7 +24,7 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
   loading?: boolean;
   stats?: { ratedMovies: number; reviews: number };
   onRequestStats?: () => void;
-  onOpenCollectionRecords: () => void;
+  onOpenCollectionRecords: (filter: RecordFilter) => void;
   profile?: OwnProfile;
 }) {
   const [open, setOpen] = useState<"login" | "profile" | null>(null);
@@ -37,9 +38,9 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
     setProfileTab("profile");
     setOpen("profile");
   }
-  function openCollectionRecords() {
+  function openCollectionRecords(filter: RecordFilter) {
     setOpen(null);
-    onOpenCollectionRecords();
+    onOpenCollectionRecords(filter);
   }
   async function logout() {
     setBusy(true); setError("");
@@ -72,8 +73,14 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
         <span className={styles.profileTitle}>{findAchievement(profile?.equippedTitle).title}</span>
       </div>
       <div className={styles.profileStats}>
-        <button type="button" onClick={openCollectionRecords}><span className={styles.statLabel}><Star size={17} aria-hidden="true" />평가한 영화</span><span className={styles.statValue}>{stats ? stats.ratedMovies.toLocaleString("ko-KR") : "—"}<span>편</span></span></button>
-        <button type="button" onClick={openCollectionRecords}><span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span><span className={styles.statValue}>{stats ? stats.reviews.toLocaleString("ko-KR") : "—"}<span>개</span></span></button>
+        <button type="button" onClick={() => openCollectionRecords("all")}>
+          <span className={styles.statLabel}><Star size={17} aria-hidden="true" />평가한 영화</span>
+          <span className={styles.statValue}>{stats ? stats.ratedMovies.toLocaleString("ko-KR") : "—"}<span>편</span></span>
+        </button>
+        <button type="button" onClick={() => openCollectionRecords("reviews")}>
+          <span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span>
+          <span className={styles.statValue}>{stats ? stats.reviews.toLocaleString("ko-KR") : "—"}<span>개</span></span>
+        </button>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.profileActions}>
@@ -89,5 +96,5 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
 }
 
 function LoginDialog({ onClose }: { onClose: () => void }) {
-  return <Modal title="무비모 로그인" onClose={onClose}><LoginForm onSuccess={onClose} /></Modal>;
+  return <Modal title="무비모 로그인" historyKey="moviemoLogin" onClose={onClose}><LoginForm onSuccess={onClose} /></Modal>;
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
+import { buildProfileChanges } from "@/lib/profile-settings";
 import type { CollectionVisibility, OwnProfile } from "@/types/social";
 import { AvatarEditor } from "./avatar-editor";
 import skeleton from "@/components/ui/content-skeleton.module.css";
@@ -56,12 +57,10 @@ export function SocialSettings({
 }
 
 function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile }) {
-  const [name, setName] = useState(profile.displayName);
-  const [shared, setShared] = useState<CollectionVisibility>(profile.collectionVisibility);
-  const [saved, setSaved] = useState({
-    name: profile.displayName,
-    shared: profile.collectionVisibility,
-  });
+  const [displayName, setDisplayName] = useState(profile.displayName);
+  const [collectionVisibility, setCollectionVisibility] = useState(profile.collectionVisibility);
+  const [savedProfile, setSavedProfile] = useState(profile);
+  const changes = buildProfileChanges(savedProfile, { displayName, collectionVisibility });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -74,7 +73,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
   useEffect(() => () => pending.current?.abort(), []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || !name.trim()) {
+    if (pending.current || !displayName.trim() || !changes) {
       return;
     }
     const controller = new AbortController();
@@ -86,13 +85,13 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
       const result = await requestSocial<OwnProfile>(
         userId,
         "",
-        { method: "PATCH", body: { displayName: name.trim(), collectionVisibility: shared } },
+        { method: "PATCH", body: changes },
         controller.signal,
       );
       if (!controller.signal.aborted) {
-        setName(result.displayName);
-        setShared(result.collectionVisibility);
-        setSaved({ name: result.displayName, shared: result.collectionVisibility });
+        setDisplayName(result.displayName);
+        setCollectionVisibility(result.collectionVisibility);
+        setSavedProfile(result);
         setNotice("저장했어요.");
         notifyProfileUpdated(result);
       }
@@ -114,12 +113,12 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
         <input
           name="displayName"
           autoComplete="nickname"
-          value={name}
+          value={displayName}
           required
           maxLength={30}
           disabled={busy}
           onChange={(event) => {
-            setName(event.target.value);
+            setDisplayName(event.target.value);
             setNotice("");
           }}
         />
@@ -140,9 +139,9 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
                 type="radio"
                 name="collectionVisibility"
                 value={value}
-                checked={shared === value}
+                checked={collectionVisibility === value}
                 onChange={() => {
-                  setShared(value);
+                  setCollectionVisibility(value);
                   setNotice("");
                 }}
               />
@@ -150,7 +149,9 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
             </label>
           ))}
         </div>
-        <p className={styles.visibilityDescription} aria-live="polite">{visibilityDescriptions[shared]}</p>
+        <p className={styles.visibilityDescription} aria-live="polite">
+          {visibilityDescriptions[collectionVisibility]}
+        </p>
       </fieldset>
       {error && (
         <p role="alert" className={styles.error}>
@@ -165,7 +166,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: OwnProfile 
       <button
         className={styles.save}
         type="submit"
-        disabled={busy || !name.trim() || (name.trim() === saved.name && shared === saved.shared)}
+        disabled={busy || !displayName.trim() || !changes}
       >
         {busy ? <LoadingIndicator size="small" label="저장 중…" /> : "저장"}
       </button>
