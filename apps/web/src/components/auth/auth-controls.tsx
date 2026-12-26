@@ -13,7 +13,7 @@ import { authMessage } from "@/lib/supabase/auth-errors";
 import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { UserAvatar } from "@/components/profile/user-avatar";
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 import styles from "./auth.module.css";
 
 const AchievementsPanel = dynamic(() => import("@/components/profile/achievements-panel").then(module => module.AchievementsPanel), { loading: () => <LoadingIndicator label="도전과제를 준비하고 있어요…" /> });

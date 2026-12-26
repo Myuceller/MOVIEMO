@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Camera } from "lucide-react";
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 import { notifyProfileUpdated, uploadProfileAvatar, deleteProfileAvatar } from "@/lib/api/profile";
 import { UserAvatar } from "./user-avatar";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";

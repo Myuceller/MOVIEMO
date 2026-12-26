@@ -1,5 +1,10 @@
 import type { Movie } from "./movie";
 
+export interface GenreMovies {
+  genre: string;
+  movies: Movie[];
+}
+
 export const crewRoles = ["director", "writer", "composer", "cinematographer"] as const;
 export type CrewRole = (typeof crewRoles)[number];
 

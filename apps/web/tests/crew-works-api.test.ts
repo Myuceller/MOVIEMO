@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, mock } from "node:test";
 import { GET as listMovies } from "../src/app/api/movies/route";
 import { GET as crewWorks } from "../src/app/api/movies/[id]/crew-works/route";
-import type { CrewWorks } from "../src/types/recommendation";
+import type { CrewWorks } from "@moviemo/types";
 
 const originalToken = process.env.TMDB_READ_ACCESS_TOKEN;
 beforeEach(() => { process.env.TMDB_READ_ACCESS_TOKEN = "test-token-never-public"; });

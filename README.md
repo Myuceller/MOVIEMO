@@ -64,11 +64,13 @@ npm workspaces로 웹, 모바일과 공통 패키지를 관리합니다. 아래 
 | --- | --- |
 | `apps/mobile` | iOS·Android용 Expo 앱과 기기 기록, 계정 백업 |
 | `apps/web` | Next.js 웹, API와 DB 관리 도구 |
-| `packages/types` | 영화와 API 응답 타입 |
+| `packages/types` | 영화, 제작진, 친구 프로필과 취향 요약 등 공통 API 타입 |
 | `packages/api-client` | 영화 목록과 상세 조회 요청 |
-| `packages/domain` | 별점별 티어 계산과 수동 티어 목록 |
+| `packages/domain` | 영화 추천, 테마별 순위, 친구 취향 표시와 별점별 티어 계산 |
 | `db/migrations` | SQL 마이그레이션 이력 |
 | `scripts/quality` | 페이지 품질과 접근성 검사 |
+
+추천 순서와 이미 본 영화 판정은 [공통 추천 모듈](packages/domain/src/movie-recommendation.ts)에서 수정합니다. 친구 프로필 응답은 [공통 소셜 타입](packages/types/src/social.ts), 공개 가능한 취향 항목은 [취향 표시 규칙](packages/domain/src/social-taste.ts)에서 관리합니다. 웹과 앱은 `@moviemo/domain/movie-recommendation`, `@moviemo/domain/social-taste`, `@moviemo/types`에서 직접 가져옵니다. 공통 규칙은 루트에서 `npm run test:shared`로 확인합니다.
 
 ## 시작하기
 

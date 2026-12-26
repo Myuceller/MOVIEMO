@@ -6,7 +6,7 @@ import { UserAvatar } from "@/components/profile/user-avatar";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { requestSocial } from "@/lib/api/social";
 import type { GroupAction } from "@/types/group";
-import type { SocialList, SocialProfile } from "@/types/social";
+import type { SocialList, SocialProfile } from "@moviemo/types";
 import { GroupPhotoPicker } from "./group-photo-picker";
 import styles from "./group-detail.module.css";
 

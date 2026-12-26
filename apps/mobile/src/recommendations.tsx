@@ -4,15 +4,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import type { Movie } from "@moviemo/types";
 import type { FilmLog } from "@moviemo/domain";
 import {
-  chooseNewGenres, describeBasis, describeReason, describeShortReason, mixRecommendationsForDay,
-  rankRecommendations, takePage, toCrewRequests,
-  type CrewRequest,
+  buildRecommendationHistory, chooseNewGenres, describeBasis, describeReason, describeShortReason,
+  getGenreOffset, selectGenrePicks, takePage, toCrewRequests, type CrewRequest, type RecommendationCategory,
 } from "@moviemo/domain/movie-recommendation";
 import { useArchive } from "./archive";
 import { Chip, Poster } from "./archive/components";
 import { seoulDate } from "./archive/model";
 import { loadCrewWorks, loadMovies } from "./movie-data";
-import { recommendationHistory, selectNewMovies, type Category } from "./recommendation-model";
 
 async function fetchCredits(origin: string, request: CrewRequest, signal: AbortSignal) {
   const works = await loadCrewWorks(origin, request, signal);
@@ -53,7 +51,7 @@ function useBatch<Request, Data>(
 
 interface RecommendationsProps {
   latest: FilmLog[];
-  category: Category;
+  category: RecommendationCategory;
   onDetails: (id: string) => void;
 }
 
@@ -62,26 +60,32 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
   const { origin, archive, openMovie, toggleWatchlist, saving } = useArchive();
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const history = useMemo(() => recommendationHistory(latest, archive.catalog, category), [latest, archive.catalog, category]);
+  const history = useMemo(() => buildRecommendationHistory(archive.catalog, latest), [archive.catalog, latest]);
+  const seeds = useMemo(() => history.getSeeds(category), [history, category]);
+  const ranking = useMemo(() => {
+    if (category === "overall") return [];
+    return history.rankCategoryFilms(category);
+  }, [history, category]);
   const overall = category === "overall";
   const pageSize = overall ? 5 : 3;
   const [dayKey] = useState(() => seoulDate());
-  const offset = Math.floor(Date.parse(dayKey) / 86_400_000) + page;
+  const offset = getGenreOffset(dayKey, page);
   const genres = overall ? chooseNewGenres(history.recordedGenres, offset) : [];
 
   // 두 목록은 서로의 응답을 기다리지 않고 준비가 끝나는 순서대로 보여준다.
-  const credits = useBatch(origin, toCrewRequests(history.seeds), fetchCredits);
+  const credits = useBatch(origin, toCrewRequests(seeds), fetchCredits);
   const alternatives = useBatch(origin, genres, fetchGenre);
   const matches = useMemo(() => {
     if (!credits.result) return [];
-    const ranked = rankRecommendations({
-      seeds: history.seeds, worksByMovie: new Map(credits.result.items), isSeen: history.isSeen,
-      categories: history.categories, likedGenres: history.likedGenres,
-    });
-    return mixRecommendationsForDay(ranked, dayKey);
-  }, [history, credits.result, dayKey]);
+    return history.recommendForDay(seeds, new Map(credits.result.items), dayKey);
+  }, [history, seeds, credits.result, dayKey]);
   const shown = takePage(matches, page, pageSize);
-  const fresh = selectNewMovies(alternatives.result?.items ?? [], offset, history.isSeen, shown.map(item => item.movie.id));
+  const fresh = selectGenrePicks({
+    groups: alternatives.result?.items ?? [],
+    offset,
+    isSeen: history.isSeen,
+    avoidRepeatsWith: shown.map(item => item.movie.id),
+  });
   const basis = overall && describeBasis(history.categories);
   const theme = history.categories.find(item => item.key === category);
 
@@ -114,12 +118,12 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
       {basis && <Text style={styles.body}>{basis.topLabel}{basis.particle} 중심으로 골랐어요. {basis.othersPhrase}</Text>}
       {!credits.result && <ActivityIndicator accessibilityLabel="취향 추천 불러오는 중" color="#ff4b21" />}
       {credits.result?.failed && <Chip label="가져오지 못한 추천 다시 시도" onPress={credits.retry} />}
-      {!history.seeds.length && <Text style={styles.body}>{theme?.label ?? "영화"}에 3.5점 이상 주면 관련 작품을 추천해요.</Text>}
-      {!!history.seeds.length && credits.result && !credits.result.failed && !matches.length && (
+      {!seeds.length && <Text style={styles.body}>{theme?.label ?? "영화"}에 3.5점 이상 주면 관련 작품을 추천해요.</Text>}
+      {!!seeds.length && credits.result && !credits.result.failed && !matches.length && (
         <Text style={styles.body}>새로 고를 영화를 찾지 못했어요.</Text>
       )}
       {shown.map((match, index) => {
-        const title = history.titles.get(match.links[0].movieId)?.title ?? "내 영화";
+        const title = history.movieById.get(match.links[0].movieId)?.title ?? "내 영화";
         if (index !== 0 || !overall) return film(match.movie, describeShortReason(match, title));
         const { lead, score, tail } = describeReason(match, title);
         return film(match.movie, lead + score + tail, true);
@@ -129,16 +133,16 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
           <Text style={styles.heading}>오늘은 새롭게</Text>
           {!alternatives.result && <ActivityIndicator accessibilityLabel="새 장르 추천 불러오는 중" color="#ff4b21" />}
           {alternatives.result?.failed && <Chip label="가져오지 못한 장르 다시 시도" onPress={alternatives.retry} />}
-          {fresh.map(({ movie, reason }) => film(movie, reason))}
+          {fresh.map(({ genre, movie }) => film(movie, genre + " · 평소에 잘 보지 않던 장르예요."))}
           {alternatives.result && !alternatives.result.failed && !fresh.length && (
             <Text style={styles.body}>다른 장르로 새로 골라 보세요.</Text>
           )}
         </>
       )}
-      {theme && history.ranking.length > 0 && (
+      {theme && ranking.length > 0 && (
         <>
           <Text style={styles.heading}>{theme.label} 점수 순 · {theme.count}편</Text>
-          {history.ranking.slice(0, expanded ? undefined : 5).map(({ movie, log, score }, index) => (
+          {ranking.slice(0, expanded ? undefined : 5).map(({ movie, log, score }, index) => (
             <Pressable key={movie.id} style={styles.line} onPress={() => openMovie(movie, log)} accessibilityRole="button">
               <Text style={styles.body}>{index + 1}위</Text>
               <Poster movie={movie} origin={origin} />
@@ -146,7 +150,7 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
               <Text style={styles.movie}>★ {score.toFixed(1)}</Text>
             </Pressable>
           ))}
-          {history.ranking.length > 5 && <Chip label={expanded ? "접기" : "전체 순위 보기"} onPress={() => setExpanded(value => !value)} />}
+          {ranking.length > 5 && <Chip label={expanded ? "접기" : "전체 순위 보기"} onPress={() => setExpanded(value => !value)} />}
         </>
       )}
     </>

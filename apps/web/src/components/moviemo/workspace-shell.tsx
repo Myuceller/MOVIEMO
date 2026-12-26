@@ -7,7 +7,7 @@ import { Printer, Search } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { RecordFilter } from "@/lib/collection-insights";
-import type { OwnProfile, SocialSummary } from "@/types/social";
+import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";

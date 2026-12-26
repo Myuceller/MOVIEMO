@@ -4,7 +4,7 @@ import { getTodayInSeoul } from "@/lib/scene-model";
 import { tmdbRequest } from "@/server/tmdb/client";
 import { mapMovie } from "@/server/tmdb/mapper";
 import { genresSchema, movieListItemSchema } from "@/server/tmdb/schemas";
-import type { CrewRole, CrewWorks } from "@/types/recommendation";
+import type { CrewRole, CrewWorks } from "@moviemo/types";
 
 /** In order of preference: the first job found decides who is followed. */
 const JOBS_BY_ROLE: Record<CrewRole, string[]> = {

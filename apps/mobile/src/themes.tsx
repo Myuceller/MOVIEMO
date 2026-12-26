@@ -2,11 +2,10 @@ import { createThemedStyles } from "./appearance";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { themes } from "@moviemo/domain";
-import { summarizeCategories } from "@moviemo/domain/movie-recommendation";
+import { summarizeCategories, type RecommendationCategory } from "@moviemo/domain/movie-recommendation";
 import { useArchive } from "./archive";
 import { Chip, LoadNotice } from "./archive/components";
 import { Recommendations } from "./recommendations";
-import type { Category } from "./recommendation-model";
 import { TasteCard } from "./taste-card";
 import { useTaste } from "./use-taste";
 
@@ -19,7 +18,7 @@ export function ThemesScreen({ onDetails, initialInsightId }: ThemesProps) {
   const styles = useStyles();
   const { ready, loading, error, refresh } = useArchive();
   const { latest, insights, ratedCount } = useTaste();
-  const [category, selectCategory] = useState<Category>("overall");
+  const [category, selectCategory] = useState<RecommendationCategory>("overall");
   const [selected, setSelected] = useState(initialInsightId ?? "");
   const insight = insights.find(item => item.id === selected);
   const summary = useMemo(() => summarizeCategories(latest), [latest]);

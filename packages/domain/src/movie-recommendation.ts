@@ -2,8 +2,7 @@
  * Recommendations made only from the user's ratings and records (no AI).
  * How often a category is rated sets its weight; high scores pick the films whose makers are followed.
  */
-import type { Movie } from "@moviemo/types";
-import type { CrewRole, CrewWorks } from "@moviemo/types";
+import type { CrewRole, CrewWorks, GenreMovies, Movie } from "@moviemo/types";
 import { hasFinalConsonant, josa } from "./korean";
 import { themes, type FilmLog, type ThemeKey } from "./film-log";
 import { TMDB_MOVIE_GENRES } from "./tmdb-genres";
@@ -30,6 +29,8 @@ const SEEDS_BY_CATEGORY_RANK = [3, 2];
 const OVERALL_WEIGHT = 0.2;
 const MIN_CATEGORY_WEIGHT = 0.05;
 const DAILY_POOL_SIZE = 24;
+const MILLISECONDS_PER_DAY = 86_400_000;
+const GENRE_CANDIDATE_LIMIT = 10;
 const NEW_GENRE_POOL = [
   "공포", "애니메이션", "코미디", "범죄", "판타지", "액션", "미스터리", "모험",
   "스릴러", "음악", "다큐멘터리", "SF", "역사", "전쟁", "드라마", "로맨스",
@@ -44,10 +45,12 @@ export interface CategorySummary {
   weight: number;
 }
 
+export type RecommendationCategory = ThemeKey | "overall";
+
 export interface Seed {
   movieId: string;
   /** "overall" follows a high star rating rather than a category score. */
-  category: ThemeKey | "overall";
+  category: RecommendationCategory;
   score: number;
 }
 
@@ -68,6 +71,61 @@ export interface Recommendation {
   /** Strongest first; always at least one. */
   links: RecommendationLink[];
   points: number;
+}
+
+function movieTitleKey(movie: Movie) {
+  return `${movie.title}|${movie.year}`;
+}
+
+/** 영화별 최신 기록으로 추천에 필요한 조회 기준을 한 번 만든다. */
+export function buildRecommendationHistory<TMovie extends Movie>(movies: TMovie[], latestLogs: FilmLog[]) {
+  const movieById = new Map(movies.map(movie => [movie.id, movie]));
+  const watchedIds = new Set(latestLogs.map(log => log.movieId));
+  const watchedMovies = latestLogs.flatMap(log => movieById.get(log.movieId) ?? []);
+  const watchedTitles = new Set(watchedMovies.map(movieTitleKey));
+  const categories = summarizeCategories(latestLogs);
+  const likedGenres = findLikedGenres(latestLogs, movies);
+
+  // 샘플 영화와 TMDB 영화가 서로 다른 ID로 같은 작품을 가리킬 수 있다.
+  function isSeen(movie: Movie) {
+    return watchedIds.has(movie.id) || watchedTitles.has(movieTitleKey(movie));
+  }
+
+  function canFollow(movieId: string) {
+    return /^[1-9]\d*$/.test(movieId) && movieById.has(movieId);
+  }
+
+  function getSeeds(category: RecommendationCategory) {
+    if (category === "overall") {
+      return chooseSeeds(latestLogs, canFollow);
+    }
+    return chooseCategorySeeds(latestLogs, category, canFollow);
+  }
+
+  function rankCategoryFilms(category: ThemeKey) {
+    return latestLogs
+      .flatMap(log => {
+        const movie = movieById.get(log.movieId);
+        const score = log.themes[category];
+        return movie && score !== undefined ? [{ movie, score, log }] : [];
+      })
+      .sort((left, right) => right.score - left.score || left.movie.title.localeCompare(right.movie.title));
+  }
+
+  function recommendForDay(seeds: Seed[], worksByMovie: ReadonlyMap<string, CrewWorks[]>, dayKey: string) {
+    const ranked = rankRecommendations({ seeds, worksByMovie, categories, likedGenres, isSeen });
+    return mixRecommendationsForDay(ranked, dayKey);
+  }
+
+  return {
+    movieById,
+    categories,
+    recordedGenres: watchedMovies.map(movie => movie.genres),
+    isSeen,
+    getSeeds,
+    rankCategoryFilms,
+    recommendForDay,
+  };
 }
 
 /** `logs` holds the latest record of each movie, here and in the functions below. */
@@ -224,6 +282,33 @@ export function takePage<T>(items: T[], page: number, count: number): T[] {
 export function findLikedGenres(logs: FilmLog[], movies: readonly { id: string; genres: string[] }[]) {
   const likedIds = new Set(logs.filter(log => (log.rating ?? 0) >= 4).map(log => log.movieId));
   return new Set(movies.filter(movie => likedIds.has(movie.id)).flatMap(movie => movie.genres));
+}
+
+export function getGenreOffset(dayKey: string, page: number) {
+  return Math.floor(Date.parse(dayKey) / MILLISECONDS_PER_DAY) + page;
+}
+
+interface GenrePickOptions {
+  groups: GenreMovies[];
+  offset: number;
+  isSeen: (movie: Movie) => boolean;
+  /** 한 화면에서 중복을 피할 때 이미 노출한 영화와 앞 장르에서 고른 영화를 제외한다. */
+  avoidRepeatsWith?: string[];
+}
+
+export function selectGenrePicks({ groups, offset, isSeen, avoidRepeatsWith }: GenrePickOptions) {
+  const selectedIds = avoidRepeatsWith ? new Set(avoidRepeatsWith) : undefined;
+  return groups.flatMap(({ genre, movies }) => {
+    const candidates = movies
+      .filter(movie => movie.poster && !isSeen(movie) && !selectedIds?.has(movie.id))
+      .slice(0, GENRE_CANDIDATE_LIMIT);
+    if (!candidates.length) {
+      return [];
+    }
+    const movie = candidates[offset % candidates.length];
+    selectedIds?.add(movie.id);
+    return [{ genre, movie }];
+  });
 }
 
 /** Genres the user has not (or has rarely) recorded. `offset` moves through them day by day. */

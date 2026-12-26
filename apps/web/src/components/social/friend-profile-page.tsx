@@ -12,7 +12,7 @@ import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { useSocialResource } from "@/hooks/use-social-resource";
 import { findAchievement } from "@/lib/achievements";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import type { SocialCollection, SocialProfile, SocialRecord } from "@/types/social";
+import type { SocialCollection, SocialProfile, SocialRecord } from "@moviemo/types";
 import { FriendshipActions, useFriendshipAction } from "./friendship-actions";
 import { SafetyActions } from "./safety-actions";
 import styles from "./friend-profile.module.css";

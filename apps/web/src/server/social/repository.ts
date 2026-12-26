@@ -8,7 +8,10 @@ import { getDatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { cancelGroupInvitationsBetween, INVITATION_FRIENDSHIP } from "@/server/groups/invitations";
 import { ApiError } from "@/server/http/errors";
 import type { ServerTiming } from "@/server/http/server-timing";
-import type { CollectionVisibility, SocialSummary, FriendshipAction, FriendshipState, OwnProfile, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialTab } from "@/types/social";
+import type {
+  CollectionVisibility, FriendshipAction, FriendshipState, OwnProfile, SocialCollection,
+  SocialList, SocialProfile, SocialRecord, SocialSummary, SocialTab,
+} from "@moviemo/types";
 import { avatarUrl } from "@/server/supabase/storage";
 import { inTransaction } from "@/server/db/transaction";
 import { lockMemberPair } from "./blocks";

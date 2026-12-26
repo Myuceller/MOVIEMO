@@ -6,8 +6,8 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import {
   describeBasis, describeReason, describeShortReason, isReadableName, ROLE_LABELS, ROLE_PERSON_NAMES, sharedRoles,
   type CategorySummary, type Recommendation,
-} from "@/lib/movie-recommendation";
-import type { Movie } from "@/types/movie";
+} from "@moviemo/domain/movie-recommendation";
+import type { Movie } from "@moviemo/types";
 import app from "./moviemo.module.css";
 import styles from "./recommendation-page.module.css";
 

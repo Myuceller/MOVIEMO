@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useSocialResource } from "@/hooks/use-social-resource";
-import type { SocialList, SocialTab } from "@/types/social";
+import type { SocialList, SocialTab } from "@moviemo/types";
 import { FriendshipActions } from "./friendship-actions";
 import { Pagination } from "./social-cards";
 import styles from "./friends-tab.module.css";

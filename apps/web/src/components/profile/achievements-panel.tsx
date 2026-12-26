@@ -14,7 +14,7 @@ import { readAchievementCache, invalidateAchievements } from "@/lib/achievement-
 import { ACHIEVEMENT_REFRESH_MESSAGE } from "@/lib/achievement-request";
 import { fetchAchievements, equipAchievementTitle } from "@/lib/api/achievements";
 import { notifyProfileUpdated, fetchOwnProfile } from "@/lib/api/profile";
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { Modal } from "@/components/moviemo/ui";
 import { UserAvatar } from "./user-avatar";

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { ApiError } from "@/server/http/errors";
 import type { MovieSearchFilters } from "@/types/movie";
-import { crewRoles, type CrewRole } from "@/types/recommendation";
+import { crewRoles, type CrewRole } from "@moviemo/types";
 
 const pageSchema = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().min(1).max(500));
 const idSchema = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(2_147_483_647));

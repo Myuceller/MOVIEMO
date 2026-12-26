@@ -5,7 +5,6 @@ import type { Movie } from "@moviemo/types";
 import { monthlyPreview } from "../src/discovery-model";
 import { fetchFilmography, searchMembersAndMovies } from "../src/member-search-api";
 import { loadCrewWorks, loadMovieDetail, loadMovies } from "../src/movie-data";
-import { recommendationHistory, selectNewMovies } from "../src/recommendation-model";
 
 function movie(id: string): Movie {
   return {
@@ -30,29 +29,6 @@ test("이달의 장면은 재관람을 횟수에 포함하고 포스터는 중�
   const preview = monthlyPreview(logs, ["1", "2", "3", "4", "5", "6"].map(movie), "2026-12");
   assert.equal(preview.count, 6);
   assert.deepEqual(preview.posters.map(item => item.id), ["2", "1", "5", "4"]);
-});
-
-test("테마 순위에는 평가 전체가 보이고 3.5점 이상인 실제 영화만 제작진 추천에 쓴다", () => {
-  const latest = [
-    viewing("example", "", 5), viewing("1", "", 3.5), viewing("2", "", 2),
-    { ...viewing("3", "", 5), themes: {} },
-  ];
-  const history = recommendationHistory(latest, latest.map(log => movie(log.movieId)), "visual");
-  assert.deepEqual(history.seeds.map(item => item.movieId), ["1"]);
-  assert.deepEqual(history.ranking.map(item => item.score), [5, 3.5, 2]);
-  assert.ok(history.isSeen({ ...movie("1"), id: "duplicate" }));
-  assert.equal(history.isSeen({ ...movie("1"), id: "remake", year: 2025 }), false);
-});
-
-test("새 장르 목록은 이미 봤거나 포스터가 없거나 다른 추천에 나온 영화를 빼고 하루 한 편씩 바꾼다", () => {
-  const groups = [
-    { genre: "SF", movies: [movie("1"), movie("2"), { ...movie("3"), poster: null }, movie("4"), movie("5")] },
-    { genre: "스릴러", movies: [movie("4"), movie("6")] },
-  ];
-  const seen = (item: Movie) => item.id === "1";
-  const picks = selectNewMovies(groups, 0, seen, ["2"]);
-  assert.deepEqual(picks.map(item => item.movie.id), ["4", "6"]);
-  assert.equal(selectNewMovies(groups, 1, seen, ["2"])[0].movie.id, "5");
 });
 
 test("두 화면이 같은 영화를 동시에 요청해도 한 번만 조회하고 한쪽을 닫아도 다른 화면은 결과를 받는다", async context => {

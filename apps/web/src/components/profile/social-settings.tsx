@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
 import { buildProfileChanges } from "@/lib/profile-settings";
-import type { CollectionVisibility, OwnProfile } from "@/types/social";
+import type { CollectionVisibility, OwnProfile } from "@moviemo/types";
 import { AvatarEditor } from "./avatar-editor";
 import skeleton from "@/components/ui/content-skeleton.module.css";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";

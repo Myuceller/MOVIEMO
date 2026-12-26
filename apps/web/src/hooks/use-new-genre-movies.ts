@@ -2,12 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchMovies } from "@/lib/api/movies";
-import type { Movie } from "@/types/movie";
-
-export interface GenreMovies {
-  genre: string;
-  movies: Movie[];
-}
+import type { GenreMovies } from "@moviemo/types";
 
 /** Widely rated, highly scored films of each genre. A genre that fails to load is left out. */
 export function useNewGenreMovies(genres: readonly { id: number; name: string }[]) {
