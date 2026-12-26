@@ -46,10 +46,10 @@
 .printSettings>.outlineButton { margin-top:-12px; }
 .printStage { background:light-dark(#eaeaea, #303037); border:1px solid light-dark(#dedede, #3a3a41); padding:35px 30px 25px; min-width:0; display:flex; flex-direction:column; align-items:center; background-image:radial-gradient(light-dark(#d6d6d6, #46464f) .8px,transparent .8px); background-size:6px 6px; overflow:hidden; }
 .machineCaption { font-size:8px; letter-spacing:1.3px; margin-bottom:32px; }
-.footer { width:min(1280px,calc(100% - 88px)); margin:0 auto; flex:none; padding:35px 0; border-top:1px solid light-dark(#161616, #676771); display:flex; justify-content:space-between; align-items:center; gap:25px; }
+.footer { width:min(1280px,calc(100% - 88px)); margin:0 auto; flex:none; padding:16px 0; border-top:1px solid light-dark(#161616, #676771); display:flex; justify-content:space-between; align-items:center; gap:25px; }
 .footer>div:first-child>strong { font-size:29px; letter-spacing:-1.4px; font-weight:850; }
 .footer>div:first-child>strong>span { font-size:var(--fs-11); vertical-align:top; margin-left:3px; }
-.footer>div:first-child>p { font-size:var(--fs-8); letter-spacing:.8px; margin:9px 0 0; }
+.footer>div:first-child>p { font-size:var(--fs-8); letter-spacing:.8px; margin:5px 0 0; }
 .footer>div:nth-child(2)>span { font-size:var(--fs-9); font-weight:650; letter-spacing:.5px; }
 .footer small { display:block; font-size:var(--fs-10); line-height:1.8; color:var(--muted); margin-top:8px; }
 .footer>.textButton { font-size:var(--fs-10); color:light-dark(#666, #c8c8d0); }
@@ -61,7 +61,11 @@
   .headerInner { flex-wrap:wrap; padding:17px 24px 0; }.nav { order:3; width:100%; justify-content:flex-start; gap:30px; border-top:1px solid light-dark(#ddd, #3a3a41); overflow:auto; }.nav a { padding:15px 0; font-size:var(--fs-13); }.logo { font-size:30px; }.headerActions { margin-left:auto; }.main,.footer { width:calc(100% - 48px); }.topLine { padding-inline:24px; }.topLine>span:nth-child(2) { display:none; }.pageHeading h1 { font-size:35px; }.printLayout { grid-template-columns:220px minmax(0,1fr); gap:23px; }.printStage { padding-inline:15px; }.footer { gap:20px; flex-wrap:wrap; }
 }
 @media(max-width:600px) {
-  .topLine { font-size:7px; padding:9px 17px; letter-spacing:.7px; }.headerInner { padding:17px 17px 0; gap:16px; }.logo { font-size:28px; }.logoMark { width:24px; height:24px; gap:2px; padding:4px; }.headerActions { gap:10px; }.printNav { padding:3px; }.printNav>span { display:none; }.nav { gap:0; justify-content:space-between; }.nav a { font-size:var(--fs-12); padding:13px 0; }.main,.footer { width:calc(100% - 34px); }.eyebrow { font-size:var(--fs-9); letter-spacing:1px; }.pageSection { padding-top:30px; padding-bottom:45px; }.pageHeading { display:block; margin-bottom:26px; }.pageHeading h1 { font-size:32px; letter-spacing:-1.4px; }.pageHeading>.blackButton { margin-top:20px; }.pageHeading .eyebrow { font-size:var(--fs-8); margin-bottom:12px; }.pageHeading p:not(.eyebrow) { font-size:17px; }.collectionToolbar { margin-bottom:18px; padding:14px 0; gap:8px; }.collectionToolbar>select { font-size:var(--fs-11); padding:8px 0; }.printEdition { display:none; }.printLayout { grid-template-columns:1fr; gap:30px; padding-top:25px; }.printSettings { gap:18px; }.printStage { padding:27px 18px 20px; }.footer { padding:27px 0; display:block; }.footer>div:first-child>strong { font-size:27px; }.footer>div:nth-child(2) { margin:22px 0; }.footer small { font-size:var(--fs-9); }
+  .topLine { font-size:7px; padding:9px 17px; letter-spacing:.7px; }.headerInner { padding:17px 17px 0; gap:16px; }.logo { font-size:28px; }.logoMark { width:24px; height:24px; gap:2px; padding:4px; }.headerActions { gap:10px; }.printNav { padding:3px; }.printNav>span { display:none; }.nav { gap:0; justify-content:space-between; }.nav a { font-size:var(--fs-12); padding:13px 0; }.main,.footer { width:calc(100% - 34px); }.eyebrow { font-size:var(--fs-9); letter-spacing:1px; }.pageSection { padding-top:30px; padding-bottom:45px; }.pageHeading { display:block; margin-bottom:26px; }.pageHeading h1 { font-size:32px; letter-spacing:-1.4px; }.pageHeading>.blackButton { margin-top:20px; }.pageHeading .eyebrow { font-size:var(--fs-8); margin-bottom:12px; }.pageHeading p:not(.eyebrow) { font-size:17px; }.collectionToolbar { margin-bottom:18px; padding:14px 0; gap:8px; }.collectionToolbar>select { font-size:var(--fs-11); padding:8px 0; }.printEdition { display:none; }.printLayout { grid-template-columns:1fr; gap:30px; padding-top:25px; }.printSettings { gap:18px; }.printStage { padding:27px 18px 20px; }
+  .footer { padding:14px 0 8px; display:block; }
+  .footer>div:first-child>strong { font-size:27px; }
+  .footer>div:nth-child(2) { margin-top:12px; }
+  .footer small { font-size:var(--fs-9); }
 }
 .topLine { display:none; }
 .header { border-bottom:1px solid light-dark(#e7e7e7, #3a3a41); background:light-dark(#fafafaf2, #202024f2); }
