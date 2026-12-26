@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { movies as sampleMovies } from "../src/data/movies";
-import { normalizeMovie } from "../src/lib/archive-movies";
+import { mergeArchiveMovie, normalizeMovie } from "../src/lib/archive-movies";
 import { buildDiscoveryOverview, readDiscoveryOverview } from "../src/server/archive/discovery";
 import { createArchiveRepository } from "../src/server/archive/repository";
 import { migrationsDirectory } from "../scripts/workspace-paths";
@@ -121,6 +121,34 @@ test("같은 버전인 다른 회원의 요약을 구분하고, 첫 저장·감�
   assert.deepEqual(updated.watchedRatings, [[movie.id, null]]);
   assert.equal(updated.reviewCount, 1);
   assert.deepEqual((await readOverview(other)).watchedRatings, [[movie.id, 1]]);
+});
+
+test("본 영화 요약에서 찜하면 줄거리를 유지하고 이전 클라이언트의 빈 줄거리도 복구한다", async t => {
+  const { archive, readOverview } = await createDiscoveryTestDatabase(t);
+  const userId = "watched-bookmark";
+  const fixture = discoveryFixture();
+  const movie = fixture.catalog[0];
+  const log = fixture.logs[0];
+  await archive.writeLog(userId, { movie, log, revision: 0 });
+  const overview = await readOverview(userId);
+  const summary = overview.firstWatchedMovies[0];
+  assert.equal(summary.description, "");
+  assert.equal(summary.detailLoaded, false);
+  const stored = await archive.read(userId);
+  const merged = mergeArchiveMovie(stored.archive.catalog[0], summary);
+  assert.deepEqual(merged, movie);
+
+  const saved = await archive.writeWatchlist(userId, {
+    saved: true, revision: overview.revision, movie: { ...summary, detailLoaded: true },
+  });
+  assert.deepEqual(saved.movie, movie);
+  const reloaded = await archive.read(userId);
+  assert.deepEqual(reloaded.archive.watchlist, [movie.id]);
+  assert.deepEqual(reloaded.archive.catalog, [movie]);
+  assert.equal(reloaded.archive.logs[0].review, log.review);
+
+  await archive.writeWatchlist(userId, { saved: false, revision: saved.revision, movieId: movie.id });
+  assert.deepEqual((await archive.read(userId)).archive.catalog, [movie]);
 });
 
 test("캐시한 아카이브가 삭제되거나 같은 버전으로 새로 생성되면 이전 요약을 재사용하지 않는다", async t => {

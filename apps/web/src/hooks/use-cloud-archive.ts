@@ -5,7 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import type { FilmLog, SceneState } from "@/lib/scene-model";
 import { applyRecord, fromPersonalArchive, toPersonalArchive } from "@/lib/personal-archive";
 import { ArchiveRequestError, requestArchive, requestArchiveResource, requestRecord, requestWatchlist } from "@/lib/api/archive";
-import { mergeMovieCatalog, type ArchiveMovie } from "@/lib/archive-movies";
+import { mergeArchiveMovie, mergeMovieCatalog, type ArchiveMovie } from "@/lib/archive-movies";
 import { subscribeToLocation } from "@/lib/group-navigation";
 import { getWorkspaceArchiveMode } from "@/lib/workspace-archive";
 
@@ -26,7 +26,7 @@ export function useCloudArchive(user: User) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [discovery, setDiscovery] = useState<{ key: string; overview: DiscoveryOverview } | null>(null);
   const currentSnapshotRef = useRef<Snapshot | null>(null);
-  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message: string; conflict?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const isWriteInFlightRef = useRef(false);
   const pendingRequestControllersRef = useRef(new Set<AbortController>());
@@ -122,7 +122,7 @@ export function useCloudArchive(user: User) {
   }, [key, attempt, loadFullArchive, loadDiscoveryOverview]);
 
   async function applyArchiveChange(
-    write: (previous: Snapshot, signal: AbortSignal) => Promise<Snapshot>,
+    change: (previous: Snapshot, signal: AbortSignal) => Promise<Snapshot>,
   ): Promise<boolean> {
     const session = sessionRef.current;
     if (!session || session.key !== key || session.controller.signal.aborted || isWriteInFlightRef.current) {
@@ -130,7 +130,6 @@ export function useCloudArchive(user: User) {
     }
     isWriteInFlightRef.current = true;
     setSaving(true);
-    setFailure(null);
     const controller = new AbortController();
     pendingRequestControllersRef.current.add(controller);
     try {
@@ -138,20 +137,24 @@ export function useCloudArchive(user: User) {
       await loadFullArchive();
       const previous = currentSnapshotRef.current;
       if (controller.signal.aborted || previous?.key !== key) return false;
-      const next = await write(previous, controller.signal);
+      const next = await change(previous, controller.signal);
       if (controller.signal.aborted) {
         return false;
       }
       currentSnapshotRef.current = next;
       setSnapshot(next);
+      setFailure(null);
       return true;
     } catch (error) {
       if (!controller.signal.aborted) {
-        setFailure({
+        setFailure(previous => ({
           key,
+          // 최신본 조회가 실패해도 이전 버전으로 다시 저장하지 않도록 재시도 경로를 유지한다.
+          conflict: (error instanceof ArchiveRequestError && error.status === 409)
+            || (previous?.key === key && previous.conflict),
           message:
             error instanceof Error ? error.message : "저장하지 못했습니다. 다시 시도해 주세요.",
-        });
+        }));
       }
       return false;
     } finally {
@@ -162,6 +165,18 @@ export function useCloudArchive(user: User) {
       }
     }
   }
+
+  async function refreshAfterConflict(): Promise<SceneState | null> {
+    // 일반 reload는 편집창까지 해제한다. 같은 세션에서 서버가 관리하는 데이터만 교체한다.
+    const refreshed = await applyArchiveChange(async (previous, signal) => {
+      const { archive, revision } = await requestArchive(userId, signal);
+      const { logs, catalog, watchlist } = fromPersonalArchive(userId, archive);
+      return { key, revision, state: { ...previous.state, logs, catalog, watchlist } };
+    });
+    if (!refreshed || currentSnapshotRef.current?.key !== key) return null;
+    return currentSnapshotRef.current.state;
+  }
+
   async function update(transformState: (state: SceneState) => SceneState): Promise<boolean> {
     return applyArchiveChange(async (previous, signal) => {
       const state = transformState(previous.state);
@@ -190,11 +205,9 @@ export function useCloudArchive(user: User) {
       }
       const { userId: owner, ...log } = entry;
       void owner;
-      const mergedMovie = mergeMovieCatalog(previous.state.catalog ?? [], [movie]).find(
-        (item) => item.id === movie.id,
-      )!;
+      const storedMovie = previous.state.catalog?.find(item => item.id === movie.id);
       const result = await requestRecord(userId, signal, {
-        movie: mergedMovie,
+        movie: mergeArchiveMovie(storedMovie, movie),
         log,
         revision: previous.revision,
       });
@@ -203,14 +216,12 @@ export function useCloudArchive(user: User) {
   }
   async function saveWatchlist(movie: ArchiveMovie, saved: boolean): Promise<boolean> {
     return applyArchiveChange(async (previous, signal) => {
-      const mergedMovie = mergeMovieCatalog(previous.state.catalog ?? [], [movie]).find(
-        (item) => item.id === movie.id,
-      )!;
+      const storedMovie = previous.state.catalog?.find(item => item.id === movie.id);
       const result = await requestWatchlist(
         userId,
         signal,
         saved
-          ? { saved: true, movie: mergedMovie, revision: previous.revision }
+          ? { saved: true, movie: mergeArchiveMovie(storedMovie, movie), revision: previous.revision }
           : { saved: false, movieId: movie.id, revision: previous.revision },
       );
       const state = previous.state;
@@ -255,6 +266,7 @@ export function useCloudArchive(user: User) {
     saveWatchlist,
     saving,
     error: failure?.key === key ? failure.message : null,
+    refreshAfterConflict: failure?.key === key && failure.conflict ? refreshAfterConflict : undefined,
     reload: () => {
       if (!isWriteInFlightRef.current) {
         setAttempt((value) => value + 1);

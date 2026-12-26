@@ -77,6 +77,7 @@ type WorkspaceStore = {
   storageError?: boolean;
   saving?: boolean;
   error?: string | null;
+  refreshAfterConflict?: () => Promise<SceneState | null>;
   reload?: () => void;
 };
 
@@ -540,7 +541,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
     {isGuest && view !== "themes" && <GuestNotice />}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
-    {error && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
+    {error && !isRecordVisible && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}
     {isOpeningRecord && (
       <Modal title="영화 기록" historyKey="moviemoMovie" onClose={() => { detailRequest.current?.abort(); setIsOpeningRecord(false); }}>
         <ContentSkeleton variant="movie-detail" count={2} label="감상 기록을 불러오고 있어요" />
@@ -698,6 +699,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         personal
         saving={saving}
         saveError={error}
+        onRefreshArchive={store.refreshAfterConflict}
         entry={selectedRecord.entry}
         initialDate={selectedRecord.date}
         state={state}
