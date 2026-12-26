@@ -10,7 +10,7 @@
 .combinedHeader .lead { min-block-size: 2lh; align-content: center; }
 
 /* White from the header down to the top pick, edge to edge, fading into the page background. */
-.spotlight { margin-top: -30px; padding: 30px 0 32px; border-image: linear-gradient(var(--surface) calc(100% - 140px), var(--background)) fill 0 // 0 100vmax; }
+.spotlight, .sessionSpotlight { margin-top: -30px; padding: 30px 0 32px; border-image: linear-gradient(var(--surface) calc(100% - 140px), var(--background)) fill 0 // 0 100vmax; }
 div:has(.spotlight) > header[class] { background: var(--surface); --header-icon-border: light-dark(#ebebe8, #3a3a41); }
 /* The page slide clips the sides of main, which would cut the band off, so the body clips instead. */
 main:has(.spotlight) { overflow-x: visible; }
@@ -78,6 +78,7 @@ body:has(.spotlight) { overflow-x: clip; }
 .synopsis { display: none; }
 .page .pill { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 22px; border-radius: 99px; background: light-dark(#161616, #f0f0f2); color: var(--on-ink); font-size: 15px; font-weight: 700; }
 .page .firstRecord { margin-top: 28px; }
+.sessionSpotlight .firstRecord { display: block; width: 10em; background: var(--soft); }
 
 .rowItem { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid light-dark(#e6e6e3, #3a3a41); }
 .page .row { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; padding: 14px 0; }
@@ -127,7 +128,7 @@ div.heroPoster, span.rowPoster, .pendingLine, .pendingTitle, .pendingTag, .pendi
 }
 
 @media (min-width: 641px) {
-  .spotlight { margin-top: -50px; padding: 50px 0 44px; }
+  .spotlight, .sessionSpotlight { margin-top: -50px; padding: 50px 0 44px; }
   .page .heroBookmark { display: none; }
   .page .stat { font-size: 20px; }
   .stat b { font-size: 34px; }

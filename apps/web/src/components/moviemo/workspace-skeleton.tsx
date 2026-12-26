@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useSyncExternalStore } from "react";
+import { memo, useSyncExternalStore, type ReactNode } from "react";
 import app from "./workspace-shell.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
@@ -22,7 +22,11 @@ export const WorkspaceLoading = memo(function WorkspaceLoading() {
   const view = useSyncExternalStore<View | null>(subscribeView, readView, () => null);
   return (
     <div className={app.app + " " + styles.loading}>
-      <div className={app.viewportFrame}>
+      <div
+        className={app.viewportFrame}
+        data-initial={view === null || undefined}
+        data-themes={view === "themes" || undefined}
+      >
         <WorkspaceHeader
           user={null}
           view={view}
@@ -31,31 +35,42 @@ export const WorkspaceLoading = memo(function WorkspaceLoading() {
           socialSummary={{ incomingRequests: 0, incomingGroupInvitations: 0 }}
           accountLoading
         />
-        {view !== "themes" && <GuestNotice pending />}
-        <WorkspaceSkeleton view={view ?? "discover"} checkingSession />
+        <GuestNotice pending />
+        <PendingMain>
+          {(view === null || view === "themes") && (
+            <section className={app.pageSection + " " + styles.themes}>
+              <RecommendationSessionSkeleton />
+            </section>
+          )}
+          {view !== "themes" && <PendingView view={view ?? "discover"} />}
+        </PendingMain>
       </div>
       <WorkspaceFooter />
     </div>
   );
 });
 
-/** Reuse the real page geometry; only pending content is a placeholder. */
-export function WorkspaceSkeleton({ view, checkingSession = false }: { view: View; checkingSession?: boolean }) {
+function PendingMain({ children }: { children: ReactNode }) {
   return (
     <main id="main" className={app.main} aria-busy="true">
       <p className="sr-only" role="status">기록을 불러오는 중입니다.</p>
-      <PendingView view={view} checkingSession={checkingSession} />
+      {children}
     </main>
   );
 }
 
-function PendingView({ view, checkingSession }: { view: View; checkingSession: boolean }) {
+/** Once signed in we can show the full recommendation skeleton. */
+export function WorkspaceSkeleton({ view }: { view: View }) {
+  return <PendingMain><PendingView view={view} /></PendingMain>;
+}
+
+function PendingView({ view }: { view: View }) {
   if (view === "print") return <PrintRoomSkeleton />;
   if (view === "collection") return <CollectionSkeleton />;
   if (view === "themes") {
     return (
       <section className={app.pageSection}>
-        {checkingSession ? <RecommendationSessionSkeleton /> : <RecommendationPageSkeleton />}
+        <RecommendationPageSkeleton />
       </section>
     );
   }

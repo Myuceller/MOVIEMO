@@ -1,0 +1,5 @@
+/* Cover the shared header, skip link and footer too. Operator and account text can vary. */
+:global(body):has(.policy) {
+  font-family: "Moviemo Policy", system-ui, sans-serif;
+  line-height: 1.2;
+}

@@ -1,6 +1,7 @@
 import { ArrowUp } from "lucide-react";
 import { PublicLayout } from "@/components/public/public-layout";
 import { PolicyLinks, type PolicyName } from "./policy-links";
+import { PolicyMain } from "./policy-main";
 import styles from "./policy-document.module.css";
 
 interface PolicySection {
@@ -59,7 +60,7 @@ export function PolicyDocument({
 }: PolicyDocumentProps) {
   return (
     <PublicLayout>
-      <main id="main" className={styles.document}>
+      <PolicyMain className={styles.document}>
         <header className={styles.heading}>
           <div className={styles.toolbar}>
             <PolicyLinks currentPolicy={currentPolicy} />
@@ -96,7 +97,7 @@ export function PolicyDocument({
             </a>
           </article>
         </div>
-      </main>
+      </PolicyMain>
     </PublicLayout>
   );
 }

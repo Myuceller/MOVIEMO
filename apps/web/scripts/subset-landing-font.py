@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Regenerate the landing, workspace or wordmark font with fonttools[woff].
+"""Regenerate a route-specific font with fonttools[woff].
 
 The source and license remain under public/fonts. Normal builds use the checked-in
-output. Pass --workspace for the app and authentication or --wordmark for the logo.
-Run after changing UI copy; absent glyphs fall back to the
-complete Moviemo Sans family. The derived family is renamed for OFL compliance.
+output. Use --workspace for the app and authentication, --policy for public
+documents, or --wordmark for the logo. Run after changing UI copy.
+The derived family is renamed for OFL compliance.
 """
 import argparse
 import hashlib
@@ -19,20 +19,25 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 variants = parser.add_mutually_exclusive_group()
 variants.add_argument("--workspace", dest="variant", action="store_const", const="workspace")
+variants.add_argument("--policy", dest="variant", action="store_const", const="policy")
 variants.add_argument("--wordmark", dest="variant", action="store_const", const="wordmark")
 variant = parser.parse_args().variant or "landing"
 family = f"Moviemo {variant.title()}"
 postscript = family.replace(" ", "")
-# Only the shared shell, login and public feed need these characters at entry.
-ENTRY_SOURCES = [
+SHARED_SOURCES = [
     "src/app/layout.tsx",
     "src/components/policies/policy-links.tsx",
+    "src/components/layout/movie-credits.tsx",
+    "src/components/ui/loading-indicator.tsx",
+]
+ENTRY_SOURCES = [
+    *SHARED_SOURCES,
     "src/components/auth/login-screen.tsx",
     "src/components/profile/settings-session.tsx",
     "src/components/moviemo/workspace-shell.tsx",
     "src/components/moviemo/workspace-navigation.ts",
     "src/components/public/public-community.tsx",
-    "src/components/ui/loading-indicator.tsx",
+    "src/components/moviemo/recommendation-layout.tsx",
 ]
 WORKSPACE_SOURCES = [
     *ENTRY_SOURCES,
@@ -42,7 +47,6 @@ WORKSPACE_SOURCES = [
     "src/components/moviemo/figure-bubbles.tsx",
     "src/components/moviemo/glass-figure.tsx",
     "src/components/moviemo/ui.tsx",
-    "src/components/moviemo/recommendation-layout.tsx",
     "src/components/moviemo/recommendation-page.tsx",
     "src/components/moviemo/print-room-frame.tsx",
     "src/components/moviemo/print-room.tsx",
@@ -50,15 +54,27 @@ WORKSPACE_SOURCES = [
     "src/components/moviemo/film-calendar.tsx",
     "src/components/moviemo/cloud-workspace.tsx",
 ]
-LANDING_SOURCES = [
-    "src/app/page.tsx",
-    "src/app/layout.tsx",
+PUBLIC_SOURCES = [
+    *SHARED_SOURCES,
     "src/components/public/public-layout.tsx",
+    "src/components/analytics/analytics-preferences.tsx",
+]
+LANDING_SOURCES = [
+    *PUBLIC_SOURCES,
+    "src/app/page.tsx",
     "src/components/public/scene-preview.tsx",
     "src/components/public/public-community.tsx",
-    "src/components/ui/loading-indicator.tsx",
-    "src/components/policies/policy-links.tsx",
-    "src/components/analytics/analytics-preferences.tsx",
+]
+POLICY_SOURCES = [
+    *PUBLIC_SOURCES,
+    "src/app/terms/page.tsx",
+    "src/app/privacy/page.tsx",
+    "src/app/support/page.tsx",
+    "src/app/support/topics.ts",
+    "src/app/account/delete/page.tsx",
+    "src/components/account-deletion/account-deletion-panel.tsx",
+    "src/components/policies/operator.ts",
+    "src/components/policies/policy-document.tsx",
 ]
 raw = (ROOT / "public/fonts/PretendardVariable.woff2").read_bytes()
 covered = set(TTFont(io.BytesIO(raw)).getBestCmap())
@@ -74,7 +90,7 @@ elif variant == "wordmark":
     text = "무비모"
     assert text in (ROOT / sources[0]).read_text()
 else:
-    sources = LANDING_SOURCES
+    sources = POLICY_SOURCES if variant == "policy" else LANDING_SOURCES
     text = "".join((ROOT / path).read_text() for path in sources)
 points = {ord(char) for char in text} & covered
 if variant != "wordmark":
@@ -86,8 +102,8 @@ def save_subset(prefix, points):
     font = TTFont(io.BytesIO(raw), recalcTimestamp=False)
     options = subset.Options()
     options.flavor = "woff2"
-    # The workspace uses default shaping and tabular figures, no stylistic sets.
-    if variant == "workspace":
+    # UI text uses default shaping and tabular figures, no stylistic sets.
+    if variant != "wordmark":
         options.layout_features.append("tnum")
     else:
         options.layout_features = ["*"]
@@ -127,6 +143,8 @@ def font_face(filename, extra_points=None):
 entry_points = points
 if variant == "workspace":
     shell = "".join((ROOT / path).read_text() for path in ENTRY_SOURCES)
+    # Only the analytics toggle is visible before opening the consent dialog.
+    shell += "사용 통계 설정 켜짐 꺼짐"
     entry_points = (set(map(ord, shell)) | set(range(32, 127))) & covered
 
 entry = save_subset(variant, entry_points)
