@@ -17,7 +17,7 @@ import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collect
 import type { RecordFilter } from "@/lib/collection-insights";
 import { buildDiaryMonthUrl, readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { workspaceViews as views, readView, subscribeView, navigateWorkspace as navigate, type View } from "./workspace-navigation";
-import { Empty, Modal } from "./ui";
+import { clearMovieLinkFromWorkspace, Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
@@ -115,6 +115,13 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     setPane({ view, dir: order.indexOf(view) > order.indexOf(pane.view) ? "forward" : "back" });
   }
   const [loginPrompt, setLoginPrompt] = useState<"workspace" | "record-link" | null>(null);
+  function beforeLoginClose() {
+    if (loginPrompt !== "record-link" || !history.state?.moviemoLogin) return true;
+    // Let popstate close login before the linked movie takes its place.
+    history.back();
+    return false;
+  }
+
   const requireLogin = () => {
     if (user) return false;
     if (selectedRecord) {
@@ -205,7 +212,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     const startRecording = url.searchParams.get("action") === "record";
     const controller = new AbortController();
     detailRequest.current = controller;
-    if (startRecording) {
+    const shouldRestoreLogin = isGuest && history.state?.moviemoLogin === true;
+    if (startRecording || shouldRestoreLogin) {
       queueMicrotask(() => {
         if (controller.signal.aborted) return;
         const currentUrl = new URL(location.href);
@@ -457,11 +465,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }
   function closeRecord() {
     setSelectedRecord(null);
-    const url = new URL(location.href);
-    if (!url.searchParams.has("movie")) return;
-    url.searchParams.delete("movie");
-    url.searchParams.delete("action");
-    history.replaceState(history.state, "", url);
+    clearMovieLinkFromWorkspace();
   }
   async function toggleWatchlist(movie: Movie) {
     if (requireLogin() || saving || pendingBookmark) return;
@@ -716,7 +720,12 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
       />
     )}
     {loginPrompt && (
-      <Modal title="로그인하고 기록을 남겨보세요" historyKey="moviemoLogin" onClose={() => setLoginPrompt(null)}>
+      <Modal
+        title="로그인하고 기록을 남겨보세요"
+        historyKey="moviemoLogin"
+        beforeClose={beforeLoginClose}
+        onClose={() => setLoginPrompt(null)}
+      >
         <LoginForm onSuccess={() => setLoginPrompt(null)} />
       </Modal>
     )}

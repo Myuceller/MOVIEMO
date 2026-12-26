@@ -123,15 +123,60 @@ async function checkTabScroll(page, device) {
   assert.equal(await page.evaluate(() => window.scrollY), 0, 'The page stays at the top after the transition');
 }
 
+const movieDialog = 'dialog[open][data-history-key="moviemoMovie"]';
+const loginDialog = 'dialog[open][data-history-key="moviemoLogin"]';
+
+async function waitForDialogTransition(page, selector) {
+  await page.waitForSelector(selector, { visible: true });
+  await page.$eval(selector, dialog =>
+    Promise.allSettled(dialog.getAnimations().map(animation => animation.finished)));
+}
+
+async function closeLinkedDialog(page, selector, device) {
+  await waitForDialogTransition(page, selector);
+  const closeButton = selector + ' button[aria-label="닫기"]';
+  if (device === 'mobile') await activate(page, closeButton, device);
+  else await page.click(closeButton);
+  await page.waitForSelector(selector, { hidden: true });
+}
+
+async function checkDiscoveryAfterDismissal(page, expectedUrl) {
+  // The dialog unmounts before history.back() completes.
+  await page.waitForFunction(() =>
+    !document.querySelector('dialog[open]') && !history.state?.moviemoMovie && !history.state?.moviemoLogin);
+  assert.equal(page.url(), expectedUrl.href, 'Closing a linked movie clears only the movie and action parameters');
+}
+
+async function checkMovieLinkDismissal(page, device) {
+  await page.goto(new URL('/app?source=community&movie=interstellar#discover', base).href, { waitUntil: 'domcontentloaded' });
+  await closeLinkedDialog(page, movieDialog, device);
+  await checkDiscoveryAfterDismissal(page, new URL('/app?source=community#discover', base));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('main:not([aria-busy])');
+  await waitForMenuHighlight(page);
+  assert.equal(await page.$('dialog[open]'), null, 'Reloading does not reopen the dismissed movie');
+}
+
+async function checkRecordLinkDismissal(page, device) {
+  const url = new URL('/app?movie=interstellar&action=record#discover', base);
+  await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+  await closeLinkedDialog(page, loginDialog, device);
+  await waitForDialogTransition(page, movieDialog);
+  assert.equal(page.url(), new URL('/app?movie=interstellar#discover', base).href);
+  assert.equal(await page.$eval(movieDialog + ':not([data-closing]) h2', title => title.textContent), '인터스텔라');
+  assert.ok(await page.evaluate(() => history.state?.moviemoMovie && !history.state?.moviemoLogin),
+    'Dismissing login leaves only the movie in the current history entry');
+  await page.goBack({ waitUntil: 'domcontentloaded' });
+  await checkDiscoveryAfterDismissal(page, new URL('/app#discover', base));
+}
+
 async function checkDialogBack(page, device) {
   await openView(page, 'diary');
   await page.waitForSelector('main:not([aria-busy])');
   await activate(page, nav + ' a[href="#discover"]', device);
   const poster = 'article button[aria-label$=" 기록 열기"]';
   await activate(page, poster, device);
-  const movieDialog = 'dialog[open][data-history-key="moviemoMovie"]';
-  await page.waitForSelector(movieDialog);
-  await page.$eval(movieDialog, dialog => Promise.allSettled(dialog.getAnimations().map(animation => animation.finished)).then(() => {}));
+  await waitForDialogTransition(page, movieDialog);
   await activate(page, movieDialog + ' ::-p-aria([name="로그인하고 기록하기"][role="button"])', device);
   await page.waitForSelector('dialog[open] input[autocomplete="current-password"]');
   for (const remaining of [1, 0]) {
@@ -285,7 +330,7 @@ async function checkMovieLoginAndFocus(page, device) {
   const firstOpenMs = await measureMovieOpen(page, device, poster, movieTitle);
   // The mobile sheet slides in from below. A touch needs the button inside
   // the visual viewport, not just attached to the open dialog.
-  await page.$eval('dialog[open]', dialog => Promise.allSettled(dialog.getAnimations().map(animation => animation.finished)).then(() => {}));
+  await waitForDialogTransition(page, 'dialog[open]');
   const loginButton = 'dialog[open] ::-p-aria([name="로그인하고 기록하기"][role="button"])';
   await activate(page, loginButton, device);
   await page.waitForFunction(() => document.activeElement.closest('dialog')?.querySelector('h2')?.textContent === '로그인하고 기록을 남겨보세요');
@@ -310,6 +355,8 @@ try {
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back through login and movie before changing tabs', checkDialogBack],
+      ['Dismiss a direct movie link and reload without reopening it', checkMovieLinkDismissal],
+      ['Dismiss a record-link login prompt and return through the movie', checkRecordLinkDismissal],
       ['Back and Forward through workspace tabs', checkNavigation],
       ['Start themes at the top after scrolling in the tier editor', checkTabScroll],
       ...(device === 'mobile' ? [['Edit ranks, keep search filters and drag a poster while scrolling', page => checkTierMobile(page, base)]] : []),

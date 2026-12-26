@@ -62,12 +62,16 @@ async function checkMoveDialog(page) {
   await page.waitForSelector('[role="dialog"]', { hidden: true });
 }
 
-async function checkEdgeDrop(page) {
-  const { x, y, initialScroll } = await page.$eval(posterButton, poster => {
+async function centerPoster(page, selector) {
+  return page.$eval(selector, poster => {
     poster.scrollIntoView({ block: "center", behavior: "instant" });
     const bounds = poster.getBoundingClientRect();
     return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2, initialScroll: scrollY };
   });
+}
+
+async function checkEdgeDrop(page) {
+  const { x, y, initialScroll } = await centerPoster(page, posterButton);
   await page.touchscreen.touchStart(x, y);
   await page.waitForSelector("[data-drop-active]");
   await page.touchscreen.touchMove(x, 30);
@@ -90,6 +94,38 @@ async function checkEdgeDrop(page) {
   assert.equal(await page.$eval(posterButton, poster => poster.closest("[data-tier-row]").dataset.tierRow), row);
 }
 
+async function checkLastPosterDrop(page) {
+  const firstMovie = 'button[aria-label="검사 영화, 2014"]';
+  await tap(page, firstMovie + '[aria-pressed="true"]');
+  await tap(page, '::-p-aria([name="A"][role="button"])');
+  await tap(page, firstMovie + '[aria-pressed="false"]');
+  await tap(page, '::-p-aria([name="B"][role="button"])');
+  await tap(page, 'button[aria-label="검사 영화 2, 2014"]');
+
+  const movingPoster = 'button[aria-label="검사 영화 순서 또는 티어 이동"]';
+  const secondPoster = 'button[aria-label="검사 영화 2 순서 또는 티어 이동"]';
+  await page.waitForSelector(secondPoster);
+  const readRank = selector => page.$eval(selector, poster =>
+    poster.closest("[data-tier-row]").querySelector("textarea").value);
+  assert.equal(await readRank(movingPoster), "A");
+  assert.equal(await readRank(secondPoster), "B");
+  const { x, y, initialScroll } = await centerPoster(page, movingPoster);
+  const dropY = await page.$eval(secondPoster, poster => {
+    const bounds = poster.getBoundingClientRect();
+    return bounds.top + bounds.height * 0.8;
+  });
+
+  // 한 번에 B 하단으로 옮기고 손가락을 멈춘 상태에서 미리보기가 나타난 뒤 놓는다.
+  await page.touchscreen.touchStart(x, y);
+  await page.waitForSelector("[data-drop-active]");
+  await page.touchscreen.touchMove(x, dropY);
+  await page.waitForSelector('[data-drop-active] textarea[aria-label="B 등급 이름"]');
+  assert.equal(await page.evaluate(() => scrollY), initialScroll);
+  await page.touchscreen.touchEnd();
+  await page.waitForSelector("[data-drop-active]", { hidden: true });
+  assert.equal(await readRank(movingPoster), "B", "Emptying A must not shift B away from the drop point");
+}
+
 export async function checkTierMobile(page, base) {
   function interceptSearch(request) {
     const { pathname, searchParams } = new URL(request.url());
@@ -100,7 +136,7 @@ export async function checkTierMobile(page, base) {
     };
     const matching = searchParams.get("query") === movie.title && searchParams.get("year") === "2014"
       && searchParams.get("genreId") === "878";
-    const data = matching ? [movie] : [];
+    const data = matching ? [movie, { ...movie, id: "157337", title: "검사 영화 2" }] : [];
     return request.respond({ contentType: "application/json", body: JSON.stringify({
       data, pagination: { page: 1, totalPages: 1, totalResults: data.length },
     }) });
@@ -116,6 +152,7 @@ export async function checkTierMobile(page, base) {
     await addMovieFromSearch(page);
     await checkMoveDialog(page);
     await checkEdgeDrop(page);
+    await checkLastPosterDrop(page);
   } finally {
     page.off("request", interceptSearch);
     await page.setRequestInterception(false);
