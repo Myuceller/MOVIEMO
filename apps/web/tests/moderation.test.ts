@@ -3,6 +3,7 @@ import test, { type TestContext } from "node:test";
 import { GET, POST } from "../src/app/api/reports/route";
 import { GET as publicFeed } from "../src/app/api/public/social/route";
 import { PATCH as changeProfile } from "../src/app/api/social/route";
+import { buildProfileChanges } from "../src/lib/profile-settings";
 import { authenticate, verifySession } from "../src/server/auth/authenticate";
 import type { DatabasePool } from "../src/server/db/pool";
 import { runModerationCommand } from "../src/server/moderation/operator";
@@ -41,6 +42,54 @@ const profile = { targetType: "profile", targetUserId: "author", reason: "privac
 const review = { ...profile, targetType: "review", targetId: "log-1" };
 const post = { ...profile, targetType: "group_post", targetId: "12345678-1234-4123-8123-123456789abc" };
 const report = (body: unknown, actor = "reporter") => POST(request(actor, "POST", body));
+
+test("다른 탭에서 바뀐 공개 범위와 닉네임은 프로필 일부만 저장해도 유지된다", async t => {
+  const { db, pool } = await createCleanupDatabase(t);
+  mockApi(t, pool);
+  const patchProfile = (changes: unknown) => changeProfile(request("viewer", "PATCH", changes));
+  async function readSettings() {
+    const { rows } = await db.query(
+      `SELECT display_name, collection_visibility, collection_public
+         FROM moviemo.profiles WHERE user_id = $1`,
+      ["viewer"],
+    );
+    return rows[0];
+  }
+  const original = { displayName: "이전 이름", collectionVisibility: "public" } as const;
+  assert.equal((await patchProfile(original)).status, 200);
+  assert.equal(buildProfileChanges(original, { ...original, displayName: " 이전 이름 " }), null);
+
+  // 친구 탭에서 비공개로 바꾼 후, 이전에 열어 둔 설정에서 닉네임만 저장한다.
+  assert.equal((await patchProfile({ collectionVisibility: "private" })).status, 200);
+  const rename = buildProfileChanges(original, { ...original, displayName: " 새 이름 " });
+  assert.deepEqual(rename, { displayName: "새 이름" });
+  const renamed = await patchProfile(rename);
+  assert.equal(renamed.status, 200);
+  assert.equal((await renamed.json()).collectionVisibility, "private");
+  assert.deepEqual(await readSettings(), {
+    display_name: "새 이름", collection_visibility: "private", collection_public: false,
+  });
+
+  // 이전 닉네임을 가진 설정 탭에서 공개 범위만 변경해도 새 닉네임이 유지된다.
+  const share = buildProfileChanges(original, { ...original, collectionVisibility: "friends" });
+  assert.deepEqual(share, { collectionVisibility: "friends" });
+  const shared = await patchProfile(share);
+  assert.equal(shared.status, 200);
+  assert.equal((await shared.json()).displayName, "새 이름");
+  const both = { displayName: "공개 이름", collectionVisibility: "public" } as const;
+  const changes = buildProfileChanges({ ...original, collectionVisibility: "private" }, both);
+  assert.deepEqual(changes, both);
+  assert.equal((await patchProfile(changes)).status, 200);
+
+  for (const invalid of [
+    {}, { displayName: " " }, { collectionVisibility: null }, { displayName: "다른 이름", id: "other" },
+  ]) {
+    assert.equal((await patchProfile(invalid)).status, 400);
+  }
+  assert.deepEqual(await readSettings(), {
+    display_name: "공개 이름", collection_visibility: "public", collection_public: true,
+  });
+});
 
 test("신고 접수와 제재를 가짜 인증 서버와 격리된 DB로 검증한다", async t => {
   const { db, pool } = await createCleanupDatabase(t);

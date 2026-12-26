@@ -14,14 +14,21 @@ export function normalizeMovie(movie: Movie | MovieDetail): ArchiveMovie {
   };
 }
 
+/** 발견 목록은 전송량을 줄이기 위해 줄거리를 빈 문자열로 내려준다. */
+export function mergeArchiveMovie(previous: ArchiveMovie | undefined, movie: ArchiveMovie): ArchiveMovie {
+  if (!previous) return movie;
+  const description = movie.description.trim() ? movie.description : previous.description;
+  if (previous.detailLoaded && !movie.detailLoaded) {
+    return { ...movie, description, director: previous.director, runtime: previous.runtime, detailLoaded: true };
+  }
+  return description === movie.description ? movie : { ...movie, description };
+}
+
 /** Keep saved movies available across search pages and preserve fetched details. */
 export function mergeMovieCatalog(...sources: ArchiveMovie[][]): ArchiveMovie[] {
   const catalog = new Map<string, ArchiveMovie>();
   for (const movie of sources.flat()) {
-    const previous = catalog.get(movie.id);
-    catalog.set(movie.id, previous?.detailLoaded && !movie.detailLoaded
-      ? { ...movie, director: previous.director, runtime: previous.runtime, detailLoaded: true }
-      : movie);
+    catalog.set(movie.id, mergeArchiveMovie(catalog.get(movie.id), movie));
   }
   return [...catalog.values()];
 }
