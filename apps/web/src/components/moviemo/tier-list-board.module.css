@@ -10,7 +10,7 @@
 .rankActions button:disabled { opacity:.5; cursor:default; }
 .hint { margin:0; color:light-dark(#85858e, #b5b5bf); font-size:12px; line-height:1.5; }
 .touchHint { display:none; }
-.rankManagerList { box-sizing:border-box; position:absolute; z-index:6; top:100%; right:0; width:min(100%,220px); max-height:300px; overflow:auto; padding:6px; border:1px solid light-dark(#e3e3e8, #3a3a41); border-radius:12px; background:var(--surface); color:light-dark(#71717a, #b5b5bf); font-size:12px; box-shadow:0 8px 24px #0002; }
+.rankManagerList { box-sizing:border-box; min-width:0; max-height:300px; overflow:auto; padding:6px; border:1px solid light-dark(#e3e3e8, #3a3a41); border-radius:12px; background:var(--surface); color:light-dark(#71717a, #b5b5bf); font-size:12px; }
 .rankManagerRow { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 6px; }
 .rankManagerRow>span { min-width:0; overflow-wrap:anywhere; color:light-dark(#292929, #f0f0f2); font-weight:600; }
 .rankManagerRow>div { display:flex; flex:none; }
@@ -29,11 +29,13 @@
 .rank:focus-within { z-index:4; }
 .rankLabel { display:grid; min-height:42px; align-items:center; text-align:center; }
 .rank strong { max-width:100%; color:#292929; font-size:14px; overflow-wrap:anywhere; }
-.rankLabel textarea { box-sizing:border-box; width:100%; min-height:32px; padding:6px 4px; border:1px solid transparent; border-radius:7px; outline:none; resize:none; overflow:auto; background:transparent; color:#292929; font:inherit; font-size:14px; font-weight:700; line-height:1.35; text-align:center; overflow-wrap:anywhere; }
+.rankLabel textarea { box-sizing:border-box; field-sizing:content; width:100%; min-width:0; min-height:32px; padding:6px 4px; border:1px solid transparent; border-radius:7px; outline:none; resize:none; overflow:auto; background:transparent; color:#292929; font:inherit; font-size:14px; font-weight:700; line-height:1.35; text-align:center; overflow-wrap:anywhere; }
 .rankLabel textarea:hover { background:#ffffff70; }
 .rankLabel textarea:focus { border-color:#57575e; background:#fff; box-shadow:0 0 0 2px #ffffffaa; }
 .films { position:relative; display:flex; flex:1; flex-wrap:wrap; align-content:flex-start; align-items:flex-start; gap:6px; min-width:0; padding:6px; }
 .tile { flex:0 0 var(--tier-poster-width); min-width:0; }
+.pendingPoster { width:100%; aspect-ratio:1; }
+.row[aria-hidden] .movieTitle { height:1lh; }
 .posterButton,.posterStatic { display:flex; width:100%; flex-direction:column; align-items:stretch; overflow:hidden; padding:0; border:0; border-radius:6px; background:var(--surface); color:light-dark(#202024, #f0f0f2); font:inherit; text-align:center; }
 .posterButton { cursor:grab; touch-action:auto; -webkit-touch-callout:none; user-select:none; }
 .posterButton:active { cursor:grabbing; }

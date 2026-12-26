@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { memberAuthorization, SOCIAL_UPDATED } from "@/lib/api/social";
 import { SafetyActions } from "@/components/social/safety-actions";
@@ -8,8 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { PublicSocial } from "@/types/public-social";
 import { RecordCard, Pagination } from "@/components/social/social-cards";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { PublicCommunitySkeleton, PublicFeedHeading, PublicRecordsSkeleton } from "./public-community-skeleton";
 import styles from "@/components/social/friends-tab.module.css";
 
 type PublicCommunityProps = {
@@ -29,7 +27,7 @@ export function PublicCommunity(props: PublicCommunityProps) {
     return () => window.removeEventListener(SOCIAL_UPDATED, refresh);
   }, [user?.id]);
 
-  if (loading) return <ContentSkeleton variant="records" count={6} label="공개 범위를 확인하는 중" />;
+  if (loading) return <PublicCommunitySkeleton profileId={props.profileId} />;
   if (error) return <p role="alert">{error}</p>;
   // 서버가 미리 읽은 비회원용 결과는 로그인한 회원에게 노출하지 않는다.
   return <PublicFeed key={`${props.profileId}:${user?.id}:${version}`} {...props}
@@ -76,6 +74,8 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommuni
   const pageData = initialPageData ?? requestedPage?.data;
   const pageError = requestedPage?.error;
   const reservePageHeight = !pageData && previousPageHeight > 0;
+  const previousPage = result?.data ?? initialData;
+  const profileName = profileId ? (pageData ?? previousPage)?.profiles[0]?.displayName : undefined;
 
   function changePage(targetPage: number) {
     setPreviousPageHeight(feedRef.current?.getBoundingClientRect().height ?? 0);
@@ -92,14 +92,14 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommuni
     style={reservePageHeight ? { minHeight: previousPageHeight } : undefined}
     aria-labelledby="public-records-title"
   >
-    <div className={styles.heading}><div><span className={styles.eyebrow}>SCENES WE SHARE</span><h1 id="public-records-title">{profileId && pageData?.profiles[0] ? `${pageData.profiles[0].displayName}의 장면` : "함께 보는 영화 기록"}</h1><p>공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.</p></div>{viewerId ? <Link href="/app">기록 남기기 ↗</Link> : <Link href="/login" prefetch={false}>로그인하고 기록 남기기 ↗</Link>}</div>
-    {!pageData && !pageError && (reservePageHeight ? (
-      <ContentSkeleton variant="records" count={6} label="공개 기록을 불러오는 중" />
-    ) : (
-      <div className={styles.feedMessage}>
-        <LoadingIndicator size="small" label="공개 기록을 불러오는 중" />
-      </div>
-    ))}
+    <PublicFeedHeading profileName={profileName} viewerId={viewerId} />
+    {!pageData && !pageError && (
+      <PublicRecordsSkeleton
+        label="공개 기록을 불러오는 중"
+        showProfileActions={!!profileId && profileId !== viewerId}
+        previousRecordCount={previousPage?.records.length}
+      />
+    )}
     {!pageData && pageError && (
       <p role="alert" className={styles.feedMessage}>
         {pageError}

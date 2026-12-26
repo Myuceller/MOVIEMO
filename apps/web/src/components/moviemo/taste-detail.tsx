@@ -4,8 +4,9 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import type { TasteCardDetail, TasteCardFilmTitle } from "@/lib/taste-card-details";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import type { FigureCard } from "@/lib/figure-cards";
+import { TASTE_CARD_POSTER_COUNT, type TasteCardDetail, type TasteCardFilmTitle } from "@/lib/taste-card-details";
+import skeleton from "@/components/ui/content-skeleton.module.css";
 import styles from "./taste-detail.module.css";
 
 const percent = (value: number) => `${Math.max(0, Math.min(5, value)) / 5 * 100}%`;
@@ -14,8 +15,11 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 type LoadRemainingFilms = (signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
 
 /** The detail keeps its controls in place while the card content fades between pages. */
-export function TasteDetail({ insights, revision, index, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
-  insights: TasteCardDetail[];
+export function TasteDetail({ cards, insights, revision, index, archiveError, onRetry, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
+  cards: FigureCard[];
+  insights?: TasteCardDetail[];
+  archiveError?: string | null;
+  onRetry: () => void;
   revision?: number;
   index: number;
   onChange: (index: number) => void;
@@ -27,8 +31,9 @@ export function TasteDetail({ insights, revision, index, onChange, onClose, onOp
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const count = insights.length;
-  const active = insights[index];
+  const count = (insights ?? cards).length;
+  const active = insights?.[index];
+  const preview = cards[index];
   // Keep the title list when paging between cards in the same archive revision.
   const remainingFilmsCache = useRef<{ loader: LoadRemainingFilms; films: TasteCardFilmTitle[] } | null>(null);
   const loadRemainingFilms = useCallback<LoadRemainingFilms>(async signal => {
@@ -81,11 +86,11 @@ export function TasteDetail({ insights, revision, index, onChange, onClose, onOp
     return () => window.removeEventListener("keydown", onKey, true);
   }, [close, step]);
 
-  if (!active) return null;
+  if (!active && !preview) return null;
   return createPortal(<>
     <div className={styles.veil} onClick={close} />
     <button ref={closeButton} className={styles.close} onClick={close} aria-label="닫기"><X size={20} /></button>
-    <div ref={panel} className={styles.detail} role="dialog" aria-modal="true" aria-label={active.label}>
+    <div ref={panel} className={styles.detail} role="dialog" aria-modal="true" aria-label={active?.label ?? preview.label}>
       <div className={styles.sheet}
         onTouchStart={event => {
           const touch = event.touches[0];
@@ -101,8 +106,13 @@ export function TasteDetail({ insights, revision, index, onChange, onClose, onOp
           const dy = touch.clientY - start.y;
           if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
         }}>
-        <div key={`${revision ?? "archive"}:${active.id}`} className={styles.page}>
-          <InsightCard insight={active} insights={insights} onLoadRemainingFilms={loadRemainingFilms} onOpenMovie={openMovieRecord} />
+        <div key={index} className={styles.page}>
+          {insights && active ? (
+            <InsightCard key={`${revision ?? "archive"}:${active.id}`} insight={active} insights={insights}
+              onLoadRemainingFilms={loadRemainingFilms} onOpenMovie={openMovieRecord} />
+          ) : (
+            <PendingInsightCard card={preview} error={archiveError} onRetry={onRetry} />
+          )}
         </div>
       </div>
       <div className={styles.nav}>
@@ -112,6 +122,76 @@ export function TasteDetail({ insights, revision, index, onChange, onClose, onOp
       </div>
     </div>
   </>, document.body);
+}
+
+function PendingInsightCard({ card, error, onRetry }: {
+  card: FigureCard;
+  error?: string | null;
+  onRetry: () => void;
+}) {
+  // Older previews contain only the visible card text, without an insight ID.
+  const isRanking = card.label === "나의 장르 순위";
+  const isHighestRating = card.label === "가장 높게 준 영화";
+  const posterCount = isHighestRating ? Math.min(card.lines.length, TASTE_CARD_POSTER_COUNT) : TASTE_CARD_POSTER_COUNT;
+  return (
+    <article className={`${styles.card} ${styles.pending}`}>
+      <header className={styles.hero}>
+        <div className={styles.kicker}>{card.label}</div>
+        <div className={styles.number} aria-hidden="true">
+          <b className={skeleton.block} />
+          <span className={skeleton.block} />
+        </div>
+      </header>
+      {error ? (
+        <div className={`${styles.body} ${styles.remainingFilms}`}>
+          <p role="alert">{error}</p>
+          <button type="button" onClick={onRetry}>다시 불러오기</button>
+        </div>
+      ) : (
+        <div className={styles.body} role="status" aria-busy="true" aria-label="카드의 영화 기록을 불러오고 있어요">
+          <div className={styles.summary}><div className={skeleton.block} /></div>
+          <div className={styles.metrics} aria-hidden="true">
+            {isRanking ? <div className={`${styles.pendingToggle} ${skeleton.block}`} /> : !isHighestRating && (
+              <div className={styles.compare}>
+                <div className={`${styles.track} ${skeleton.block}`} />
+                <div className={styles.compareCaption}>
+                  <span className={skeleton.block} />
+                  <span className={skeleton.block} />
+                </div>
+              </div>
+            )}
+          </div>
+          {isRanking ? (
+            <ol className={styles.ranking} aria-hidden="true">
+              {card.lines.map(line => <li key={line}>{line}<span className={skeleton.block} /></li>)}
+            </ol>
+          ) : (
+            <div className={styles.more} aria-hidden="true">
+              {Array.from({ length: posterCount }, (_, index) => (
+                <div key={index}>
+                  <div className={`${styles.pendingPoster} ${skeleton.block}`} />
+                  <small>
+                    <span className={skeleton.block} />
+                    {!isHighestRating && <b className={skeleton.block} />}
+                  </small>
+                </div>
+              ))}
+            </div>
+          )}
+          {!isRanking && !isHighestRating && card.lines.length > 1 && (
+            <dl className={styles.stats} aria-hidden="true">
+              {card.lines.slice(1).map(line => (
+                <div key={line}>
+                  <dt className={skeleton.block} />
+                  <dd className={skeleton.block} />
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
+    </article>
+  );
 }
 
 type RankMode = "liked" | "watched";
@@ -185,7 +265,9 @@ function InsightCard({ insight, insights, onOpenMovie, onLoadRemainingFilms }: {
           <button type="button" aria-expanded={showRemainingFilms} onClick={() => setShowRemainingFilms(!showRemainingFilms)}>
             {showRemainingFilms ? "접기" : `나머지 ${remainingFilmCount}편 보기`}
           </button>
-          {showRemainingFilms && <RemainingFilmTitles loadFilms={onLoadRemainingFilms} onOpenMovie={onOpenMovie} />}
+          {showRemainingFilms && (
+            <RemainingFilmTitles count={remainingFilmCount} loadFilms={onLoadRemainingFilms} onOpenMovie={onOpenMovie} />
+          )}
         </div>}
         {insight.stats.length > 0 && <dl className={styles.stats}>
           {insight.stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -199,7 +281,8 @@ type RemainingFilmsResult =
   | { loader: LoadRemainingFilms; films: TasteCardFilmTitle[] }
   | { loader: LoadRemainingFilms; message: string };
 
-function RemainingFilmTitles({ loadFilms, onOpenMovie }: {
+function RemainingFilmTitles({ count, loadFilms, onOpenMovie }: {
+  count: number;
   loadFilms: LoadRemainingFilms;
   onOpenMovie: (movieId: string) => void;
 }) {
@@ -226,7 +309,17 @@ function RemainingFilmTitles({ loadFilms, onOpenMovie }: {
   }
 
   if (result?.loader !== loadFilms) {
-    return <p><LoadingIndicator size="small" label="영화 목록을 불러오는 중…" /></p>;
+    return (
+      <div role="status" aria-label="영화 목록을 불러오는 중" aria-busy="true">
+        <ul aria-hidden="true">
+          {Array.from({ length: Math.min(count, 8) }, (_, index) => (
+            <li key={index} className={styles.pendingFilmTitle}>
+              <span className={skeleton.block} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   }
   if ("message" in result) return <>
     <p role="alert">{result.message}</p>

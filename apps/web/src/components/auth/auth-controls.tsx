@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { findAchievement } from "@/lib/achievements";
 import { LoginForm } from "./login-screen";
@@ -11,17 +11,42 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { AchievementsSkeleton } from "@/components/profile/achievement-preview";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import type { OwnProfile } from "@/types/social";
 import styles from "./auth.module.css";
 
-const AchievementsPanel = dynamic(() => import("@/components/profile/achievements-panel").then(module => module.AchievementsPanel), { loading: () => <LoadingIndicator label="도전과제를 준비하고 있어요…" /> });
+const AchievementsPanel = dynamic(
+  () => import("@/components/profile/achievements-panel").then(module => module.AchievementsPanel),
+  { loading: () => <AchievementsSkeleton /> },
+);
+
+type ProfileStats = { ratedMovies: number; reviews: number };
+
+function ProfileStatistics({ stats, onOpen }: { stats?: ProfileStats; onOpen: () => void }) {
+  const ratedMovies = stats?.ratedMovies.toLocaleString("ko-KR") ?? "—";
+  const reviews = stats?.reviews.toLocaleString("ko-KR") ?? "—";
+  const countWidth = Math.max(ratedMovies.length, reviews.length);
+
+  return (
+    <div className={styles.profileStats} style={{ "--count-characters": countWidth } as CSSProperties}>
+      <button type="button" onClick={onOpen}>
+        <span className={styles.statLabel}><Star size={17} aria-hidden="true" />평가한 영화</span>
+        <span className={styles.statValue}>{ratedMovies}<span>편</span></span>
+      </button>
+      <button type="button" onClick={onOpen}>
+        <span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span>
+        <span className={styles.statValue}>{reviews}<span>개</span></span>
+      </button>
+    </div>
+  );
+}
 
 export function AuthControls({ user, disabled = false, loading = false, stats, onRequestStats, onOpenCollectionRecords, profile }: {
   user: User | null;
   disabled?: boolean;
   loading?: boolean;
-  stats?: { ratedMovies: number; reviews: number };
+  stats?: ProfileStats;
   onRequestStats?: () => void;
   onOpenCollectionRecords: () => void;
   profile?: OwnProfile;
@@ -71,10 +96,7 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
         <strong className={styles.profileName}>{name}</strong>
         <span className={styles.profileTitle}>{findAchievement(profile?.equippedTitle).title}</span>
       </div>
-      <div className={styles.profileStats}>
-        <button type="button" onClick={openCollectionRecords}><span className={styles.statLabel}><Star size={17} aria-hidden="true" />평가한 영화</span><span className={styles.statValue}>{stats ? stats.ratedMovies.toLocaleString("ko-KR") : "—"}<span>편</span></span></button>
-        <button type="button" onClick={openCollectionRecords}><span className={styles.statLabel}><MessageSquareText size={17} aria-hidden="true" />작성한 리뷰</span><span className={styles.statValue}>{stats ? stats.reviews.toLocaleString("ko-KR") : "—"}<span>개</span></span></button>
-      </div>
+      <ProfileStatistics stats={stats} onOpen={openCollectionRecords} />
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div className={styles.profileActions}>
         <Link href="/settings" className={styles.settingsButton} onClick={() => setOpen(null)}><Settings size={18} aria-hidden="true" />설정</Link>

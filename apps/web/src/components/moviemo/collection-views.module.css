@@ -4,7 +4,7 @@
 .search button { min-height:44px; padding:0 4px; border:0; background:none; color:light-dark(#8a8a92, #b5b5bf); font-size:var(--fs-12); }
 
 .group { margin-top:4px; }
-.month { display:flex; align-items:baseline; justify-content:space-between; margin:22px 0 0; padding-bottom:10px; border-bottom:2px solid var(--ink); font-size:20px; font-weight:800; letter-spacing:-.6px; }
+.month { display:flex; align-items:center; line-height:24px; justify-content:space-between; margin:22px 0 0; padding-bottom:10px; border-bottom:2px solid var(--ink); font-size:20px; font-weight:800; letter-spacing:-.6px; }
 .month span { font-size:var(--fs-12); font-weight:600; letter-spacing:0; color:light-dark(#8a8a92, #b5b5bf); font-variant-numeric:tabular-nums; }
 .group[data-flat] { margin-top:14px; border-top:2px solid var(--ink); }
 
@@ -14,7 +14,7 @@
 .poster { width:64px; height:auto; aspect-ratio:2/3; object-fit:cover; background:light-dark(#e4e4ea, #303037); }
 .body { min-width:0; }
 /* The whole row opens the record; the count button and the history below sit above that layer. */
-.title { display:block; max-width:100%; padding:0; border:0; background:none; text-align:left; font-size:var(--fs-16); font-weight:800; letter-spacing:-.5px; line-height:1.3; word-break:keep-all; }
+.title { display:block; max-width:100%; overflow-wrap:anywhere; padding:0; border:0; background:none; text-align:left; font-size:var(--fs-16); font-weight:800; letter-spacing:-.5px; line-height:1.3; word-break:keep-all; }
 .title::after { content:""; position:absolute; inset:0; }
 .title:hover { color:var(--accent); }
 .meta { position:relative; z-index:1; display:flex; align-items:center; gap:10px; margin-top:2px; }

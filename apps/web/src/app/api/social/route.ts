@@ -13,7 +13,10 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
   profile: id.optional(),
 }).strict();
-const profileSchema = z.object({ displayName: z.string().trim().min(1).max(30).refine(value => !validateNickname(value)), collectionVisibility: z.enum(["private", "friends", "public"]) }).strict();
+const profileSchema = z.strictObject({
+  displayName: z.string().trim().min(1).max(30).refine(value => !validateNickname(value)).optional(),
+  collectionVisibility: z.enum(["private", "friends", "public"]).optional(),
+}).refine(changes => changes.displayName !== undefined || changes.collectionVisibility !== undefined);
 const friendshipSchema = z.object({ userId: id, action: z.enum(["request", "accept", "decline", "cancel", "remove"]) }).strict();
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 
@@ -53,10 +56,15 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const user = await authenticate(request);
-    const data = await readBody(request, profileSchema);
-    requireShareableText(data.displayName);
-    return Response.json(await saveSocialProfile(user, data.displayName, data.collectionVisibility), { headers });
-  } catch (error) { return errorResponse(error); }
+    const { displayName, collectionVisibility } = await readBody(request, profileSchema);
+    if (displayName !== undefined) {
+      requireShareableText(displayName);
+    }
+    const profile = await saveSocialProfile(user, displayName, collectionVisibility);
+    return Response.json(profile, { headers });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }
 
 export async function PUT(request: Request) {

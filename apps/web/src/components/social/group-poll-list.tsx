@@ -62,7 +62,7 @@ function PollCard({ poll, memberCount, onOpen }: {
         <Image key={candidate.id} src={candidate.movie.poster || "/images/poster-placeholder.svg"}
           width={62} height={93} alt={candidate.movie.title} />)}
       {hiddenCoverCount > 0 && <span>+{hiddenCoverCount}</span>}
-      {!poll.candidates.length && <span>아직 후보가 없어요</span>}
+      {!poll.candidates.length && <span className={styles.emptyCovers}>아직 후보가 없어요</span>}
     </div>
     <div className={styles.pollFoot}>
       <p>

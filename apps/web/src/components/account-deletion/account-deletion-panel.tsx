@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink } from "@/components/layout/back-link";
 import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -52,7 +53,7 @@ function DeletionConfirmation({
       >
         계정과 기록 영구 삭제
       </button>
-      <Link href="/settings" prefetch={false} className={styles.cancel}>취소하고 돌아가기</Link>
+      <BackLink href="/settings" className={styles.cancel}>취소하고 돌아가기</BackLink>
     </>
   );
 }

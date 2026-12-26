@@ -2,7 +2,13 @@
 .pendingFeed { display:flex; flex-direction:column; box-sizing:border-box; }
 .pendingFeed > p { margin-top:auto; }
 .pendingFeed > .pagination { margin-top:auto; padding-top:28px; }
-.feedMessage { display:grid; place-items:center; align-content:center; gap:8px; margin:0; min-height:120px; padding:10px 20px; text-align:center; color:var(--muted); font-size:14px; line-height:24px; overflow-wrap:anywhere; }
+/* 첫 응답을 받기 전에는 한 행만 예약해 빈 피드나 오류가 나와도 하단이 움직이지 않게 한다. */
+.recordPreview, .feedMessage { min-height: 250px; }
+@media (max-width: 800px) {
+  .recordPreview .record + .record { display: none; }
+}
+.feedAction { min-width: 9.5em; font-size: 14px; text-align: right; }
+.feedMessage { display:grid; place-items:center; align-content:center; gap:8px; margin:0; padding:10px 20px; text-align:center; color:var(--muted); font-size:14px; line-height:24px; overflow-wrap:anywhere; }
 .feedMessage button { min-height:44px; padding:8px 16px; border:0; border-radius:999px; background:var(--soft); color:var(--ink); }
 .heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:28px; }
 .eyebrow { font-size:11px; color:var(--muted); letter-spacing:1.5px; }
@@ -17,7 +23,7 @@
 .menu button { border:0; padding:12px 0 16px; background:none; color:#8a8a92; font:inherit; font-size:19px; font-weight:750; cursor:pointer; transition:color .2s; }
 .menu button[aria-pressed=true] { color:var(--ink); }
 .menuLabel { position:relative; }
-.menuLabel > span { top:-8px; right:-22px; }
+.menuLabel > span { top:-5px; left:calc(100% + 4px); right:auto; }
 .menuLine { position:absolute; bottom:-1px; left:0; width:50%; height:3px; background:var(--ink); transform:translateX(calc(var(--menu-index) * 100%)); transition:transform .38s var(--ease); }
 .sectionLabel { margin:0 0 12px; font-size:20px; font-weight:800; }
 .sectionLabel span { margin-left:2px; color:var(--accent); }
@@ -25,7 +31,7 @@
 .directoryLists > [aria-busy=true] ~ section { display:none; }
 .requestList { margin-bottom:28px; }
 .requestList .people { grid-template-columns:1fr; gap:0; }
-.requestList .person { padding:4px 0 16px; border:0; border-bottom:1px solid light-dark(#e6e6e3,#38383e); border-radius:0; background:none; }
+.requestList .person { padding:4px 4px 16px 8px; border:0; border-bottom:1px solid light-dark(#e6e6e3,#38383e); border-radius:0; background:none; }
 .requestList .person + .person { padding-top:16px; }
 .sentRequests { margin-top:14px; }
 .sentToggle { display:flex; justify-content:space-between; align-items:center; width:100%; min-height:48px; margin-bottom:8px; padding:0 2px; border:0; background:none; color:light-dark(#66666d,#b1b1ba); font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
@@ -48,6 +54,7 @@
 .friendship { display:flex; flex-direction:column; align-items:center; gap:8px; }
 .actions { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; }
 .action { display:flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding:10px 14px; border:0; border-radius:999px; background:var(--ink); color:var(--on-ink); font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; flex-shrink:0; }
+.actionPlaceholder { width:54px; height:42px; border-radius:99px; background:var(--soft); }
 .secondary { background:var(--soft); color:light-dark(#666672,#b7b7c1); }
 .danger { background:light-dark(#fff0ee,#432622); color:light-dark(#b42318,#ff998d); }
 .action:disabled { opacity:.5; cursor:wait; }
@@ -62,13 +69,15 @@
 .recordHeader { display:flex; align-items:center; gap:12px; padding-bottom:16px; }
 .recordOwner { display:flex; align-items:center; gap:10px; min-width:0; flex:1; padding:0; border:0; background:none; text-align:left; font:inherit; color:var(--ink); cursor:pointer; }
 .report { display:inline-flex; flex:none; align-items:center; justify-content:center; min-width:44px; min-height:40px; gap:4px; color:var(--muted); font-size:12px; }
+button.report { border:0; background:none; padding:0 4px; cursor:pointer; }
 .report:hover,.report:focus-visible { color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
 .recordOwner strong { font-size:13px; overflow-wrap:anywhere; }
 .recordOwner time { margin-left:auto; color:light-dark(#888892,#aaaab4); font-size:11px; flex-shrink:0; }
 .film { display:flex; align-items:center; gap:16px; }
 .film > button,.film > a { padding:0; border:0; background:none; flex-shrink:0; cursor:pointer; }
-.film img { display:block; width:72px; height:108px; object-fit:cover; border-radius:6px; }
-.title { border:0; background:none; padding:0; font:inherit; font-size:17px; font-weight:650; text-align:left; color:var(--ink); cursor:pointer; }
+.recordDetails { min-width:0; flex:1; overflow-wrap:anywhere; }
+.film img,.film .recordPoster { display:block; width:72px; height:108px; object-fit:cover; border-radius:6px; }
+.title { max-width:100%; overflow-wrap:anywhere; border:0; background:none; padding:0; font:inherit; font-size:17px; font-weight:650; text-align:left; color:var(--ink); cursor:pointer; }
 .film small { display:block; margin:8px 0 12px; color:light-dark(#888892,#aaaab4); font-size:12px; }
 .rating { display:flex; align-items:center; gap:5px; font-size:13px; font-weight:600; color:var(--accent); }
 .review { margin:16px 0 0; font-size:14px; line-height:1.8; color:light-dark(#55555d,#c3c3cc); white-space:pre-wrap; overflow-wrap:anywhere; max-height:280px; overflow:auto; }
@@ -78,7 +87,7 @@
 .profile p { margin:0; color:light-dark(#777781,#aaaab3); font-size:13px; }
 .counts { display:flex; justify-content:center; gap:20px; padding:18px; background:var(--soft); border-radius:16px; font-size:12px; margin-bottom:20px; }
 .counts b { display:block; margin-top:8px; font-size:22px; text-align:center; }
-.profileRecords { display:grid; gap:12px; }
+.profileRecords { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
 .private { display:flex; align-items:center; justify-content:center; gap:10px; padding:30px 0; color:light-dark(#777781,#aaaab3); font-size:14px; }
 .pagination { display:flex; justify-content:center; align-items:center; gap:16px; margin:28px 0 0; font-size:13px; color:var(--muted); }
 .pagination button { display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:var(--soft); color:var(--ink); cursor:pointer; }

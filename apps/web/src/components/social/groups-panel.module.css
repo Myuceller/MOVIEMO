@@ -21,16 +21,16 @@
 .photoEditor button { font:inherit; cursor:pointer; }
 .photoEditor button:disabled { opacity:.45; cursor:default; }
 .photoEditor .photoEditTrigger { position:relative; display:block; width:64px; height:64px; min-height:64px; padding:0; border:0; background:transparent; }
-.photoCamera { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:26px; height:26px; border:2px solid var(--surface); border-radius:50%; background:#29292e; color:#fff; }
+.photoCamera { position:absolute; right:0; bottom:0; display:grid; place-items:center; width:26px; height:26px; border:2px solid var(--surface); border-radius:50%; background:#29292e; color:#fff; }
 .photoEditor .photoReset { display:block; width:100%; min-height:32px; padding:4px 0; border:0; background:transparent; color:light-dark(#686873,#b5b5c0); font-size:11px; text-align:center; white-space:nowrap; }
-.photoEditor .photoError { position:absolute; z-index:2; top:100%; left:0; width:220px; margin:4px 0 0; padding:8px; border:1px solid light-dark(#f1d8d3,#5e3932); border-radius:8px; background:var(--surface); color:light-dark(#b33120,#ff9987); font-size:12px; }
+.photoError { grid-column:1 / -1; grid-row:2; margin:0; padding:8px; border:1px solid light-dark(#f1d8d3,#5e3932); border-radius:8px; background:var(--surface); color:light-dark(#b33120,#ff9987); font-size:12px; }
 .root .shareSearch { display:flex; align-items:center; gap:10px; margin:0 0 12px; padding:0 12px; border:1px solid light-dark(#ededf1,#36363e); border-radius:10px; background:light-dark(#f7f7f9,#292930); color:light-dark(#8b8b95,#aaaab4); }
 .root label.shareSearch > input:not([type=checkbox]) { flex:1; min-width:0; margin:0; padding:12px 0; border:0; background:transparent; color:light-dark(#222228,#eeeef1); font-weight:400; }
 .root .shareSearch input:focus-visible { outline:0; }
 .shareSearch:focus-within { outline:2px solid light-dark(#a8a8b5,#84848f); outline-offset:2px; }
 .root .movieSearchResult { display:flex; align-items:center; gap:12px; width:100%; min-width:0; padding:8px; border:0; border-bottom:1px solid light-dark(#f0f0f3,#34343b); border-radius:8px; background:transparent; text-align:left; }
 .root .movieSearchResult:hover { background:light-dark(#f7f7f9,#292930); }
-.movieSearchResult img { width:40px; height:60px; flex:none; border-radius:5px; object-fit:cover; }
+.movieSearchResult img,.movieSearchResult .movieSearchPoster { width:40px; height:60px; flex:none; border-radius:5px; object-fit:cover; }
 .movieSearchText { flex:1; min-width:0; }
 .movieSearchText strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600; }
 .movieSearchText small { display:block; margin-top:4px; color:light-dark(#898994,#aaaab4); font-size:12px; }

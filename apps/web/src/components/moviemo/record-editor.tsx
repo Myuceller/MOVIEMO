@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Clapperboard, AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, X } from "lucide-react";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, personalTiers, type FilmLog, type SceneState, type ThemeKey, type Tier } from "@/lib/scene-store";
 import { createRecordDraft, hasRecordDraftChanges, type RecordDraft } from "@/lib/record-draft";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { Discussion } from "./ui";
+import { Discussion, ModalFooter } from "./ui";
 import { RatingComparison } from "./rating-comparison";
 import { PrecisionRating } from "./precision-rating";
+import { RecordEditorSkeleton } from "./record-editor-skeleton";
 import design from "./record-design.module.css";
 import styles from "./moviemo.module.css";
+
+function revealMenu(menu: HTMLDivElement | null) {
+  menu?.scrollIntoView({ block: "nearest" });
+}
 
 /** Date field: a menu with quick picks, the native calendar, and "don't remember" (an empty date). */
 function WatchedDate({ value, max, onChange }: { value: string; max: string; onChange: (value: string) => void }) {
@@ -30,7 +35,7 @@ function WatchedDate({ value, max, onChange }: { value: string; max: string; onC
   return <div className={design.dateField} ref={wrap}>
     <button type="button" className={design.control} aria-haspopup="menu" aria-expanded={open} aria-label={`관람일 ${value || "기억나지 않음"}`} onClick={() => setOpen(current => !current)}><span>{value || "기억나지 않음"}</span><CalendarDays size={18} aria-hidden="true" /></button>
     <input ref={picker} className={design.hiddenDate} type="date" tabIndex={-1} aria-hidden="true" value={value} max={max} onChange={event => onChange(event.target.value)} />
-    {open && <div className={design.dateMenu} role="menu">
+    {open && <div ref={revealMenu} className={design.dateMenu} role="menu">
       <button type="button" role="menuitem" data-current={value === max || undefined} onClick={() => pick(max)}>오늘</button>
       <button type="button" role="menuitem" data-current={value === yesterday || undefined} onClick={() => pick(yesterday)}>어제</button>
       <button type="button" role="menuitem" onClick={() => { setOpen(false); try { picker.current?.showPicker(); } catch { picker.current?.focus(); } }}>날짜 직접 선택</button>
@@ -54,7 +59,7 @@ function TierMenu({ value, onChange }: { value: Tier | ""; onChange: (value: Tie
   const pick = (next: Tier | "") => { onChange(next); setOpen(false); };
   return <div className={design.dateField} ref={wrap}>
     <button type="button" className={design.control} aria-haspopup="menu" aria-expanded={open} aria-label={`나의 티어 ${value || "자동 분류"}`} onClick={() => setOpen(current => !current)}><span>{value || "자동 분류"}</span><ChevronDown size={18} aria-hidden="true" /></button>
-    {open && <div className={design.dateMenu} data-align="end" role="menu">
+    {open && <div ref={revealMenu} className={design.dateMenu} data-align="end" role="menu">
       <button type="button" role="menuitemradio" aria-checked={value === ""} data-current={value === "" || undefined} onClick={() => pick("")}>별점에 따라 자동 분류</button>
       {personalTiers.map(tier => <button type="button" role="menuitemradio" aria-checked={value === tier} data-current={value === tier || undefined} key={tier} onClick={() => pick(tier)}>{tier}</button>)}
     </div>}
@@ -79,12 +84,13 @@ type GuardedEditorProps = RecordEditorProps & { dirtyRef: RefObject<boolean> };
 
 export function RecordEditor(props: GuardedEditorProps) {
   if (props.movie.source === "tmdb" && !props.movie.detailLoaded) {
-    return <LoadingIndicator label="영화 상세를 불러오는 중" />;
+    return <RecordEditorSkeleton />;
   }
   return <RecordForm {...props} />;
 }
 
 function RecordForm({ movie, movies, personal = false, saving = false, saveError, entry, initialDate, state, onSave, onRewatch, onComment, dirtyRef }: GuardedEditorProps) {
+  const formId = useId();
   const [initialDraft] = useState(() => createRecordDraft(entry, initialDate ?? getTodayInSeoul()));
   const [draft, setDraft] = useState(initialDraft);
   const { rating, unrated, watchedOn, review, themes: themeScores, spoiler, tier } = draft;
@@ -122,7 +128,7 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
   const hasRating = savedEntry != null && savedEntry.rating !== null;
   return <>
     <div className={styles.tabs}><button className={tab === "record" ? styles.activeTab : ""} onClick={() => setTab("record")}>나의 기록</button>{!personal && <button className={tab === "talk" ? styles.activeTab : ""} onClick={() => setTab("talk")}>영화 이야기 <small>{state.comments.filter(c => c.scope === "public" && c.movieId === movie.id).length}</small></button>}</div>
-    {tab === "record" ? <form className={styles.recordForm} inert={saving} aria-busy={saving} onSubmit={e => { e.preventDefault(); onSave({ id: entry?.id ?? newId(), userId: state.userId, movieId: movie.id, rating: unrated ? null : rating, watchedOn, review: review.trim(), themes: themeScores, tier: tier || undefined, spoiler, createdAt: entry?.createdAt ?? new Date().toISOString() }); }}>
+    {tab === "record" ? <form id={formId} className={styles.recordForm} inert={saving} aria-busy={saving} onSubmit={e => { e.preventDefault(); onSave({ id: entry?.id ?? newId(), userId: state.userId, movieId: movie.id, rating: unrated ? null : rating, watchedOn, review: review.trim(), themes: themeScores, tier: tier || undefined, spoiler, createdAt: entry?.createdAt ?? new Date().toISOString() }); }}>
       <div className={design.ratingHeading}><div className={design.ratingTitle}><h3>이 영화, 어땠나요?</h3><div className={design.statusBadges} aria-label="저장된 관람 및 평가 상태">
         <span className={design.statusBadge} data-complete={history.length > 0}>{history.length > 0 ? "관람 완료" : "아직 안봄"}</span>
         <span className={design.statusBadge} data-complete={hasRating}>{hasRating ? "평가 완료" : "평가 전"}</span>
@@ -142,13 +148,15 @@ function RecordForm({ movie, movies, personal = false, saving = false, saveError
       })}</div></details>
       {history.length > 0 && <div className={design.history}><div className={styles.between}><span>이 영화와의 기록 · {history.length}회</span>{entry && <button type="button" className={styles.textButton} onClick={onRewatch}>＋ 재관람 기록 추가</button>}</div>{history.map(log => <small key={log.id}>{log.watchedOn || "관람일 미정"} · ★ {log.rating?.toFixed(1) ?? "미정"}</small>)}</div>}
       {saveError && <p role="alert">{saveError}</p>}
-      <button className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
-        {saving ? (
-          <LoadingIndicator size="small" label="저장 중…" />
-        ) : (
-          <><Check size={18} />{entry ? "기록 수정하기" : "나의 장면으로 저장"}</>
-        )}
-      </button>
+      <ModalFooter>
+        <button form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
+          {saving ? (
+            <LoadingIndicator size="small" label="저장 중…" />
+          ) : (
+            <><Check size={18} />{entry ? "기록 수정하기" : "나의 장면으로 저장"}</>
+          )}
+        </button>
+      </ModalFooter>
     </form> : <Discussion comments={state.comments.filter(c => c.scope === "public" && c.movieId === movie.id)} onSubmit={onComment} />}
   </>;
 }

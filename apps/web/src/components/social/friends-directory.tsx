@@ -2,13 +2,14 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search } from "lucide-react";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { PeopleList, usePeoplePage } from "./people-list";
+import { FriendsListSkeleton } from "./people-skeletons";
+import { PeopleList, usePeoplePage, type ProfilePreview } from "./people-list";
 import styles from "./friends-tab.module.css";
 
-type ProfileOpener = (profileId: string) => void;
+type ProfileOpener = (profile: ProfilePreview) => void;
 type DirectoryOrder = "waiting" | "ready" | "summary-last" | "requests-last";
 const INITIAL_DIRECTORY_WAIT_MS = 3_000;
+const PEOPLE_PER_PAGE = 10;
 
 /** The "친구" page: search, then incoming requests, friends and sent requests. */
 export function FriendsDirectory({
@@ -80,7 +81,7 @@ export function FriendsDirectory({
     <div className={order === "waiting" ? styles.directoryLists : undefined}>
       {!appendNotice && invitationNotice}
       {isSummaryPending && order === "waiting" && (
-        <ContentSkeleton variant="people" count={2} label="친구 요청과 초대를 확인하는 중" />
+        <FriendsListSkeleton />
       )}
       {!appendRequests && requests}
       {search.query ? (
@@ -130,9 +131,17 @@ function IncomingRequests({ listRef, userId, requestCount, onOpenProfile }: {
   onOpenProfile: ProfileOpener;
 }) {
   const requests = usePeoplePage(userId, "incoming", { revision: requestCount });
+  const requestsOnPreviousPages = (requests.page - 1) * PEOPLE_PER_PAGE;
+  const pendingCount = Math.min(PEOPLE_PER_PAGE, Math.max(1, requestCount - requestsOnPreviousPages));
   return <section ref={listRef} className={styles.requestList} aria-busy={requests.list.loading}>
     <h2 className={styles.sectionLabel}>받은 요청 <span>{requestCount}</span></h2>
-    <PeopleList userId={userId} people={requests} loadingCount={1} emptyContent={<p>받은 친구 요청이 없어요.</p>} onOpenProfile={onOpenProfile} />
+    <PeopleList
+      userId={userId}
+      people={requests}
+      loadingCount={pendingCount}
+      emptyContent={<p>받은 친구 요청이 없어요.</p>}
+      onOpenProfile={onOpenProfile}
+    />
   </section>;
 }
 

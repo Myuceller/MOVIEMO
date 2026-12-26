@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Plus, ArrowLeft, ImageDown } from "lucide-react";
+import { ArrowLeft, ImageDown } from "lucide-react";
 import { trackFeature } from "@/lib/analytics/events";
 import { listStoredKeys, readStoredValue, removeStoredValue } from "@/lib/browser-storage";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { TierListCardsSkeleton, TierListsHeading } from "./list-loading";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmLog } from "@/lib/scene-store";
@@ -141,7 +141,7 @@ function TierListCard({ title, description, ranks, isOpening, onOpen }: {
       </div>
       <div className={styles.preview} aria-hidden="true">
         {ranks.slice(0, previewColors.length).map((rank, index) => (
-          <i key={rank.id} style={{ backgroundColor: previewColors[index] }}>{rank.name}</i>
+          <i key={rank.id} title={rank.name} style={{ backgroundColor: previewColors[index] }}>{rank.name}</i>
         ))}
       </div>
     </button>
@@ -518,18 +518,9 @@ export function TopicTierLists({
     const ratedMovieCount = defaultList?.movieCount ?? watchedLogs.filter((log) => log.rating !== null || log.tier).length;
     return (
       <div className={styles.root}>
-        <div className={styles.heading}>
-          <h2>내 티어표</h2>
-          {userId && (
-            <button type="button" className={styles.primary} disabled={!canOpenLists} onClick={startNewTierList}>
-              <Plus size={17} /> 새 티어리스트
-            </button>
-          )}
-        </div>
+        <TierListsHeading showCreate={!!userId} onCreate={canOpenLists ? startNewTierList : undefined} />
         {error && <p className={styles.error} role="alert">{error}</p>}
-        {userId && isLoading && (
-          <ContentSkeleton variant="groups" count={3} label="티어표 목록을 불러오는 중" />
-        )}
+        {userId && isLoading && <TierListCardsSkeleton />}
         {listLoadError && (
           <div className={styles.error} role="alert">
             {listLoadError}
@@ -578,7 +569,9 @@ export function TopicTierLists({
 
   return <div className={styles.root}>
     <button type="button" className={styles.back} disabled={isSaving} onClick={returnToTierLists}>
-      <ArrowLeft size={16} /> 내 티어표
+      {isRefreshingOpenedList
+        ? <LoadingIndicator size="small" compact label="티어표를 새로 불러오는 중…" />
+        : <ArrowLeft size={16} />} 내 티어표
     </button>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {draftList ? <fieldset className={styles.editor} disabled={isSaving}>
@@ -647,9 +640,6 @@ export function TopicTierLists({
           )}
         </div>
       </div>
-      {isRefreshingOpenedList && (
-        <LoadingIndicator size="small" label="티어표를 새로 불러오는 중…" />
-      )}
       {manualShareLink && (
         <label className={styles.shareLink}>공유 링크<input readOnly value={manualShareLink} onFocus={(event) => event.currentTarget.select()} /></label>
       )}

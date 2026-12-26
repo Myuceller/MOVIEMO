@@ -10,6 +10,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
+import { HomeLogo } from "@/components/layout/home-logo";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { AuthPosterImage } from "./auth-poster-image";
 import { loginPosters, loginPosterSize, postersPerColumn, selectLoginPosters, type AuthPoster } from "./auth-posters";
@@ -108,7 +109,6 @@ export function LoginScreen({ error }: { error: string | null }) {
 
   return (
     <main id="main" className={styles.page} data-mode={mode}>
-      {mode === "signup" && <p className={styles.signupLabel}>회원가입</p>}
       <div className={styles.collage} aria-hidden="true">
         {posterColumns.map((column, columnIndex) => (
           <div className={styles.collageColumn} key={columnIndex}>
@@ -126,11 +126,19 @@ export function LoginScreen({ error }: { error: string | null }) {
           </div>
         ))}
       </div>
-      <Link href="/" prefetch={false} className={styles.brand} aria-label="무비모 홈">
-        <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>무비모
-      </Link>
-      <section className={styles.panel} aria-label="로그인">
+      {mode === "login" && (
+        <Link href="/" prefetch={false} className={styles.brand} aria-label="무비모 홈">
+          <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>무비모
+        </Link>
+      )}
+      <section className={styles.panel} aria-label={mode === "signup" ? "회원가입" : "로그인"}>
         <div className={styles.panelInner}>
+          {mode === "signup" && (
+            <header className={styles.signupHeader}>
+              <HomeLogo />
+              <span>회원가입</span>
+            </header>
+          )}
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <LoginForm onModeChange={setMode} />
         </div>
@@ -395,7 +403,9 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
             onClick={() => startSocialSignIn(provider)}
             disabled={busy}
           >
-            {activeAction === provider ? <LoadingIndicator label={pendingLabel} /> : <Image src={mark} width={26} height={26} alt="" unoptimized />}
+            {activeAction === provider
+              ? <LoadingIndicator compact label={pendingLabel} />
+              : <Image src={mark} width={26} height={26} alt="" unoptimized />}
           </button>
         ))}
         {socialError && <p role="alert" className={styles.error}>{error.message}</p>}

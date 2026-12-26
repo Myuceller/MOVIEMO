@@ -104,6 +104,7 @@
   .app .nav { position:fixed; z-index:40; left:14px; right:14px; bottom:calc(12px + env(safe-area-inset-bottom)); justify-content:space-between; gap:0; padding:7px; background:light-dark(#fffffff5, #202024f5); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:0 10px 30px #0000001f; }
   .app .nav a { flex:1; min-width:0; flex-direction:column; gap:3px; padding:8px 0; font-size:13px; color:var(--muted); }
   .app .nav svg { display:block; }
+  .app .nav a > span[aria-hidden=true] { top:-10px; height:17px; min-width:18px; padding-inline:4px; font-size:10px; }
   .app .nav .activeNav { background:var(--ink); color:var(--on-ink); box-shadow:none; }
   .app .navFull { display:none; }
   .app .navShort { display:inline; }
@@ -133,7 +134,8 @@
 /* Show the pill at its first measured position without sliding in from the origin. */
 .nav:not([data-ready]) .navPill { display:none; }
 .navPill { position:absolute; left:0; top:0; width:var(--pill-w,0); height:var(--pill-h,0); transform:translate(var(--pill-x,0),var(--pill-y,0)); border-radius:999px; background:light-dark(#fff, #41414a); box-shadow:0 1px 4px #0000001a; opacity:0; pointer-events:none; }
-.nav[data-ready] .navPill { opacity:1; transition:transform .38s var(--ease),width .38s var(--ease),height .38s var(--ease),opacity .2s; }
+.nav[data-ready] .navPill { opacity:1; }
+.nav[data-slide] .navPill { transition:transform .38s var(--ease),width .38s var(--ease),height .38s var(--ease),opacity .2s; }
 .app .nav a { transition:color .14s ease-out; }
 .app .nav .activeNav { background:transparent; box-shadow:none; transition:color .16s ease-out; }
 .app .nav:not([data-ready]) .activeNav { background:light-dark(#fff, #41414a); box-shadow:0 1px 4px #0000001a; }
@@ -144,7 +146,7 @@
 }
 /* The active item sits on the black pill, so hovering it turns it orange instead of dark. Not on touch, where hover would stick after a tap. */
 @media(max-width:900px) and (hover:hover) { .app .nav .activeNav:hover { color:light-dark(var(--accent), #a13013); } }
-@media(prefers-reduced-motion:reduce) { .nav[data-ready] .navPill, .app .nav a, .app .nav .activeNav { transition:none; } }
+@media(prefers-reduced-motion:reduce) { .nav[data-slide] .navPill, .app .nav a, .app .nav .activeNav { transition:none; } }
 @media(max-width:600px) {
   .collectionToolbar { min-width:0; }
 }

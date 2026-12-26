@@ -1,22 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
-import { ArrowRight, Mail, Settings } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { ArrowRight, Mail } from "lucide-react";
 import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
+import type { ProfilePreview } from "./people-list";
 import { FriendsDirectory } from "./friends-directory";
 import { GroupsPanel } from "./groups-panel";
-import { RequestBadge } from "./request-badge";
+import { FriendsHeader, type FriendsMenu } from "./friends-header";
 import { UserProfileDialog } from "./user-profile-dialog";
 import styles from "./friends-tab.module.css";
-
-type FriendsMenu = "groups" | "friends";
-
-const menuItems: { id: FriendsMenu; label: string }[] = [
-  { id: "groups", label: "그룹" },
-  { id: "friends", label: "친구" },
-];
 
 const groupListHash = formatGroupLocation({ groupId: null, section: "polls" });
 
@@ -36,8 +29,7 @@ export function FriendsTab({
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
   const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
-  const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
-  const [profileId, setProfileId] = useState<string | null>(null);
+  const [selectedProfile, setSelectedProfile] = useState<ProfilePreview | null>(null);
   // Inside a group the group's own header and tabs take over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
 
@@ -57,30 +49,9 @@ export function FriendsTab({
   );
 
   return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
-    {!isInsideGroup && <>
-      <div className={styles.titleRow}>
-        <h1>친구들의 장면</h1>
-        <Link href="/settings" className={styles.gear} aria-label="프로필 설정"><Settings size={20} aria-hidden="true" /></Link>
-      </div>
-      <div className={styles.menu} role="group" aria-label="친구와 그룹 메뉴">
-        {menuItems.map(item => {
-          const showsRequestCount = item.id === "friends" && incomingRequests > 0;
-          return <button
-            type="button"
-            key={item.id}
-            aria-label={showsRequestCount ? `친구, 받은 요청 ${incomingRequests}개` : undefined}
-            aria-pressed={selectedMenu === item.id}
-            onClick={() => selectMenu(item.id)}
-          >
-            <span className={styles.menuLabel}>
-              {item.label}
-              {showsRequestCount && <RequestBadge count={incomingRequests} />}
-            </span>
-          </button>;
-        })}
-        <i className={styles.menuLine} style={{ "--menu-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-      </div>
-    </>}
+    {!isInsideGroup && (
+      <FriendsHeader selectedMenu={selectedMenu} incomingRequests={incomingRequests} onSelect={selectMenu} />
+    )}
     {isInsideGroup && invitationNotice}
     {groupLocation ? (
       <GroupsPanel
@@ -88,6 +59,7 @@ export function FriendsTab({
         userId={userId}
         onMovie={onOpenMovie}
         groupLocation={groupLocation}
+        incomingInvitations={incomingGroupInvitations}
       />
     ) : (
       <FriendsDirectory
@@ -95,9 +67,18 @@ export function FriendsTab({
         incomingRequests={incomingRequests}
         isSummaryPending={isSummaryPending}
         invitationNotice={invitationNotice}
-        onOpenProfile={setProfileId}
+        onOpenProfile={setSelectedProfile}
       />
     )}
-    {profileId && <UserProfileDialog key={profileId} userId={userId} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
+    {selectedProfile && (
+      <UserProfileDialog
+        key={selectedProfile.id}
+        userId={userId}
+        profileId={selectedProfile.id}
+        canViewCollection={selectedProfile.canViewCollection}
+        onClose={() => setSelectedProfile(null)}
+        onMovie={onOpenMovie}
+      />
+    )}
   </section>;
 }

@@ -1,14 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera } from "lucide-react";
+import { Camera, Trophy } from "lucide-react";
+import { findAchievement } from "@/lib/achievements";
 import type { OwnProfile } from "@/types/social";
 import { notifyProfileUpdated, uploadProfileAvatar, deleteProfileAvatar } from "@/lib/api/profile";
 import { UserAvatar } from "./user-avatar";
+import { AvatarEditorSkeleton } from "./avatar-editor-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./social-settings.module.css";
 
-export function AvatarEditor({ profile }: { profile: OwnProfile }) {
+interface AvatarEditorProps {
+  profile?: OwnProfile;
+  email?: string;
+  disabled: boolean;
+  onSavingChange: (saving: boolean) => void;
+}
+
+export function AvatarEditor({ profile, email, disabled, onSavingChange }: AvatarEditorProps) {
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -25,12 +34,13 @@ export function AvatarEditor({ profile }: { profile: OwnProfile }) {
     [preview],
   );
   async function saveProfileAvatar(file: File | null) {
-    if (pending.current) {
+    if (!profile || pending.current || disabled) {
       return;
     }
     const controller = new AbortController();
     pending.current = controller;
     setSavingAvatar(true);
+    onSavingChange(true);
     setError("");
     setNotice("");
     if (file) {
@@ -52,16 +62,25 @@ export function AvatarEditor({ profile }: { profile: OwnProfile }) {
       pending.current = null;
       if (!controller.signal.aborted) {
         setSavingAvatar(false);
+        onSavingChange(false);
         setPreview(null);
       }
     }
   }
+
+  function confirmPhotoDeletion() {
+    if (window.confirm("프로필 사진을 삭제하고 기본 아이콘으로 바꿀까요?")) {
+      void saveProfileAvatar(null);
+    }
+  }
+
   function handlePhotoSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) {
       return;
     }
+    setNotice("");
     if (file.size > 3 * 1024 * 1024) {
       setError("3MB 이하의 사진을 선택해 주세요.");
       return;
@@ -72,53 +91,42 @@ export function AvatarEditor({ profile }: { profile: OwnProfile }) {
     }
     void saveProfileAvatar(file);
   }
+  if (!profile) return <AvatarEditorSkeleton email={email} />;
+
   return (
     <div className={styles.avatarEditor}>
-      <div className={styles.avatarRow}>
-        <UserAvatar
-          userId={profile.id}
-          name={profile.displayName}
-          size="large"
-          imageUrl={preview ?? profile.avatarUrl}
-          titleId={profile.equippedTitle}
-        />
-        <div>
-          <div className={styles.photoActions}>
-            <button type="button" onClick={() => input.current?.click()} disabled={isSavingAvatar}>
-              {isSavingAvatar ? <LoadingIndicator size="small" label="저장 중…" /> : <><Camera size={16} aria-hidden="true" />사진 변경</>}
-            </button>
-            {profile.avatarUrl && (
-              <button
-                type="button"
-                onClick={() => void saveProfileAvatar(null)}
-                disabled={isSavingAvatar}
-              >
-                사진 삭제
-              </button>
+      <UserAvatar
+        userId={profile.id}
+        name={profile.displayName}
+        size="preview"
+        showGlow={false}
+        imageUrl={preview ?? profile.avatarUrl}
+        titleId={profile.equippedTitle}
+      />
+      <div className={styles.identity}>
+        <div className={styles.nameRow}>
+          <strong>{profile.displayName}</strong>
+          <span><Trophy size={13} aria-hidden="true" />{findAchievement(profile.equippedTitle).title}</span>
+        </div>
+        <p className={styles.email}>{email || "연결된 이메일 없음"}</p>
+        <div className={styles.photoActions}>
+          <button type="button" onClick={() => input.current?.click()} disabled={disabled}>
+            {isSavingAvatar ? <LoadingIndicator size="small" label="저장 중…" /> : (
+              <><Camera size={15} aria-hidden="true" />사진 변경</>
             )}
-          </div>
+          </button>
+          {profile.avatarUrl && (
+            <button type="button" onClick={confirmPhotoDeletion} disabled={disabled}>
+              사진 삭제
+            </button>
+          )}
           <small>JPG, PNG, WebP · 최대 3MB</small>
         </div>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden
+          onChange={handlePhotoSelect} disabled={disabled} aria-label="프로필 사진 선택" />
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        {notice && <p role="status" className={styles.success}>{notice}</p>}
       </div>
-      <input
-        ref={input}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        hidden
-        onChange={handlePhotoSelect}
-        disabled={isSavingAvatar}
-        aria-label="프로필 사진 선택"
-      />
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className={styles.success}>
-          {notice}
-        </p>
-      )}
     </div>
   );
 }

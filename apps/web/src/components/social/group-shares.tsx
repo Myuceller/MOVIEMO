@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { SafetyActions } from "./safety-actions";
 import { MoreHorizontal } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -20,7 +21,7 @@ function ShareMenu({ share, userId, isSaving, onRemove }: ShareMenuProps) {
 
   if (share.authorId !== userId) {
     return <div className={styles.menu}>
-      <SafetyActions viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
+      <SafetyActions iconOnly viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
         target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} />
     </div>;
   }
@@ -66,9 +67,11 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
           ?? { id: share.authorId, name: share.authorName, avatarUrl: null };
         return share.movie && <article key={share.id} className={styles.film}>
           <FilmPoster movie={share.movie} onMovie={onMovie} />
-          <ShareMenu share={share} {...menuProps} />
           {share.note && <p className={styles.say}>{share.note}</p>}
-          <p className={styles.by}><MemberFace member={author} />{share.authorName}</p>
+          <div className={styles.filmActions}>
+            <p className={styles.by}><MemberFace member={author} />{share.authorName}</p>
+            <ShareMenu share={share} {...menuProps} />
+          </div>
         </article>;
       })}
     </div>
@@ -76,7 +79,9 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
   </>;
 }
 
-export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
+export function GroupSharedLists({ shares, onAdd, onList, isLoadingList, onCancelList, ...menuProps }: {
+  isLoadingList: boolean;
+  onCancelList: () => void;
   shares: GroupShare[];
   onAdd: () => void;
   onList: (listId: string) => void;
@@ -85,8 +90,17 @@ export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
 
   return <>
     <div className={styles.bar}>
-      <span>리스트 {listShares.length}개</span>
-      <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
+      {isLoadingList ? (
+        <>
+          <LoadingIndicator size="small" label="리스트를 불러오는 중…" />
+          <button type="button" onClick={onCancelList}>취소</button>
+        </>
+      ) : (
+        <>
+          <span>리스트 {listShares.length}개</span>
+          <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
+        </>
+      )}
     </div>
     {listShares.map((share) => <article key={share.id} className={styles.list}>
       <button type="button" className={styles.listOpen} onClick={() => share.listId && onList(share.listId)}>

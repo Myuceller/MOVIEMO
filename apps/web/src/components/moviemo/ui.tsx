@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { createContext, useContext, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Send, X } from "lucide-react";
 import { accounts, type AccountId, type FilmComment } from "@/lib/scene-store";
 import styles from "./moviemo.module.css";
@@ -13,7 +14,26 @@ export function Empty({ title, children, headingLevel = 3 }: { title: string; ch
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return <div className={styles.empty}><span aria-hidden="true">＋</span><Heading className={styles.emptyTitle}>{title}</Heading>{children && <p>{children}</p>}</div>;
 }
-export function Modal({ title, children, onClose, wide = false, beforeClose, initialFocusRef }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; beforeClose?: () => boolean; initialFocusRef?: RefObject<HTMLElement | null> }) {
+const FooterTarget = createContext<HTMLDivElement | null>(null);
+
+export function ModalFooter({ children }: { children: ReactNode }) {
+  const target = useContext(FooterTarget);
+  return target ? createPortal(children, target) : null;
+}
+
+interface ModalProps {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  wide?: boolean;
+  beforeClose?: () => boolean;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Scroll the body independently and reserve a slot for ModalFooter. */
+  scrollRef?: RefObject<HTMLDivElement | null>;
+}
+
+export function Modal({ title, children, onClose, wide = false, beforeClose, initialFocusRef, scrollRef }: ModalProps) {
+  const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const timer = useRef<number | null>(null);
@@ -42,9 +62,38 @@ export function Modal({ title, children, onClose, wide = false, beforeClose, ini
     setClosing(true);
     timer.current = window.setTimeout(onClose, still ? 0 : 220);
   }, [onClose, beforeClose]);
-  return <dialog ref={ref} className={`${styles.dialog} ${wide ? styles.wideDialog : ""}`} data-closing={closing || undefined} aria-labelledby={titleId} onCancel={e => { e.preventDefault(); close(); }} onClick={e => { if (e.target === e.currentTarget) { const rect = e.currentTarget.getBoundingClientRect(); if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) close(); } }}>
+  const content = <>
     <div className={styles.grabber} aria-hidden="true" />
-    <div className={styles.dialogHead}><h2 id={titleId} className={styles.dialogTitle} tabIndex={-1} data-modal-title>{title}</h2><button type="button" className={styles.iconButton} onClick={close} aria-label="닫기"><X size={22} /></button></div>{children}
+    <div className={styles.dialogHead}>
+      <h2 id={titleId} className={styles.dialogTitle} tabIndex={-1} data-modal-title>{title}</h2>
+      <button type="button" className={styles.iconButton} onClick={close} aria-label="닫기"><X size={22} /></button>
+    </div>
+    {children}
+  </>;
+  return <dialog
+    ref={ref}
+    className={`${styles.dialog} ${wide ? styles.wideDialog : ""}`}
+    data-closing={closing || undefined}
+    aria-labelledby={titleId}
+    onCancel={event => {
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }}
+    onClick={event => {
+      if (event.target !== event.currentTarget) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const { clientX, clientY } = event;
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) close();
+    }}
+  >
+    {scrollRef ? (
+      <FooterTarget.Provider value={footer}>
+        <div className={styles.dialogScroll} ref={scrollRef}>{content}</div>
+        <div className={styles.dialogFooter} ref={setFooter} />
+      </FooterTarget.Provider>
+    ) : content}
   </dialog>;
 }
 export function Discussion({ comments, onSubmit }: { comments: FilmComment[]; onSubmit: (body: string, spoiler: boolean) => void }) {

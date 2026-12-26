@@ -11,6 +11,7 @@ import { AnalyticsPreferences } from "@/components/analytics/analytics-preferenc
 import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import { RequestBadge } from "@/components/social/request-badge";
+import { UserProfileDialog } from "@/components/social/user-profile-dialog";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import { loginHref, workspaceAuthReturnPath } from "@/lib/supabase/auth-return-path";
@@ -23,9 +24,6 @@ const AuthControls = dynamic(() => import("@/components/auth/auth-controls").the
 });
 const GlobalSearch = dynamic(() => import("@/components/search/global-search").then(module => module.GlobalSearch), {
   loading: MovieSearchLink,
-});
-const UserProfileDialog = dynamic(() => import("@/components/social/user-profile-dialog").then(module => module.UserProfileDialog), {
-  loading: () => <LoadingIndicator />,
 });
 
 function MovieSearchLink() {

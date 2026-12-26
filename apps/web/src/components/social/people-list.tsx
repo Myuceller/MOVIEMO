@@ -2,12 +2,14 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { PeopleSkeletons } from "./people-skeletons";
 import { useSocialResource } from "@/hooks/use-social-resource";
-import type { SocialList, SocialTab } from "@/types/social";
+import type { SocialList, SocialProfile, SocialTab } from "@/types/social";
 import { FriendshipActions } from "./friendship-actions";
 import { Pagination } from "./social-cards";
 import styles from "./friends-tab.module.css";
+
+export type ProfilePreview = Pick<SocialProfile, "id" | "canViewCollection">;
 
 /** One paged list of people: friends, requests or search results. */
 export function usePeoplePage(userId: string, tab: SocialTab, options: { query?: string; revision?: number } = {}) {
@@ -17,7 +19,7 @@ export function usePeoplePage(userId: string, tab: SocialTab, options: { query?:
   const search = new URLSearchParams({ tab, q: query, page: String(page) }).toString();
   const list = useSocialResource<SocialList>(userId, search, JSON.stringify([revision, retryCount]));
   const retry = () => setRetryCount(count => count + 1);
-  return { list, page, setPage, retry };
+  return { list, page, setPage, retry, tab };
 }
 
 export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenProfile }: {
@@ -25,7 +27,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
   people: ReturnType<typeof usePeoplePage>;
   loadingCount?: number;
   emptyContent: ReactNode;
-  onOpenProfile: (profileId: string) => void;
+  onOpenProfile: (profile: ProfilePreview) => void;
 }) {
   const { list, page, setPage, retry } = people;
   const listTop = useRef<HTMLDivElement>(null);
@@ -38,11 +40,11 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
 
   return <div ref={listTop} className={styles.results} tabIndex={-1}>
     {list.error && <div className={styles.error} role="alert">{list.error} <button type="button" onClick={retry}>다시 시도</button></div>}
-    {list.loading && <ContentSkeleton variant="people" count={loadingCount} label="친구 정보를 불러오는 중" />}
+    {list.loading && <PeopleSkeletons tab={people.tab} count={loadingCount} />}
     {list.data && <>
       <div className={styles.people}>
         {list.data.users.map(person => <article className={styles.person} key={person.id}>
-          <button type="button" className={styles.identity} onClick={() => onOpenProfile(person.id)}>
+          <button type="button" className={styles.identity} onClick={() => onOpenProfile({ id: person.id, canViewCollection: person.canViewCollection })}>
             <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
             <span>
               <strong>{person.displayName}</strong>

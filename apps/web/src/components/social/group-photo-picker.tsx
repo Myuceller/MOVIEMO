@@ -56,23 +56,27 @@ export function GroupPhotoPicker({ userId, groupId, hasPhoto, hasPersonalPhoto, 
   }
 
   if (compact) {
-    return <div className={styles.photoEditor}>
-      <button
-        type="button"
-        className={styles.photoEditTrigger}
-        disabled={isSaving}
-        aria-label="나에게 보이는 그룹 사진 변경"
-        title="나에게 보이는 그룹 사진 변경"
-        onClick={() => inputRef.current?.click()}
-      >
-        <GroupPhoto userId={userId} groupId={groupId} hasPhoto={hasPhoto} revision={revision} previewUrl={previewUrl} />
-        <span className={styles.photoCamera} aria-hidden="true"><Camera size={14} /></span>
-      </button>
-      {(previewUrl || hasPersonalPhoto) && <button type="button" className={styles.photoReset}
-        disabled={isSaving} onClick={() => void handleReset()}>기본 사진</button>}
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhotoSelection} />
-      {error && <p role="alert" className={styles.photoError}>{error}</p>}
-    </div>;
+    return (
+      <>
+        <div className={styles.photoEditor}>
+          <button
+            type="button"
+            className={styles.photoEditTrigger}
+            disabled={isSaving}
+            aria-label="나에게 보이는 그룹 사진 변경"
+            title="나에게 보이는 그룹 사진 변경"
+            onClick={() => inputRef.current?.click()}
+          >
+            <GroupPhoto userId={userId} groupId={groupId} hasPhoto={hasPhoto} revision={revision} previewUrl={previewUrl} />
+            <span className={styles.photoCamera} aria-hidden="true"><Camera size={14} /></span>
+          </button>
+          {(previewUrl || hasPersonalPhoto) && <button type="button" className={styles.photoReset}
+            disabled={isSaving} onClick={() => void handleReset()}>기본 사진</button>}
+          <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhotoSelection} />
+        </div>
+        {error && <p role="alert" className={styles.photoError}>{error}</p>}
+      </>
+    );
   }
 
   return <div className={styles.photoPicker}>

@@ -1,13 +1,13 @@
 'use client';
 import Link from 'next/link';
+import { HomeLogo } from '@/components/layout/home-logo';
 import { loginHref } from '@/lib/supabase/auth-return-path';
 import { useEffect, useState } from 'react';
 import { SafetyActions } from "@/components/social/safety-actions";
 import { useSupabaseUser } from '@/hooks/use-supabase-user';
 import { requestLists } from '@/lib/api/film-lists';
 import { listVisibilityLabels, type FilmList } from '@/types/film-list';
-import { ListFilms } from './film-list-gallery';
-import { ListLoading } from './list-loading';
+import { ListFilms, ListFilmsSkeleton } from './film-list-gallery';
 import styles from './film-lists.module.css';
 export function SharedFilmList({ id }: { id: string }) {
   const { user, loading } = useSupabaseUser();
@@ -57,8 +57,18 @@ export function SharedFilmList({ id }: { id: string }) {
 
   return (
     <main id="main" className={`${styles.root} ${styles.shared}`}>
-      <Link href="/">무비모 · 홈으로</Link>
-      {!current && <ListLoading detail />}
+      <HomeLogo />
+      {!current && (
+        <>
+          <div className={styles.heading} aria-hidden="true">
+            <h1 className={styles.skeleton} />
+            <span className={`${styles.badge} ${styles.skeleton}`} />
+          </div>
+          <p className={`${styles.muted} ${styles.skeleton}`} aria-hidden="true" />
+          <div className={`${styles.pendingReport} ${styles.skeleton}`} data-member={!!user || undefined} aria-hidden="true" />
+          <ListFilmsSkeleton />
+        </>
+      )}
       {current?.error && (
         <>
           <p role="alert">{current.error}</p>

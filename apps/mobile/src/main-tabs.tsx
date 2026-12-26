@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   full: { flex: 1, backgroundColor: "#fafafa" },
   header: { flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 10, minHeight: 57 },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
-  title: { fontSize: 23, fontWeight: "900", color: "#161616", letterSpacing: -1.2 },
+  title: { flexShrink: 1, fontSize: 23, fontWeight: "900", color: "#161616", letterSpacing: -1.2 },
   icon: { width: 43, height: 46, justifyContent: "center", alignItems: "center" },
   tabs: { flexDirection: "row", backgroundColor: "white", borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#ddd" },
   tab: { flex: 1, paddingVertical: 6, alignItems: "center", gap: 2 },
