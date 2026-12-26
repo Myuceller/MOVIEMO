@@ -4,7 +4,7 @@
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
-서비스를 공개하기 전에 [출시 점검표](docs/launch-checklist.md)에서 회원 탈퇴, 신고 대응, 개인정보 관리와 앱 마켓 제출 준비를 확인하세요.
+서비스를 공개하기 전에 [출시 점검표](docs/launch-checklist.md)에서 회원 탈퇴, 신고 대응과 개인정보 관리를 확인하세요. [앱 출시까지 남은 일](docs/mobile-launch-checklist.md)에는 iPhone·Android 실기기 검사표와 마켓 제출 전 확인 사항이 있습니다.
 
 guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 같은 영화에 대한 서로 다른 시선을 나누고, 0.1점 단위의 세밀한 평가로 취향을 남깁니다.

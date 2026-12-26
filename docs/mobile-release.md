@@ -1,6 +1,6 @@
 # 무비모 iOS·Android 출시 절차
 
-[전체 점검표](launch-checklist.md) · [웹 배포](deployment.md) · [환경 검사](launch-check.md)
+[앱 출시까지 남은 일과 실기기 QA](mobile-launch-checklist.md) · [전체 점검표](launch-checklist.md) · [웹 배포](deployment.md) · [환경 검사](launch-check.md)
 
 ## 1. 연결 및 빌드
 
