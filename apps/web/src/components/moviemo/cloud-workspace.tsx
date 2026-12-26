@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
 import { PublicCommunity } from "@/components/public/public-community";
+import { FriendsTab } from "@/components/social/friends-tab";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
@@ -54,7 +55,6 @@ const VhsArchive = dynamic(() => import("./collection-views").then(module => mod
 const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: () => <LoadingIndicator /> });
 const MonthImageDialog = dynamic(() => import("./month-image-dialog").then(module => module.MonthImageDialog));
 const FilmJournals = dynamic(() => import("./film-journal").then(module => module.FilmJournals), { loading: () => <LoadingIndicator /> });
-const FriendsTab = dynamic(() => import("@/components/social/friends-tab").then(module => module.FriendsTab), { loading: () => <LoadingIndicator /> });
 
 const sampleMovies = sampleCatalog.map(normalizeMovie);
 const WATCHLIST_MOVIES_PER_PAGE = 20;

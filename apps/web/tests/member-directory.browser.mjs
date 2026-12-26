@@ -114,6 +114,9 @@ export async function checkDelayedMemberDirectory(page, base) {
   const groups = Promise.withResolvers();
   const archive = Promise.withResolvers();
   let sharedListRequests = 0;
+  let directoryModule;
+  let heldScripts = 0;
+  let friendsResponse;
   async function intercept(request) {
     const url = new URL(request.url());
     const path = url.pathname;
@@ -133,6 +136,10 @@ export async function checkDelayedMemberDirectory(page, base) {
     if (url.origin !== origin) return reject();
     if (!path.startsWith("/api/")) {
       if (method !== "GET" || headers.authorization) return reject();
+      if (directoryModule && request.resourceType() === "script" && path.startsWith("/_next/static/")) {
+        heldScripts += 1;
+        await directoryModule.promise;
+      }
       if (path === "/app" || /^\/(?:_next\/static|fonts|images)\//.test(path)) return request.continue();
       return request.respond({ status: 204 });
     }
@@ -144,7 +151,7 @@ export async function checkDelayedMemberDirectory(page, base) {
       await archive.promise;
       return json({ archive: { logs: [], catalog: [], watchlist: [] }, revision: 1 });
     }
-    if (path === "/api/profile") return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null });
+    if (path === "/api/profile") return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null, collectionVisibility: "private" });
     if (path === "/api/groups") {
       await groups.promise;
       if (url.searchParams.get("id") === group.id) {
@@ -161,12 +168,18 @@ export async function checkDelayedMemberDirectory(page, base) {
       return json({ groups: [{ ...group, memberCount: 1 }], invitations: [invitation] });
     }
     if (path !== "/api/social") return reject();
+    if (url.searchParams.get("profile") === "fixture-friends-0") {
+      const profile = { ...directory("friends").users[0], friendCount: 1, ratedCount: 0, reviewCount: 0 };
+      return json({ profile, records: [], page: 1, hasNext: false });
+    }
     const tab = url.searchParams.get("tab");
     if (tab === "summary") {
+      if (friendsResponse) return json({ incomingRequests: 0, incomingGroupInvitations: 0 });
       await summary.promise;
       return json({ incomingRequests: 2, incomingGroupInvitations: 1 });
     }
     if (tab === "incoming") await incoming.promise;
+    if (tab === "friends" && friendsResponse) await friendsResponse.promise;
     if (["friends", "incoming", "outgoing"].includes(tab)) return json(directory(tab));
     return reject();
   }
@@ -211,8 +224,43 @@ export async function checkDelayedMemberDirectory(page, base) {
     assert.ok(footerTop >= page.viewport().height - 1, "The diary footer flashed above the fold");
     archive.resolve();
     await page.waitForSelector('main:not([aria-busy]) h1', { visible: true });
+
+    // Start from a fresh workspace so the directory module isn't already loaded.
+    await page.goto("about:blank");
+    await page.setCacheEnabled(false);
+    friendsResponse = Promise.withResolvers();
+    await page.goto(origin + "/app#themes", { waitUntil: "domcontentloaded" });
+    await readTop(page, "main button", "첫 영화 기록하기");
+    directoryModule = Promise.withResolvers();
+    await page.click('nav a[href="#friends"]');
+    const menu = 'main [aria-label="친구와 그룹 메뉴"] button[aria-pressed="true"]';
+    const skeleton = 'main [role="status"][aria-busy="true"][aria-label="친구 정보를 불러오는 중"]';
+    await page.waitForSelector(skeleton, { visible: true });
+    const menuTop = await readTop(page, menu, "친구");
+    assert.ok(heldScripts > 0, "The friends menu appears before the directory code arrives");
+    const search = 'main input[aria-label="공개 닉네임 검색"]';
+    assert.equal(await page.$(search), null);
+    const pendingTop = await page.$eval(skeleton, node => node.getBoundingClientRect().top);
+    directoryModule.resolve();
+    directoryModule = undefined;
+    await page.waitForSelector(search, { visible: true });
+    await page.waitForSelector(skeleton, { visible: true });
+    const fetchingTop = await page.$eval(skeleton, node => node.getBoundingClientRect().top);
+    assert.ok(Math.abs(fetchingTop - pendingTop) <= 1, "Cards stay aligned while the API is pending");
+    friendsResponse.resolve();
+    await friendTop();
+    assert.ok(Math.abs(await readTop(page, menu, "친구") - menuTop) <= 1, "The friends menu stays in place");
+    await page.click("main article button:has(strong)");
+    await readTop(page, "main header h1", "예시 친구");
+    assert.equal(new URL(page.url()).hash, "#friends/user/fixture-friends-0");
+    assert.equal(await page.$(menu), null);
+    await page.click("main [data-collapsed] > button:first-child");
+    await friendTop();
+    assert.equal(new URL(page.url()).hash, "#friends");
     return { friendTop: [before, notified, loaded], createGroupTop: [pending, ready], footerTop };
   } finally {
+    directoryModule?.resolve();
+    friendsResponse?.resolve();
     summary.resolve();
     incoming.resolve();
     groups.resolve();

@@ -17,6 +17,7 @@ import {
 } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
+import { BackIcon } from "@/components/ui/back-icon";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { GroupPhotoPicker } from "./group-photo-picker";
 import { GroupDetailView } from "./group-detail";
@@ -24,7 +25,6 @@ import { GroupInviteSheet } from "./group-invite-sheet";
 import { GroupList } from "./group-list";
 import { GroupSharedList } from "./group-shared-list";
 import { useGroupShareHistory } from "./use-group-share-history";
-import { ArrowLeft } from "lucide-react";
 import styles from "./group-detail.module.css";
 export function GroupsPanel({
   userId,
@@ -264,7 +264,7 @@ export function GroupsPanel({
       <div className={styles.screen}>
         <div className={styles.top}>
           <button type="button" className={styles.back} onClick={() => selectGroup(null)}>
-            <ArrowLeft size={18} aria-hidden="true" /> 그룹
+            <BackIcon /> 그룹
           </button>
         </div>
         {currentGroupDetailError ? (

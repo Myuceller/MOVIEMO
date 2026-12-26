@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -211,7 +212,7 @@ export function FilmLists({
         </p>
       )}
       {selectedListId && (
-        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}>← 내 리스트</button>
+        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}><BackIcon /> 내 리스트</button>
       )}
       {selectedHeader && (
         <>

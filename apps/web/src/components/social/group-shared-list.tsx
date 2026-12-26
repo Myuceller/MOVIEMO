@@ -1,7 +1,7 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ListFilms } from "@/components/moviemo/film-list-gallery";
+import { BackIcon } from "@/components/ui/back-icon";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { fetchSharedGroupList } from "@/lib/api/groups";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -48,7 +48,7 @@ export function GroupSharedList({ groupId, userId, listId, onBack, onMovie }: {
   return <div className={styles.screen}>
     <div className={styles.top}>
       <button type="button" ref={backButtonRef} className={styles.back} onClick={onBack}>
-        <ArrowLeft size={18} aria-hidden="true" /> 리스트
+        <BackIcon /> 리스트
       </button>
     </div>
     {!listId && <p role="alert" className={styles.alert}>더 이상 공유되지 않는 리스트예요.</p>}

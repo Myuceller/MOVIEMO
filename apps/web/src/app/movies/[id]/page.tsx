@@ -3,7 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { getMovie } from "@/server/movies/service";
 import { parseMovieId } from "@/server/movies/validation";
 import { ApiError } from "@/server/http/errors";
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function MoviePage({ params }: Props) {
   const movie = await read((await params).id);
-  return <PublicLayout><main id="main" className={styles.page}><Link className={styles.backLink} href="/films"><ArrowLeft size={16} aria-hidden="true" />영화 둘러보기</Link><article className={styles.detail}>
+  return <PublicLayout><main id="main" className={styles.page}><Link className={styles.backLink} href="/films"><BackIcon />영화 둘러보기</Link><article className={styles.detail}>
     {movie.poster && <Image
       src={movie.poster}
       alt={`${movie.title} 포스터`}

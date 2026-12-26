@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
+import { BackIcon } from "@/components/ui/back-icon";
 import { Modal } from "@/components/moviemo/ui";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import {
@@ -216,7 +217,7 @@ function RecordAttendance({
   return (
     <>
       <button type="button" className={styles.backToVote} onClick={onBack} disabled={isSaving}>
-        <ArrowLeft size={16} aria-hidden="true" /> 투표 결과로
+        <BackIcon /> 투표 결과로
       </button>
       <WatcherPicker
         userId={userId}
@@ -362,7 +363,7 @@ function AddCandidateView({ groupId, poll, isSaving, suggestions, onAction, onBa
 
   return <>
     <button type="button" className={styles.backToVote} onClick={onBack}>
-      <ArrowLeft size={16} aria-hidden="true" /> 투표로
+      <BackIcon /> 투표로
     </button>
     {poll.isAnonymous && (
       <p className={pollStyles.authorNote}>익명 투표에서도 후보를 올린 사람의 이름은 그룹에 보여요.</p>
