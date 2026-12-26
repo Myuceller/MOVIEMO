@@ -9,7 +9,6 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { PublicSocial } from "@/types/public-social";
 import { RecordCard, Pagination } from "@/components/social/social-cards";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "@/components/social/friends-tab.module.css";
 
 type PublicCommunityProps = {
@@ -96,8 +95,8 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommuni
     {!pageData && !pageError && (reservePageHeight ? (
       <ContentSkeleton variant="records" count={6} label="공개 기록을 불러오는 중" />
     ) : (
-      <div className={styles.feedMessage}>
-        <LoadingIndicator size="small" label="공개 기록을 불러오는 중" />
+      <div className={styles.pendingRecord}>
+        <ContentSkeleton variant="movie-rows" count={1} label="공개 기록을 불러오는 중" />
       </div>
     ))}
     {!pageData && pageError && (

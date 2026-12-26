@@ -1,17 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore, type CSSProperties } from "react";
-import { ArrowRight, Mail, Settings } from "lucide-react";
+import { lazy, Suspense, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { ArrowRight, Mail, Search, Settings } from "lucide-react";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import {
   formatGroupLocation, formatProfileLocation, navigateToHash, parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation,
 } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import { FriendProfilePage } from "./friend-profile-page";
-import { FriendsDirectory } from "./friends-directory";
-import { GroupsPanel } from "./groups-panel";
 import { RequestBadge } from "./request-badge";
+import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
+
+// 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
+const FriendsDirectory = lazy(async () => {
+  const { FriendsDirectory } = await import("./friends-directory");
+  return { default: FriendsDirectory };
+});
+const GroupsPanel = lazy(async () => {
+  const { GroupsPanel } = await import("./groups-panel");
+  return { default: GroupsPanel };
+});
+const FriendProfilePage = lazy(async () => {
+  const { FriendProfilePage } = await import("./friend-profile-page");
+  return { default: FriendProfilePage };
+});
 
 type FriendsMenu = "groups" | "friends";
 
@@ -40,9 +53,7 @@ export function FriendsTab({
   const profileId = parseProfileLocation(locationHash);
   const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
   const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
-  // Inside a group or a friend's profile, that screen's own header takes over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
-  const hasOwnHeader = isInsideGroup || profileId !== null;
 
   function selectMenu(menu: FriendsMenu) {
     navigateToHash(menu === "groups" ? groupListHash : "#friends");
@@ -56,6 +67,22 @@ export function FriendsTab({
     navigateToHash("#friends");
   }
 
+  if (profileId) {
+    return (
+      <section className={`${styles.page} ${styles.profilePage}`} aria-label="친구들의 장면">
+        <Suspense fallback={<ContentSkeleton variant="profile" label="프로필을 불러오는 중" />}>
+          <FriendProfilePage
+            key={profileId}
+            userId={userId}
+            profileId={profileId}
+            onBack={leaveProfile}
+            onMovie={onOpenMovie}
+          />
+        </Suspense>
+      </section>
+    );
+  }
+
   const invitationNotice = (
     <div aria-live="polite" aria-atomic="true">
       {incomingGroupInvitations > 0 && (
@@ -67,8 +94,8 @@ export function FriendsTab({
     </div>
   );
 
-  return <section className={profileId ? `${styles.page} ${styles.profilePage}` : styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
-    {!hasOwnHeader && <>
+  return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
+    {!isInsideGroup && <>
       <div className={styles.titleRow}>
         <h1>친구들의 장면</h1>
         <Link href="/settings" className={styles.gear} aria-label="프로필 설정"><Settings size={20} aria-hidden="true" /></Link>
@@ -93,23 +120,61 @@ export function FriendsTab({
       </div>
     </>}
     {isInsideGroup && invitationNotice}
-    {profileId ? (
-      <FriendProfilePage key={profileId} userId={userId} profileId={profileId} onBack={leaveProfile} onMovie={onOpenMovie} />
-    ) : groupLocation ? (
-      <GroupsPanel
-        key={groupLocation.groupId ?? "group-list"}
-        userId={userId}
-        onMovie={onOpenMovie}
-        groupLocation={groupLocation}
-      />
+    {!groupLocation && <VisibilityLine userId={userId} />}
+    {groupLocation ? (
+      <Suspense fallback={
+        <div className={styles.pendingGroup}>
+          <ContentSkeleton variant={isInsideGroup ? "group-detail" : "groups"} label="그룹을 불러오는 중" />
+        </div>
+      }>
+        <GroupsPanel
+          key={groupLocation.groupId ?? "group-list"}
+          userId={userId}
+          onMovie={onOpenMovie}
+          groupLocation={groupLocation}
+        />
+      </Suspense>
     ) : (
-      <FriendsDirectory
-        userId={userId}
-        incomingRequests={incomingRequests}
-        isSummaryPending={isSummaryPending}
-        invitationNotice={invitationNotice}
-        onOpenProfile={openProfile}
-      />
+      <Suspense fallback={
+        <FriendsDirectorySkeleton incomingRequests={incomingRequests} isSummaryPending={isSummaryPending}>
+          {invitationNotice}
+        </FriendsDirectorySkeleton>
+      }>
+        <FriendsDirectory
+          userId={userId}
+          incomingRequests={incomingRequests}
+          isSummaryPending={isSummaryPending}
+          invitationNotice={invitationNotice}
+          onOpenProfile={openProfile}
+        />
+      </Suspense>
     )}
   </section>;
+}
+
+function FriendsDirectorySkeleton({ incomingRequests, isSummaryPending, children }: {
+  incomingRequests: number;
+  isSummaryPending: boolean;
+  children: ReactNode;
+}) {
+  const hasRequests = incomingRequests > 0;
+  return <>
+    <div className={styles.toolbar} aria-hidden="true">
+      <div className={styles.search}>
+        <Search size={18} />
+        <span className={styles.pendingSearch} />
+      </div>
+    </div>
+    {children}
+    {isSummaryPending ? (
+      <ContentSkeleton variant="people" count={2} label="친구 요청과 초대를 확인하는 중" />
+    ) : (
+      <section aria-busy="true">
+        <h2 className={styles.sectionLabel}>
+          {hasRequests ? <>받은 요청 <span>{incomingRequests}</span></> : "친구"}
+        </h2>
+        <ContentSkeleton variant="people" count={hasRequests ? 1 : 4} label="친구 정보를 불러오는 중" />
+      </section>
+    )}
+  </>;
 }

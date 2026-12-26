@@ -1,5 +1,6 @@
 .line { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:52px; margin-bottom:14px; padding:0 2px; border:0; border-bottom:1px solid light-dark(#e6e6e3,#38383e); background:none; color:light-dark(#66666d,#b1b1ba); font-size:15px; text-align:left; }
 .line b { color:var(--ink); font-weight:800; }
+.placeholder { width:138px; height:14px; border-radius:6px; background:var(--soft); }
 .line i { color:light-dark(#8a8a92,#aaaab4); font-size:20px; font-style:normal; }
 .line:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
 

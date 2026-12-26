@@ -4,7 +4,6 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type React
 import { ChevronRight, Search } from "lucide-react";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { PeopleList, usePeoplePage } from "./people-list";
-import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
 
 type ProfileOpener = (profileId: string) => void;
@@ -71,7 +70,6 @@ export function FriendsDirectory({
     />
   );
   return <>
-    <VisibilityLine userId={userId} />
     <div className={styles.toolbar}>
       <form className={styles.search} role="search" onSubmit={submitSearch}>
         <Search size={18} aria-hidden="true" />

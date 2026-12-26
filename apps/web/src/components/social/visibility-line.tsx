@@ -21,8 +21,9 @@ function findChoice(visibility: CollectionVisibility) {
 
 /** One line at the top of the friends screen: who can see my records, with a sheet to change it. */
 export function VisibilityLine({ userId }: { userId: string }) {
-  const { profile } = useOwnProfile(userId);
+  const { profile, loading } = useOwnProfile(userId);
   const [isOpen, setIsOpen] = useState(false);
+  if (loading) return <div className={styles.line} aria-hidden="true"><span className={styles.placeholder} /></div>;
   if (!profile) return null;
 
   return <>
