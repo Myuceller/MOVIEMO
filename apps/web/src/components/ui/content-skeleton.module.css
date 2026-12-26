@@ -16,5 +16,6 @@
 .poster { width:100%; aspect-ratio:2 / 3; border-radius:8px; }
 .smallPoster { width:48px; height:72px; }.detailPoster { width:90px; height:135px; }
 @keyframes shimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
-@media(max-width:600px) { .cardGrid { grid-template-columns:1fr; }.posterGrid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:800px) { .cardGrid { grid-template-columns:1fr; } }
+@media(max-width:600px) { .posterGrid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(prefers-reduced-motion:reduce) { .block { animation:none; background:light-dark(#eeeef2,#2d2d34); } }

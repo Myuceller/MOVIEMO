@@ -1,15 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
-import { ArrowRight, Mail, Settings } from "lucide-react";
+import { lazy, Suspense, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { ArrowRight, Mail, Search, Settings } from "lucide-react";
 import { formatGroupLocation, navigateToHash, parseGroupLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import { FriendsDirectory } from "./friends-directory";
-import { GroupsPanel } from "./groups-panel";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { RequestBadge } from "./request-badge";
-import { UserProfileDialog } from "./user-profile-dialog";
 import styles from "./friends-tab.module.css";
+
+// 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
+const FriendsDirectory = lazy(async () => {
+  const { FriendsDirectory } = await import("./friends-directory");
+  return { default: FriendsDirectory };
+});
+const GroupsPanel = lazy(async () => {
+  const { GroupsPanel } = await import("./groups-panel");
+  return { default: GroupsPanel };
+});
 
 type FriendsMenu = "groups" | "friends";
 
@@ -37,7 +45,6 @@ export function FriendsTab({
   const groupLocation = parseGroupLocation(locationHash);
   const selectedMenu: FriendsMenu = groupLocation ? "groups" : "friends";
   const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
-  const [profileId, setProfileId] = useState<string | null>(null);
   // Inside a group the group's own header and tabs take over.
   const isInsideGroup = Boolean(groupLocation?.groupId);
 
@@ -83,21 +90,59 @@ export function FriendsTab({
     </>}
     {isInsideGroup && invitationNotice}
     {groupLocation ? (
-      <GroupsPanel
-        key={groupLocation.groupId ?? "group-list"}
-        userId={userId}
-        onMovie={onOpenMovie}
-        groupLocation={groupLocation}
-      />
+      <Suspense fallback={
+        <div className={styles.pendingGroup}>
+          <ContentSkeleton variant={isInsideGroup ? "group-detail" : "groups"} label="그룹을 불러오는 중" />
+        </div>
+      }>
+        <GroupsPanel
+          key={groupLocation.groupId ?? "group-list"}
+          userId={userId}
+          onMovie={onOpenMovie}
+          groupLocation={groupLocation}
+        />
+      </Suspense>
     ) : (
-      <FriendsDirectory
-        userId={userId}
-        incomingRequests={incomingRequests}
-        isSummaryPending={isSummaryPending}
-        invitationNotice={invitationNotice}
-        onOpenProfile={setProfileId}
-      />
+      <Suspense fallback={
+        <FriendsDirectorySkeleton incomingRequests={incomingRequests} isSummaryPending={isSummaryPending}>
+          {invitationNotice}
+        </FriendsDirectorySkeleton>
+      }>
+        <FriendsDirectory
+          userId={userId}
+          incomingRequests={incomingRequests}
+          isSummaryPending={isSummaryPending}
+          invitationNotice={invitationNotice}
+          onOpenMovie={onOpenMovie}
+        />
+      </Suspense>
     )}
-    {profileId && <UserProfileDialog key={profileId} userId={userId} profileId={profileId} onClose={() => setProfileId(null)} onMovie={onOpenMovie} />}
   </section>;
+}
+
+function FriendsDirectorySkeleton({ incomingRequests, isSummaryPending, children }: {
+  incomingRequests: number;
+  isSummaryPending: boolean;
+  children: ReactNode;
+}) {
+  const hasRequests = incomingRequests > 0;
+  return <>
+    <div className={styles.toolbar} aria-hidden="true">
+      <div className={styles.search}>
+        <Search size={18} />
+        <span className={styles.pendingSearch} />
+      </div>
+    </div>
+    {children}
+    {isSummaryPending ? (
+      <ContentSkeleton variant="people" count={2} label="친구 요청과 초대를 확인하는 중" />
+    ) : (
+      <section aria-busy="true">
+        <h2 className={styles.sectionLabel}>
+          {hasRequests ? <>받은 요청 <span>{incomingRequests}</span></> : "친구"}
+        </h2>
+        <ContentSkeleton variant="people" count={hasRequests ? 1 : 4} label="친구 정보를 불러오는 중" />
+      </section>
+    )}
+  </>;
 }

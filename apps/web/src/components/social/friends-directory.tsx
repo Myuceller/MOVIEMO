@@ -3,7 +3,9 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import type { ArchiveMovie } from "@/lib/archive-movies";
 import { PeopleList, usePeoplePage } from "./people-list";
+import { UserProfileDialog } from "./user-profile-dialog";
 import styles from "./friends-tab.module.css";
 
 type ProfileOpener = (profileId: string) => void;
@@ -16,14 +18,15 @@ export function FriendsDirectory({
   incomingRequests,
   isSummaryPending,
   invitationNotice,
-  onOpenProfile,
+  onOpenMovie,
 }: {
   userId: string;
   incomingRequests: number;
   isSummaryPending: boolean;
   invitationNotice: ReactNode;
-  onOpenProfile: ProfileOpener;
+  onOpenMovie: (movie: ArchiveMovie) => void;
 }) {
+  const [profileId, setProfileId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const incomingListRef = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState("");
@@ -66,7 +69,7 @@ export function FriendsDirectory({
       listRef={incomingListRef}
       userId={userId}
       requestCount={incomingRequests}
-      onOpenProfile={onOpenProfile}
+      onOpenProfile={setProfileId}
     />
   );
   return <>
@@ -89,21 +92,30 @@ export function FriendsDirectory({
           userId={userId}
           query={search.query}
           onClose={closeSearch}
-          onOpenProfile={onOpenProfile}
+          onOpenProfile={setProfileId}
         />
       ) : (
         <>
           <FriendList
             userId={userId}
             onFindFriends={() => searchInputRef.current?.focus()}
-            onOpenProfile={onOpenProfile}
+            onOpenProfile={setProfileId}
           />
-          <SentRequests userId={userId} onOpenProfile={onOpenProfile} />
+          <SentRequests userId={userId} onOpenProfile={setProfileId} />
         </>
       )}
       {appendNotice && invitationNotice}
       {appendRequests && requests}
     </div>
+    {profileId && (
+      <UserProfileDialog
+        key={profileId}
+        userId={userId}
+        profileId={profileId}
+        onClose={() => setProfileId(null)}
+        onMovie={onOpenMovie}
+      />
+    )}
   </>;
 }
 

@@ -45,7 +45,8 @@ export async function checkGuestFriendsLayout(page, base) {
       } else {
         await page.reload({ waitUntil: "domcontentloaded" });
       }
-      await page.waitForSelector('.public-community [role="status"]', { visible: true });
+      const pendingRecords = '.public-community [role="status"][aria-busy="true"][aria-label="공개 기록을 불러오는 중"]';
+      await page.waitForSelector(pendingRecords, { visible: true });
       const loading = await readFeedLayout(page);
 
       if (count === 0) {
@@ -56,7 +57,7 @@ export async function checkGuestFriendsLayout(page, base) {
         assert.ok(Math.abs(loading.footerTop - failed.footerTop) <= 1, "The error keeps the footer in place");
         response = Promise.withResolvers();
         await page.click(retry);
-        await page.waitForSelector('.public-community [role="status"]', { visible: true });
+        await page.waitForSelector(pendingRecords, { visible: true });
       }
 
       response.resolve({ status: 200, body: publicFeed(count) });
