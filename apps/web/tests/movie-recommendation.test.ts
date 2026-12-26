@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   chooseNewGenres, chooseSeeds, describeBasis, describeReason, describeShortReason, directionParticle, isReadableName,
-  rankRecommendations, summarizeCategories, takePage, toCrewRequests,
+  mixRecommendationsForDay, rankRecommendations, summarizeCategories, takePage, toCrewRequests,
 } from "../src/lib/movie-recommendation";
 import type { FilmLog } from "../src/lib/scene-model";
 import type { Movie } from "../src/types/movie";
@@ -89,6 +89,22 @@ test("new genres are ones with no records and change from day to day", () => {
   const tomorrow = chooseNewGenres(recorded, 1).map(genre => genre.name);
   assert.deepEqual(today, ["공포", "애니메이션"]);
   assert.deepEqual(tomorrow, ["코미디", "범죄"]);
+});
+
+test("the best films come in a different order each day but keep their order within a day", () => {
+  const ranked = rank();
+  const idsOn = (dayKey: string) => mixRecommendationsForDay(ranked, dayKey).map(item => item.movie.id);
+  assert.deepEqual(idsOn("2026-12-22"), idsOn("2026-12-22"));
+  assert.deepEqual([...idsOn("2026-12-22")].sort(), ranked.map(item => item.movie.id).sort());
+  const firstPicks = new Set(Array.from({ length: 14 }, (_, day) => idsOn(`2026-12-${10 + day}`)[0]));
+  assert.ok(firstPicks.size > 1, "the first pick should not be the same every day");
+});
+
+test("films beyond the mixed group stay in ranked order", () => {
+  const ranked = Array.from({ length: 30 }, (_, index) => ({ ...rank()[0], movie: { ...rank()[0].movie, id: `film-${index}` } }));
+  const mixed = mixRecommendationsForDay(ranked, "2026-12-22").map(item => item.movie.id);
+  assert.deepEqual(mixed.slice(24), ranked.slice(24).map(item => item.movie.id));
+  assert.equal(new Set(mixed.slice(0, 24)).size, 24);
 });
 
 test("pages through the list and wraps around", () => {
