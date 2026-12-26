@@ -3,6 +3,7 @@
 import { trackFeature } from "@/lib/analytics/events";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -19,9 +20,13 @@ import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
 import { TasteDetail } from "./taste-detail";
-import { TasteRecommendations } from "./taste-recommendations";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { WatchlistControls } from "./recommendation-items";
 import styles from "./taste-hero.module.css";
+
+const TasteRecommendations = dynamic(() => import("./taste-recommendations").then(module => module.TasteRecommendations), {
+  loading: () => <LoadingIndicator label="추천 영화를 불러오는 중" />,
+});
 
 export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary }: {
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId; isGuest: boolean;
@@ -75,6 +80,10 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   function closeDetail() {
     setSelection(null);
   }
+  function openRecommendations() {
+    setIsRecommendationOpen(true);
+    if (preview) void loadFullArchive?.();
+  }
   useLayoutEffect(() => {
     const opener = openedFrom.current;
     if (selection || !opener) return;
@@ -101,7 +110,7 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
     </div>
     <GlassFigure key={isGuest ? "guest" : `account:${user}`} userId={isGuest ? null : user}
       cards={cards} onCardClick={openCard} speech={speech} isSessionChecking={isSessionChecking}
-      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={() => setIsRecommendationOpen(true)} preview={cards.length === 0 && (ratedFilms.length
+      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={openRecommendations} preview={cards.length === 0 && (ratedFilms.length
         ? <article className={styles.sampleCard} aria-label="내 기록">
           <p className={styles.sampleLabel}>내 기록</p>
           <h2>지금까지<br />{ratedCount}편을 평가했어요</h2>
@@ -132,14 +141,21 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
         </>
       ) : <ContentSkeleton variant="movie-detail" count={2} label="카드의 영화 기록을 불러오고 있어요" />}
     </Modal>}
-    {isRecommendationOpen && <TasteRecommendations movies={movies} logs={latestLogs}
-      isArchiveReady={!preview} archiveError={archiveError} onLoadArchive={loadFullArchive}
-      watchlist={watchlist} onSeeAll={onSeeRecommendations}
-      onOpenMovie={movie => {
-        setIsRecommendationOpen(false);
-        onOpenRecommendedMovie(movie);
-      }}
-      onClose={() => setIsRecommendationOpen(false)} />}
+    {isRecommendationOpen && <Modal title="오늘은 이 영화 어때요?" onClose={() => setIsRecommendationOpen(false)}>
+      <TasteRecommendations
+        movies={movies}
+        logs={latestLogs}
+        isArchiveReady={!preview}
+        archiveError={archiveError}
+        onLoadArchive={loadFullArchive}
+        watchlist={watchlist}
+        onSeeAll={onSeeRecommendations}
+        onOpenMovie={movie => {
+          setIsRecommendationOpen(false);
+          onOpenRecommendedMovie(movie);
+        }}
+      />
+    </Modal>}
     {details && selectedIndex >= 0 && <TasteDetail revision={revision} insights={details} index={selectedIndex}
       onChange={index => setSelection({ id: details[index].id, index })}
       onClose={closeDetail} onOpenMovie={onOpenMovie} onLoadRemainingFilms={loadRemainingFilms} />}

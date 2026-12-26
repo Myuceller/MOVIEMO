@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
-import { confirmationPosters, loginPosters, selectLoginPosters } from "../src/components/auth/auth-posters";
+import {
+  confirmationPosters,
+  loginPosters,
+  postersPerColumn,
+  selectLoginPosters,
+} from "../src/components/auth/auth-posters";
 import { isExcludedLoginPosterPath } from "../src/lib/login-poster-moderation";
 
 test("로그인 포스터는 국내 전체·12·15세 관람가로 확인한 서로 다른 영화 20편을 사용한다", () => {
@@ -34,6 +39,22 @@ function liveCandidate(movieId: number) {
     src: `https://image.tmdb.org/t/p/w500/movie${movieId}.jpg`,
   };
 }
+
+test("첫 줄의 로컬 포스터는 API가 같은 영화의 다른 이미지를 주거나 실패해도 유지한다", () => {
+  const fixedIndexes = [0, 2 * postersPerColumn];
+  const duplicateMovies = fixedIndexes.map(index => liveCandidate(loginPosters[index].movieId));
+  const candidates = Array.from({ length: 16 }, (_, index) => liveCandidate(800000 + index));
+  const liveWall = selectLoginPosters({ posters: [...duplicateMovies, ...candidates] }, () => 0.99);
+  const fallbackWall = selectLoginPosters(undefined, () => 0);
+
+  for (const index of fixedIndexes) {
+    assert.match(loginPosters[index].src, /^\/images\//);
+    assert.equal(liveWall[index], loginPosters[index]);
+    assert.equal(fallbackWall[index], loginPosters[index]);
+  }
+  assert.equal(new Set(liveWall.map(poster => poster.movieId)).size, loginPosters.length);
+  assert.ok(candidates.every(candidate => liveWall.some(poster => poster.src === candidate.src)));
+});
 
 test("최근 포스터가 충분하면 검토한 영화와 섞되 새로고침마다 영화와 배치가 달라진다", () => {
   const candidates = Array.from({ length: 24 }, (_, index) => liveCandidate(800000 + index));

@@ -76,7 +76,7 @@ test("티어표 API는 로그인 및 친구 관계에 따라 조회와 수정을
       return Response.json({ code: "bad_jwt", message: "invalid token" }, { status: 401 });
     }
     const userId = token.slice("Bearer ".length).replace("-token", "");
-    return Response.json({ id: userId, aud: "authenticated", role: "authenticated" });
+    return Response.json({ id: userId, aud: "authenticated", role: "authenticated", created_at: "2026-12-01T00:00:00Z" });
   });
   const authenticatedRequest = (userId: string, method = "GET", body?: unknown) => new Request("https://scenelog.example/api/tier-lists", {
     method,

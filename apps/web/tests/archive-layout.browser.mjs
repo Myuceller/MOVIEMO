@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+
+function isNextChunkScript(request) {
+  if (request.resourceType() !== "script") return false;
+  const { pathname } = new URL(request.url());
+  // Vercel enables Next.js immutable assets, while local builds use the default path.
+  return pathname.startsWith("/_next/static/chunks/") || pathname.startsWith("/_next/static/immutable/chunks/");
+}
+
+async function readArchiveLayout(page) {
+  return page.evaluate(async () => {
+    const main = document.querySelector("main");
+    const section = main.querySelector("section");
+    const transitions = main.getAnimations({ subtree: true })
+      .filter((animation) => animation.effect.getTiming().iterations !== Infinity);
+    await Promise.allSettled(transitions.map((animation) => animation.finished));
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    const heading = section.querySelector("h1").getBoundingClientRect();
+    const footerTop = document.querySelector("footer").getBoundingClientRect().top;
+    const nestedScroll = [main, ...main.querySelectorAll("*")].some((element) =>
+      element.scrollHeight > element.clientHeight + 1 &&
+      ["auto", "scroll"].includes(getComputedStyle(element).overflowY)
+    );
+    const content = section.lastElementChild;
+    const contentEnd = content.getBoundingClientRect().bottom +
+      parseFloat(getComputedStyle(content).marginBottom) +
+      parseFloat(getComputedStyle(section).paddingBottom);
+    return {
+      headingTop: heading.top,
+      headingLeft: heading.left,
+      footerTop,
+      viewportHeight: innerHeight,
+      footerGap: footerTop - contentEnd,
+      nestedScroll,
+    };
+  });
+}
+
+export async function checkArchiveLayout(page, base) {
+  // Start with a hydrated workspace. Hold only scripts requested by the next tab.
+  await page.setCacheEnabled(false);
+  await page.goto(new URL("/app#diary", base).href, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector('main button[aria-current="date"]', { visible: true });
+  await page.setRequestInterception(true);
+  let pendingModule;
+  let heldScripts = 0;
+  async function holdModule(request) {
+    if (pendingModule && isNextChunkScript(request)) {
+      heldScripts += 1;
+      await pendingModule.promise;
+    }
+    return request.continue();
+  }
+  page.on("request", holdModule);
+
+  try {
+    for (const [tab, readyInput] of [
+      ["print", 'main input[aria-label="프린트 제목"]'],
+      ["collection", 'main input[aria-label="영화 기록 검색"]'],
+    ]) {
+      heldScripts = 0;
+      pendingModule = Promise.withResolvers();
+      await page.evaluate((tab) => { window.location.hash = tab; }, tab);
+      await page.waitForSelector('main:not([aria-busy=true]) section div[role=status]', { visible: true });
+      assert.equal(await page.$(readyInput), null);
+      assert.equal(await page.$("main section h2"), null, "Empty guidance waits for the module");
+      const loading = await readArchiveLayout(page);
+      assert.ok(heldScripts > 0, "A real module request was held during the loading check");
+
+      pendingModule.resolve();
+      pendingModule = null;
+      await page.waitForSelector(readyInput, { visible: true });
+      await page.waitForSelector("main section h2", { visible: true });
+      const ready = await readArchiveLayout(page);
+      if (tab === "print") {
+        const themeLabel = await page.$eval('main option[value="visual"]', option => option.label);
+        assert.ok(themeLabel.trim(), "The print editor includes its theme options");
+        const fetchedCoreFont = await page.evaluate(() =>
+          performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/ui/core-"))
+        );
+        assert.equal(fetchedCoreFont, false, "The default print options fit the workspace font");
+      }
+      console.log("ARCHIVE_LAYOUT", tab, JSON.stringify({ heldScripts, loading, ready }));
+      assert.ok(Math.abs(loading.headingTop - ready.headingTop) <= 1, "Heading stays at the same height");
+      assert.ok(Math.abs(loading.headingLeft - ready.headingLeft) <= 1, "Heading stays aligned");
+      for (const layout of [loading, ready]) {
+        assert.ok(layout.footerTop >= layout.viewportHeight - 1, "No visible footer jumps on load");
+        assert.ok(Math.abs(layout.footerGap) <= 1, "Only the designed spacing precedes the footer");
+        assert.equal(layout.nestedScroll, false, "Archive content uses the document scrollbar");
+      }
+    }
+  } finally {
+    pendingModule?.resolve();
+    page.off("request", holdModule);
+    await page.setRequestInterception(false);
+  }
+}

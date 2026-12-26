@@ -112,8 +112,18 @@
     'float glAt(vec3 p){vec3 h=toHead(p);float b=length(h-vec3(0.,0.,.2))-.62;if(b>.1)return b;return sdGl(h)*.8;}',
     'vec3 nGl(vec3 p){vec2 e=vec2(.002,-.002);',
     '  return normalize(e.xyy*glAt(p+e.xyy)+e.yyx*glAt(p+e.yyx)+e.yxy*glAt(p+e.yxy)+e.xxx*glAt(p+e.xxx));}',
-    'vec3 nBody(vec3 p){vec2 e=vec2(.0025,-.0025);',
-    '  return normalize(e.xyy*sdBody(p+e.xyy)+e.yyx*sdBody(p+e.yyx)+e.yxy*sdBody(p+e.yxy)+e.xxx*sdBody(p+e.xxx));}',
+    // Sample the same four tetrahedron corners without inlining the full body at every corner.
+    'vec3 nBody(vec3 p){',
+    '  vec2 e=vec2(.0025,-.0025);',
+    '  vec3 normal=vec3(0.);',
+    '  for(int i=0;i<4;i++){',
+    '    vec3 offset=e.xxx;',
+    '    if(i==0)offset=e.xyy;',
+    '    else if(i==1)offset=e.yyx;',
+    '    else if(i==2)offset=e.yxy;',
+    '    normal+=offset*sdBody(p+offset);',
+    '  }',
+    '  return normalize(normal);}',
     'vec3 nBrain(vec3 p){vec2 e=vec2(.003,-.003);',
     '  return normalize(e.xyy*sdBrain(p+e.xyy)+e.yyx*sdBrain(p+e.yyx)+e.yxy*sdBrain(p+e.yxy)+e.xxx*sdBrain(p+e.xxx));}',
     'float l2(vec2 v){return dot(v,v);}',
@@ -241,15 +251,6 @@
     let viewportHeight = 0;
     let restPoseUploaded = false;
 
-    function compileShader(shader, source) {
-      if (!shader) return false;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return true;
-      console.error(gl.getShaderInfoLog(shader));
-      return false;
-    }
-
     function destroy() {
       if (isDestroyed) return;
       isDestroyed = true;
@@ -264,22 +265,22 @@
     try {
       vertexShader = gl.createShader(gl.VERTEX_SHADER);
       fragmentShader = gl.createShader(gl.FRAGMENT_SHADER);
-      const vertexCompiled = compileShader(vertexShader, VERT);
-      const fragmentCompiled = compileShader(fragmentShader, FRAG);
-      if (!vertexCompiled || !fragmentCompiled) {
+      program = gl.createProgram();
+      if (!vertexShader || !fragmentShader || !program) {
         destroy();
         return null;
       }
 
-      program = gl.createProgram();
-      if (!program) {
-        destroy();
-        return null;
-      }
+      // Submit both shaders before waiting for the linked program.
+      gl.shaderSource(vertexShader, VERT);
+      gl.compileShader(vertexShader);
+      gl.shaderSource(fragmentShader, FRAG);
+      gl.compileShader(fragmentShader);
       gl.attachShader(program, vertexShader);
       gl.attachShader(program, fragmentShader);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error(gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertexShader), gl.getShaderInfoLog(fragmentShader));
         destroy();
         return null;
       }

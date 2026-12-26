@@ -31,6 +31,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Export Android and iOS bundles
+        run: npm run build:mobile
       - name: Check page audit coverage
         run: npm run quality:pages -- --list
       # Vercel builds main with the production secrets available only there.

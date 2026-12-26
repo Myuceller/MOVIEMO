@@ -14,6 +14,7 @@ export type FriendshipAction = "request" | "accept" | "decline" | "cancel" | "re
 export interface SocialProfile extends OwnProfile {
   canViewCollection: boolean;
   friendship: FriendshipState;
+  commonGroupNames?: string[];
   friendCount: number;
   ratedCount: number | null;
   reviewCount: number | null;

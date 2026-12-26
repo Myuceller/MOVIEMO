@@ -1,6 +1,6 @@
 # Supabase 연결
 
-Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
+Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 뒤 Supabase PostgreSQL에 기록을 저장합니다. 브라우저는 공개용 키를 사용합니다. 가입 동의 저장, 프로필 사진 관리와 운영자의 탈퇴 계정 정리에는 서버 전용 키가 필요합니다.
 
 ## 1. 개발용 프로젝트와 환경변수
 
@@ -10,7 +10,8 @@ Moviemo는 Supabase Auth로 로그인하고, Next.js API가 토큰을 검증한 
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | 프로젝트의 API 설정 / Connect에서 Project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | API Keys의 `sb_publishable_...` 키 |
-| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
+| `SUPABASE_SECRET_KEY` | API Keys의 서버 전용 secret 키. 가입 동의 저장, 프로필 사진 관리와 [탈퇴 계정 정리](database.md#탈퇴-계정-정리)에 사용 |
+| `KAKAO_ADMIN_KEY` | 카카오 로그인을 제공하는 동일한 카카오 앱의 서버 전용 Admin 키. 탈퇴 시 [연결 해제](https://developers.kakao.com/docs/ko/kakaologin/rest-api)에 사용. REST API 키나 Client Secret과 구분 |
 | `DATABASE_URL` | Connect → Session pooler → PostgreSQL URI |
 | `DATABASE_MIGRATION_URL` | 별도 연결을 쓸 때만 설정. 기본은 비워 두기 |
 
@@ -33,6 +34,22 @@ Authentication에서 Email과 이메일 확인(Confirm email)을 활성화합니
 | 로컬 | `http://localhost:3000/auth/callback` | `http://localhost:3000/auth/reset-password` |
 
 로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. 소셜 로그인, 비밀번호 재설정, 전환 전에 받은 가입 링크는 PKCE를 사용하므로 요청한 브라우저와 주소에서 엽니다.
+
+### 무비모 가입 동의
+
+웹의 [이용약관](../apps/web/src/app/terms/page.tsx)과 [개인정보 처리방침](../apps/web/src/app/privacy/page.tsx)은 비회원도 읽을 수 있습니다. 가입 시 만 14세 이상 확인, 약관 동의, 처리방침 확인을 구분합니다. 선택 통계는 이 과정에서 켜지지 않습니다.
+
+이메일은 인증을 완료한 계정에, 소셜 가입은 같은 탭의 요청 번호가 일치하는 계정에 동의를 이어서 저장합니다. 소셜 로그인에서 자동으로 계정이 생겼거나 이전 선택을 확인할 수 없으면 인증 후 가입 마무리 화면에서 직접 확인합니다. 이 시점에 로그아웃해도 Supabase의 인증 계정이 자동으로 삭제되지는 않습니다.
+
+`POST /api/auth/signup-consent`는 세션을 검증하고 현재 문서 버전과 필수 값이 모두 맞을 때만 Supabase Auth의 [관리자 API](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid)로 해당 사용자의 `app_metadata.moviemo_signup_consent`에 항목별 값, 두 버전과 서버 시각을 저장합니다. 사용자가 수정할 수 있는 `user_metadata`는 근거로 쓰지 않습니다. 새 테이블은 필요 없습니다. 이 기록은 현재 버전 확인용이며 모든 버전의 변경 이력은 보관하지 않습니다.
+
+[운영 정보 확인표](policy-operations.md)와 공개 문구를 대조합니다. 약관과 처리방침의 문서 기준일은 각 페이지의 `documentDate`에 표시합니다. 화면 표시만 바꿀 때는 [가입 정책](../apps/web/src/lib/signup-policy.ts)의 동의 버전과 최초 적용 시각을 유지합니다. 최초 기준 시각 전에 생성된 회원에게는 소급하지 않습니다.
+
+2026년 12월 25일 개정은 앱 저장·인증, 신고·차단·제재와 카카오 알림을 추가합니다. 웹과 앱이 [같은 문서 버전](../packages/domain/src/signup-documents.ts)을 사용합니다. 직전 약관 `2026-12-23.1`과 처리방침 `2026-12-23.2`를 함께 확인한 회원도 유효한 서버 기록이 있으면 유지합니다. 새 버전과 구 버전을 섞은 동의는 받지 않습니다. 운영 전 변경 고지와 재동의 필요성을 확인합니다.
+
+2026년 12월 23일 개정은 탈퇴·문의 경로와 정보 처리 안내를 보완합니다. 신규 가입은 현재 약관과 처리방침 조합만 받습니다. 서버에 저장된 이전 두 조합은 필수 항목과 확인 시각이 유효하면 유지합니다. 선택 통계 동의는 별도입니다. 공개 전 개정 공지와 재동의 필요 여부를 검토합니다.
+
+신규 테스트 계정으로 동의 전 회원 API 거절, 인증 후 저장·세션 갱신, 새로고침·다음 로그인, 실패 후 재시도와 가입 중단을 확인합니다. 콜백 복귀 주소와 회원의 공개 범위는 [권한 점검](permissions-review.md)과 함께 확인합니다.
 
 ### 회원가입 인증번호 설정
 

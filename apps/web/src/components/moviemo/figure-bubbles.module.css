@@ -25,7 +25,7 @@
 .bubble[data-placement="below"] { transform-origin:0 0; }
 .bubble:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .bubble:active { transform:scale(.96); }
-.action { font-size:var(--fs-13); font-weight:650; color:var(--accent); }
+.action { font-size:var(--fs-13); font-weight:650; color:light-dark(#c73412, #ff7454); }
 
 /* 말하는 말풍선: 긴 꼬리가 아바타의 입을 가리킨다. */
 .speech { border-radius:22px; }

@@ -1,13 +1,16 @@
 "use client";
 
+import { SafetyHistory } from "./safety-history";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { KeyRound, LogOut } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut } from "lucide-react";
 import { BackIcon } from "@/components/ui/back-icon";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
+import { PolicyLinks } from "@/components/policies/policy-links";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -80,6 +83,10 @@ export function AccountSettings({ user }: { user: User }) {
       </div>
       <AppearancePicker />
     </section>
+    <section className={styles.card} aria-labelledby="safety-heading">
+      <h2 id="safety-heading">신고 및 차단</h2>
+      <SafetyHistory key={user.id} viewerId={user.id} />
+    </section>
     <AnalyticsPreferences variant="settings" />
     {emailLogin && <section className={styles.card} aria-labelledby="security-heading">
       <h2 id="security-heading">보안</h2>
@@ -100,8 +107,12 @@ export function AccountSettings({ user }: { user: User }) {
         </button>
       </div>
       {signOutError && <p role="alert" className={styles.error}>{signOutError}</p>}
+      <Link href="/account/delete" prefetch={false} className={styles.withdrawal}>
+        회원 탈퇴 <ChevronRight size={16} aria-hidden="true" />
+      </Link>
     </section>
     </div>
     </div>
+    <PolicyLinks />
   </main>;
 }

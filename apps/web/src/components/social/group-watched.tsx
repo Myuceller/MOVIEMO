@@ -1,12 +1,13 @@
 "use client";
+import { SafetyActions } from "./safety-actions";
 import { useState } from "react";
 import Image from "next/image";
-import { Check } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { describeWatchers, formatWatchedDate } from "@/lib/group-watchers";
 import type { GroupAction, GroupMember, GroupShare } from "@/types/group";
 import { MemberFace } from "./member-face";
+import { WatcherPicker } from "./watcher-picker";
 import styles from "./group-detail.module.css";
 
 const SHOWN_FACE_COUNT = 5;
@@ -45,8 +46,7 @@ export function GroupWatchedFilms({ shares, members, onAdd, onOpen }: {
   </>;
 }
 
-/** Corrects who watched one film. */
-export function GroupWatcherSheet({ userId, groupId, share, members, isSaving, errorMessage, onAction, onMovie, onClose }: {
+interface GroupWatcherSheetProps {
   userId: string;
   groupId: string;
   share: GroupShare;
@@ -56,51 +56,135 @@ export function GroupWatcherSheet({ userId, groupId, share, members, isSaving, e
   onAction: (action: GroupAction) => Promise<boolean>;
   onMovie: (movie: ArchiveMovie) => void;
   onClose: () => void;
-}) {
-  const [watcherIds, setWatcherIds] = useState(() => share.watchers.map((watcher) => watcher.id));
+}
+
+export function GroupWatcherSheet({
+  userId,
+  groupId,
+  share,
+  members,
+  isSaving,
+  errorMessage,
+  onAction,
+  onMovie,
+  onClose,
+}: GroupWatcherSheetProps) {
+  // 명단을 처음 연 시점의 상태를 유지해 다른 멤버가 스스로 빠진 뒤 덮어쓰지 않는다.
+  const [expectedWatcherIds] = useState(() => share.watchers.map((watcher) => watcher.id));
+  const [watcherIds, setWatcherIds] = useState(expectedWatcherIds);
   const [isConfirmingRemoval, setConfirmingRemoval] = useState(false);
-  // Someone who watched and has since left stays in the list, so saving does not drop them.
-  const formerMembers = share.watchers.filter((watcher) =>
-    !members.some((member) => member.id === watcher.id));
   const movie = share.movie;
   if (!movie) return null;
 
-  function toggleWatcher(watcherId: string) {
-    setWatcherIds((selectedIds) => selectedIds.includes(watcherId)
-      ? selectedIds.filter((selectedId) => selectedId !== watcherId)
-      : [...selectedIds, watcherId]);
-  }
+  const isAuthor = share.authorId === userId;
+  const isWatching = share.watchers.some((watcher) => watcher.id === userId);
+  const formerMembers = share.watchers.filter((watcher) =>
+    !members.some((member) => member.id === watcher.id));
+  const hasChanged = expectedWatcherIds.length !== share.watchers.length
+    || share.watchers.some((watcher) => !expectedWatcherIds.includes(watcher.id));
 
   async function saveAndClose(action: GroupAction) {
     if (await onAction(action)) onClose();
   }
 
-  return <Modal title="누구랑 봤어요?" onClose={onClose}>
-    <div className={styles.sheet}>
-      <p className={styles.sheetNote}>{movie.title} · {formatWatchedDate(share.createdAt)}</p>
-      {errorMessage && <p role="alert" className={styles.alert}>{errorMessage}</p>}
-      {[...members, ...formerMembers].map((person) =>
-        <button type="button" key={person.id} className={styles.friendRow}
-          aria-pressed={watcherIds.includes(person.id)} onClick={() => toggleWatcher(person.id)}>
-          <MemberFace member={person} />
-          <span className={styles.friendName}>{person.name}</span>
-          <span className={styles.check} aria-hidden="true"><Check size={18} strokeWidth={3.5} /></span>
-        </button>)}
-      <div className={styles.links}>
-        <button type="button" className={styles.link} onClick={() => onMovie(movie)}>영화 정보 보기</button>
-        {share.authorId === userId && !isConfirmingRemoval && <button type="button" className={styles.link}
-          onClick={() => setConfirmingRemoval(true)}>기록 지우기</button>}
-        {isConfirmingRemoval && <button type="button" className={styles.link} disabled={isSaving}
-          onClick={() => void saveAndClose({ action: "removeShare", groupId, shareId: share.id })}>
-          한 번 더 누르면 지워져요
-        </button>}
+  function saveWatchers() {
+    return saveAndClose({
+      action: "setShareWatchers",
+      groupId,
+      shareId: share.id,
+      watcherIds,
+      expectedWatcherIds,
+    });
+  }
+
+  function removeSelf() {
+    return saveAndClose({ action: "removeSelfFromWatchers", groupId, shareId: share.id });
+  }
+
+  return (
+    <Modal title={isAuthor ? "누구랑 봤어요?" : "함께 본 사람"} onClose={onClose}>
+      <div className={styles.sheet}>
+        <p className={styles.sheetNote}>{movie.title} · {formatWatchedDate(share.createdAt)}</p>
+        <SafetyActions viewerId={userId} label={`${share.authorName}님의 ${movie.title} 기록`}
+          target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} onBlocked={onClose} />
+        {errorMessage && <p role="alert" className={styles.alert}>{errorMessage}</p>}
+        {isAuthor && hasChanged && !errorMessage && (
+          <p role="alert" className={styles.alert}>
+            함께 본 사람이 바뀌었어요. 창을 닫고 다시 열어 새 명단을 확인해 주세요.
+          </p>
+        )}
+        {isAuthor ? (
+          <WatcherPicker
+            userId={userId}
+            members={[...members, ...formerMembers]}
+            watcherIds={watcherIds}
+            onChange={setWatcherIds}
+            disabled={isSaving || hasChanged}
+          />
+        ) : (
+          <>
+            {share.watchers.map((watcher) => (
+              <div key={watcher.id} className={styles.friendRow}>
+                <MemberFace member={watcher} />
+                <span className={styles.friendName}>{watcher.name}</span>
+                {watcher.id === userId && <small>나</small>}
+              </div>
+            ))}
+            <div className={styles.links}>
+              <p>기록을 남긴 {share.authorName} 님이 명단을 수정할 수 있어요.</p>
+            </div>
+          </>
+        )}
+        <div className={styles.links}>
+          <button type="button" className={styles.link} onClick={() => onMovie(movie)}>
+            영화 정보 보기
+          </button>
+          {isAuthor && !isConfirmingRemoval && (
+            <button
+              type="button"
+              className={styles.link}
+              disabled={isSaving}
+              onClick={() => setConfirmingRemoval(true)}
+            >
+              기록 지우기
+            </button>
+          )}
+          {isAuthor && isConfirmingRemoval && (
+            <button
+              type="button"
+              className={styles.link}
+              disabled={isSaving}
+              onClick={() => void saveAndClose({ action: "removeShare", groupId, shareId: share.id })}
+            >
+              한 번 더 누르면 지워져요
+            </button>
+          )}
+        </div>
+        {isAuthor && (
+          <div className={styles.foot}>
+            <button
+              type="button"
+              className={styles.main}
+              disabled={isSaving || hasChanged}
+              onClick={() => void saveWatchers()}
+            >
+              명단 저장
+            </button>
+          </div>
+        )}
+        {!isAuthor && isWatching && (
+          <div className={styles.foot}>
+            <button
+              type="button"
+              className={styles.main}
+              disabled={isSaving}
+              onClick={() => void removeSelf()}
+            >
+              명단에서 나만 빼기
+            </button>
+          </div>
+        )}
       </div>
-      <div className={styles.foot}>
-        <button type="button" className={styles.main} disabled={isSaving}
-          onClick={() => void saveAndClose({ action: "setShareWatchers", groupId, shareId: share.id, watcherIds })}>
-          저장
-        </button>
-      </div>
-    </div>
-  </Modal>;
+    </Modal>
+  );
 }

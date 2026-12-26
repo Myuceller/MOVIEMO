@@ -4,6 +4,8 @@
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
+서비스를 공개하기 전에 [출시 점검표](docs/launch-checklist.md)에서 회원 탈퇴, 신고 대응, 개인정보 관리와 앱 마켓 제출 준비를 확인하세요.
+
 guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 같은 영화에 대한 서로 다른 시선을 나누고, 0.1점 단위의 세밀한 평가로 취향을 남깁니다.
 
@@ -54,10 +56,13 @@ guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 
 ## 모노레포 구조
 
-npm workspaces로 웹과 공통 패키지를 관리합니다. 아래 명령은 저장소 루트에서 실행합니다. 웹 의존성은 `npm install 패키지명 -w @moviemo/web`으로 추가하고 루트의 `package-lock.json` 하나를 공유합니다.
+[앱·웹 출시 점검표](docs/launch-checklist.md)에서 출시 순서, 계정과 신고 운영, 실기기 검증 및 마켓 등록 절차를 확인합니다.
+
+npm workspaces로 웹, 모바일과 공통 패키지를 관리합니다. 아래 명령은 저장소 루트에서 실행합니다. 웹 의존성은 `npm install 패키지명 -w @moviemo/web`으로 추가하고 루트의 `package-lock.json` 하나를 공유합니다.
 
 | 경로 | 역할 |
 | --- | --- |
+| `apps/mobile` | iOS·Android용 Expo 앱과 기기 기록, 계정 백업 |
 | `apps/web` | Next.js 웹, API와 DB 관리 도구 |
 | `packages/types` | 영화와 API 응답 타입 |
 | `packages/api-client` | 영화 목록과 상세 조회 요청 |
@@ -105,9 +110,12 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Next.js 개발 서버 실행 (공유 Supabase 사용) |
 | `npm run dev:web` | dev와 동일하게 Next.js 실행 |
-| `npm run build` | 프로덕션 빌드 |
+| `npm run dev:mobile` | Expo 개발 서버 실행 |
+| `npm run build:mobile` | iOS·Android 앱 번들 생성 |
+| `npm run launch:check` | [출시 환경 점검](docs/launch-check.md) |
+| `npm run build` | 웹 프로덕션 빌드 |
 | `npm start` | 빌드된 앱 실행 |
-| `npm run typecheck` | Next.js 타입 생성, 웹과 공통 패키지의 TypeScript 검사 |
+| `npm run typecheck` | Next.js 타입 생성, 웹·앱과 공통 패키지의 TypeScript 검사 |
 | `npm run lint` | ESLint 검사 |
 | `npm test` | 공통 패키지, 인증·저장 API, PostgreSQL SQL 및 아카이브 회귀 테스트 |
 | `npm run test:shared` | 공통 패키지 테스트 |

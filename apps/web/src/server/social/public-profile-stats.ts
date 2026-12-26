@@ -33,6 +33,7 @@ const READ_PUBLIC_PROFILES = `SELECT directory.user_id AS id, directory.display_
     SELECT user_id, display_name FROM moviemo.profiles
     WHERE collection_visibility = 'public' AND ($1::text IS NULL OR user_id = $1)
       AND strpos(lower(display_name), lower($2)) > 0
+      AND NOT moviemo.members_blocked($4, user_id)
     ORDER BY display_name, user_id LIMIT 10
   ) AS directory
   LEFT JOIN moviemo.archive_owners AS owner ON owner.user_id = directory.user_id
@@ -46,7 +47,11 @@ export async function readPublicProfiles(
   client: DatabaseClient,
   pool: DatabasePool,
   { profile, q }: PublicQuery,
+  viewerId: string | null,
 ): Promise<PublicProfile[]> {
+  // 일반 피드에는 기록 작성자 외에 별도 회원 명단을 싣지 않는다.
+  if (!profile && !q) return [];
+
   let directories = directoriesByPool.get(pool);
   if (!directories) {
     directories = new Map();
@@ -54,7 +59,7 @@ export async function readPublicProfiles(
   }
   const key = JSON.stringify([profile ?? null, q]);
   const { rows } = await client.query<ProfileStatsRow>(READ_PUBLIC_PROFILES, [
-    profile ?? null, q, directories.get(key) ?? "[]",
+    profile ?? null, q, directories.get(key) ?? "[]", viewerId,
   ]);
 
   directories.delete(key);

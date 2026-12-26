@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { SafetyActions } from "@/components/social/safety-actions";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { loginHref } from "@/lib/supabase/auth-return-path";
 import { requestTierLists } from "@/lib/api/tier-lists";
@@ -59,6 +60,9 @@ export function SharedTierList({
             <div>
               <h1>{current.list.title}</h1>
               <p>{current.list.ownerName} · {current.list.items.length}편</p>
+          <SafetyActions viewerId={user?.id} label={`${current.list.ownerName} 회원`}
+            target={{ targetType: "profile", targetUserId: current.list.ownerId }}
+            onBlocked={() => setResult({ key, error: "작성자를 차단해 이 목록을 숨겼어요." })} />
             </div>
           </div>
           <TierListBoard content={current.list} />

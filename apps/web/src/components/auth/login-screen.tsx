@@ -11,10 +11,13 @@ import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { AuthPosterImage } from "./auth-poster-image";
-import { loginPosters, selectLoginPosters, type AuthPoster } from "./auth-posters";
+import { loginPosters, loginPosterSize, postersPerColumn, selectLoginPosters, type AuthPoster } from "./auth-posters";
 import { SignupConfirmation } from "./signup-confirmation";
+import { isCurrentSignupConsent } from "@/lib/signup-policy";
+import { prepareSocialCallback, withEmailSignupConsent } from "@/lib/supabase/signup-intent";
+import { emptySignupConsent, SignupAgreements } from "./signup-agreements";
+import agreementStyles from "./signup-agreements.module.css";
 import styles from "./auth.module.css";
 
 type SocialProvider = "google" | "kakao";
@@ -37,17 +40,17 @@ const socialSignInOptions = [
 ] as const;
 
 const posterColumnCount = 4;
-const postersPerColumn = 5;
+const reviewedWallDelayMs = 300;
 const loginPosterTimeoutMs = 10_000;
 
-function useLoginPosters(checkingSession: boolean) {
-  const [posters, setPosters] = useState<readonly AuthPoster[]>(loginPosters);
+function useLoginPosters() {
+  const [posters, setPosters] = useState<readonly AuthPoster[] | null>(null);
 
   useEffect(() => {
-    if (checkingSession) return;
-
     const controller = new AbortController();
     let isCurrentRequest = true;
+    // 첫 줄은 즉시 보여 주고, 응답이 늦을 때만 나머지 기본 포스터까지 요청한다.
+    const fallbackTimer = window.setTimeout(() => setPosters(loginPosters), reviewedWallDelayMs);
     const timeout = window.setTimeout(() => controller.abort(), loginPosterTimeoutMs);
 
     async function fetchLoginPosters() {
@@ -60,6 +63,7 @@ function useLoginPosters(checkingSession: boolean) {
       } catch {
         // 조회가 실패해도 미리 검토한 영화의 배치를 바꿔 보여준다.
       } finally {
+        window.clearTimeout(fallbackTimer);
         window.clearTimeout(timeout);
       }
 
@@ -72,33 +76,34 @@ function useLoginPosters(checkingSession: boolean) {
     void fetchLoginPosters();
     return () => {
       isCurrentRequest = false;
+      window.clearTimeout(fallbackTimer);
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [checkingSession]);
+  }, []);
 
   return posters;
 }
 
 const kakaoProfileScope = "profile_nickname,profile_image";
 
-export function LoginScreen({ error, checkingSession = false }: {
-  error: string | null;
-  checkingSession?: boolean;
-}) {
+export function SessionLoading({ label }: { label: string }) {
+  return (
+    <main id="main" className={styles.page}>
+      <div className={styles.sessionLoading}>
+        <LoadingIndicator label={label} />
+      </div>
+    </main>
+  );
+}
+
+export function LoginScreen({ error }: { error: string | null }) {
   const [mode, setMode] = useState<AuthMode>("login");
-  const posters = useLoginPosters(checkingSession);
-  if (checkingSession) {
-    return (
-      <main id="main" className={styles.sessionLoading}>
-        <LoadingIndicator label="계정을 확인하는 중…" />
-      </main>
-    );
-  }
+  const posters = useLoginPosters();
 
   const posterColumns = Array.from({ length: posterColumnCount }, (_, columnIndex) => {
     const startIndex = columnIndex * postersPerColumn;
-    return posters.slice(startIndex, startIndex + postersPerColumn);
+    return (posters ?? loginPosters).slice(startIndex, startIndex + postersPerColumn);
   });
 
   return (
@@ -107,15 +112,17 @@ export function LoginScreen({ error, checkingSession = false }: {
       <div className={styles.collage} aria-hidden="true">
         {posterColumns.map((column, columnIndex) => (
           <div className={styles.collageColumn} key={columnIndex}>
-            {column.map(poster => (
-              <AuthPosterImage
-                key={`${poster.movieId}-${poster.src}`}
-                poster={poster}
-                width={160}
-                height={240}
-                sizes="(min-width:900px) 14vw, 112px"
-              />
-            ))}
+            {column.map((poster, rowIndex) => {
+              if (!posters && rowIndex > 0) return <span key={rowIndex} />;
+              return (
+                <AuthPosterImage
+                  key={rowIndex}
+                  poster={poster}
+                  {...loginPosterSize}
+                  isLeadingPoster={columnIndex === 0 && rowIndex === 0}
+                />
+              );
+            })}
           </div>
         ))}
       </div>
@@ -126,7 +133,6 @@ export function LoginScreen({ error, checkingSession = false }: {
         <div className={styles.panelInner}>
           {error && <p role="alert" className={styles.error}>{error}</p>}
           <LoginForm onModeChange={setMode} />
-          <AppearancePicker />
         </div>
       </section>
     </main>
@@ -141,6 +147,8 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [touched, setTouched] = useState<Partial<Record<AuthField, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [consent, setConsent] = useState(emptySignupConsent);
+  const [showConsentError, setShowConsentError] = useState(false);
   const [activeAction, setActiveAction] = useState<AuthAction | null>(null);
   const pendingAction = useRef<AuthAction | null>(null);
   const [error, setError] = useState<AuthFormError | null>(null);
@@ -225,6 +233,8 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }
 
   function changeMode(next: AuthMode) {
+    setConsent(emptySignupConsent());
+    setShowConsentError(false);
     setMode(next);
     onModeChange?.(next);
     clearPasswordFields();
@@ -245,6 +255,13 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     onModeChange?.("signup");
   }
 
+  function checkSignupConsent() {
+    if (!signup || isCurrentSignupConsent(consent)) return true;
+    setShowConsentError(true);
+    formRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:checked)')?.focus();
+    return false;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pendingAction.current) return;
@@ -256,6 +273,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       (formRef.current?.elements.namedItem(firstInvalid) as HTMLInputElement | null)?.focus();
       return;
     }
+    if (!checkSignupConsent()) return;
     beginAction("email");
     try {
       if (signup) {
@@ -272,14 +290,14 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       const auth = getSupabaseClient().auth;
       const emailAddress = email.trim();
       const { data, error } = signup
-        ? await auth.signUp({
+        ? await withEmailSignupConsent(emailAddress, consent, () => auth.signUp({
           email: emailAddress,
           password,
           options: {
             emailRedirectTo: authCallbackUrl(new URL(window.location.href)),
             data: { display_name: nickname.trim() },
           },
-        })
+        }))
         : await auth.signInWithPassword({ email: emailAddress, password });
       if (!signup && error?.code === "email_not_confirmed") {
         showSignupConfirmation(emailAddress);
@@ -301,14 +319,14 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }
 
   async function startSocialSignIn(provider: SocialProvider) {
-    if (pendingAction.current) return;
+    if (pendingAction.current || !checkSignupConsent()) return;
     beginAction(provider);
 
     try {
       const { data, error } = await getSupabaseClient().auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: authCallbackUrl(new URL(window.location.href)),
+          redirectTo: prepareSocialCallback(authCallbackUrl(new URL(window.location.href)), signup ? consent : undefined),
           // Supabase의 기본 카카오 범위에는 비즈 앱에서만 사용할 수 있는 이메일이 포함된다.
           queryParams: provider === "kakao" ? { scope: kakaoProfileScope } : undefined,
           skipBrowserRedirect: true,
@@ -343,6 +361,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       <SignupConfirmation
         email={confirmationEmail}
         mode={mode}
+        consent={signup ? consent : undefined}
         resendAvailableAtMs={resendAvailableAtMs}
         onStartCooldown={() => setConfirmationResendCooldown(createSignupCooldown(confirmationEmail))}
         onReturnToForm={returnToEmailForm}
@@ -403,10 +422,26 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       </div>
       <PasswordField key={`${mode}-password`} name="password" label="비밀번호" value={password} onChange={value => { setPassword(value); setError(null); }} onBlur={() => touch("password")} disabled={busy} signup={signup} error={fieldError("password")} hint={signup ? "8자 이상으로 입력해 주세요." : undefined} />
       {signup && <PasswordField key="password-confirm" name="passwordConfirm" label="비밀번호 확인" value={passwordConfirm} onChange={value => { setPasswordConfirm(value); setError(null); }} onBlur={() => touch("passwordConfirm")} disabled={busy} signup error={fieldError("passwordConfirm")} matched={passwordConfirm.length > 0 && password === passwordConfirm && !errors.password} />}
+      {signup && (
+        <SignupAgreements
+          value={consent}
+          onChange={setConsent}
+          disabled={busy}
+          showError={showConsentError && !isCurrentSignupConsent(consent)}
+        />
+      )}
       {error && !socialError && <p role="alert" className={styles.error}>{error.message}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
       {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
+      {!signup && (
+        <p className={agreementStyles.loginNote}>
+          첫 소셜 로그인 시 가입 절차가 시작돼요.<br />
+          <a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>
+          {" · "}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>
+        </p>
+      )}
     </form>
   </>;
 }

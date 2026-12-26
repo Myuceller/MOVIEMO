@@ -61,6 +61,12 @@ export async function previewAccountDataCleanup(pool: DatabasePool, userId: stri
 export async function deleteAccountData(pool: DatabasePool, userId: string) {
   return inTransaction(pool, async (client) => {
     await client.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+    // 0018의 신규 소유자 생성과 동시에 진행하면 뒤늦게 만들어진 기록을 놓칠 수 있다.
+    const lock = await client.query<{ acquired: boolean }>(
+      "SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired",
+      [userId],
+    );
+    if (!lock.rows[0].acquired) throw new Error("다른 계정 작업이 진행 중입니다.");
     await prepareCleanupTransaction(client, userId);
 
     // 인계 결정을 내리는 동안 새 초대·가입 수락과 그룹 소유권 변경을 직렬화한다.

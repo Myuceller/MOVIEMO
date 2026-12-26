@@ -5,7 +5,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface CountedCandidate {
   id: string;
-  voterIds: string[] | null;
+  voteCount: number | null;
 }
 
 interface DecidablePoll<Candidate extends CountedCandidate> {
@@ -15,7 +15,7 @@ interface DecidablePoll<Candidate extends CountedCandidate> {
 }
 
 export function countVotes(candidate: CountedCandidate): number {
-  return candidate.voterIds?.length ?? 0;
+  return candidate.voteCount ?? 0;
 }
 
 /** The films with the most votes. Every film leads while nobody has voted. */

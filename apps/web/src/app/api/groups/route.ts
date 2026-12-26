@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authenticate } from "@/server/auth/authenticate";
 import { readJsonBody } from "@/server/archive/schema";
 import { errorResponse, ApiError } from "@/server/http/errors";
+import { requireShareableGroupAction } from "@/server/moderation/content-filter";
 import { groupActionSchema } from "@/server/groups/schema";
 import { createGroupRepository } from "@/server/groups/repository";
 import { normalizeGroupPhoto } from "@/server/groups/photo";
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   try {
     const user = await authenticate(request);
     const action = await readJsonBody(request, groupActionSchema, 4_250_000);
+    requireShareableGroupAction(action);
     const encodedPhoto = action.action === "create" || action.action === "setPersonalPhoto" ? action.photoBase64 : undefined;
     const photo = encodedPhoto ? await normalizeGroupPhoto(encodedPhoto) : null;
     return Response.json(await createGroupRepository().applyAction(user.id, action, photo), { headers });

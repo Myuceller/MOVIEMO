@@ -18,6 +18,14 @@ test("로그인 페이지와 PKCE 콜백이 공유 리스트와 티어리스트 
   }
 });
 
+test("탈퇴 화면으로 돌아갈 때는 확인 문구나 계정 정보가 없는 경로만 허용한다", () => {
+  const login = new URL(loginHref("/account/delete"), origin);
+  const callback = new URL(authCallbackUrl(login));
+  assert.equal(new URLSearchParams(callback.hash.slice(1)).get("next"), "/account/delete");
+  assert.equal(safeAuthReturnPath("/account/delete?user=other"), "/app");
+  assert.equal(safeAuthReturnPath("/account/delete#confirm"), "/app");
+});
+
 test("모달에서 시작한 인증은 현재 영화를 기억하며 일반 로그인은 앱으로 돌아간다", () => {
   const destination = "/app?movie=157336#friends";
   const callback = new URL(authCallbackUrl(new URL(destination, origin)));

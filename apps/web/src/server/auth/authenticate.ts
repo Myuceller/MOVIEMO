@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabaseAuth } from "@/server/supabase/auth";
 import { ApiError } from "@/server/http/errors";
+import { needsSignupConsent } from "@/lib/signup-policy";
+import { requireCanContribute } from "@/server/moderation/restrictions";
 
 type AuthVerifier = Pick<SupabaseClient["auth"], "getUser">;
 export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAuth) {
@@ -17,7 +19,7 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
         }
         throw error;
       }
-      if (!data.user?.id || data.user.deleted_at) {
+      if (!data.user?.id || data.user.deleted_at || data.user.is_anonymous) {
         throw new ApiError(401, "INVALID_SESSION", "다시 로그인해 주세요.");
       }
       return data.user;
@@ -27,4 +29,25 @@ export function createAuthenticator(getAuth: () => AuthVerifier = getSupabaseAut
     }
   };
 }
-export const authenticate = createAuthenticator();
+// 가입 완료와 본인 탈퇴는 가입 동의 전에도 가능하다. 일반 회원 API는 동의 기록을 확인한다.
+export const verifySession = createAuthenticator();
+
+export function requireSignupConsent(user: User) {
+  if (needsSignupConsent(user)) {
+    throw new ApiError(403, "SIGNUP_CONSENT_REQUIRED", "가입 동의를 완료해 주세요.");
+  }
+  return user;
+}
+
+// 신고와 차단은 작성 제한 중에도 이용할 수 있다.
+export async function authenticateMember(request: Request) {
+  return requireSignupConsent(await verifySession(request));
+}
+
+export async function authenticate(request: Request) {
+  const user = await authenticateMember(request);
+  if (["PUT", "PATCH", "POST"].includes(request.method)) {
+    await requireCanContribute(user.id);
+  }
+  return user;
+}

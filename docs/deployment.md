@@ -8,7 +8,7 @@
 
 | 이벤트 | 동작 |
 | --- | --- |
-| main/dev 대상 PR | npm ci → lint → typecheck → test → build |
+| main/dev 대상 PR | npm ci → lint → typecheck → test → iOS·Android 번들 → 웹 빌드 |
 | dev에 push/merge | 동일 검사와 빌드 |
 | main에 push/merge | 품질 검사 → Vercel에서 운영 환경변수·DB 이력 검사 및 빌드 → 최신 main 확인 → 도메인 전환 |
 | Actions에서 수동 실행 | main을 선택하면 검사 후 운영 재배포. 다른 브랜치는 검사만 실행 |
@@ -16,6 +16,13 @@
 GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
 
 커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo-app.vercel.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
+
+## 앱과 웹을 함께 출시할 때
+
+1. [출시 점검표](launch-checklist.md)와 [마켓 등록 안내](mobile-release.md)를 확인합니다. CI는 앱의 두 플랫폼 번들을 내보내며 서명·마켓 제출은 별도입니다.
+2. 격리한 환경에서 [DB 변경](database.md#0026부터-0028까지-회원-보호와-카카오-알림)을 0028까지 적용하고 `npm run launch:check -- --database`와 회원 계정 시나리오를 확인합니다. 운영 환경도 같은 순서로 적용한 뒤 웹 API를 먼저 배포합니다.
+3. 카카오는 서버에 `KAKAO_APP_ID`와 `KAKAO_ADMIN_KEY`를 등록하고 [연결 해제 알림](kakao-unlink.md)을 검사합니다. 서버 전용 `MODERATION_BLOCKED_PHRASES`는 선택 사항입니다. 담당자별 `MODERATION_OPERATOR_ID`는 [신고 검토](moderation.md)를 실행하는 관리 환경에만 설정합니다.
+4. 실제 도메인에서 공개 설정, 가입, 계정 관리와 개인정보 링크를 검사한 뒤 같은 API를 사용한 앱을 배포합니다. 웹의 문서 버전과 앱이 달라지면 구버전 앱에서 신규 동의가 실패할 수 있습니다. 이미 가입한 사용자의 저장된 동의 조합은 별도로 관리합니다.
 
 ## 최초 연결
 
@@ -33,6 +40,7 @@ Vercel **moviemo → Settings → Environment Variables**에서 다음 값의 **
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `POLICY_OPERATOR_NAME`, `POLICY_CONTACT_EMAIL` — [약관과 개인정보 처리방침에 공개할 이름과 이메일](policy-operations.md#공개할-운영자-정보-설정)
 - `DATABASE_URL` — 원격 Supabase 연결 주소
 - `TMDB_READ_ACCESS_TOKEN`
 
@@ -42,7 +50,7 @@ Vercel 빌드 환경에서 운영 DB에 연결할 수 있어야 합니다. `chec
 
 Google과 카카오 로그인 버튼은 기본으로 표시됩니다. 배포 전에 [Supabase의 로그인 제공자와 리디렉션 주소](supabase.md#google과-카카오-로그인)를 확인합니다.
 
-프로필 사진 업로드에는 서버 전용 `SUPABASE_SECRET_KEY`를 설정합니다. DB 이력 검사는 `DATABASE_URL`만 사용하며, 탈퇴 계정 정리 CLI용 자격 증명은 운영자가 명령을 실행하는 환경에만 제공합니다.
+가입 동의, 프로필 사진 관리와 직접 탈퇴에는 서버 전용 `SUPABASE_SECRET_KEY`가 필요합니다. 카카오 앱의 `KAKAO_ADMIN_KEY`도 서버에만 설정합니다. 카카오 키가 없으면 빌드에서 경고하고 카카오 연결 계정은 직접 탈퇴를 중단한 뒤 문의 경로를 안내합니다. 두 키 모두 클라이언트에 노출하지 않습니다. [가입 동의의 시행 시각과 버전](supabase.md#무비모-가입-동의)과 [출시 점검표](launch-checklist.md)를 확인합니다.
 
 Vercel 프로젝트의 Node.js 버전은 `.nvmrc`와 같은 **22.x**, Framework Preset은 **Next.js**, Root Directory는 저장소 루트로 유지합니다. 루트에서 `npm run build`를 실행하면 웹 워크스페이스를 빌드합니다. 루트 `vercel.json`의 `outputDirectory`는 `apps/web/.next`입니다.
 
@@ -76,7 +84,7 @@ Supabase Authentication의 Site URL과 Redirect URLs에는 운영 사이트 주�
 
 ### 운영 DB 검사 실패 시
 
-0023의 운영 전환과 구버전 복귀는 [스키마 이름 변경 절차](database.md#0023-스키마-이름-변경)를 따릅니다.
+0023의 운영 전환은 [스키마 이름 변경 절차](database.md#0023-스키마-이름-변경)를 따릅니다. 직접 탈퇴를 제공하려면 [0024 익명 투표](database.md#0024-그룹-익명-투표) 이후 [0025 탈퇴 정리](database.md#0025-탈퇴-정리)를 적용하고 이력을 확인합니다.
 
 - **필수 테이블이나 마이그레이션 누락** — 운영 연결 대상을 확인하고, 해당 릴리스의 SQL을 검토해 승인된 운영 마이그레이션 절차로 적용한 뒤 최신 main 워크플로를 다시 실행합니다. 배포 검사는 조회만 수행합니다.
 - **체크섬이나 이력 불일치** — 해당 커밋의 `db/migrations`와 실제 적용한 파일을 대조합니다. 이미 적용한 파일이 수정됐다면 원본을 복구하고 변경 사항은 다음 번호의 파일에 추가합니다.

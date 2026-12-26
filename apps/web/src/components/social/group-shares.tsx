@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { SafetyActions } from "./safety-actions";
 import { MoreHorizontal } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { GroupMember, GroupShare } from "@/types/group";
@@ -15,9 +16,14 @@ interface ShareMenuProps {
 
 /** Only the member who shared something can take it back. */
 function ShareMenu({ share, userId, isSaving, onRemove }: ShareMenuProps) {
-  if (share.authorId !== userId) return null;
   const title = share.movie ? share.movie.title : share.listTitle;
 
+  if (share.authorId !== userId) {
+    return <div className={styles.menu}>
+      <SafetyActions viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
+        target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} />
+    </div>;
+  }
   return <details className={styles.menu}>
     <summary aria-label={`${title} 더보기`}><MoreHorizontal size={18} aria-hidden="true" /></summary>
     <div className={styles.menuPopup}>

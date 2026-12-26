@@ -2,17 +2,87 @@
 import Link from 'next/link';
 import { loginHref } from '@/lib/supabase/auth-return-path';
 import { useEffect, useState } from 'react';
+import { SafetyActions } from "@/components/social/safety-actions";
 import { useSupabaseUser } from '@/hooks/use-supabase-user';
 import { requestLists } from '@/lib/api/film-lists';
 import { listVisibilityLabels, type FilmList } from '@/types/film-list';
 import { ListFilms } from './film-list-gallery';
 import { ListLoading } from './list-loading';
 import styles from './film-lists.module.css';
-export function SharedFilmList({id}:{id:string}) {
-  const {user,loading}=useSupabaseUser();
-  const [result,setResult]=useState<{key:string;list?:FilmList;error?:string}|null>(null),[retry,setRetry]=useState(0);
-  const key=`${id}:${user?.id??'guest'}:${retry}`;
-  useEffect(()=>{if(loading)return;const c=new AbortController();requestLists<FilmList>(user?.id??null,`/${encodeURIComponent(id)}`,undefined,c.signal).then(list=>{if(!c.signal.aborted)setResult({key,list});}).catch(e=>{if(!c.signal.aborted)setResult({key,error:e.message});});return()=>c.abort();},[id,user?.id,loading,key]);
-  const current=result?.key===key?result:null;
-  return <main id="main" className={`${styles.root} ${styles.shared}`}><Link href="/">무비모 · 홈으로</Link>{!current?<ListLoading detail/>:current.error?<><p role="alert">{current.error}</p><button onClick={()=>setRetry(v=>v+1)}>다시 확인</button>{!user&&<p><Link href={loginHref(`/lists/${encodeURIComponent(id)}`)}>로그인하고 이 리스트 다시 보기</Link></p>}</>:current.list&&<><div className={styles.heading}><h1>{current.list.title}</h1><span className={styles.badge}>{listVisibilityLabels[current.list.visibility]}</span></div>{current.list.description&&<p className={styles.description}>{current.list.description}</p>}<p className={styles.muted}>{current.list.ownerName} · {current.list.items.length}편</p><ListFilms list={current.list}/>{!current.list.items.length&&<p>아직 담긴 영화가 없어요.</p>}</>}</main>;
+export function SharedFilmList({ id }: { id: string }) {
+  const { user, loading } = useSupabaseUser();
+  const viewerId = user?.id ?? null;
+  const [result, setResult] = useState<{ key: string; list?: FilmList; error?: string } | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const key = JSON.stringify([id, viewerId, refreshCount]);
+  const current = result?.key === key ? result : null;
+
+  useEffect(() => {
+    if (loading) return;
+    const controller = new AbortController();
+    async function loadList() {
+      try {
+        const list = await requestLists<FilmList>(viewerId, `/${encodeURIComponent(id)}`, undefined, controller.signal);
+        if (!controller.signal.aborted) setResult({ key, list });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const message = error instanceof Error ? error.message : "리스트를 불러오지 못했어요.";
+          setResult({ key, error: message });
+        }
+      }
+    }
+    void loadList();
+    return () => controller.abort();
+  }, [id, viewerId, loading, key]);
+
+  const ownerId = current?.list?.ownerId;
+  useEffect(() => {
+    if (!ownerId || ownerId === viewerId) return;
+    // 다른 탭에서 공개 범위나 친구 관계가 바뀌었다면 기존 메모를 계속 표시하지 않는다.
+    function recheckAccess() {
+      if (document.visibilityState === "visible") setRefreshCount(value => value + 1);
+    }
+    function restorePage(event: PageTransitionEvent) {
+      if (event.persisted) recheckAccess();
+    }
+    window.addEventListener("focus", recheckAccess);
+    window.addEventListener("pageshow", restorePage);
+    document.addEventListener("visibilitychange", recheckAccess);
+    return () => {
+      window.removeEventListener("focus", recheckAccess);
+      window.removeEventListener("pageshow", restorePage);
+      document.removeEventListener("visibilitychange", recheckAccess);
+    };
+  }, [ownerId, viewerId]);
+
+  return (
+    <main id="main" className={`${styles.root} ${styles.shared}`}>
+      <Link href="/">무비모 · 홈으로</Link>
+      {!current && <ListLoading detail />}
+      {current?.error && (
+        <>
+          <p role="alert">{current.error}</p>
+          <button onClick={() => setRefreshCount(value => value + 1)}>다시 확인</button>
+          {!user && (
+            <p><Link href={loginHref(`/lists/${encodeURIComponent(id)}`)}>로그인하고 이 리스트 다시 보기</Link></p>
+          )}
+        </>
+      )}
+      {current?.list && (
+        <>
+          <div className={styles.heading}>
+            <h1>{current.list.title}</h1>
+            <span className={styles.badge}>{listVisibilityLabels[current.list.visibility]}</span>
+          </div>
+          {current.list.description && <p className={styles.description}>{current.list.description}</p>}
+          <p className={styles.muted}>{current.list.ownerName} · {current.list.items.length}편</p>
+          <SafetyActions viewerId={user?.id} label={`${current.list.ownerName} 회원`}
+            target={{ targetType: "profile", targetUserId: current.list.ownerId }}
+            onBlocked={() => setResult({ key, error: "작성자를 차단해 이 목록을 숨겼어요." })} />
+          <ListFilms list={current.list} />
+          {!current.list.items.length && <p>아직 담긴 영화가 없어요.</p>}
+        </>
+      )}
+    </main>
+  );
 }

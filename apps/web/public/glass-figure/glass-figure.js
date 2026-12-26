@@ -100,6 +100,7 @@
       renderer = root.createGlassFigureRenderer && root.createGlassFigureRenderer(canvas, accent);
       if (!renderer) return null;
     }
+    var workerInitSent = false;
     var workerReady = !renderInWorker;
     var workerTimeout = null;
     var drawInFlight = false;
@@ -125,7 +126,7 @@
       if (opts.onContextLost) opts.onContextLost();
     }
 
-    function startWorker() {
+    function listenToWorker() {
       worker.onmessage = function (event) {
         if (dead) return;
         var message = event.data;
@@ -156,6 +157,11 @@
       };
       worker.onerror = handleRenderFailure;
       worker.onmessageerror = handleRenderFailure;
+    }
+
+    function initializeWorkerRenderer() {
+      if (!worker || workerInitSent || dead) return;
+      workerInitSent = true;
       try {
         var offscreenCanvas = canvas.transferControlToOffscreen();
         armWorkerTimeout();
@@ -176,6 +182,7 @@
     var maxPixelBudget = basePixelBudget * maxPixelRatio * maxPixelRatio;
     var pixelBudget = renderInWorker ? Math.min(120000, maxPixelBudget) : maxPixelBudget;
     var renderWidth = 2, renderHeight = 2;
+    var lastPixelRatio = 0;
     var rect = { left: 0, top: 0, width: 1, height: 1 }, shift = 0, shift0 = 0, zoom = 1;
     var cardRadius = 300;
     var sceneNeedsDraw = true;
@@ -197,7 +204,11 @@
 
     function resize() {
       if (stage.hidden) return;
-      rect = stage.getBoundingClientRect();
+      var bounds = stage.getBoundingClientRect();
+      var pixelRatio = window.devicePixelRatio || 1;
+      if (bounds.width === rect.width && bounds.height === rect.height && pixelRatio === lastPixelRatio) return;
+      rect = bounds;
+      lastPixelRatio = pixelRatio;
       var stageWidth = Math.max(rect.width, 1);
       var stageHeight = Math.max(rect.height, 1);
       resizeRenderBuffer();
@@ -227,7 +238,7 @@
     /* ---------- pointer / touch: the head looks toward it ---------- */
     /* ---------- glasses: where they are on screen, and the push-up gesture ---------- */
     var gestureDurationSeconds = 1.25;
-    function glassesAt() {                            // screen position + size of the glasses
+    function glassesAt(bounds) {
       // Match the last rendered pose when the worker is still drawing a newer frame.
       var pose = renderedPose || fig;
       var poseZoom = renderedPose ? renderedPose.zoom : zoom;
@@ -237,11 +248,12 @@
       var y1 = ly * cp + lz * sp, z1 = -ly * sp + lz * cp;
       var x2 = lx * cy + z1 * sy, z2 = -lx * sy + z1 * cy;
       var px = x2, py = y1 - 0.55, pz = z2 - 0.02;
-      var r = stage.getBoundingClientRect(), k = 2.2 * poseZoom / (3.4 - pz), half = r.height / 2;
+      var r = bounds || stage.getBoundingClientRect();
+      var k = 2.2 * poseZoom / (3.4 - pz), half = r.height / 2;
       return { x: r.left + r.width / 2 + (px * k + poseShift) * half, y: r.top + half - (py + 0.42) * k * half, u: k * half };
     }
-    function figurePartAt(cx, cy) {
-      var g = glassesAt();
+    function figurePartAt(cx, cy, bounds) {
+      var g = glassesAt(bounds);
       if (Math.abs(cx - g.x) < 0.31 * g.u && Math.abs(cy - g.y) < 0.13 * g.u) return 'glasses';
       if (Math.hypot(cx - g.x, cy - (g.y - 0.12 * g.u)) < 0.5 * g.u) return 'head';
       return null;
@@ -253,6 +265,7 @@
       if (fig.gestureElapsedSeconds < 0) startGesture(mode); else if (mode === 'mid') fig.queue = mode;
     }
     function startGesture(mode) {
+      initializeWorkerRenderer();
       fig.gestureElapsedSeconds = 0;
       fig.mode = mode;
       fig.initialSlide = fig.slide;
@@ -406,9 +419,15 @@
       }
     }
 
-    function aim(cx, cy) {
-      if (dead || !visible || document.hidden || fig.gestureElapsedSeconds >= 0) return;
-      var r = stage.getBoundingClientRect();
+    function aim(cx, cy, bounds) {
+      if (dead || !visible || document.hidden) return;
+      if (fig.gestureElapsedSeconds >= 0) {
+        // A gesture may have paused behind the cards without a visibility event.
+        kick();
+        return;
+      }
+      initializeWorkerRenderer();
+      var r = bounds || stage.getBoundingClientRect();
       var hx = r.left + r.width / 2 + shift * r.height / 2;
       var hy = r.top + r.height * (1 - 0.304 * zoom) / 2;
       var nx = (cx - hx) / (Math.max(window.innerWidth, 320) * 0.5);
@@ -419,12 +438,14 @@
       kick();
       if (!fig.used) { fig.used = true; hint.classList.add('is-used'); }
     }
-    on(stage, 'pointermove', function (e) {
-      if (deck.open) return;
-      if (!visible || document.hidden || e.pointerType === 'touch') return;
-      aim(e.clientX, e.clientY);
-      stage.style.cursor = figurePartAt(e.clientX, e.clientY) ? 'pointer' : '';
-    }, { passive: true });
+    function followPointer(event) {
+      if (deck.open || !visible || document.hidden || stage.hidden || event.pointerType === 'touch') return;
+      var bounds = stage.getBoundingClientRect();
+      aim(event.clientX, event.clientY, bounds);
+      stage.style.cursor = figurePartAt(event.clientX, event.clientY, bounds) ? 'pointer' : '';
+    }
+    on(stage, 'pointermove', followPointer, { passive: true });
+    if (opts.poster) on(opts.poster, 'pointermove', followPointer, { passive: true });
     var press = null;
     var pendingHeadTapTarget = null;
     function clearPress() {
@@ -444,7 +465,8 @@
       if (!stage.contains(e.target) || e.target.closest('button, a, input, textarea, select')) return;
       press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: 0, axis: null, vy: 0, t: performance.now() };
       if (deck.open) deck.angularVelocity = 0;
-      else aim(e.clientX, e.clientY);
+      // Wait for touch release so scrolling does not start a one-second head turn.
+      else if (e.pointerType !== 'touch') aim(e.clientX, e.clientY);
     }, { passive: true });
     on(window, 'pointermove', function (e) {
       if (!press || e.pointerId !== press.pointerId) return;
@@ -499,6 +521,7 @@
         return;
       }
       if (deck.open) return;
+      if (e.pointerType === 'touch') aim(e.clientX, e.clientY);
       var tappedPart = figurePartAt(e.clientX, e.clientY);
       if (tappedPart === 'glasses') {
         pushGlasses(performance.now());
@@ -629,7 +652,7 @@
           supportedFps = 30;
         } else if (pixelBudget > 90000) {
           pixelBudget = Math.max(90000, Math.floor(pixelBudget * 0.7));
-          resize();
+          resizeRenderBuffer();
         }
       } else if (!reduce && supportedFps === 30 && now >= retry60FpsAtMs && averageFrameMs < intervalMs * 1.1) {
         supportedFps = 60;
@@ -747,7 +770,11 @@
         else stop();
       }
     }
-    if (renderInWorker) startWorker();
+    if (renderInWorker) {
+      listenToWorker();
+      // Load the worker scripts early. With a poster, defer WebGL until the first interaction.
+      if (!opts.poster) initializeWorkerRenderer();
+    }
     kick();
 
     function destroy() {
@@ -778,6 +805,10 @@
       isOpen: function () { return deck.open; },
       setCards: setCards,
       tapGlasses: pushGlasses,
+      tapBackground: function (clientX, clientY) {
+        aim(clientX, clientY);
+        pulse();
+      },
       pushGlasses: function (mode) { if (fig.gestureElapsedSeconds < 0) startGesture(mode === 'middle' ? 'mid' : 'side'); },
       nod: nod,
       pulse: pulse,

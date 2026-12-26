@@ -1,10 +1,27 @@
+@import "../../app/workspace-font.css";
+
+:global(body):has(.loading) { font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 .eyebrow, .titleLine, .titleShort, .action, .month, .headingDescription, .pendingRows > span { background:var(--soft); border-radius:8px; }
 .eyebrow { display:inline-block; width:180px; height:.8em; }
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }
 .titleLine { width:8em; }
 .titleShort { width:5.5em; }
 .headingDescription { display:inline-block; width:min(380px, 74vw); height:.8em; }
-.figure { background:light-dark(#f1f1f4, #28282d); }
+/* The server cannot see the URL fragment. Never fetch the discovery art for a deep link. */
+.entry[data-other-tab] ~ .loading [data-initial] .discover,
+.entry:not([data-themes]) ~ .loading [data-initial] .themes { display:none; }
+/* Only the themes intro needs the final typeface and a notice below the main content. */
+.entry[data-themes] ~ .loading [data-initial],
+.loading [data-themes] {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  font-family:"Moviemo Workspace",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  /* Match the edge-to-edge spotlight only when the theme skeleton is visible. */
+  & > header { background:var(--surface); --header-icon-border:light-dark(#ebebe8,#3a3a41); }
+  & > main { overflow-x:visible; }
+}
+.loading [data-pending] { order:1; }
 .action { width:200px; background:var(--soft); }
 .month { width:150px; }
 .pendingRows { display:grid; gap:16px; }

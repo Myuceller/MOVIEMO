@@ -1,3 +1,4 @@
+import { requireShareableList } from "@/server/moderation/content-filter";
 import { authenticate } from "@/server/auth/authenticate";
 import { readJsonBody } from "@/server/archive/schema";
 import { filmListContentSchema } from "@/server/film-lists/schema";
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
   try {
     const user = await authenticate(request);
     const content = await readJsonBody(request, filmListContentSchema, 2_000_000);
+    requireShareableList(content);
     return Response.json(await createListRepository().create(user.id, content), {
       status: 201,
       headers,

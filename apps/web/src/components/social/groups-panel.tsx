@@ -1,7 +1,9 @@
 "use client";
+import { SOCIAL_UPDATED } from "@/lib/api/social";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { trackFeature } from "@/lib/analytics/events";
 import {
+  GroupRequestError,
   fetchGroupOverview,
   fetchGroupDetail,
   fetchSharedGroupList,
@@ -50,7 +52,7 @@ export function GroupsPanel({
   const [revision, setRevision] = useState(0);
   /** The open sheet: a new group, or more friends for the open one. */
   const [inviteSheet, setInviteSheet] = useState<"create" | "invite" | null>(null);
-  const [openedList, setOpenedList] = useState<FilmList | null>(null);
+  const [openedList, setOpenedList] = useState<{ shareId: string; filmList: FilmList } | null>(null);
   const [isLoadingSharedList, setLoadingSharedList] = useState(false);
   const sharedListRequestRef = useRef<AbortController | null>(null);
   const isGroupBusy = isSubmittingGroupAction || isLoadingSharedList;
@@ -71,8 +73,16 @@ export function GroupsPanel({
         closeSharedFilmList();
       }
     }
+    function refreshAfterBlock(event: Event) {
+      if (!(event instanceof CustomEvent) || event.detail.userId !== userId) return;
+      closeSharedFilmList();
+      setGroupDetail(null);
+      setRevision(value => value + 1);
+    }
+    window.addEventListener(SOCIAL_UPDATED, refreshAfterBlock);
     const unsubscribeLocation = subscribeToLocation(closeListOutsideListsTab);
     return () => {
+      window.removeEventListener(SOCIAL_UPDATED, refreshAfterBlock);
       unsubscribeLocation();
       sharedListRequestRef.current?.abort();
     };
@@ -127,11 +137,15 @@ export function GroupsPanel({
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
+          if (error instanceof GroupRequestError && [401, 403, 404].includes(error.status)) {
+            closeSharedFilmList();
+            setGroupDetail(null);
+          }
           setGroupDetailError({ groupId, message: error.message });
         }
       });
     return () => controller.abort();
-  }, [userId, groupId, revision]);
+  }, [userId, groupId, revision, closeSharedFilmList]);
   /** Saves the change, then reloads the open group so the screen shows it before this resolves. */
   async function submitGroupAction(action: GroupAction) {
     setSubmittingGroupAction(true);
@@ -204,7 +218,8 @@ export function GroupsPanel({
   }
 
   async function openSharedFilmList(listId: string) {
-    if (!groupId || section !== "lists") {
+    const share = groupDetail?.shares.find((entry) => entry.listId === listId);
+    if (!groupId || section !== "lists" || !share) {
       return;
     }
     closeSharedFilmList();
@@ -225,11 +240,12 @@ export function GroupsPanel({
         signal: controller.signal,
       });
       if (isCurrentRequest()) {
-        setOpenedList(filmList);
+        setOpenedList({ shareId: share.id, filmList });
       }
     } catch (error) {
       if (isCurrentRequest()) {
         setError(error instanceof Error ? error.message : "리스트를 불러오지 못했어요.");
+        setRevision((value) => value + 1);
       }
     } finally {
       if (isCurrentRequest()) {
@@ -248,8 +264,13 @@ export function GroupsPanel({
     setInviteSheet(null);
   }
 
-  if (section === "lists" && openedList) {
-    return <GroupSharedList list={openedList} onBack={closeSharedFilmList} onMovie={onMovie} />;
+  // 같은 리스트가 다시 공유돼도 취소된 공유의 메모를 보여주지 않는다.
+  if (
+    section === "lists" &&
+    openedList &&
+    groupDetail?.shares.some((share) => share.id === openedList.shareId)
+  ) {
+    return <GroupSharedList list={openedList.filmList} onBack={closeSharedFilmList} onMovie={onMovie} />;
   }
 
   if (groupId && groupDetail?.group.id === groupId) {

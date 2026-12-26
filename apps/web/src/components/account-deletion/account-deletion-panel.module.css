@@ -1,0 +1,42 @@
+.panel {
+  display: grid;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.panel p { margin: 0; color: var(--muted); }
+.panel [role="alert"] { color: light-dark(#ac2c17, #ff9987); }
+.panel strong { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.panel input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid light-dark(#929297, #7d7d84);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--ink);
+}
+.primary,
+.danger,
+.cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 650;
+}
+.primary { background: var(--ink); color: var(--on-ink); }
+.primary:hover { opacity: .86; }
+.danger { background: #bc3020; color: #fff; }
+.danger:enabled:hover { background: #a02a1c; }
+.danger:disabled { background: var(--soft); color: var(--muted); opacity: 1; }
+.cancel { margin: -8px 0; color: var(--muted); font-size: 14px; }
+.cancel:hover { text-decoration: underline; text-underline-offset: 4px; }
