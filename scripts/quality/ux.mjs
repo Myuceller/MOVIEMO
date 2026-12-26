@@ -97,6 +97,29 @@ async function checkNavigation(page, device) {
   await waitForMenuHighlight(page);
 }
 
+async function checkTabScroll(page, device) {
+  await page.goto(new URL('/app?collection=tier#collection', base).href, { waitUntil: 'domcontentloaded' });
+  await activate(page, 'main button:has(strong)', device);
+  await page.waitForSelector('main [aria-label="영화를 담을 등급"]', { visible: true });
+
+  const target = nav + ' a[href="#themes"]';
+  const initialScrollY = await page.$eval(target, link => {
+    // Focus before scrolling so the desktop keyboard check cannot scroll the menu into view.
+    link.focus({ preventScroll: true });
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    return window.scrollY;
+  });
+  assert.ok(initialScrollY > 0, 'The tier editor must be scrolled down before switching tabs');
+  if (device === 'mobile') await page.tap(target);
+  else await page.keyboard.press('Enter');
+
+  // Check the first active frame, before a smooth scroll could finish.
+  await page.waitForSelector(target + '[aria-current="page"]');
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'The new tab starts at the top');
+  await waitForMenuHighlight(page);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'The page stays at the top after the transition');
+}
+
 async function checkMenuAndSkipLink(page) {
   await openView(page, 'collection');
   const links = await page.$$eval(nav + ' a', items => items.map(item => ({
@@ -262,6 +285,7 @@ try {
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back and Forward through workspace tabs', checkNavigation],
+      ['Start themes at the top after scrolling in the tier editor', checkTabScroll],
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],
       ['Guest recommendation prompt opens sign-in', checkGuestRecommendations],
       ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
