@@ -14,6 +14,10 @@ import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { Movie as CatalogMovie } from "@/types/movie";
 import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collection-navigation";
+import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
+import { readListLocation } from "@/lib/list-navigation";
+import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
+import listStyles from "./list-discovery.module.css";
 import type { RecordFilter } from "@/lib/collection-insights";
 import { buildDiaryMonthUrl, readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { workspaceViews as views, readView, subscribeView, navigateWorkspace as navigate, type View } from "./workspace-navigation";
@@ -52,6 +56,8 @@ const RecommendationPage = dynamic(() => import("./recommendation-page").then(mo
 });
 const PrintRoom = dynamic(() => import("./print-room").then(module => module.PrintRoom), { loading: PrintRoomSkeleton });
 const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: FilmListsSkeleton });
+const ListPreview = dynamic(() => import("./list-discovery").then(module => module.ListPreview), { loading: PreviewPlaceholder });
+const ListBrowser = dynamic(() => import("./list-discovery").then(module => module.ListBrowser), { loading: DiscoveryPlaceholder });
 const VhsArchive = dynamic(() => import("./collection-views").then(module => module.VhsArchive), { loading: VhsArchiveSkeleton });
 const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: TierListsSkeleton });
 const MonthImageDialog = dynamic(() => import("./month-image-dialog").then(module => module.MonthImageDialog));
@@ -104,6 +110,12 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const socialSummary = useSocialSummary(user?.id);
   const accountName = profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
   const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
+  const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
+  const listLocation = readListLocation(locationHash);
+  const isOnDiscoveryHome = view === "discover" && !listLocation;
+  useLayoutEffect(() => {
+    if (readListLocation(locationHash)) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [locationHash]);
   const [recordFilter, setRecordFilter] = useState<RecordFilter>("all");
   // Moving to a menu further right slides the page in from the right, and the other way round. Derived while rendering, so no ref is read.
   const [pane, setPane] = useState<{ view: View; dir: "forward" | "back" | "fade" }>({ view, dir: "fade" });
@@ -135,7 +147,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const [watchlistPage, setWatchlistPage] = useState(1);
   const [retainedWatchlistMovies, setRetainedWatchlistMovies] = useState<Movie[] | null>(null);
   const [pendingBookmark, setPendingBookmark] = useState<{ movieId: string; saved: boolean } | null>(null);
-  const isViewingWatchlist = view === "discover" && filter === "watchlist" && !!fullState;
+  const isViewingWatchlist = isOnDiscoveryHome && filter === "watchlist" && !!fullState;
   if (!isViewingWatchlist && retainedWatchlistMovies) setRetainedWatchlistMovies(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -239,7 +251,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     if (isDetailReady) trackFeature("movie_detail_opened");
   }, [isDetailReady]);
 
-  const catalog = useMovies(apiQuery, page, libraryMode === "tmdb" && view === "discover" && filter === "all", "korea");
+  const catalog = useMovies(apiQuery, page, libraryMode === "tmdb" && isOnDiscoveryHome && filter === "all", "korea");
   const lastTrackedQuery = useRef("");
   useEffect(() => {
     if (!apiQuery) lastTrackedQuery.current = "";
@@ -262,8 +274,10 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     setRecordFilter(filter);
     const currentUrl = new URL(window.location.href);
     const nextUrl = buildCollectionViewUrl(currentUrl, nextCollectionView);
+    if (listLocation?.saved) nextUrl.hash = "#collection";
     if (nextUrl.href !== currentUrl.href) {
       window.history.replaceState(window.history.state, "", nextUrl);
+      if (listLocation?.saved) window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
     setCollectionView(nextCollectionView);
   }
@@ -286,10 +300,11 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const liveMovies = useMemo(() => catalog.result?.status === "success" ? catalog.result.data.data.map(normalizeMovie) : [], [catalog.result]);
   const pickerMovies = useMemo(() => pickerCatalog.result?.status === "success" ? pickerCatalog.result.data.data.map(normalizeMovie) : [], [pickerCatalog.result]);
   useEffect(() => {
-    if (view === "discover" && filter === "watchlist" && overview) void loadFullArchive?.();
-  }, [view, filter, overview, loadFullArchive]);
+    if (isOnDiscoveryHome && filter === "watchlist" && overview) void loadFullArchive?.();
+  }, [isOnDiscoveryHome, filter, overview, loadFullArchive]);
 
-  const canRenderWithoutFullArchive = view === "friends" || (view === "discover" && filter !== "watchlist" && !!overview);
+  const browsingLists = listLocation && (listLocation.listId ? !!overview : !listLocation.saved);
+  const canRenderWithoutFullArchive = view === "friends" || browsingLists || (isOnDiscoveryHome && filter !== "watchlist" && !!overview);
   const accountShell = useMemo(() => user ? { ...guestState, userId: user.id } : null, [user]);
   const state = fullState ?? (canRenderWithoutFullArchive ? accountShell : null);
 
@@ -317,7 +332,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }, [isViewingWatchlist, movies, watchlistIds, retainedWatchlistMovies]);
 
   const searchTerm = query.trim();
-  const usesRemoteWatchedPage = !!overview && view === "discover" && filter === "watched" && (watchedPage !== 1 || !!searchTerm);
+  const usesRemoteWatchedPage = !!overview && isOnDiscoveryHome && filter === "watched" && (watchedPage !== 1 || !!searchTerm);
   const watchedMovies = useWatchedMoviesPage({
     userId: user?.id, page: watchedPage, query: searchTerm, revision: overview?.revision,
     enabled: usesRemoteWatchedPage,
@@ -540,6 +555,11 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
 
 
+  const listBrowser = listLocation && (
+    <ListBrowser key={state.userId} userId={user?.id ?? null} {...listLocation}
+      onLogin={requireLogin} onOpen={openMovie} watchedRatings={watchedRatings} watchlist={watchlistControls} />
+  );
+  const activeCollectionView = listLocation?.saved ? "lists" : collectionView;
   const workspaceContent = <>
     <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
     {isGuest && view !== "themes" && <GuestNotice />}
@@ -548,7 +568,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     {saving && <p className="sr-only" role="status">기록을 저장하는 중입니다…</p>}
     <main id="main" className={styles.main}>
       <div className={styles.viewPane} data-dir={pane.dir} key={view}>
-      {view === "discover" && <>
+      {(view === "discover" || listLocation?.listId) && listBrowser}
+      {isOnDiscoveryHome && <>
         <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId}
           isSessionChecking={false} watchlist={watchlistControls} onSeeRecommendations={() => navigate("themes")} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
           onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))} onDiary={openDiaryMonth} />
@@ -558,6 +579,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
           <span><strong>{averageRating}</strong>나의 평균 별점</span>
           <span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span>
         </div>
+        <ListPreview key={state.userId} userId={user?.id ?? null} onLogin={requireLogin} watchedRatings={watchedRatings} />
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>
@@ -653,15 +675,23 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         </DiaryPage>
       )}
 
-      {view === "collection" && <CollectionFrame
+      {view === "collection" && !listLocation?.listId && <CollectionFrame
         accountName={accountName}
-        view={collectionView}
+        view={activeCollectionView}
         count={myLogs.length}
         onChange={changeCollectionView}
       >
-        {collectionView === "lists" && <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={movie => openMovie(movie)} />}
-        {collectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
-        {collectionView === "vhs" && (
+        {activeCollectionView === "lists" && <>
+          <div className={listStyles.collectionTabs}>
+            <button aria-pressed={!listLocation?.saved} onClick={() => changeCollectionView("lists")}>내가 만든 리스트</button>
+            <a href="#saved-lists" aria-current={listLocation?.saved ? "page" : undefined}>저장한 리스트</a>
+          </div>
+          {listBrowser ?? (user
+            ? <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={openMovie} />
+            : <div className={listStyles.empty}><button onClick={requireLogin}>로그인하고 내 리스트 만들기</button> · <a href="#lists">영화 리스트 둘러보기</a></div>)}
+        </>}
+        {activeCollectionView === "diary" && <FilmJournals key={state.userId} movies={movies} logs={sortedLogs} user={state.userId} />}
+        {activeCollectionView === "vhs" && (
           <VhsArchive
             key={`${state.userId}:${recordFilter}`}
             movies={movies}
@@ -673,7 +703,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
             onRewatch={movie => openMovie(movie, undefined, true)}
           />
         )}
-        {collectionView === "tier" && <TopicTierLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} registerGuestLoginHandler={registerGuestTierLoginHandler} />}
+        {activeCollectionView === "tier" && <TopicTierLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} registerGuestLoginHandler={registerGuestTierLoginHandler} />}
       </CollectionFrame>}
 
       {view === "themes" && <section className={styles.pageSection}>

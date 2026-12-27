@@ -8,6 +8,7 @@ import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
 import { checkTierMobile } from '../../apps/web/tests/tier-mobile.browser.mjs';
@@ -400,6 +401,10 @@ try {
     if (options['member-fixture']) {
       const mobile = device === 'mobile';
       const viewport = { width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile };
+      await checkListDiscovery(browser, base, viewport);
+      await checkMemberListDiscovery(browser, base, viewport);
+      await checkWithdrawnList(browser, base, viewport);
+      console.log('PASS', device, 'List browsing, viewing progress, bookmarks and withdrawn publications');
       await checkDeferredWorkspaceAuth(browser, base, viewport);
       console.log('PASS', device, 'Deferred guest auth, login modal and signup consent across tabs');
 

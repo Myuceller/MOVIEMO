@@ -18,6 +18,7 @@ import {
 import { Modal } from "./ui";
 import { WindowedList } from "./windowed-list";
 import { ListCover, ListFilms, ListFilmsSkeleton } from "./film-list-gallery";
+import { ListExposure } from "./list-exposure";
 import { FilmListCardsSkeleton, FilmListsHeading } from "./list-loading";
 import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -260,6 +261,9 @@ export function FilmLists({
             )}
             <button disabled={!selectedList} onClick={() => setDeleteConfirmationOpen(true)}>리스트 삭제</button>
           </div>
+          {selectedList?.visibility === "public" && selectedList.items.length > 0 && (
+            <ListExposure key={selectedList.id + ":" + selectedList.revision} list={selectedList} />
+          )}
           {selectedList && notice?.kind === "copy-failed" && (
             <input
               readOnly
@@ -601,6 +605,9 @@ function FilmListEditor({
                 <p className={styles.muted} role="status">
                   저장하면 모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요.
                 </p>
+              )}
+              {initial.visibility === "public" && (draft.visibility !== "public" || !draft.items.length) && (
+                <p className={styles.muted}>발견에 소개 중인 리스트는 저장하면 소개가 종료되고 다른 회원의 저장 목록에서도 사라져요.</p>
               )}
               {draft.visibility === "friends" && (
                 <p className={styles.muted}>

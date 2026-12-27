@@ -1,5 +1,6 @@
 import { CalendarDays, ChartPie, Compass, LibraryBig, Users } from "lucide-react";
 import { isFriendsLocation } from "@/lib/group-navigation";
+import { readListLocation } from "@/lib/list-navigation";
 
 export const workspaceViews = [
   { id: "discover", label: "발견", short: "발견", icon: Compass },
@@ -18,6 +19,7 @@ export function subscribeView(listener: () => void) {
 
 export function readView(): View {
   const hash = window.location.hash;
+  if (readListLocation(hash)?.saved) return "collection";
   if (isFriendsLocation(hash)) return "friends";
   if (hash === "#print") return "print";
   return workspaceViews.find(view => `#${view.id}` === hash)?.id ?? "discover";
