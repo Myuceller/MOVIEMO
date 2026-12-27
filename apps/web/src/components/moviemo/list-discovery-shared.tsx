@@ -1,0 +1,184 @@
+"use client";
+
+import Image from "next/image";
+import { Bookmark, Check, LayoutGrid, List } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { setListSaved } from "@/lib/api/list-discovery";
+import { getWatchedPercent } from "@/lib/list-pagination";
+import { SOCIAL_UPDATED } from "@/lib/api/social";
+import type { DiscoveryList, DiscoveryListDetail, DiscoveryOverview } from "@/types/list-discovery";
+import type { ArchiveMovie } from "@/lib/archive-movies";
+import type { Movie } from "@/types/movie";
+import styles from "./list-discovery.module.css";
+
+export interface BrowserProps {
+  userId: string | null;
+  saved: boolean;
+  listId: string | null;
+  onLogin: () => void;
+  onOpen: (movie: ArchiveMovie) => void;
+  watchedRatings: ReadonlyMap<string, number | null>;
+  watchlist: {
+    isSaved: (movieId: string) => boolean;
+    isBusy: boolean;
+    onToggle: (movie: Movie) => void;
+  };
+}
+
+export type AccountProps = Pick<BrowserProps, "userId" | "onLogin">;
+const bookmarkEvent = "moviemo:list-bookmarks-changed";
+
+export function ListPosterThumbnail({ poster }: { poster: string }) {
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
+  const thumbnail = poster.replace("https://image.tmdb.org/t/p/w500/", "https://image.tmdb.org/t/p/w92/");
+  const source = failedPoster === poster ? "/images/poster-placeholder.svg" : thumbnail;
+  return <Image src={source} alt="" width={64} height={96} loading="lazy" onError={() => setFailedPoster(poster)} />;
+}
+
+export interface ListLayoutProps {
+  showPosters: boolean;
+  onShowPosters: (show: boolean) => void;
+}
+
+export function ListLayoutToggle({ showPosters, onShowPosters }: ListLayoutProps) {
+  return (
+    <div className={styles.layoutToggle} role="group" aria-label="리스트 보기 방식">
+      <button type="button" aria-label="목록 보기" title="목록 보기" aria-pressed={!showPosters}
+        onClick={() => onShowPosters(false)}>
+        <List size={18} aria-hidden="true" />
+      </button>
+      <button type="button" aria-label="포스터 보기" title="포스터 보기" aria-pressed={showPosters}
+        onClick={() => onShowPosters(true)}>
+        <LayoutGrid size={17} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+export function useListResource<T extends DiscoveryListDetail | DiscoveryOverview>(
+  load: (signal: AbortSignal) => Promise<T>,
+  enabled = true,
+  watchedRatings?: BrowserProps["watchedRatings"],
+) {
+  const [response, setResponse] = useState<{ data: T; ratings: typeof watchedRatings } | null>(null);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    load(controller.signal).then(value => {
+      if (controller.signal.aborted) return;
+      setResponse({ data: value, ratings: watchedRatings });
+      setError("");
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setResponse(null);
+      setError(error instanceof Error ? error.message : "리스트를 불러오지 못했어요.");
+    });
+    return () => controller.abort();
+  }, [enabled, load, revision, watchedRatings]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    function recheckAccess() {
+      if (document.visibilityState !== "visible") return;
+      // 탭을 떠난 동안 소개가 취소됐다면 재확인 전에도 회원의 메모를 노출하지 않는다.
+      setResponse(previous => {
+        const list = previous?.data;
+        return list && "kind" in list && list.kind === "member" ? null : previous;
+      });
+      refresh();
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) recheckAccess();
+    }
+    document.addEventListener("visibilitychange", recheckAccess);
+    window.addEventListener("focus", recheckAccess);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener(bookmarkEvent, refresh);
+    window.addEventListener(SOCIAL_UPDATED, recheckAccess);
+    return () => {
+      document.removeEventListener("visibilitychange", recheckAccess);
+      window.removeEventListener("focus", recheckAccess);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener(bookmarkEvent, refresh);
+      window.removeEventListener(SOCIAL_UPDATED, recheckAccess);
+    };
+  }, [enabled, refresh]);
+  return {
+    result: response?.data ?? null,
+    ratingsChanged: response?.ratings !== watchedRatings,
+    refresh,
+    error,
+  };
+}
+
+export function SaveListButton({ list, userId, onLogin, compact = false }: AccountProps & {
+  list: DiscoveryList;
+  compact?: boolean;
+}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const label = list.saved ? "리스트 저장 해제" : "리스트 저장";
+  async function toggleSave() {
+    if (!userId) return onLogin();
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try {
+      await setListSaved(userId, list.id, !list.saved);
+      window.dispatchEvent(new Event(bookmarkEvent));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "저장 상태를 변경하지 못했어요.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className={compact ? styles.compactSave : styles.save}>
+      <button type="button" onClick={toggleSave} aria-label={compact ? list.title + " " + label : label}
+        aria-pressed={list.saved} disabled={pending} title={label}>
+        <Bookmark size={18} fill={list.saved ? "currentColor" : "none"} aria-hidden="true" />
+        {!compact && (list.saved ? "저장됨" : "리스트 저장")}
+      </button>
+      {error && <span role="alert">{error}</span>}
+    </div>
+  );
+}
+
+interface ListProgressProps {
+  watched: number | null;
+  total: number;
+  onLogin?: () => void;
+}
+
+export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
+  if (watched === null) {
+    return (
+      <div className={styles.progress}>
+        {onLogin ? (
+          <button type="button" className={styles.loginProgress} onClick={onLogin}>로그인하고 관람률 보기</button>
+        ) : <span>전체 {total}편</span>}
+        <span aria-hidden="true">—%</span>
+        <span className={styles.emptyTrack} aria-hidden="true" />
+      </div>
+    );
+  }
+
+  const percentage = getWatchedPercent(watched, total);
+  return (
+    <div className={styles.progress}>
+      <span><strong>{watched}</strong> / {total}편 관람</span>
+      <b>{percentage === 100 && <Check size={14} aria-hidden="true" />}{percentage}%</b>
+      <progress aria-label="관람 진행률" aria-valuetext={`${total}편 중 ${watched}편 관람, ${percentage}%`}
+        max={total || 1} value={watched} />
+    </div>
+  );
+}
+
+export function LoadError({ message, retry }: { message: string; retry: () => void }) {
+  return <div role="alert" className={styles.empty}>{message} <button onClick={retry}>다시 불러오기</button></div>;
+}

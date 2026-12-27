@@ -7,7 +7,7 @@ import styles from "./moviemo.module.css";
 const IS_FILM_JOURNAL_VISIBLE = false;
 export const collectionTabs = [
   { id: "vhs", label: "기록", icon: List },
-  { id: "lists", label: "내 리스트", icon: LibraryBig },
+  { id: "lists", label: "리스트", icon: LibraryBig },
   ...(IS_FILM_JOURNAL_VISIBLE ? [{ id: "diary", label: "다이어리", icon: BookOpen }] : []),
   { id: "tier", label: "티어표 만들기", icon: SlidersHorizontal },
 ];

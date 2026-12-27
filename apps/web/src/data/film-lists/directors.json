@@ -1,0 +1,563 @@
+[
+  {
+    "id": "bong-joon-ho",
+    "name": "봉준호",
+    "description": "플란다스의 개부터 미키 17까지, 장르의 경계를 넘나드는 봉준호 감독의 장편 연출작.",
+    "items": [
+      { "movieId": "696506", "title": "미키 17", "year": 2025 },
+      { "movieId": "496243", "title": "기생충", "year": 2019 },
+      { "movieId": "387426", "title": "옥자", "year": 2017 },
+      { "movieId": "110415", "title": "설국열차", "year": 2013 },
+      { "movieId": "30018", "title": "마더", "year": 2009 },
+      { "movieId": "1255", "title": "괴물", "year": 2006 },
+      { "movieId": "11423", "title": "살인의 추억", "year": 2003 },
+      { "movieId": "21531", "title": "플란다스의 개", "year": 2000 }
+    ]
+  },
+  {
+    "id": "park-chan-wook",
+    "name": "박찬욱",
+    "description": "복수와 사랑을 오가는 박찬욱 감독의 장편 연출작을 모았어요.",
+    "items": [
+      { "movieId": "639988", "title": "어쩔수가없다", "year": 2025 },
+      { "movieId": "705996", "title": "헤어질 결심", "year": 2022 },
+      { "movieId": "290098", "title": "아가씨", "year": 2016 },
+      { "movieId": "86825", "title": "스토커", "year": 2013 },
+      { "movieId": "22536", "title": "박쥐", "year": 2009 },
+      { "movieId": "5488", "title": "싸이보그지만 괜찮아", "year": 2006 },
+      { "movieId": "4550", "title": "친절한 금자씨", "year": 2005 },
+      { "movieId": "670", "title": "올드보이", "year": 2003 },
+      { "movieId": "4689", "title": "복수는 나의 것", "year": 2002 },
+      { "movieId": "2440", "title": "공동경비구역 JSA", "year": 2000 },
+      { "movieId": "262097", "title": "3인조", "year": 1997 },
+      { "movieId": "208619", "title": "달은... 해가 꾸는 꿈", "year": 1992 }
+    ]
+  },
+  {
+    "id": "christopher-nolan",
+    "name": "크리스토퍼 놀란",
+    "description": "시간과 기억을 재구성하는 크리스토퍼 놀란 감독의 장편 연출작.",
+    "items": [
+      { "movieId": "1368337", "title": "오디세이", "year": 2026 },
+      { "movieId": "872585", "title": "오펜하이머", "year": 2023 },
+      { "movieId": "577922", "title": "테넷", "year": 2020 },
+      { "movieId": "374720", "title": "덩케르크", "year": 2017 },
+      { "movieId": "157336", "title": "인터스텔라", "year": 2014 },
+      { "movieId": "49026", "title": "다크 나이트 라이즈", "year": 2012 },
+      { "movieId": "27205", "title": "인셉션", "year": 2010 },
+      { "movieId": "155", "title": "다크 나이트", "year": 2008 },
+      { "movieId": "1124", "title": "프레스티지", "year": 2006 },
+      { "movieId": "272", "title": "배트맨 비긴즈", "year": 2005 },
+      { "movieId": "320", "title": "인썸니아", "year": 2002 },
+      { "movieId": "77", "title": "메멘토", "year": 2000 },
+      { "movieId": "11660", "title": "미행", "year": 1998 }
+    ]
+  },
+  {
+    "id": "hayao-miyazaki",
+    "name": "미야자키 하야오",
+    "description": "바람을 타고 하늘을 나는 소녀와 낯선 세계에 발을 들인 아이들을 만나보세요.",
+    "items": [
+      { "movieId": "508883", "title": "그대들은 어떻게 살 것인가", "year": 2023 },
+      { "movieId": "149870", "title": "바람이 분다", "year": 2013 },
+      { "movieId": "12429", "title": "벼랑 위의 포뇨", "year": 2008 },
+      { "movieId": "4935", "title": "하울의 움직이는 성", "year": 2004 },
+      { "movieId": "129", "title": "센과 치히로의 행방불명", "year": 2001 },
+      { "movieId": "128", "title": "모노노케 히메", "year": 1997 },
+      { "movieId": "11621", "title": "붉은 돼지", "year": 1992 },
+      { "movieId": "16859", "title": "마녀배달부 키키", "year": 1989 },
+      { "movieId": "8392", "title": "이웃집 토토로", "year": 1988 },
+      { "movieId": "10515", "title": "천공의 성 라퓨타", "year": 1986 },
+      { "movieId": "81", "title": "바람계곡의 나우시카", "year": 1984 },
+      { "movieId": "15371", "title": "루팡 3세: 칼리오스트로의 성", "year": 1979 }
+    ]
+  },
+  {
+    "id": "steven-spielberg",
+    "name": "스티븐 스필버그",
+    "description": "〈결투〉의 쫓기는 운전자부터 〈이티〉의 소년까지, 낯선 존재를 마주한 평범한 사람들의 이야기를 따라가요.",
+    "items": [
+      { "movieId": "1275779", "title": "디스클로저 데이", "year": 2026 },
+      { "movieId": "804095", "title": "파벨만스", "year": 2022 },
+      { "movieId": "511809", "title": "웨스트 사이드 스토리", "year": 2021 },
+      { "movieId": "333339", "title": "레디 플레이어 원", "year": 2018 },
+      { "movieId": "446354", "title": "더 포스트", "year": 2017 },
+      { "movieId": "267935", "title": "마이 리틀 자이언트", "year": 2016 },
+      { "movieId": "296098", "title": "스파이 브릿지", "year": 2015 },
+      { "movieId": "72976", "title": "링컨", "year": 2012 },
+      { "movieId": "57212", "title": "워 호스", "year": 2011 },
+      { "movieId": "17578", "title": "틴틴: 유니콘호의 비밀", "year": 2011 },
+      { "movieId": "217", "title": "인디아나 존스: 크리스탈 해골의 왕국", "year": 2008 },
+      { "movieId": "612", "title": "뮌헨", "year": 2005 },
+      { "movieId": "74", "title": "우주전쟁", "year": 2005 },
+      { "movieId": "594", "title": "터미널", "year": 2004 },
+      { "movieId": "640", "title": "캐치 미 이프 유 캔", "year": 2002 },
+      { "movieId": "180", "title": "마이너리티 리포트", "year": 2002 },
+      { "movieId": "644", "title": "에이 아이", "year": 2001 },
+      { "movieId": "857", "title": "라이언 일병 구하기", "year": 1998 },
+      { "movieId": "11831", "title": "아미스타드", "year": 1997 },
+      { "movieId": "330", "title": "쥬라기 공원 2: 잃어버린 세계", "year": 1997 },
+      { "movieId": "424", "title": "쉰들러 리스트", "year": 1993 },
+      { "movieId": "329", "title": "쥬라기 공원", "year": 1993 },
+      { "movieId": "879", "title": "후크", "year": 1991 },
+      { "movieId": "11352", "title": "영혼은 그대 곁에", "year": 1989 },
+      { "movieId": "89", "title": "인디아나 존스: 최후의 성전", "year": 1989 },
+      { "movieId": "10110", "title": "태양의 제국", "year": 1987 },
+      { "movieId": "873", "title": "컬러 퍼플", "year": 1985 },
+      { "movieId": "87", "title": "인디아나 존스: 마궁의 사원", "year": 1984 },
+      { "movieId": "601", "title": "이티", "year": 1982 },
+      { "movieId": "85", "title": "인디아나 존스: 레이더스", "year": 1981 },
+      { "movieId": "11519", "title": "1941", "year": 1979 },
+      { "movieId": "840", "title": "미지와의 조우", "year": 1977 },
+      { "movieId": "578", "title": "죠스", "year": 1975 },
+      { "movieId": "5121", "title": "슈가랜드 특급", "year": 1974 },
+      { "movieId": "839", "title": "결투", "year": 1971 }
+    ]
+  },
+  {
+    "id": "wong-kar-wai",
+    "name": "왕가위",
+    "description": "홍콩의 골목과 불빛 아래 잠시 스치거나 오래 엇갈리는 연인들의 이야기예요.",
+    "items": [
+      { "movieId": "44865", "title": "일대종사", "year": 2013 },
+      { "movieId": "1989", "title": "마이 블루베리 나이츠", "year": 2007 },
+      { "movieId": "844", "title": "2046", "year": 2004 },
+      { "movieId": "843", "title": "화양연화", "year": 2000 },
+      { "movieId": "18329", "title": "해피 투게더", "year": 1997 },
+      { "movieId": "11220", "title": "타락천사", "year": 1995 },
+      { "movieId": "40751", "title": "동사서독", "year": 1994 },
+      { "movieId": "11104", "title": "중경삼림", "year": 1994 },
+      { "movieId": "18311", "title": "아비정전", "year": 1990 },
+      { "movieId": "24163", "title": "열혈남아", "year": 1988 }
+    ]
+  },
+  {
+    "id": "na-hong-jin",
+    "name": "나홍진",
+    "description": "〈추격자〉부터 〈호프〉까지, 작은 단서 하나로 의심을 키워 가는 나홍진의 영화들을 모았어요.",
+    "items": [
+      { "movieId": "1058424", "title": "호프", "year": 2026 },
+      { "movieId": "293670", "title": "곡성", "year": 2016 },
+      { "movieId": "57361", "title": "황해", "year": 2010 },
+      { "movieId": "13855", "title": "추격자", "year": 2008 }
+    ]
+  },
+  {
+    "id": "wes-anderson",
+    "name": "웨스 앤더슨",
+    "description": "호텔과 기차, 작은 섬을 무대로 별난 가족과 친구들이 벌이는 모험을 따라가 보세요.",
+    "items": [
+      { "movieId": "1137350", "title": "페니키안 스킴", "year": 2025 },
+      { "movieId": "747188", "title": "애스터로이드 시티", "year": 2023 },
+      { "movieId": "542178", "title": "프렌치 디스패치", "year": 2021 },
+      { "movieId": "399174", "title": "개들의 섬", "year": 2018 },
+      { "movieId": "120467", "title": "그랜드 부다페스트 호텔", "year": 2014 },
+      { "movieId": "83666", "title": "문라이즈 킹덤", "year": 2012 },
+      { "movieId": "10315", "title": "판타스틱 Mr. 폭스", "year": 2009 },
+      { "movieId": "4538", "title": "다즐링 주식회사", "year": 2007 },
+      { "movieId": "421", "title": "스티브 지소와의 해저 생활", "year": 2004 },
+      { "movieId": "9428", "title": "로얄 테넌바움", "year": 2001 },
+      { "movieId": "11545", "title": "맥스군 사랑에 빠지다", "year": 1998 },
+      { "movieId": "13685", "title": "바틀 로켓", "year": 1996 }
+    ]
+  },
+  {
+    "id": "greta-gerwig",
+    "name": "그레타 거윅",
+    "description": "고향을 떠나고 싶은 소녀부터 자기 삶을 고르는 인형까지, 각자의 방식으로 어른이 되는 이야기예요.",
+    "items": [
+      { "movieId": "346698", "title": "바비", "year": 2023 },
+      { "movieId": "331482", "title": "작은 아씨들", "year": 2019 },
+      { "movieId": "391713", "title": "레이디 버드", "year": 2017 }
+    ]
+  },
+  {
+    "id": "makoto-shinkai",
+    "name": "신카이 마코토",
+    "description": "전철이 지나간 건널목에서 별이 쏟아지는 밤하늘까지, 멀리 떨어진 두 사람의 마음을 따라가 보세요.",
+    "items": [
+      { "movieId": "916224", "title": "스즈메의 문단속", "year": 2022 },
+      { "movieId": "568160", "title": "날씨의 아이", "year": 2019 },
+      { "movieId": "372058", "title": "너의 이름은.", "year": 2016 },
+      { "movieId": "79707", "title": "별을 쫓는 아이: 아가르타의 전설", "year": 2011 },
+      { "movieId": "38142", "title": "초속 5센티미터", "year": 2007 },
+      { "movieId": "12924", "title": "구름의 저편, 약속의 장소", "year": 2004 }
+    ]
+  },
+  {
+    "id": "denis-villeneuve",
+    "name": "드니 빌뇌브",
+    "description": "〈그을린 사랑〉에서 〈듄〉까지, 가족의 비밀과 거대한 운명에 맞서는 인물들을 만나보세요.",
+    "items": [
+      { "movieId": "1170608", "title": "듄: 파트 3", "year": 2026 },
+      { "movieId": "693134", "title": "듄: 파트 2", "year": 2024 },
+      { "movieId": "438631", "title": "듄", "year": 2021 },
+      { "movieId": "335984", "title": "블레이드 러너 2049", "year": 2017 },
+      { "movieId": "329865", "title": "컨택트", "year": 2016 },
+      { "movieId": "273481", "title": "시카리오: 암살자의 도시", "year": 2015 },
+      { "movieId": "181886", "title": "에너미", "year": 2013 },
+      { "movieId": "146233", "title": "프리즈너스", "year": 2013 },
+      { "movieId": "46738", "title": "그을린 사랑", "year": 2010 },
+      { "movieId": "22302", "title": "폴리테크닉", "year": 2009 },
+      { "movieId": "35650", "title": "마엘스트롬", "year": 2000 },
+      { "movieId": "59482", "title": "지구에서의 8월 32일", "year": 1998 }
+    ]
+  },
+  {
+    "id": "lee-chang-dong",
+    "name": "이창동",
+    "description": "〈초록물고기〉부터 〈가능한 사랑〉까지, 평범한 사람들의 삶을 뒤흔드는 만남과 상실을 따라가 보세요.",
+    "items": [
+      { "movieId": "1483525", "title": "가능한 사랑", "year": 2026 },
+      { "movieId": "491584", "title": "버닝", "year": 2018 },
+      { "movieId": "47909", "title": "시", "year": 2010 },
+      { "movieId": "2015", "title": "밀양", "year": 2007 },
+      { "movieId": "26955", "title": "오아시스", "year": 2002 },
+      { "movieId": "41245", "title": "박하사탕", "year": 1999 },
+      { "movieId": "95482", "title": "초록물고기", "year": 1997 }
+    ]
+  },
+  {
+    "id": "quentin-tarantino",
+    "name": "쿠엔틴 타란티노",
+    "description": "〈저수지의 개들〉의 말싸움부터 〈킬 빌〉의 결투까지, 대화와 액션이 빚어내는 긴장을 느껴 보세요.",
+    "items": [
+      { "movieId": "466272", "title": "원스 어폰 어 타임 인… 할리우드", "year": 2019 },
+      { "movieId": "273248", "title": "헤이트풀8", "year": 2015 },
+      { "movieId": "68718", "title": "장고: 분노의 추적자", "year": 2012 },
+      { "movieId": "16869", "title": "바스터즈: 거친 녀석들", "year": 2009 },
+      { "movieId": "1991", "title": "데쓰 프루프", "year": 2007 },
+      { "movieId": "393", "title": "킬 빌: 2부", "year": 2004 },
+      { "movieId": "24", "title": "킬 빌: 1부", "year": 2003 },
+      { "movieId": "184", "title": "재키 브라운", "year": 1997 },
+      { "movieId": "680", "title": "펄프 픽션", "year": 1994 },
+      { "movieId": "500", "title": "저수지의 개들", "year": 1992 }
+    ]
+  },
+  {
+    "id": "sofia-coppola",
+    "name": "소피아 코폴라",
+    "description": "도쿄의 호텔과 베르사유 궁전, 화려한 풍경 안에서 혼자 남은 인물들을 만나 보세요.",
+    "items": [
+      { "movieId": "1020006", "title": "프리실라", "year": 2023 },
+      { "movieId": "575417", "title": "온 더 록스", "year": 2020 },
+      { "movieId": "399019", "title": "매혹당한 사람들", "year": 2017 },
+      { "movieId": "96936", "title": "블링 링", "year": 2013 },
+      { "movieId": "39210", "title": "썸웨어", "year": 2010 },
+      { "movieId": "1887", "title": "마리 앙투아네트", "year": 2006 },
+      { "movieId": "153", "title": "사랑도 통역이 되나요?", "year": 2003 },
+      { "movieId": "1443", "title": "처녀 자살 소동", "year": 1999 }
+    ]
+  },
+  {
+    "id": "hirokazu-kore-eda",
+    "name": "고레에다 히로카즈",
+    "description": "한 끼를 나누고 함께 걷는 사람들의 일상에서 가족이 된다는 의미를 살펴보세요.",
+    "items": [
+      { "movieId": "1591675", "title": "룩백", "year": 2026 },
+      { "movieId": "1553969", "title": "상자 속의 양", "year": 2026 },
+      { "movieId": "1050035", "title": "괴물", "year": 2023 },
+      { "movieId": "736732", "title": "브로커", "year": 2022 },
+      { "movieId": "517468", "title": "파비안느에 관한 진실", "year": 2019 },
+      { "movieId": "505192", "title": "어느 가족", "year": 2018 },
+      { "movieId": "434775", "title": "세 번째 살인", "year": 2017 },
+      { "movieId": "374671", "title": "태풍이 지나가고", "year": 2016 },
+      { "movieId": "315846", "title": "바닷마을 다이어리", "year": 2015 },
+      { "movieId": "177945", "title": "그렇게 아버지가 된다", "year": 2013 },
+      { "movieId": "79382", "title": "진짜로 일어날지도 몰라 기적", "year": 2011 },
+      { "movieId": "25053", "title": "공기인형", "year": 2009 },
+      { "movieId": "25050", "title": "걸어도 걸어도", "year": 2008 },
+      { "movieId": "20525", "title": "하나", "year": 2006 },
+      { "movieId": "2517", "title": "아무도 모른다", "year": 2004 },
+      { "movieId": "25051", "title": "디스턴스", "year": 2001 },
+      { "movieId": "17962", "title": "원더풀 라이프", "year": 1998 },
+      { "movieId": "18872", "title": "환상의 빛", "year": 1995 }
+    ]
+  },
+  {
+    "id": "choi-dong-hoon",
+    "name": "최동훈",
+    "description": "〈타짜〉에서 펼쳐지는 심리전부터 〈외계+인〉의 시간 여행까지 최동훈이 짜 놓은 이야기 속으로 들어가 보세요.",
+    "items": [
+      { "movieId": "626412", "title": "외계+인 2부", "year": 2024 },
+      { "movieId": "601796", "title": "외계+인 1부", "year": 2022 },
+      { "movieId": "291549", "title": "암살", "year": 2015 },
+      { "movieId": "124157", "title": "도둑들", "year": 2012 },
+      { "movieId": "40171", "title": "전우치", "year": 2009 },
+      { "movieId": "38015", "title": "타짜", "year": 2006 },
+      { "movieId": "38002", "title": "범죄의 재구성", "year": 2004 }
+    ]
+  },
+  {
+    "id": "david-fincher",
+    "name": "데이비드 핀처",
+    "description": "〈조디악〉과 〈나를 찾아줘〉에서 단서 하나가 이야기의 방향을 바꾸는 순간을 찾아보세요.",
+    "items": [
+      { "movieId": "1457866", "title": "클리프 부스의 더 뻔뻔한 모험", "year": 2026 },
+      { "movieId": "800158", "title": "더 킬러", "year": 2023 },
+      { "movieId": "614560", "title": "맹크", "year": 2020 },
+      { "movieId": "210577", "title": "나를 찾아줘", "year": 2014 },
+      { "movieId": "65754", "title": "밀레니엄: 여자를 증오한 남자들", "year": 2011 },
+      { "movieId": "37799", "title": "소셜 네트워크", "year": 2010 },
+      { "movieId": "4922", "title": "벤자민 버튼의 시간은 거꾸로 간다", "year": 2008 },
+      { "movieId": "1949", "title": "조디악", "year": 2007 },
+      { "movieId": "4547", "title": "패닉 룸", "year": 2002 },
+      { "movieId": "550", "title": "파이트 클럽", "year": 1999 },
+      { "movieId": "2649", "title": "더 게임", "year": 1997 },
+      { "movieId": "807", "title": "세븐", "year": 1995 },
+      { "movieId": "8077", "title": "에이리언 3", "year": 1992 }
+    ]
+  },
+  {
+    "id": "damien-chazelle",
+    "name": "데이미언 셔젤",
+    "description": "재즈 클럽과 영화 촬영장, 우주선 안에서 꿈을 좇는 사람들이 치르는 대가를 그렸어요.",
+    "items": [
+      { "movieId": "615777", "title": "바빌론", "year": 2022 },
+      { "movieId": "369972", "title": "퍼스트맨", "year": 2018 },
+      { "movieId": "313369", "title": "라라랜드", "year": 2016 },
+      { "movieId": "244786", "title": "위플래쉬", "year": 2014 },
+      { "movieId": "46504", "title": "공원 벤치의 가이와 매들라인", "year": 2009 }
+    ]
+  },
+  {
+    "id": "mamoru-hosoda",
+    "name": "호소다 마모루",
+    "description": "시간을 되돌리는 소녀와 가상 세계의 가수가 자신만의 목소리를 찾아가는 이야기예요.",
+    "items": [
+      { "movieId": "1406657", "title": "끝이 없는 스칼렛", "year": 2025 },
+      { "movieId": "776305", "title": "용과 주근깨 공주", "year": 2021 },
+      { "movieId": "475215", "title": "미래의 미라이", "year": 2018 },
+      { "movieId": "315465", "title": "괴물의 아이", "year": 2015 },
+      { "movieId": "110420", "title": "늑대아이", "year": 2012 },
+      { "movieId": "28874", "title": "썸머 워즈", "year": 2009 },
+      { "movieId": "14069", "title": "시간을 달리는 소녀", "year": 2006 },
+      { "movieId": "44729", "title": "원피스 극장판 6기: 오마츠리 남작과 비밀의 섬", "year": 2005 }
+    ]
+  },
+  {
+    "id": "ryoo-seung-wan",
+    "name": "류승완",
+    "description": "골목의 몸싸움부터 국경을 넘나드는 추격전까지 류승완의 액션이 어떻게 달라졌는지 살펴보세요.",
+    "items": [
+      { "movieId": "1268127", "title": "휴민트", "year": 2026 },
+      { "movieId": "995926", "title": "베테랑 2", "year": 2024 },
+      { "movieId": "783110", "title": "밀수", "year": 2023 },
+      { "movieId": "607844", "title": "모가디슈", "year": 2021 },
+      { "movieId": "436391", "title": "군함도", "year": 2017 },
+      { "movieId": "346646", "title": "베테랑", "year": 2015 },
+      { "movieId": "160704", "title": "베를린", "year": 2013 },
+      { "movieId": "61062", "title": "부당거래", "year": 2010 },
+      { "movieId": "19886", "title": "다찌마와 리: 악인이여 지옥행 급행열차를 타라", "year": 2008 },
+      { "movieId": "20605", "title": "짝패", "year": 2006 },
+      { "movieId": "40452", "title": "주먹이 운다", "year": 2005 },
+      { "movieId": "13970", "title": "아라한 장풍 대작전", "year": 2004 },
+      { "movieId": "97531", "title": "피도 눈물도 없이", "year": 2002 },
+      { "movieId": "118170", "title": "죽거나 혹은 나쁘거나", "year": 2000 }
+    ]
+  },
+  {
+    "id": "martin-scorsese",
+    "name": "마틴 스코세이지",
+    "description": "〈비열한 거리〉에서 〈아이리시맨〉까지, 범죄와 권력에 매혹된 이들이 치른 대가를 돌아봐요.",
+    "items": [
+      { "movieId": "466420", "title": "플라워 킬링 문", "year": 2023 },
+      { "movieId": "398978", "title": "아이리시맨", "year": 2019 },
+      { "movieId": "68730", "title": "사일런스", "year": 2016 },
+      { "movieId": "106646", "title": "더 울프 오브 월 스트리트", "year": 2013 },
+      { "movieId": "44826", "title": "휴고", "year": 2011 },
+      { "movieId": "11324", "title": "셔터 아일랜드", "year": 2010 },
+      { "movieId": "1422", "title": "디파티드", "year": 2006 },
+      { "movieId": "2567", "title": "에비에이터", "year": 2004 },
+      { "movieId": "3131", "title": "갱스 오브 뉴욕", "year": 2002 },
+      { "movieId": "8649", "title": "비상 근무", "year": 1999 },
+      { "movieId": "9746", "title": "쿤둔", "year": 1997 },
+      { "movieId": "524", "title": "카지노", "year": 1995 },
+      { "movieId": "10436", "title": "순수의 시대", "year": 1993 },
+      { "movieId": "1598", "title": "케이프 피어", "year": 1991 },
+      { "movieId": "769", "title": "좋은 친구들", "year": 1990 },
+      { "movieId": "11051", "title": "그리스도 최후의 유혹", "year": 1988 },
+      { "movieId": "11873", "title": "컬러 오브 머니", "year": 1986 },
+      { "movieId": "10843", "title": "특근", "year": 1985 },
+      { "movieId": "262", "title": "코미디의 왕", "year": 1982 },
+      { "movieId": "1578", "title": "분노의 주먹", "year": 1980 },
+      { "movieId": "12637", "title": "뉴욕, 뉴욕", "year": 1977 },
+      { "movieId": "103", "title": "택시 드라이버", "year": 1976 },
+      { "movieId": "16153", "title": "엘리스는 이제 여기 살지 않는다", "year": 1974 },
+      { "movieId": "203", "title": "비열한 거리", "year": 1973 },
+      { "movieId": "22784", "title": "바바라 허시의 공황시대", "year": 1972 },
+      { "movieId": "42694", "title": "누가 내 문을 두드리는가?", "year": 1967 }
+    ]
+  },
+  {
+    "id": "celine-sciamma",
+    "name": "셀린 시아마",
+    "description": "어린 시절의 비밀과 첫사랑의 기억을 섬세한 시선으로 담은 장편들이에요.",
+    "items": [
+      { "movieId": "749004", "title": "쁘띠 마망", "year": 2021 },
+      { "movieId": "531428", "title": "타오르는 여인의 초상", "year": 2019 },
+      { "movieId": "266082", "title": "걸후드", "year": 2014 },
+      { "movieId": "65229", "title": "톰보이", "year": 2011 },
+      { "movieId": "10818", "title": "워터 릴리스", "year": 2007 }
+    ]
+  },
+  {
+    "id": "kim-jee-woon",
+    "name": "김지운",
+    "description": "〈조용한 가족〉의 블랙 코미디에서 〈장화, 홍련〉의 공포까지 장르마다 달라지는 김지운의 연출을 만나보세요.",
+    "items": [
+      { "movieId": "901121", "title": "거미집", "year": 2023 },
+      { "movieId": "467824", "title": "인랑", "year": 2018 },
+      { "movieId": "363579", "title": "밀정", "year": 2016 },
+      { "movieId": "76640", "title": "라스트 스탠드", "year": 2013 },
+      { "movieId": "49797", "title": "악마를 보았다", "year": 2010 },
+      { "movieId": "15067", "title": "좋은 놈, 나쁜 놈, 이상한 놈", "year": 2008 },
+      { "movieId": "11344", "title": "달콤한 인생", "year": 2005 },
+      { "movieId": "4552", "title": "장화, 홍련", "year": 2003 },
+      { "movieId": "52663", "title": "반칙왕", "year": 2000 },
+      { "movieId": "74336", "title": "조용한 가족", "year": 1998 }
+    ]
+  },
+  {
+    "id": "guillermo-del-toro",
+    "name": "기예르모 델 토로",
+    "description": "어둠 속에 사는 괴물과 그 곁에 선 사람들의 이야기를 모았어요.",
+    "items": [
+      { "movieId": "1062722", "title": "프랑켄슈타인", "year": 2025 },
+      { "movieId": "597208", "title": "나이트메어 앨리", "year": 2021 },
+      { "movieId": "399055", "title": "셰이프 오브 워터: 사랑의 모양", "year": 2017 },
+      { "movieId": "201085", "title": "크림슨 피크", "year": 2015 },
+      { "movieId": "68726", "title": "퍼시픽 림", "year": 2013 },
+      { "movieId": "11253", "title": "헬보이 2: 골든 아미", "year": 2008 },
+      { "movieId": "1417", "title": "판의 미로: 오필리아와 세 개의 열쇠", "year": 2006 },
+      { "movieId": "1487", "title": "헬보이", "year": 2004 },
+      { "movieId": "36586", "title": "블레이드 2", "year": 2002 },
+      { "movieId": "1433", "title": "악마의 등뼈", "year": 2001 },
+      { "movieId": "4961", "title": "미믹", "year": 1997 },
+      { "movieId": "11655", "title": "크로노스", "year": 1993 }
+    ]
+  },
+  {
+    "id": "james-cameron",
+    "name": "제임스 카메론",
+    "description": "〈어비스〉의 심해와 〈아바타〉의 판도라를 오가며 미지의 세계를 탐험해요.",
+    "items": [
+      { "movieId": "83533", "title": "아바타: 불과 재", "year": 2025 },
+      { "movieId": "76600", "title": "아바타: 물의 길", "year": 2022 },
+      { "movieId": "19995", "title": "아바타", "year": 2009 },
+      { "movieId": "597", "title": "타이타닉", "year": 1997 },
+      { "movieId": "36955", "title": "트루 라이즈", "year": 1994 },
+      { "movieId": "280", "title": "터미네이터 2: 심판의 날", "year": 1991 },
+      { "movieId": "2756", "title": "어비스", "year": 1989 },
+      { "movieId": "679", "title": "에이리언 2", "year": 1986 },
+      { "movieId": "218", "title": "터미네이터", "year": 1984 }
+    ]
+  },
+  {
+    "id": "yoon-ga-eun",
+    "name": "윤가은",
+    "description": "〈우리들〉, 〈우리집〉, 〈세계의 주인〉에서 아이들이 친구와 가족 사이에서 자기 목소리를 찾는 순간을 만나보세요.",
+    "items": [
+      { "movieId": "1317512", "title": "세계의 주인", "year": 2025 },
+      { "movieId": "575720", "title": "우리집", "year": 2019 },
+      { "movieId": "384748", "title": "우리들", "year": 2016 }
+    ]
+  },
+  {
+    "id": "alfonso-cuaron",
+    "name": "알폰소 쿠아론",
+    "description": "멕시코시티의 골목부터 고요한 우주까지, 인물 곁에 오래 머무는 카메라를 따라가 보세요.",
+    "items": [
+      { "movieId": "426426", "title": "로마", "year": 2018 },
+      { "movieId": "49047", "title": "그래비티", "year": 2013 },
+      { "movieId": "9693", "title": "칠드런 오브 맨", "year": 2006 },
+      { "movieId": "673", "title": "해리 포터와 아즈카반의 죄수", "year": 2004 },
+      { "movieId": "1391", "title": "이 투 마마", "year": 2001 },
+      { "movieId": "9410", "title": "위대한 유산", "year": 1998 },
+      { "movieId": "19101", "title": "소공녀", "year": 1995 },
+      { "movieId": "49971", "title": "러브 앤드 히스테리", "year": 1991 }
+    ]
+  },
+  {
+    "id": "akira-kurosawa",
+    "name": "구로사와 아키라",
+    "description": "비 내리는 성문에서 바람 부는 벌판까지, 갈등의 한가운데에서 선택을 내리는 사람들을 만나보세요.",
+    "items": [
+      { "movieId": "13889", "title": "마다다요", "year": 1993 },
+      { "movieId": "20645", "title": "8월의 광시곡", "year": 1991 },
+      { "movieId": "12516", "title": "꿈", "year": 1990 },
+      { "movieId": "11645", "title": "란", "year": 1985 },
+      { "movieId": "11953", "title": "카게무샤", "year": 1980 },
+      { "movieId": "9764", "title": "데르수 우잘라", "year": 1975 },
+      { "movieId": "33205", "title": "도데스카덴", "year": 1970 },
+      { "movieId": "3780", "title": "붉은 수염", "year": 1965 },
+      { "movieId": "12493", "title": "천국과 지옥", "year": 1963 },
+      { "movieId": "11712", "title": "츠바키 산주로", "year": 1962 },
+      { "movieId": "11878", "title": "요짐보", "year": 1961 },
+      { "movieId": "31589", "title": "나쁜 놈일수록 잘 잔다", "year": 1960 },
+      { "movieId": "1059", "title": "숨겨진 요새의 세 악인", "year": 1958 },
+      { "movieId": "26893", "title": "밑바닥", "year": 1957 },
+      { "movieId": "3777", "title": "거미집의 성", "year": 1957 },
+      { "movieId": "21490", "title": "생존의 기록", "year": 1955 },
+      { "movieId": "346", "title": "7인의 사무라이", "year": 1954 },
+      { "movieId": "3782", "title": "이키루", "year": 1952 },
+      { "movieId": "24774", "title": "백치", "year": 1951 },
+      { "movieId": "548", "title": "라쇼몽", "year": 1950 },
+      { "movieId": "32690", "title": "추문", "year": 1950 },
+      { "movieId": "30368", "title": "들개", "year": 1949 },
+      { "movieId": "37513", "title": "조용한 결투", "year": 1949 },
+      { "movieId": "25858", "title": "주정뱅이 천사", "year": 1948 },
+      { "movieId": "45967", "title": "어느 멋진 일요일", "year": 1947 },
+      { "movieId": "43487", "title": "우리 청춘 후회 없다", "year": 1946 },
+      { "movieId": "45965", "title": "속 스가타 산시로", "year": 1945 },
+      { "movieId": "17988", "title": "가장 아름답게", "year": 1944 },
+      { "movieId": "35022", "title": "스가타 산시로", "year": 1943 }
+    ]
+  },
+  {
+    "id": "stanley-kubrick",
+    "name": "스탠리 큐브릭",
+    "description": "전쟁과 우주, 공포와 욕망을 서로 다른 장르로 풀어낸 장편들을 모았어요.",
+    "items": [
+      { "movieId": "345", "title": "아이즈 와이드 셧", "year": 1999 },
+      { "movieId": "600", "title": "풀 메탈 자켓", "year": 1987 },
+      { "movieId": "694", "title": "샤이닝", "year": 1980 },
+      { "movieId": "3175", "title": "배리 린든", "year": 1975 },
+      { "movieId": "185", "title": "시계태엽 오렌지", "year": 1971 },
+      { "movieId": "62", "title": "2001 스페이스 오디세이", "year": 1968 },
+      { "movieId": "935", "title": "닥터 스트레인지러브", "year": 1964 },
+      { "movieId": "802", "title": "로리타", "year": 1962 },
+      { "movieId": "967", "title": "스파르타쿠스", "year": 1960 },
+      { "movieId": "975", "title": "영광의 길", "year": 1957 },
+      { "movieId": "247", "title": "킬링", "year": 1956 },
+      { "movieId": "10056", "title": "킬러스 키스", "year": 1955 },
+      { "movieId": "10165", "title": "공포와 욕망", "year": 1953 }
+    ]
+  },
+  {
+    "id": "tim-burton",
+    "name": "팀 버튼",
+    "description": "가위손을 가진 청년과 유령이 사는 집, 낯선 존재들이 주인공이 되는 영화들이에요.",
+    "items": [
+      { "movieId": "917496", "title": "비틀쥬스 비틀쥬스", "year": 2024 },
+      { "movieId": "329996", "title": "덤보", "year": 2019 },
+      { "movieId": "283366", "title": "미스 페레그린과 이상한 아이들의 집", "year": 2016 },
+      { "movieId": "87093", "title": "빅 아이즈", "year": 2014 },
+      { "movieId": "62214", "title": "프랑켄위니", "year": 2012 },
+      { "movieId": "62213", "title": "다크 섀도우", "year": 2012 },
+      { "movieId": "12155", "title": "이상한 나라의 앨리스", "year": 2010 },
+      { "movieId": "13885", "title": "스위니 토드: 어느 잔혹한 이발사 이야기", "year": 2007 },
+      { "movieId": "118", "title": "찰리와 초콜릿 공장", "year": 2005 },
+      { "movieId": "587", "title": "빅 피쉬", "year": 2003 },
+      { "movieId": "869", "title": "혹성탈출", "year": 2001 },
+      { "movieId": "2668", "title": "슬리피 할로우", "year": 1999 },
+      { "movieId": "75", "title": "팀 버튼의 화성침공", "year": 1996 },
+      { "movieId": "522", "title": "에드 우드", "year": 1994 },
+      { "movieId": "364", "title": "배트맨 2", "year": 1992 },
+      { "movieId": "162", "title": "가위손", "year": 1990 },
+      { "movieId": "268", "title": "배트맨", "year": 1989 },
+      { "movieId": "4011", "title": "비틀쥬스", "year": 1988 },
+      { "movieId": "5683", "title": "피위의 대모험", "year": 1985 }
+    ]
+  }
+]

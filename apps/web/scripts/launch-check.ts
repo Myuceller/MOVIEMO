@@ -24,7 +24,7 @@ const serverSecrets = [
 ];
 const launchMigrations = [
   "0025_pending_account_cleanups.sql", "0026_member_blocks.sql",
-  "0027_moderation.sql", "0028_kakao_unlink_requests.sql",
+  "0027_moderation.sql", "0028_kakao_unlink_requests.sql", "0029_list_discovery.sql",
 ];
 
 function parseHttpsOrigin(value?: string) {
@@ -161,9 +161,11 @@ export async function checkLaunchDatabase(pool: DatabasePool): Promise<LaunchRep
         AND to_regclass('moviemo.member_blocks') IS NOT NULL
         AND NOT row_security_active('moviemo.pending_account_cleanups'::regclass)
         AND NOT row_security_active('moviemo.member_reports'::regclass)
-        AND NOT row_security_active('moviemo.kakao_unlink_requests'::regclass) AS "canReadAll"`);
+        AND NOT row_security_active('moviemo.kakao_unlink_requests'::regclass)
+        AND NOT row_security_active('moviemo.list_publications'::regclass)
+        AND NOT row_security_active('moviemo.list_bookmarks'::regclass) AS "canReadAll"`);
     if (!access.canReadAll) {
-      report.errors.push("차단 함수·테이블 또는 대기 목록 전체 조회 권한을 확인하세요.");
+      report.errors.push("차단 함수·테이블, 대기 목록과 발견 리스트 조회 권한을 확인하세요.");
       return report;
     }
     const { rows: [counts] } = await client.query<PendingCounts>(`
@@ -171,7 +173,7 @@ export async function checkLaunchDatabase(pool: DatabasePool): Promise<LaunchRep
         (SELECT count(*)::int FROM moviemo.pending_account_cleanups) AS cleanups,
         (SELECT count(*)::int FROM moviemo.member_reports WHERE status = 'pending') AS reports,
         (SELECT count(*)::int FROM moviemo.kakao_unlink_requests) AS unlinks`);
-    report.checks.push("기본 테이블과 0025~0028을 포함한 마이그레이션 이력·체크섬을 확인했습니다.");
+    report.checks.push("기본 테이블과 0025부터 0029까지의 마이그레이션 이력·체크섬을 확인했습니다.");
     const queues = [
       ["탈퇴 정리", counts.cleanups], ["신고 처리", counts.reports], ["카카오 연결 해제 확인", counts.unlinks],
     ] as const;

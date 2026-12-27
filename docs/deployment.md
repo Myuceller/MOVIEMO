@@ -20,7 +20,7 @@ GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 �
 ## 앱과 웹을 함께 출시할 때
 
 1. [출시 점검표](launch-checklist.md)와 [마켓 등록 안내](mobile-release.md)를 확인합니다. CI는 앱의 두 플랫폼 번들을 내보내며 서명·마켓 제출은 별도입니다.
-2. 격리한 환경에서 [DB 변경](database.md#0026부터-0028까지-회원-보호와-카카오-알림)을 0028까지 적용하고 `npm run launch:check -- --database`와 회원 계정 시나리오를 확인합니다. 운영 환경도 같은 순서로 적용한 뒤 웹 API를 먼저 배포합니다.
+2. 격리한 환경에서 [DB 변경](database.md#0029-리스트-둘러보기와-저장)을 0029까지 적용하고 `npm run launch:check -- --database`와 회원 계정 시나리오를 확인합니다. 운영 환경도 같은 순서로 적용한 뒤 웹 API를 먼저 배포합니다.
 3. 카카오는 서버에 `KAKAO_APP_ID`와 `KAKAO_ADMIN_KEY`를 등록하고 [연결 해제 알림](kakao-unlink.md)을 검사합니다. 서버 전용 `MODERATION_BLOCKED_PHRASES`는 선택 사항입니다. 담당자별 `MODERATION_OPERATOR_ID`는 [신고 검토](moderation.md)를 실행하는 관리 환경에만 설정합니다.
 4. 실제 도메인에서 공개 설정, 가입, 계정 관리와 개인정보 링크를 검사한 뒤 같은 API를 사용한 앱을 배포합니다. 웹의 문서 버전과 앱이 달라지면 구버전 앱에서 신규 동의가 실패할 수 있습니다. 이미 가입한 사용자의 저장된 동의 조합은 별도로 관리합니다.
 
