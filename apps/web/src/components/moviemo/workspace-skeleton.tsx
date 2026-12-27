@@ -9,6 +9,8 @@ import { parseGroupLocation, parseProfileLocation, readLocationHash, subscribeTo
 import { readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { getTodayInSeoul } from "@/lib/scene-model";
 import { readCollectionViewFromUrl } from "@/lib/collection-navigation";
+import { readListLocation } from "@/lib/list-navigation";
+import { DiscoveryPlaceholder } from "./list-discovery-loading";
 import { FriendsTabSkeleton } from "@/components/social/friends-tab-skeleton";
 import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
 import { collectionTabs } from "./collection-frame";
@@ -88,6 +90,7 @@ function PendingMain({ children }: { children: ReactNode }) {
 function InitialView({ view, isMember }: { view: View; isMember?: boolean }) {
   const href = useSyncExternalStore(subscribeToLocation, () => window.location.href, () => "");
   const location = href ? new URL(href) : null;
+  if (location && readListLocation(location.hash)) return <DiscoveryPlaceholder />;
   if (view === "friends") {
     const hasSession = isMember ?? (location && document.querySelector("script[data-saved-session]"));
     return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton />;
@@ -110,6 +113,8 @@ interface PendingViewProps {
 }
 
 export function WorkspaceSkeleton(props: PendingViewProps) {
+  const hash = useSyncExternalStore(subscribeToLocation, () => window.location.hash, () => "");
+  if (readListLocation(hash)) return <PendingMain><DiscoveryPlaceholder /></PendingMain>;
   return <PendingMain><PendingView {...props} /></PendingMain>;
 }
 

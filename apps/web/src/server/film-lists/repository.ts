@@ -69,8 +69,11 @@ export function createListRepository(getPool: () => DatabasePool = getDatabasePo
   async function read(client: DatabaseClient, id: string, viewerId: string | null) {
     const {
       rows: [list],
-    } = await client.query<FilmList>(
-      `SELECT ${FILM_LIST_SELECT_COLUMNS} FROM moviemo.film_lists l JOIN moviemo.profiles p ON p.user_id = l.owner_id WHERE l.id = $1 AND ${CAN_VIEW_FILM_LIST_SQL}`,
+    } = await client.query<FilmList & { listed: boolean }>(
+      `SELECT ${FILM_LIST_SELECT_COLUMNS},
+              EXISTS (SELECT 1 FROM moviemo.list_publications WHERE list_id = l.id) AS listed
+         FROM moviemo.film_lists l JOIN moviemo.profiles p ON p.user_id = l.owner_id
+         WHERE l.id = $1 AND ${CAN_VIEW_FILM_LIST_SQL}`,
       [id, viewerId],
     );
     if (!list) {
