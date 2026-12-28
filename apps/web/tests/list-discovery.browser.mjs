@@ -45,7 +45,11 @@ async function withListPage(browser, base, viewport, check) {
 
 async function activate(page, selector) {
   const element = await page.waitForSelector(selector, { visible: true });
-  await element.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  await element.evaluate(async node => {
+    node.scrollIntoView({ block: "center", behavior: "instant" });
+    // 연대 필터로 목록이 짧아지면 다음 프레임에서 스크롤 위치가 보정된다.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   if (page.viewport().hasTouch) await element.tap();
   else await element.click();
 }
