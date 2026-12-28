@@ -2,9 +2,10 @@ import type { ArchiveMovie } from "./archive-movies";
 import { josa } from "./korean";
 import { getLatestLogsByMovie, type AccountId, type FilmLog, type ThemeKey } from "./scene-model";
 import type { TasteFilm } from "./taste-profile";
+import { MIN_RATINGS_FOR_INSIGHTS as MIN_RATED } from "../types/discovery";
 
 /** Fewer ratings than this and any "pattern" would be a coincidence. */
-export const MIN_RATED = 3;
+export { MIN_RATED };
 /** Pseudo-count that pulls small groups toward the overall mean so one lucky film cannot win. */
 const SHRINK = 2;
 const LONG_MOVIE = 130;

@@ -12,6 +12,10 @@ const unseen = {
 const watched = { ...unseen, id: "496243", title: "기생충", originalTitle: "Parasite", year: 2019 };
 const storedMovie = { ...watched, director: "봉준호", runtime: 132, detailLoaded: true };
 const comparisonMovie = { ...storedMovie, id: "1255", title: "괴물" };
+const ratedFilms = [
+  { id: watched.id, title: watched.title, rating: 5, genres: watched.genres },
+  { id: comparisonMovie.id, title: comparisonMovie.title, rating: 4, genres: comparisonMovie.genres },
+];
 const logs = [1, 2].map(day => ({
   id: `log-${day}`, movieId: watched.id, rating: 3 + day, watchedOn: `2026-04-0${day}`,
   createdAt: `2026-04-0${day}T12:00:00Z`, review: `${day}번째 관람 후기`, spoiler: false, themes: {},
@@ -79,8 +83,9 @@ function createFixture(origin) {
         return json({ incomingRequests: 0, incomingGroupInvitations: 0 });
       case "/api/archive/discovery":
         return json({
-          revision, watchedRatings: [[watched.id, 5], [comparisonMovie.id, 4]], watchlistIds: watchlist, reviewCount: 2,
-          firstWatchedMovies: [watched], hero: { cards: [], ratedCount: 1, monthlyCount: 0, monthPosters: [] },
+          revision, watchedRatings: ratedFilms.map(movie => [movie.id, movie.rating]),
+          watchlistIds: watchlist, reviewCount: 2, firstWatchedMovies: [watched],
+          hero: { cards: [], ratedFilms, ratedCount: ratedFilms.length, monthlyCount: 0, monthPosters: [] },
         });
       case "/api/archive/log":
         if (url.searchParams.get("movieId") !== watched.id) return reject();
@@ -127,6 +132,21 @@ async function closeMovie(page) {
   await page.waitForFunction(() => !document.querySelector("dialog[open]") && !history.state?.moviemoMovie);
 }
 
+async function checkMemberEarlyRatings(page) {
+  const trigger = 'main section[aria-label="나의 영화 취향 분석"] button[aria-controls][aria-expanded="false"]';
+  await activate(page, trigger);
+  const preview = 'main article[aria-label="내 기록"]';
+  await page.waitForSelector(preview, { visible: true });
+  const rows = await page.$$eval(preview + " li", items => items.map(item => item.innerText));
+  assert.equal(rows.length, ratedFilms.length);
+  for (const movie of ratedFilms) {
+    const row = rows.find(text => text.includes(movie.title));
+    assert.ok(row?.includes("★ " + movie.rating.toFixed(1)), movie.title + "의 회원 별점");
+  }
+  await activate(page, "main [data-taste-deck-close]");
+  await page.waitForSelector(trigger, { visible: true });
+}
+
 export async function checkMemberMovie(browser, base, viewport) {
   const { origin, hostname } = new URL(base);
   assert.ok(["localhost", "127.0.0.1"].includes(hostname), "Use the local test app");
@@ -149,6 +169,7 @@ export async function checkMemberMovie(browser, base, viewport) {
       }));
     }, { origin, token, user });
     await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await checkMemberEarlyRatings(page);
 
     const openUnseen = 'article button[aria-label="인터스텔라 기록 열기"]';
     const detailPath = "/api/movies/" + unseen.id;

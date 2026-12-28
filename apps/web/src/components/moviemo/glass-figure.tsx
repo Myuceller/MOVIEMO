@@ -56,7 +56,7 @@ function loadFigureScript() {
 export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend = false, onOpenRecommendations, speech, isSessionChecking }: {
   userId: string | null;
   cards: FigureCard[];
-  onCardClick: (index: number) => void;
+  onCardClick?: (index: number) => void;
   preview: ReactNode;
   /** 취향을 바탕으로 영화를 추천할 수 있으면 가끔 생각 말풍선을 띄운다. */
   canRecommend?: boolean;
@@ -238,7 +238,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
           <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>
             <X size={18} />닫기
           </button>
-          {cards.length ? <TasteCardRail cards={cards} onCardClick={onCardClick} onClose={() => setCardsOpen(false)} /> : <div className={styles.preview}>{preview}</div>}
+          {cards.length && onCardClick ? <TasteCardRail cards={cards} onCardClick={onCardClick} onClose={() => setCardsOpen(false)} /> : <div className={styles.preview}>{preview}</div>}
         </>}
       </div>
     </div>

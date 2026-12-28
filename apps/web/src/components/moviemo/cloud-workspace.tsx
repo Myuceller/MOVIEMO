@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
-import { FriendsTab } from "@/components/social/friends-tab";
 import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
@@ -26,7 +25,6 @@ import { clearMovieLinkFromWorkspace, Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
-import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
 import { useMovieSearch } from "@/hooks/use-movie-search";
 import { fetchMovieDetail } from "@/lib/api/movies";
@@ -36,9 +34,11 @@ import { DiaryPage } from "./diary-page";
 import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
-import { DiscoveryHeroSkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
+import { DiscoveryHeroSkeleton, WorkspaceLoading, WorkspaceSkeleton } from "./workspace-skeleton";
+import type { WorkspaceMember } from "./workspace-member";
 import {
-  loadCollectionViews, loadListDiscovery, loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
+  loadCollectionViews, loadGuestTasteHero, loadListDiscovery, loadMemberModule,
+  loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
 } from "./workspace-tab-modules";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { FilmCalendar, DayRecords } from "./film-calendar";
@@ -47,17 +47,20 @@ import { CatalogMode, CatalogFeedback, CatalogPagination, type LibraryMode } fro
 import { DiscoveryPageFrame } from "./discovery-page-frame";
 import styles from "./moviemo.module.css";
 import type { User } from "@supabase/supabase-js";
-import { useOwnProfile } from "@/hooks/use-own-profile";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { useSocialSummary } from "@/hooks/use-social-summary";
 
-// 탭별 로딩 화면과 본문이 같은 달력, 검색 필터, 친구 목록 코드를 공유한다.
+// 탭별 로딩 화면과 본문이 같은 달력과 목록 레이아웃을 공유한다.
 export { ArchivePlaceholder } from "./archive-placeholder";
-export { PublicCommunitySkeleton };
-export { FriendsTabSkeleton } from "@/components/social/friends-tab-skeleton";
+export { DiscoveryPlaceholder, PublicCommunitySkeleton };
 
+const DeferredMemberWorkspace = dynamic(() => loadMemberModule().then(module => module.MemberWorkspace), {
+  loading: () => <WorkspaceLoading isMember />,
+});
 const DeferredPublicCommunity = dynamic(() => loadPublicCommunity().then(module => module.PublicCommunity), {
   loading: () => <PublicCommunitySkeleton />,
+});
+const DeferredGuestTasteHero = dynamic(() => loadGuestTasteHero().then(module => module.GuestTasteHero), {
+  loading: DiscoveryHeroSkeleton,
 });
 const DeferredTasteHero = dynamic(() => loadTasteHero().then(module => module.TasteHero), {
   loading: DiscoveryHeroSkeleton,
@@ -112,16 +115,18 @@ type WorkspaceStore = {
   reload?: () => void;
 };
 
-function AuthenticatedWorkspace({ user, entryTab }: { user: User; entryTab: EntryTab }) {
-  const store = useCloudArchive(user);
-  return <MoviemoWorkspace store={store} user={user} entryTab={entryTab} />;
-}
 const guestState: SceneState = { version: 1, userId: "", logs: [], catalog: [], watchlist: [], friends: [], recommendations: [], groups: [], comments: [] };
 const guestStore: WorkspaceStore = { state: guestState, update: async () => false, saveRecord: async () => false, saveWatchlist: async () => false };
+const guestSummary = { incomingRequests: 0, incomingGroupInvitations: 0, isSummaryPending: false };
 
 export function Workspace({ user, entryTab }: { user: User | null; entryTab: EntryTab }) {
-  if (user) return <AuthenticatedWorkspace user={user} entryTab={entryTab} />;
-  return <MoviemoWorkspace store={guestStore} user={null} entryTab={entryTab} />;
+  if (!user) return <MoviemoWorkspace entryTab={entryTab} />;
+  const MemberWorkspace = entryTab.MemberWorkspace ?? DeferredMemberWorkspace;
+  return (
+    <MemberWorkspace user={user}>
+      {member => <MoviemoWorkspace member={member} entryTab={entryTab} />}
+    </MemberWorkspace>
+  );
 }
 
 // Loading and ready share a dialog. Starting a rewatch opens a fresh form at the top.
@@ -129,17 +134,21 @@ function recordDialogKey(movieId: string, hasEntry: boolean) {
   return `${movieId}-${hasEntry ? "saved" : "new"}`;
 }
 
-function MoviemoWorkspace({ store, user, entryTab }: { store: WorkspaceStore; user: User | null; entryTab: EntryTab }) {
+function MoviemoWorkspace({ member, entryTab }: { member?: WorkspaceMember; entryTab: EntryTab }) {
+  const user = member?.user ?? null;
+  const store: WorkspaceStore = member?.store ?? guestStore;
   const {
     PublicCommunity = DeferredPublicCommunity,
+    GuestTasteHero = DeferredGuestTasteHero,
     TasteHero = DeferredTasteHero,
     PrintRoom = DeferredPrintRoom,
     VhsArchive = DeferredVhsArchive,
     ListBrowser = DeferredListBrowser,
   } = entryTab;
   const { state: fullState, overview, loadDiscoveryOverview, loadFullArchive, loadRemainingTopFilms, update, saveRecord, saveWatchlist, storageError, saving = false, error, reload } = store;
-  const { profile, loading: profileLoading } = useOwnProfile(user?.id);
-  const socialSummary = useSocialSummary(user?.id);
+  const profile = member?.account.profile;
+  const profileLoading = member?.account.loading ?? false;
+  const socialSummary = member?.socialSummary ?? guestSummary;
   const accountName = profile?.displayName || user?.user_metadata?.full_name || "나의 계정";
   const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
@@ -628,9 +637,27 @@ function MoviemoWorkspace({ store, user, entryTab }: { store: WorkspaceStore; us
       <div className={styles.viewPane} data-dir={pane.dir} key={view}>
       {(view === "discover" || listLocation?.listId) && listBrowser}
       {isOnDiscoveryHome && <>
-        <TasteHero key={state.userId} preview={overview?.hero} revision={overview?.revision} loadRemainingTopFilms={loadRemainingTopFilms} loadFullArchive={loadFullArchive} archiveError={error} isGuest={!user} movies={movies} logs={state.logs} user={state.userId}
-          isSessionChecking={false} watchlist={watchlistControls} onSeeRecommendations={() => navigate("themes")} onRecord={() => chooseFilm()} onOpenMovie={movieId => openMovie(movieId)}
-          onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))} onDiary={openDiaryMonth} />
+        {user ? (
+          <TasteHero
+            key={state.userId}
+            user={state.userId}
+            movies={movies}
+            logs={state.logs}
+            preview={overview?.hero}
+            revision={overview?.revision}
+            loadRemainingTopFilms={loadRemainingTopFilms}
+            loadFullArchive={loadFullArchive}
+            archiveError={error}
+            watchlist={watchlistControls}
+            onSeeRecommendations={() => navigate("themes")}
+            onRecord={() => chooseFilm()}
+            onOpenMovie={movieId => openMovie(movieId)}
+            onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))}
+            onDiary={openDiaryMonth}
+          />
+        ) : (
+          <GuestTasteHero onRecord={() => chooseFilm()} onDiary={openDiaryMonth} />
+        )}
         <div className={styles.archiveStrip}>
           <span className={styles.stripTitle}><span className={styles.liveDot} />{accountName}’s ARCHIVE</span>
           <span><strong>{watchedRatings.size.toString().padStart(2, "0")}</strong>기록한 영화</span>
@@ -780,7 +807,14 @@ function MoviemoWorkspace({ store, user, entryTab }: { store: WorkspaceStore; us
         )}
       </section>}
 
-      {view === "friends" && (user ? <FriendsTab key={state.userId} userId={state.userId} isSummaryPending={socialSummary.isSummaryPending} incomingRequests={socialSummary.incomingRequests} incomingGroupInvitations={socialSummary.incomingGroupInvitations} onOpenMovie={movie => openMovie(movie)} /> : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
+      {view === "friends" && (member ? (
+        <member.FriendsTab
+          key={state.userId}
+          userId={state.userId}
+          {...socialSummary}
+          onOpenMovie={movie => openMovie(movie)}
+        />
+      ) : <PublicCommunity onMovie={movie => openMovie(movie)} />)}
       {view === "print" && <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify} />}
       </div>
     </main>

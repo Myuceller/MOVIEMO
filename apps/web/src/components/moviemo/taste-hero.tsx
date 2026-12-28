@@ -2,34 +2,35 @@
 
 import { trackFeature } from "@/lib/analytics/events";
 
-import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { buildFigureCards } from "@/lib/figure-cards";
 import { buildEarlyRatings } from "@/lib/early-ratings";
 import { TASTE_CARD_POSTER_COUNT, toTasteCardDetails, type TasteCardFilmTitle } from "@/lib/taste-card-details";
 import { buildTasteInsights, MIN_RATED } from "@/lib/taste-insights";
-import { getLatestLogsByMovie, getTodayInSeoul, type AccountId, type FilmLog } from "@/lib/scene-model";
+import { getLatestLogsByMovie, type AccountId, type FilmLog } from "@/lib/scene-model";
 import { findRecommendationGenres } from "@/lib/taste-recommendation";
 import type { Movie } from "@/types/movie";
 import { buildMonthlyPreview } from "@/lib/discovery-preview";
 import type { DiscoveryHero } from "@/types/discovery";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
-import { TasteDetail } from "./taste-detail";
+import { SampleTasteCard, TasteHeroFrame } from "./taste-hero-frame";
 import { TasteRecommendationsSkeleton } from "./taste-recommendations-layout";
 import type { WatchlistControls } from "./recommendation-items";
 import styles from "./taste-hero.module.css";
 
+const loadTasteDetail = () => import("./taste-detail").then(module => ({ default: module.TasteDetail }));
+const TasteDetail = lazy(loadTasteDetail);
 const TasteRecommendations = dynamic(() => import("./taste-recommendations").then(module => module.TasteRecommendations), {
   loading: () => <TasteRecommendationsSkeleton />,
 });
 
-export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary }: {
-  movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId; isGuest: boolean;
-  isSessionChecking: boolean;
+export function TasteHero({ movies, logs, user, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary }: {
+  movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId;
   preview?: DiscoveryHero;
   revision?: number;
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
@@ -41,15 +42,19 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   /** 취향 페이지로 이동한다. */
   onSeeRecommendations: () => void;
 }) {
-  const month = getTodayInSeoul().slice(0, 7);
   const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
   const analysis = useMemo(() => preview ? null : buildTasteInsights(movies, logs, user), [preview, movies, logs, user]);
   const cards = useMemo(() => preview?.cards ?? buildFigureCards(analysis?.insights ?? []), [preview, analysis]);
+  // 실제로 열 수 있는 카드가 생긴 경우에만 상세 화면을 미리 준비한다.
+  const hasCards = cards.length > 0;
+  useEffect(() => {
+    if (hasCards) void loadTasteDetail().catch(() => undefined);
+  }, [hasCards]);
   const details = useMemo(
     () => preview?.insights ?? (analysis ? toTasteCardDetails(analysis.insights) : undefined),
     [preview, analysis],
   );
-  const recommendationGenres = useMemo(() => isGuest ? [] : findRecommendationGenres(details), [isGuest, details]);
+  const recommendationGenres = useMemo(() => findRecommendationGenres(details), [details]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
   const latestLogs = useMemo(() => getLatestLogsByMovie(logs, user), [logs, user]);
   const selectedIndex = selection?.id && details
@@ -95,42 +100,35 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   if (selection && selectedIndex < 0) setSelection(null);
   const remaining = Math.max(0, MIN_RATED - ratedCount);
   // 기록은 있지만 카드가 아직 없으면, 예시 대신 본인 기록을 보여준다.
-  const ratedFilms = cards.length || isGuest ? [] : preview ? preview.ratedFilms ?? [] : buildEarlyRatings(movies, getLatestLogsByMovie(logs, user));
+  const ratedFilms = preview?.ratedFilms ?? [];
+  const earlyRatings = !preview && !cards.length ? buildEarlyRatings(movies, latestLogs) : ratedFilms;
   const nextStep = remaining > 0 ? `영화 ${remaining}편만 더 평가하면 내 취향을 분석해요.` : "더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.";
-  const speech = ratedFilms.length
+  const speech = earlyRatings.length && !cards.length
     ? { label: "내 기록 보기", text: remaining > 0 ? `${remaining}편만 더 알려주면 취향을 읽어볼게요` : "조금 더 알려주면 취향을 읽어볼게요", action: "눌러서 내 기록 보기" }
     : undefined;
 
-  return <section ref={hero} className={styles.hero} aria-label="나의 영화 취향 분석">
-    <div className={styles.title}>
-      {cards.length
-        ? <><p className={styles.eyebrow}>{ratedCount}편의 별점으로 분석했어요</p><h1>내가 몰랐던 내 취향<br /><em>{cards.length}가지</em>를 찾았어요</h1></>
-        : <><p className={styles.eyebrow}>나의 취향 분석</p><h1>기록이 쌓이면,<br /><em>내 취향</em>이 보여요</h1></>}
-    </div>
-    <GlassFigure key={isGuest ? "guest" : `account:${user}`} userId={isGuest ? null : user}
-      cards={cards} onCardClick={openCard} speech={speech} isSessionChecking={isSessionChecking}
-      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={openRecommendations} preview={cards.length === 0 && (ratedFilms.length
+  return <TasteHeroFrame
+    heroRef={hero}
+    cardCount={cards.length}
+    ratedCount={ratedCount}
+    monthlyCount={monthlyCount}
+    monthPosters={monthPosters}
+    onRecord={onRecord}
+    onDiary={onDiary}
+  >
+    <GlassFigure key={user} userId={user}
+      cards={cards} onCardClick={openCard} speech={speech} isSessionChecking={false}
+      canRecommend={recommendationGenres.length > 0} onOpenRecommendations={openRecommendations} preview={cards.length === 0 && (earlyRatings.length
         ? <article className={styles.sampleCard} aria-label="내 기록">
           <p className={styles.sampleLabel}>내 기록</p>
           <h2>지금까지<br />{ratedCount}편을 평가했어요</h2>
           <ul className={styles.ratedFilms}>
-            {ratedFilms.map(film => <li key={film.id}><span>{film.title}<small>{film.genres.join(" · ")}</small></span><b>★ {film.rating.toFixed(1)}</b></li>)}
+            {earlyRatings.map(film => <li key={film.id}><span>{film.title}<small>{film.genres.join(" · ")}</small></span><b>★ {film.rating.toFixed(1)}</b></li>)}
           </ul>
           <p className={styles.sampleHint}>{nextStep}</p>
           <button type="button" className={styles.primary} onClick={onRecord}>영화에 별점 남기기<ArrowRight size={16} /></button>
         </article>
-        : <article className={styles.sampleCard} aria-label="취향 카드 예시">
-          <p className={styles.sampleLabel}>취향 카드 예시</p>
-          <h2>SF 영화에 별점을<br />더 후하게 줬어요</h2>
-          <dl className={styles.sampleRatings}>
-            <div><dt>SF 평균</dt><dd>★ 4.7</dd></div>
-            <div><dt>전체 평균</dt><dd>★ 4.1</dd></div>
-          </dl>
-          <p className={styles.sampleHint}>{remaining > 0 && !ratedCount ? `영화 ${remaining}편에 별점을 남기면 내 취향을 분석해요.` : nextStep}</p>
-          <button type="button" className={styles.primary} onClick={onRecord}>
-            {isGuest ? "로그인하고 별점 남기기" : "영화에 별점 남기기"}<ArrowRight size={16} />
-          </button>
-        </article>)
+        : <SampleTasteCard hint={ratedCount ? nextStep : undefined} onRecord={onRecord} />)
     } />
     {isRecommendationOpen && <Modal title="오늘은 이 영화 어때요?" onClose={() => setIsRecommendationOpen(false)}>
       <TasteRecommendations
@@ -147,13 +145,25 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
         }}
       />
     </Modal>}
-    {selectedIndex >= 0 && <TasteDetail revision={revision} insights={details} cards={cards} index={selectedIndex}
-      archiveError={archiveError} onRetry={() => void loadFullArchive?.()}
-      onChange={index => setSelection({ id: details?.[index]?.id, index })}
-      onClose={closeDetail} onOpenMovie={onOpenMovie} onLoadRemainingFilms={loadRemainingFilms} />}
-    <div className={styles.actions}>
-      <button className={styles.primary} onClick={onRecord}><Plus size={20} />영화 기록하기</button>
-      <button className={styles.monthLink} onClick={() => onDiary(month)}><span>{Number(month.slice(5))}월의 장면 <strong>{monthlyCount}회</strong></span><span className={styles.miniShelf}>{monthPosters.map(movie => <Image key={movie.id} src={movie.poster} width={40} height={60} sizes="24px" alt="" />)}</span><ArrowRight size={17} /></button>
-    </div>
-  </section>;
+    {selectedIndex >= 0 && (
+      <Suspense fallback={
+        <Modal title="취향 카드" onClose={closeDetail}>
+          <LoadingIndicator label="카드를 불러오고 있어요" />
+        </Modal>
+      }>
+        <TasteDetail
+          revision={revision}
+          insights={details}
+          cards={cards}
+          index={selectedIndex}
+          archiveError={archiveError}
+          onRetry={() => void loadFullArchive?.()}
+          onChange={index => setSelection({ id: details?.[index]?.id, index })}
+          onClose={closeDetail}
+          onOpenMovie={onOpenMovie}
+          onLoadRemainingFilms={loadRemainingFilms}
+        />
+      </Suspense>
+    )}
+  </TasteHeroFrame>;
 }

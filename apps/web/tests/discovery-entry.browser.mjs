@@ -27,6 +27,8 @@ export async function checkTabCodeLoading(page, base) {
     await page.waitForSelector("main button[aria-controls][aria-expanded=false]", { visible: true });
     assert.equal(await countScriptsContaining(figureLoader), 1, "Switching to discovery loads the character once");
     assert.equal(await countScriptsContaining("data-appearance-picker"), 0, "Appearance controls stay on settings");
+    assert.equal(await countScriptsContaining("/api/archive/discovery"), 0, "Guests skip the personal archive client");
+    assert.equal(await countScriptsContaining("다음 카드"), 0, "Guests skip the personal taste detail controls");
 
     const publicFeedPath = "/api/public/social";
     assert.equal(await countScriptsContaining(publicFeedPath), 0, "Discovery does not load the public feed");
@@ -94,15 +96,18 @@ export async function checkDiscoveryEntry(page, base) {
   const posters = [];
   const scripts = Promise.withResolvers();
   let workspaceScripts = Promise.withResolvers();
+  let heldWorkspaceScripts = 0;
   let entryScripts;
   const stylesheets = Promise.withResolvers();
   const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
   let directEntry = false;
   let heldStylesheets = 0;
+  let filmPageRequests = 0;
   await page.setCacheEnabled(false);
   await page.setRequestInterception(true);
   async function intercept(request) {
     const path = new URL(request.url()).pathname;
+    if (directEntry && path === "/films") filmPageRequests += 1;
     const variant = path.match(matchPoster)?.[1];
     if (variant) {
       posters.push(variant);
@@ -114,8 +119,12 @@ export async function checkDiscoveryEntry(page, base) {
       await stylesheets.promise;
     }
     if (directEntry && request.resourceType() === "script" && path.startsWith("/_next/")) {
-      if (entryScripts && !entryScripts.has(request.url())) await workspaceScripts.promise;
-      else await scripts.promise;
+      if (entryScripts && !entryScripts.has(request.url())) {
+        heldWorkspaceScripts += 1;
+        await workspaceScripts.promise;
+      } else {
+        await scripts.promise;
+      }
     }
     return request.continue();
   }
@@ -152,6 +161,7 @@ export async function checkDiscoveryEntry(page, base) {
     // Hold the deferred workspace separately. The initial menu should become
     // interactive without replacing the content that is already on screen.
     const pendingMain = await page.waitForSelector("main[aria-busy]");
+    assert.ok(await page.$('header a[href="/films"][aria-label="영화 검색"]'), "The search link exists before hydration");
     entryScripts = new Set(await page.$$eval("script[src]", nodes => nodes.map(node => node.src)));
     scripts.resolve();
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
@@ -160,6 +170,7 @@ export async function checkDiscoveryEntry(page, base) {
     await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });
     await page.waitForFunction(() => performance.getEntriesByType("resource")
       .some(entry => entry.name.endsWith("/glass-figure/glass-figure.js")));
+    assert.equal(filmPageRequests, 0, "The search link does not prefetch the films page on entry");
     assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
     await page.evaluate(async () => { await document.fonts.ready; });
     const interactiveTop = await readPosterTop(page);
@@ -193,8 +204,10 @@ export async function checkDiscoveryEntry(page, base) {
     // Reload the same entry with its menu ready but the workspace still in flight.
     // A late discovery render must not undo the user's first navigation.
     workspaceScripts = Promise.withResolvers();
+    heldWorkspaceScripts = 0;
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
+    assert.ok(heldWorkspaceScripts > 0, "The discovery workspace is in flight when the menu activates");
     const friends = 'nav a[href="#friends"]';
     if (isMobile) await page.tap(friends);
     // Chrome can still be restoring the previous scroll position on reload.
@@ -203,7 +216,10 @@ export async function checkDiscoveryEntry(page, base) {
     await page.waitForSelector(friends + '[aria-current="page"]', { visible: true });
     assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
     workspaceScripts.resolve();
-    await page.waitForSelector("#public-records-title", { visible: true });
+    await page.waitForSelector(
+      'main:not([aria-busy]) .public-community:not(:has([role="status"], [role="alert"])) #public-records-title',
+      { visible: true },
+    );
     assert.equal(new URL(page.url()).hash, "#friends", "The loaded workspace keeps the selected tab");
   } finally {
     stylesheets.resolve();

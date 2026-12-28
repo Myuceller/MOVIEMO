@@ -27,7 +27,8 @@ const GlobalSearch = dynamic(() => import("@/components/search/global-search").t
 });
 
 function MovieSearchLink() {
-  return <Link className={styles.printNav} href="/films" aria-label="영화 검색"><Search size={19} /></Link>;
+  // 비회원과 세션 확인 중에는 검색 링크만 표시하고 영화 목록은 이동할 때 받는다.
+  return <Link className={styles.printNav} href="/films" prefetch={false} aria-label="영화 검색"><Search size={19} /></Link>;
 }
 
 export function WorkspaceHeader({
