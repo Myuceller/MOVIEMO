@@ -12,6 +12,7 @@ import {
   type ListSection, type ViewingFilter,
 } from "./list-discovery-model";
 import type { AppRoutes } from "./navigation";
+import { watchedPercentage } from "./list-model";
 import { ApiError } from "./native-api";
 import { AccountBoundary } from "./social";
 import { Resource, useAccount, useMutation } from "./social/requests";
@@ -193,7 +194,7 @@ function ListCard({ list, onOpen }: { list: DiscoveryList; onOpen: (id: string) 
       <Text style={styles.title}>{list.title}</Text>
       <Text style={styles.caption}>
         {list.ownerName} · {list.itemCount}편
-        {userId && " · " + list.watchedCount + "편 관람"}
+        {userId && " · " + list.watchedCount + "편 관람 (" + watchedPercentage(list.watchedCount, list.itemCount) + "%)"}
         {list.saved && " · 저장됨"}
       </Text>
       <View style={styles.wrap}>
@@ -237,7 +238,7 @@ function ListDetail({ list, onCategory }: { list: DiscoveryListDetail; onCategor
       ListHeaderComponent={
         <View style={styles.stack}>
           <Text style={styles.heading}>{list.title}</Text>
-          <Text style={styles.caption}>{list.ownerName} · {items.length}편 중 {watchedCount}편 관람</Text>
+          <Text style={styles.caption}>{list.ownerName} · {items.length}편 중 {watchedCount}편 관람 · {watchedPercentage(watchedCount, items.length)}%</Text>
           {!!list.description && <Text style={styles.note}>{list.description}</Text>}
           {list.ownerId && (
             <SafetyActions name={list.ownerName} target={{ targetType: "profile", targetUserId: list.ownerId }} />

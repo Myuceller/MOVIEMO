@@ -77,12 +77,13 @@ export function SafetyActions({ target, name }: { target: ReportTarget; name: st
   const styles = useSocialStyles();
   const { userId } = useAccount();
   const [expanded, setExpanded] = useState(false);
-  if (!userId) return <ReportAction label="신고 방법" />;
+  if (!userId) return <ReportAction label="신고 방법" quiet />;
   if (userId === target.targetUserId) return null;
 
   return (
     <View style={styles.stack}>
       <Action
+        quiet
         label={expanded ? "닫기" : "신고 · 차단"}
         selected={expanded}
         onPress={() => setExpanded(!expanded)}

@@ -1,0 +1,166 @@
+import { useCallback, useState } from "react";
+import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import Feather from "@expo/vector-icons/Feather";
+import type { OwnProfile, SocialSummary } from "@moviemo/types";
+import { createThemedStyles, useAppearance } from "./appearance";
+import { useAuth } from "./auth";
+import { requestJson } from "./native-api";
+import { useGuide } from "./onboarding";
+import { useSocialRefresh } from "./social/requests";
+import { Avatar } from "./social/ui";
+
+interface AccountSummary {
+  userId: string;
+  revision: number;
+  profile?: OwnProfile;
+  notifications: number;
+}
+
+export function useWorkspaceAccount(origin: string) {
+  const { session } = useAuth();
+  const { revision } = useSocialRefresh();
+  const [account, setAccount] = useState<AccountSummary>();
+  const member = session && !session.user.is_anonymous ? session : undefined;
+  const userId = member?.user.id;
+  const token = member?.access_token;
+
+  useFocusEffect(useCallback(() => {
+    if (!token || !userId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let updating = false;
+    async function updateHeader(memberId: string, accessToken: string) {
+      if (updating || signal.aborted) return;
+      updating = true;
+      const [profile, summary] = await Promise.allSettled([
+        requestJson<OwnProfile>(origin, "/api/profile", accessToken, { signal }),
+        requestJson<SocialSummary>(origin, "/api/social?tab=summary", accessToken, { signal }),
+      ]);
+      updating = false;
+      if (signal.aborted) return;
+      const notifications = summary.status === "fulfilled"
+        ? summary.value.incomingRequests + summary.value.incomingGroupInvitations
+        : 0;
+      setAccount({
+        userId: memberId,
+        revision,
+        profile: profile.status === "fulfilled" && profile.value.id === memberId ? profile.value : undefined,
+        notifications,
+      });
+    }
+
+    void updateHeader(userId, token);
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void updateHeader(userId, token);
+    });
+    return () => {
+      controller.abort();
+      subscription.remove();
+    };
+  }, [origin, token, userId, revision]));
+
+  const current = userId && account?.userId === userId && account.revision === revision ? account : undefined;
+  return { signedIn: !!member, profile: current?.profile, notifications: current?.notifications ?? 0 };
+}
+
+export function GuestNotice() {
+  const { session } = useAuth();
+  const { openGuide } = useGuide();
+  const styles = useStyles();
+  if (session && !session.user.is_anonymous) return null;
+  return (
+    <View style={styles.notice}>
+      <Text style={styles.noticeText}>
+        로그인 없이 기록해 보세요. 로그인하면 기기에 저장한 기록을 백업할 수 있어요.{"  "}
+        <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>무비모 소개 ↗</Text>
+      </Text>
+    </View>
+  );
+}
+
+export function Brand({ onPress }: { onPress: () => void }) {
+  const { width } = useWindowDimensions();
+  const styles = useStyles();
+  const compact = width <= 400;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="무비모 홈" style={styles.brand} onPress={onPress}>
+      <View style={[styles.mark, compact && styles.smallMark]}>
+        <View style={styles.dots}><View style={styles.dot} /><View style={styles.dot} /></View>
+        <View style={styles.dots}><View style={styles.dot} /><View style={styles.dot} /></View>
+      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.wordmark, compact && styles.smallTitle]}>무비모</Text>
+    </Pressable>
+  );
+}
+
+interface HeaderProps {
+  account: ReturnType<typeof useWorkspaceAccount>;
+  saving: boolean;
+  printing: boolean;
+  spotlight: boolean;
+  onHome: () => void;
+  onPrint: () => void;
+  onSearch: () => void;
+  onProfile: () => void;
+}
+
+export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, onPrint, onSearch, onProfile }: HeaderProps) {
+  const { openLogin } = useAuth();
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const { width } = useWindowDimensions();
+  const compact = width <= 400;
+  const { profile, signedIn } = account;
+  return (
+    <View style={[styles.header, compact && styles.compact, spotlight && styles.spotlight]}>
+      <Brand onPress={onHome} />
+      <Pressable accessibilityRole="button" accessibilityLabel="프린트룸" accessibilityState={{ selected: printing }}
+        style={[styles.circle, spotlight && styles.outline, printing && styles.active]} onPress={onPrint}>
+        <Feather name="printer" size={17} color={printing ? colors.onAction : colors.text} />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={signedIn ? "영화, 인물, 유저 검색" : "영화 검색"}
+        style={[styles.circle, spotlight && styles.outline]} onPress={onSearch}>
+        <Feather name="search" size={19} color={colors.text} />
+      </Pressable>
+      {signedIn ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="내 프로필" style={styles.avatar} onPress={onProfile}>
+          <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? "나의 계정"}
+            size={38} titleId={profile?.equippedTitle} />
+        </Pressable>
+      ) : (
+        <Pressable accessibilityRole="button" disabled={saving} onPress={openLogin}
+          style={[styles.login, compact && styles.smallLogin, saving && styles.busy]}>
+          <Text style={styles.loginText} maxFontSizeMultiplier={1.25}>로그인</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  header: { paddingHorizontal: 20, paddingVertical: 14, gap: 8, alignItems: "center", flexDirection: "row" },
+  compact: { paddingHorizontal: 16, gap: 6 },
+  spotlight: { backgroundColor: colors.card },
+  brand: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 8, marginRight: "auto", minHeight: 44 },
+  mark: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.accent, gap: 3, padding: 5 },
+  smallMark: { width: 24, height: 24 },
+  dots: { flexDirection: "row", flex: 1, gap: 3 },
+  dot: { flex: 1, backgroundColor: "#fff", borderRadius: 5 },
+  wordmark: { color: colors.text, flexShrink: 1, fontWeight: "900", fontSize: 23, letterSpacing: -0.6 },
+  smallTitle: { fontSize: 20 },
+  circle: {
+    width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 21,
+    backgroundColor: colors.card, boxShadow: "0 2px 8px #0000000f",
+  },
+  outline: { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
+  avatar: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  active: { backgroundColor: colors.action },
+  login: { minHeight: 44, borderRadius: 26, paddingHorizontal: 22, backgroundColor: colors.action, justifyContent: "center" },
+  smallLogin: { paddingHorizontal: 16 },
+  loginText: { fontWeight: "700", fontSize: 15, letterSpacing: -0.2, color: colors.onAction },
+  busy: { opacity: 0.5 },
+  notice: { paddingVertical: 16, paddingHorizontal: 24, backgroundColor: colors.notice },
+  noticeText: { lineHeight: 25, color: colors.noticeText, textAlign: "center", fontSize: 14 },
+  more: { textDecorationLine: "underline" },
+}));

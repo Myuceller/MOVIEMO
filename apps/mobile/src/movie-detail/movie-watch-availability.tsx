@@ -30,17 +30,18 @@ interface AvailabilityResult {
   availability: KoreanMovieWatchAvailability | null;
 }
 
-export function useWatchAvailability(baseUrl: string, movieId: string) {
+export function useWatchAvailability(baseUrl: string, movieId: string | undefined) {
   const [requestId, setRequestId] = useState(0);
   const [result, setResult] = useState<AvailabilityResult | null>(null);
   const current = result?.requestId === requestId ? result : null;
 
   useEffect(() => {
+    if (!movieId) return;
     const controller = new AbortController();
 
-    async function loadAvailability() {
+    async function loadAvailability(id: string) {
       try {
-        const availability = await fetchWatchAvailability(baseUrl, movieId, controller.signal);
+        const availability = await fetchWatchAvailability(baseUrl, id, controller.signal);
         if (!controller.signal.aborted) {
           setResult({ requestId, availability });
         }
@@ -51,7 +52,7 @@ export function useWatchAvailability(baseUrl: string, movieId: string) {
       }
     }
 
-    void loadAvailability();
+    void loadAvailability(movieId);
     return () => controller.abort();
   }, [baseUrl, movieId, requestId]);
 

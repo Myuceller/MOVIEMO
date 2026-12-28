@@ -1,0 +1,135 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
+import { useRef, useState } from "react";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { createThemedStyles, useAppearance } from "../appearance";
+import { MoviePicker } from "../catalog";
+import { ArchiveEmpty } from "./archive-heading";
+import { Poster } from "./components";
+import { useArchive } from "./context";
+import { seoulDate } from "./model";
+
+export type DiarySelection = { day: string; pickingMovie: boolean };
+
+export function DiaryDay({ selection, onChange, entries, catalog, coverId, coverError, onCover }: {
+  selection: DiarySelection;
+  onChange: (selection?: DiarySelection) => void;
+  entries: ArchiveLog[];
+  catalog: Map<string, ArchiveMovie>;
+  coverId?: string;
+  coverError?: string;
+  onCover?: (day: string, logId: string) => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const { origin, openMovie, addViewing } = useArchive();
+  const [visible, setVisible] = useState(true);
+  const day = selection.day;
+  const future = day > seoulDate();
+  const pendingEditor = useRef<(() => void) | null>(null);
+
+  function finishDismissal() {
+    const open = pendingEditor.current;
+    pendingEditor.current = null;
+    onChange();
+    open?.();
+  }
+
+  function dismiss(open?: () => void) {
+    // iOS에서는 날짜 모달이 완전히 닫힌 후에 기록 편집 모달을 띄운다.
+    pendingEditor.current = open ?? null;
+    setVisible(false);
+    if (Platform.OS !== "ios") finishDismissal();
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onDismiss={Platform.OS === "ios" ? finishDismissal : undefined} onRequestClose={() => dismiss()}>
+      <View style={styles.backdrop}>
+        <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <Text style={styles.title} accessibilityRole="header">
+              {selection.pickingMovie ? "영화 선택" : Number(day.slice(5, 7)) + "월 " + Number(day.slice(8)) + "일의 장면"}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={() => dismiss()}>
+              <Ionicons name="close" size={22} color={colors.text} />
+            </Pressable>
+          </View>
+          <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            {selection.pickingMovie ? (
+              <MoviePicker exclude={new Set()} onAdd={movie => dismiss(() => addViewing(movie, day))} />
+            ) : (
+              <>
+                {entries.length > 1 && <Text style={styles.helper}>달력에 보여줄 대표 포스터를 골라주세요.</Text>}
+                {coverError && <Text style={styles.helper} accessibilityRole="alert">{coverError}</Text>}
+                {!entries.length && <ArchiveEmpty title="아직 붙이지 않은 포스터" description="이날 본 영화가 있다면 기록해 보세요." />}
+                {entries.map(log => {
+                  const movie = catalog.get(log.movieId);
+                  if (!movie) return null;
+                  const isCover = coverId === log.id;
+                  return (
+                    <View key={log.id} style={styles.row}>
+                      <Pressable style={styles.record} accessibilityRole="button"
+                        onPress={() => dismiss(() => openMovie(movie, log))}>
+                        <Poster movie={movie} origin={origin} style={styles.poster} />
+                        <View style={styles.details}>
+                          <Text style={styles.movie}>{movie.title}</Text>
+                          <Text style={styles.rating}>★ {log.rating?.toFixed(1) ?? "미평가"}</Text>
+                          <Text style={styles.review} numberOfLines={3}>
+                            {log.spoiler && log.review ? "스포일러가 포함된 감상" : log.review || "아직 남긴 리뷰가 없어요."}
+                          </Text>
+                        </View>
+                      </Pressable>
+                      {entries.length > 1 && onCover && (
+                        <Pressable accessibilityRole="radio" accessibilityState={{ checked: isCover }}
+                          accessibilityLabel={movie.title + " 대표 포스터로 설정"} hitSlop={6}
+                          style={[styles.cover, isCover && styles.selected]}
+                          onPress={() => onCover(day, log.id)}>
+                          <Text style={[styles.choice, isCover && styles.chosen]}>{isCover ? "표시중" : "표시"}</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  );
+                })}
+                <Pressable accessibilityRole="button" disabled={future} accessibilityState={{ disabled: future }}
+                  style={[styles.add, future && styles.disabled]} onPress={() => onChange({ day, pickingMovie: true })}>
+                  <Ionicons name="add" size={18} color={colors.onAction} />
+                  <Text style={styles.actionText}>{future ? "관람 후에 기록할 수 있어요" : "이 날짜에 영화 기록"}</Text>
+                </Pressable>
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: "#0007", justifyContent: "flex-end" },
+  sheet: {
+    backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, maxHeight: "88%",
+  },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+  title: { flex: 1, color: colors.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.7 },
+  close: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.subtle },
+  helper: { color: colors.muted, fontSize: 14, marginBottom: 14 },
+  row: { flexDirection: "row", gap: 8, paddingVertical: 18, borderTopWidth: 1, borderTopColor: colors.border },
+  record: { flex: 1, flexDirection: "row", gap: 14 },
+  poster: { width: 86 },
+  details: { flex: 1, gap: 8 },
+  movie: { fontSize: 17, letterSpacing: -0.5, color: colors.text, fontWeight: "700" },
+  rating: { fontSize: 21, fontWeight: "800", color: colors.accentText },
+  review: { color: colors.muted, fontSize: 14, lineHeight: 21 },
+  cover: { backgroundColor: colors.subtle, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8, alignSelf: "flex-start" },
+  choice: { color: colors.muted, fontSize: 13, fontWeight: "700" },
+  selected: { backgroundColor: colors.tint },
+  chosen: { color: colors.accentText },
+  add: {
+    backgroundColor: colors.action, borderRadius: 26, minHeight: 48, flexDirection: "row", gap: 7,
+    alignItems: "center", justifyContent: "center", marginTop: 20,
+  },
+  disabled: { opacity: 0.5 },
+  actionText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
+}));

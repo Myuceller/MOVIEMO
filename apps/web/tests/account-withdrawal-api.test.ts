@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { generateKeyPair } from "jose";
 import { createWithdrawalHandler } from "../src/server/account-cleanup/withdraw";
 import { deleteAccountData } from "../src/server/account-cleanup/database";
 import { deleteAccountAvatars } from "../src/server/account-cleanup/storage";
 import { finishAccountCleanup, listPendingCleanups } from "../src/server/account-cleanup/pending";
+import { appleAuthorizationCode, appleSubject, createAppleServer } from "./apple-withdrawal";
 import { createCleanupDatabase } from "./cleanup-database";
 
 const userId = "90000000-0000-4000-a000-000000000001";
@@ -23,7 +25,7 @@ function withdrawalRequest(body: unknown = confirmation, session: string | null 
   });
 }
 
-async function setupWithdrawal(t: TestContext) {
+async function setupWithdrawal(t: TestContext, apple?: Awaited<ReturnType<typeof createAppleServer>>) {
   const { db, pool } = await createCleanupDatabase(t, { enableAuthTriggers: true });
   await db.exec("CREATE TABLE auth.sessions(id uuid PRIMARY KEY, user_id uuid, created_at timestamptz)");
   await db.query("INSERT INTO auth.users(id) VALUES ($1), ($2)", [userId, otherUserId]);
@@ -34,6 +36,7 @@ async function setupWithdrawal(t: TestContext) {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
     SUPABASE_SECRET_KEY: "test-admin",
     KAKAO_ADMIN_KEY: "test-kakao",
+    ...apple?.environment,
   })) {
     const previous = process.env[name];
     process.env[name] = value;
@@ -45,12 +48,18 @@ async function setupWithdrawal(t: TestContext) {
 
   const actions: string[] = [];
   const state = {
+    appleUserId: apple ? userId : "",
     kakao: false, kakaoId: 123, authDeleted: false, retainAuth: false,
     storageAvailable: true, avatarRemoved: false, retainAvatar: false,
   };
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    if (url.origin === "https://appleid.apple.com") {
+      actions.push(url.pathname);
+      assert.ok(apple);
+      return apple.respond(request);
+    }
     const user = {
       id: userId,
       created_at: "2026-12-24T00:00:00Z",
@@ -58,6 +67,9 @@ async function setupWithdrawal(t: TestContext) {
       user_metadata: { id: "999" },
       identities: state.kakao ? [{ provider: "kakao", user_id: userId, id: "123" }] : [],
     };
+    if (state.appleUserId) {
+      user.identities.push({ provider: "apple", user_id: state.appleUserId, id: appleSubject });
+    }
     if (url.href === "https://kapi.kakao.com/v1/user/unlink") {
       assert.equal(request.method, "POST");
       assert.equal(request.headers.get("Authorization"), "KakaoAK test-kakao");
@@ -146,6 +158,73 @@ test("본인 확인, 현재 세션의 로그인 시각, 사진 저장소를 검�
     db.query("INSERT INTO moviemo.archive_owners(user_id) VALUES ($1)", [userId]),
     { code: "23503" },
   );
+});
+
+test("Apple 연결 계정도 인증 코드를 보내지 않는 기존 앱에서는 기존 탈퇴 절차를 유지한다", async t => {
+  const { withdraw, state, actions } = await setupWithdrawal(t);
+  state.appleUserId = userId;
+  assert.equal((await withdraw(withdrawalRequest())).status, 204);
+  assert.deepEqual(actions, ["delete-auth", "delete-avatar"]);
+});
+
+test("탈퇴할 회원과 Apple 계정이 일치하고 연결이 해제된 후에만 인증과 기록을 삭제한다", async t => {
+  const apple = await createAppleServer();
+  const { db, pool, withdraw, state, actions, owners } = await setupWithdrawal(t, apple);
+  const body = { ...confirmation, appleAuthorizationCode };
+
+  async function expectFailure(code: string, expectedActions: string[]) {
+    const response = await withdraw(withdrawalRequest(body));
+    const result = await response.json();
+    assert.equal(result.error.code, code);
+    assert.doesNotMatch(JSON.stringify(result), /private-|one-time-code/);
+    assert.deepEqual(actions.splice(0), expectedActions);
+    assert.deepEqual(await listPendingCleanups(pool), []);
+    assert.equal((await owners()).length, 2);
+  }
+
+  body.appleAuthorizationCode = " ";
+  await expectFailure("APPLE_AUTHORIZATION_INVALID", []);
+  body.appleAuthorizationCode = appleAuthorizationCode;
+  body.expectedUserId = otherUserId;
+  await expectFailure("ACCOUNT_CHANGED", []);
+  body.expectedUserId = userId;
+  await db.exec("UPDATE auth.sessions SET created_at = now() - interval '16 minutes'");
+  await expectFailure("REAUTHENTICATION_REQUIRED", []);
+  await db.exec("UPDATE auth.sessions SET created_at = now()");
+  state.appleUserId = "";
+  await expectFailure("APPLE_ACCOUNT_MISMATCH", []);
+  state.appleUserId = otherUserId;
+  await expectFailure("APPLE_ACCOUNT_MISMATCH", []);
+  state.appleUserId = userId;
+  delete process.env.APPLE_PRIVATE_KEY;
+  await expectFailure("APPLE_UNLINK_UNAVAILABLE", []);
+  process.env.APPLE_PRIVATE_KEY = apple.environment.APPLE_PRIVATE_KEY;
+
+  apple.state.tokenStatus = 400;
+  await expectFailure("APPLE_UNLINK_FAILED", ["/auth/token"]);
+  apple.state.tokenStatus = 200;
+  apple.state.subject = "another-apple-user";
+  await expectFailure("APPLE_ACCOUNT_MISMATCH", ["/auth/token", "/auth/keys"]);
+  apple.state.subject = appleSubject;
+  const validClaims = { ...apple.state };
+  const wrongKey = await generateKeyPair("RS256");
+  for (const invalidToken of [
+    { signingKey: wrongKey.privateKey },
+    { audience: "another-app" },
+    { issuer: "another-issuer" },
+    { expiresIn: "-1m" },
+  ]) {
+    Object.assign(apple.state, validClaims, invalidToken);
+    await expectFailure("APPLE_UNLINK_FAILED", ["/auth/token"]);
+  }
+  Object.assign(apple.state, validClaims);
+  apple.state.revokeStatus = 503;
+  await expectFailure("APPLE_UNLINK_FAILED", ["/auth/token", "/auth/revoke"]);
+  apple.state.revokeStatus = 200;
+  assert.equal((await withdraw(withdrawalRequest(body))).status, 204);
+  assert.deepEqual(actions, ["/auth/token", "/auth/revoke", "delete-auth", "delete-avatar"]);
+  assert.deepEqual(await owners(), [{ user_id: otherUserId }]);
+  assert.deepEqual(await listPendingCleanups(pool), []);
 });
 
 test("인증 삭제가 불확실하면 앱 기록을 지우지 않고 사진 정리가 실패하면 재처리 대상으로 남긴다", async t => {

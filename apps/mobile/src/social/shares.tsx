@@ -11,7 +11,7 @@ import type { GroupControls } from "./groups";
 import { hasWatcherListChanged, sharedListQuery, toggleSelection, watcherPermissions } from "./model";
 import { Resource, useAccount } from "./requests";
 import { SafetyActions } from "./safety";
-import { Action, confirmAction, MovieRow, useSocialStyles } from "./ui";
+import { Action, Avatar, confirmAction, MovieRow, useSocialStyles } from "./ui";
 
 export function MoviePicker({ saving, onSelect, excludedIds = [] }: {
   saving: boolean;
@@ -110,13 +110,26 @@ function ShareForm({ category, detail, saving, onSubmit }: ShareProps) {
   const { colors } = useAppearance();
   const { userId } = useAccount();
   const [watcherIds, setWatcherIds] = useState(() => userId ? [userId] : []);
+  const [choicesVersion, setChoicesVersion] = useState(0);
   const [note, setNote] = useState("");
   const groupId = detail.group.id;
 
   if (category === "lists") {
     return (
-      <Resource<FilmListChoice[]> path="/api/lists?view=choices">
-        {lists => <ShareList lists={lists} detail={detail} saving={saving} onSubmit={onSubmit} />}
+      <Resource<FilmListChoice[]> key={choicesVersion} path="/api/lists?view=choices" refreshWhileVisible>
+        {lists => (
+          <ShareList
+            lists={lists}
+            detail={detail}
+            saving={saving}
+            onSubmit={async action => {
+              const result = await onSubmit(action);
+              // 다른 기기에서 비공개로 바꾼 리스트를 다시 선택하지 않도록 한다.
+              if (!result) setChoicesVersion(version => version + 1);
+              return result;
+            }}
+          />
+        )}
       </Resource>
     );
   }
@@ -198,6 +211,14 @@ function WatcherDetails(props: WatchedShareProps) {
 
   return (
     <>
+      {share.watchers.length > 0 && (
+        <View style={styles.row}>
+          {share.watchers.slice(0, 5).map(watcher => (
+            <Avatar key={watcher.id} name={watcher.name} uri={watcher.avatarUrl} size={30} />
+          ))}
+          {share.watchers.length > 5 && <Text style={styles.caption}>+{share.watchers.length - 5}</Text>}
+        </View>
+      )}
       <Action
         label={open ? "명단 닫기" : describeWatchers(share.watchers, detail.members) + "  ›"}
         selected={open}
@@ -247,7 +268,7 @@ function SharedList({ groupId, listId, title }: { groupId: string; listId: strin
 
 const addLabels = {
   lists: "＋ 리스트 올리기",
-  watched: "＋ 함께 본 영화 추가",
+  watched: "＋ 영화 추가",
   recommendation: "＋ 영화 추천",
 };
 
@@ -260,17 +281,21 @@ export function GroupShares(props: ShareProps) {
     category === "lists" ? share.listId !== null : share.movieCategory === category
   );
   const groupId = detail.group.id;
+  const section = { watched: "함께 본 영화", lists: "리스트", recommendation: "추천" }[category];
   function removeShare(share: GroupShare) {
     confirmAction("공유 취소", "그룹에서 이 항목을 지울까요?", () =>
       onSubmit({ action: "removeShare", groupId, shareId: share.id }));
   }
   return (
     <>
-      <Action
-        label={adding ? "닫기" : addLabels[category]}
-        onPress={() => setAdding(!adding)}
-        selected={adding}
-      />
+      <View style={styles.row}>
+        <Text style={[styles.title, styles.grow]}>{section} {shares.length}{category === "lists" ? "개" : "편"}</Text>
+        <Action
+          label={adding ? "닫기" : addLabels[category]}
+          onPress={() => setAdding(!adding)}
+          primary={!adding}
+        />
+      </View>
       {adding && <ShareForm {...props} />}
       {!shares.length && <Text style={styles.caption}>아직 공유한 항목이 없어요.</Text>}
       {shares.map(share => (

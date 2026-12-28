@@ -4,7 +4,7 @@ export const guideSteps = [
   {
     id: "search",
     title: "최근에 본 영화가 있나요?",
-    description: "‘＋ 영화 기록하기’를 눌러 영화를 찾아보세요.\n상세 화면에서 ‘별점·감상 기록하기’를 선택해요.",
+    description: "‘＋ 영화 기록하기’를 눌러 영화를 찾아보세요.\n포스터를 누르면 바로 별점과 감상을 남길 수 있어요.",
   },
   {
     id: "rate",
@@ -14,7 +14,7 @@ export const guideSteps = [
   {
     id: "backup",
     title: "계정 연결은 선택이에요",
-    description: "계정 없이 바로 기록할 수 있어요.\n앱을 지우거나 휴대폰을 바꾸기 전엔 오른쪽 위 ‘백업’에서 계정을 연결해 주세요.",
+    description: "계정 없이 바로 기록할 수 있어요.\n앱을 지우거나 휴대폰을 바꾸기 전엔 오른쪽 위 ‘로그인’에서 기록을 백업해 주세요.",
   },
 ] as const;
 

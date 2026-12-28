@@ -5,8 +5,25 @@ import { collectionRows } from "./archive/model";
 export type Edition = "rating" | "tier";
 export type PrintTheme = ArchiveThemeKey | "overall";
 
-// 포스터가 담긴 캡처가 기기의 최대 이미지 높이를 넘지 않게 나눈다.
-const rowsPerPage = 8;
+export const rowsPerPage = 8;
+export const printRowHeight = 76;
+const reservedPaperSpace = 240;
+const maximumPaperWidth = 380;
+// 인쇄용 뷰를 원본 해상도로 그린다. RGBA 버퍼 하나를 약 40MB 이내로 유지한다.
+const maximumRasterPixels = 10_000_000;
+const maximumHeightPx = 16_000;
+
+export function canCapturePaper(width: number, height: number, pixelRatio: number) {
+  const widthPx = Math.ceil(width * pixelRatio);
+  const heightPx = Math.ceil(height * pixelRatio);
+  return widthPx > 0 && heightPx > 0 && heightPx <= maximumHeightPx && widthPx * heightPx <= maximumRasterPixels;
+}
+
+export function printLayout(movieCount: number, availableWidth: number, pixelRatio: number) {
+  const paperWidth = Math.min(availableWidth, maximumPaperWidth);
+  const fullHeight = reservedPaperSpace + printRowHeight * movieCount;
+  return { paperWidth, fitsOneSheet: canCapturePaper(paperWidth, fullHeight, pixelRatio) };
+}
 
 export function printItems(archive: PersonalArchive, edition: Edition, theme: PrintTheme) {
   const items = collectionRows(archive, "recorded", false).flatMap(({ movie, log }) => {
@@ -28,7 +45,8 @@ export function printItems(archive: PersonalArchive, edition: Edition, theme: Pr
 
 export type PrintItem = ReturnType<typeof printItems>[number];
 
-export function printPage(items: PrintItem[], requestedPage: number) {
+export function printPage(items: PrintItem[], requestedPage: number, format: "pages" | "single" = "pages") {
+  if (format === "single") return { page: 1, count: 1, offset: 0, rows: items };
   const count = Math.max(1, Math.ceil(items.length / rowsPerPage));
   const page = Math.min(Math.max(1, requestedPage), count);
   const offset = (page - 1) * rowsPerPage;

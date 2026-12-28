@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Feather from "@expo/vector-icons/Feather";
 import {
   ActivityIndicator,
   Keyboard,
@@ -23,6 +24,7 @@ type FilmsPageProps = {
   page: number;
   onSearch: (query: string) => void;
   onPage: (page: number) => void;
+  onRecord: (movie: Movie) => void;
   onDetails: (id: string) => void;
   onProfile?: (id: string) => void;
 };
@@ -32,7 +34,7 @@ type CatalogState =
   | { status: "error"; message: string }
   | { status: "ready"; result: MovieListResponse };
 
-export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, onProfile }: FilmsPageProps) {
+export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, onRecord, onProfile }: FilmsPageProps) {
   const styles = useStyles();
   const { colors } = useAppearance();
   const { session } = useAuth();
@@ -45,9 +47,21 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
   const [searchInput, setSearchInput] = useState(query);
   const [attempt, setAttempt] = useState(0);
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
+  const pendingQuery = searchInput.trim();
+  const waiting = pendingQuery !== query;
 
   useEffect(() => {
-    if (unified) return;
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      setMoviesOnly(false);
+      setCatalog({ status: "loading" });
+      onSearch(pendingQuery);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [pendingQuery, waiting, onSearch]);
+
+  useEffect(() => {
+    if (unified || waiting) return;
     const request = new AbortController();
     const { signal } = request;
 
@@ -70,7 +84,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
 
     void loadPage();
     return () => request.abort();
-  }, [baseUrl, query, page, attempt, unified]);
+  }, [baseUrl, query, page, attempt, unified, waiting]);
 
   function handleRetry() {
     setCatalog({ status: "loading" });
@@ -85,19 +99,14 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
       handleRetry();
       return;
     }
+    setCatalog({ status: "loading" });
     onSearch(nextQuery);
   }
 
   return (
     <View style={[styles.page, isWide && styles.widePage, { minHeight: height / 2 }]}>
-      <Text style={styles.eyebrow}>MOVIEMO</Text>
-      <Text accessibilityRole="header" style={[styles.title, isWide && styles.wideTitle]}>
-        {query ? `‘${query}’ 검색 결과` : "다음 장면을 골라볼까요?"}
-      </Text>
-      <Text style={styles.intro}>
-        {token ? "영화, 인물, 유저를 한 번에 찾아보세요." : "영화를 찾아보고 나만의 별점과 감상을 기록하세요."}
-      </Text>
       <View style={styles.form}>
+        <Feather name="search" size={18} color={colors.muted} />
         <TextInput
           accessibilityLabel={token ? "영화, 인물, 유저 검색" : "영화 검색"}
           style={styles.input}
@@ -112,21 +121,23 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
         />
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="검색"
           onPress={handleSearch}
           style={({ pressed }) => [styles.searchButton, pressed && styles.pressed]}
         >
-          <Text style={styles.searchLabel}>검색</Text>
+          <Feather name="arrow-right" size={19} color={colors.onAction} />
         </Pressable>
       </View>
-      {unified && token && (
-        <MemberSearch key={socialRevision + "/" + attempt} origin={baseUrl} query={query} token={token}
-          onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />
+      {!waiting && !query && <Text accessibilityRole="header" style={styles.title}>다음 장면을 골라볼까요?</Text>}
+      {!waiting && unified && token && (
+        <MemberSearch key={JSON.stringify([socialRevision, attempt, query])} origin={baseUrl} query={query} token={token}
+          onRecord={onRecord} onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />
       )}
-      {token && query.length > 60 && <Text style={styles.message}>60자가 넘는 검색어는 영화만 검색해요.</Text>}
-      {!unified && catalog.status === "loading" && (
+      {!waiting && token && query.length > 60 && <Text style={styles.message}>60자가 넘는 검색어는 영화만 검색해요.</Text>}
+      {(waiting || (!unified && catalog.status === "loading")) && (
         <ActivityIndicator accessibilityLabel="영화 목록 불러오는 중" color={colors.accent} />
       )}
-      {!unified && catalog.status === "error" && (
+      {!waiting && !unified && catalog.status === "error" && (
         <View style={styles.error}>
           <Text accessibilityRole="alert" style={styles.message}>{catalog.message}</Text>
           <Pressable
@@ -138,9 +149,9 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
           </Pressable>
         </View>
       )}
-      {!unified && catalog.status === "ready" && (
+      {!waiting && !unified && catalog.status === "ready" && (
         <>
-          <MovieGrid origin={baseUrl} movies={catalog.result.data} onDetails={onDetails} />
+          <MovieGrid origin={baseUrl} movies={catalog.result.data} onRecord={onRecord} />
           <View style={styles.pagination} accessibilityLabel="영화 목록 페이지">
             {page > 1 && (
               <Pressable
@@ -173,10 +184,10 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
 type MovieGridProps = {
   origin: string;
   movies: Movie[];
-  onDetails: FilmsPageProps["onDetails"];
+  onRecord: FilmsPageProps["onRecord"];
 };
 
-function MovieGrid({ movies, onDetails, origin }: MovieGridProps) {
+function MovieGrid({ movies, onRecord, origin }: MovieGridProps) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const isWide = width > 760;
@@ -194,7 +205,7 @@ function MovieGrid({ movies, onDetails, origin }: MovieGridProps) {
         <Pressable
           key={movie.id}
           accessibilityRole="link"
-          onPress={() => onDetails(movie.id)}
+          onPress={() => onRecord(movie)}
           style={({ pressed }) => [
             styles.card,
             isWide && styles.wideCard,
@@ -220,42 +231,26 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
     width: "100%",
     maxWidth: 1200,
     alignSelf: "center",
-    paddingHorizontal: 24,
-    marginTop: 35,
-    marginBottom: 54,
+    paddingHorizontal: 17,
+    marginTop: 12,
+    marginBottom: 42,
   },
-  widePage: { marginTop: 54 },
-  eyebrow: { color: colors.muted, fontSize: 11, lineHeight: 20, fontWeight: "700", letterSpacing: 1.5 },
+  widePage: { marginTop: 28 },
   title: {
-    marginVertical: 23,
-    color: colors.text,
-    fontSize: 34,
-    lineHeight: 41,
-    fontWeight: "700",
-    letterSpacing: -2,
+    marginBottom: 18, color: colors.text, fontSize: 24, lineHeight: 32,
+    fontWeight: "800", letterSpacing: -1.1,
   },
-  wideTitle: { fontSize: 44, lineHeight: 53, marginVertical: 30 },
-  intro: { color: colors.muted, fontSize: 16, lineHeight: 29 },
-  form: { flexDirection: "row", gap: 12, marginVertical: 30 },
+  form: {
+    flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 24, minHeight: 48,
+    borderRadius: 14, backgroundColor: colors.subtle, paddingLeft: 14, paddingRight: 5,
+  },
   input: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 52,
-    padding: 15,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-    color: colors.text,
-    fontSize: 16,
+    flex: 1, minWidth: 0, minHeight: 44, padding: 0, color: colors.text, fontSize: 15,
   },
   searchButton: {
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    backgroundColor: colors.action,
-    borderRadius: 14,
+    width: 38, height: 38, borderRadius: 20, justifyContent: "center",
+    alignItems: "center", backgroundColor: colors.action,
   },
-  searchLabel: { color: colors.onAction, fontSize: 16 },
   pressed: { opacity: 0.65 },
   error: { alignItems: "center", gap: 16, paddingVertical: 30 },
   message: { color: colors.muted, fontSize: 16, lineHeight: 24, textAlign: "center" },

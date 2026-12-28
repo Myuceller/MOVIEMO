@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createDeviceArchive, type LocalArchive } from "../archive/device-archive";
 import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
 import { createAccount, type Account } from "./account";
+import { useAppleCredential } from "./apple-credential";
 import { loadPublicConfig } from "./config";
 import { MembershipBoundary, WithdrawalSheet } from "./account-settings";
 import { preparePKCE } from "./pkce";
@@ -39,6 +40,8 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   const [withdrawalId, setWithdrawalId] = useState<string>();
   const [problem, setProblem] = useState<{ message: string; project?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  useAppleCredential(account, session);
 
   useEffect(() => {
     let active = true;

@@ -1,51 +1,25 @@
 import { useAppearance } from "../appearance";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useArchive } from "../archive";
+import { useAuth } from "../auth";
+import type { AppRoutes } from "../navigation";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { findAchievement, formatWatchedDate } from "@moviemo/domain";
+import { findAchievement } from "@moviemo/domain";
 import { getProfileTasteFacts } from "@moviemo/domain/social-taste";
 import type {
-  FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialRecord, SocialSummary, SocialTab,
+  FriendshipAction, OwnProfile, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialSummary, SocialTab,
 } from "@moviemo/types";
 import { friendshipActions, publicQuery, readSharedCollection, socialQuery } from "./model";
+import { RecordPoster, Review, ReviewPlaceholders } from "./review";
+import { VisibilityLine } from "./profile";
 import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
-import { Action, Avatar, confirmAction, MovieRow, Pager, SearchField, useSocialStyles } from "./ui";
+import { Action, Avatar, confirmAction, IconButton, Pager, SearchField, useSocialStyles } from "./ui";
 
 type OpenProfile = (id: string) => void;
-
-function Review({ record, onProfile }: { record: SocialRecord; onProfile?: OpenProfile }) {
-  const styles = useSocialStyles();
-  const { onMovie } = useAccount();
-  const [revealed, setRevealed] = useState(false);
-  return (
-    <View style={styles.card}>
-      {onProfile && (
-        <Pressable style={styles.row} accessibilityRole="button" onPress={() => onProfile(record.userId)}>
-          <Avatar name={record.displayName} uri={record.avatarUrl} />
-          <View style={styles.grow}>
-            <Text style={styles.label}>{record.displayName}</Text>
-            <Text style={styles.caption}>{findAchievement(record.equippedTitle).title}</Text>
-          </View>
-          <Text style={styles.caption}>{formatWatchedDate(record.createdAt)}</Text>
-        </Pressable>
-      )}
-      <MovieRow
-        movie={record.movie}
-        detail={record.rating === null ? undefined : "★ " + record.rating.toFixed(1)}
-        onPress={onMovie}
-      />
-      {!!record.review && (
-        !record.spoiler || revealed
-          ? <Text style={styles.note}>{record.review}</Text>
-          : <Action label="스포일러 포함 · 감상 보기" onPress={() => setRevealed(true)} />
-      )}
-      <SafetyActions
-        name={record.displayName}
-        target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }}
-      />
-    </View>
-  );
-}
 
 const actionLabels: Record<FriendshipAction, string> = {
   request: "친구 요청", accept: "수락", decline: "거절", cancel: "요청 취소", remove: "친구 삭제",
@@ -87,22 +61,43 @@ function FriendCard({ person, onChange, onProfile }: {
     void modifyFriendship(action);
   }
   return (
-    <View style={styles.card}>
+    <View style={isProfileDetail ? styles.stack : styles.card}>
       <Pressable
         accessibilityRole={onProfile ? "button" : undefined}
         onPress={onProfile && (() => onProfile(person.id))}
-        style={styles.row}
+        style={isProfileDetail ? styles.center : styles.row}
       >
-        <Avatar name={person.displayName} uri={person.avatarUrl} />
-        <View style={styles.grow}>
-          <Text style={styles.title}>{person.displayName}</Text>
+        <Avatar
+          name={person.displayName}
+          uri={person.avatarUrl}
+          titleId={person.equippedTitle}
+          size={isProfileDetail ? 84 : 46}
+          animate={isProfileDetail}
+        />
+        <View style={isProfileDetail ? { alignItems: "center", gap: 6 } : styles.grow}>
+          <Text style={[styles.title, isProfileDetail && { fontSize: 24, textAlign: "center" }]}>{person.displayName}</Text>
           <Text style={styles.caption}>
             {findAchievement(person.equippedTitle).title} · 친구 {person.friendCount}명
           </Text>
         </View>
         {onProfile && <Text style={styles.title}>›</Text>}
       </Pressable>
-      <Text style={styles.caption}>{describeCollection(person)}</Text>
+      {isProfileDetail && person.canViewCollection ? (
+        <View style={[styles.card, styles.row]}>
+          <View style={[styles.grow, { alignItems: "center" }]}>
+            <Text style={styles.caption}>평가한 영화</Text>
+            <Text style={styles.title}>{person.ratedCount ?? 0}편</Text>
+          </View>
+          <View style={[styles.grow, { alignItems: "center" }]}>
+            <Text style={styles.caption}>작성한 리뷰</Text>
+            <Text style={styles.title}>{person.reviewCount ?? 0}개</Text>
+          </View>
+        </View>
+      ) : (
+        <Text style={[styles.caption, isProfileDetail && { textAlign: "center" }]}>
+          {!person.canViewCollection && <Ionicons name="lock-closed-outline" size={14} />} {describeCollection(person)}
+        </Text>
+      )}
       {userId !== person.id && (
         <View style={styles.wrap}>
           {person.friendship === "friends" && <Text style={styles.accent}>친구</Text>}
@@ -141,10 +136,30 @@ function TasteFacts({ collection }: { collection: SocialCollection }) {
   );
 }
 
+function ProfileRecords({ collection }: { collection: SocialCollection }) {
+  const [loadNext, setLoadNext] = useState(false);
+  if (!collection.profile.canViewCollection) return null;
+  const profile = collection.profile.id;
+  const params = new URLSearchParams({ profile, page: String(collection.page + 1) });
+  return (
+    <>
+      {collection.records.map(record => <Review key={record.id} record={record} />)}
+      {collection.hasNext && (loadNext ? (
+        <Resource<SocialCollection> path={"/api/social?" + params}>
+          {next => next.profile.id === profile && <ProfileRecords collection={next} />}
+        </Resource>
+      ) : (
+        <Action label="더 보기" onPress={() => setLoadNext(true)} />
+      ))}
+    </>
+  );
+}
+
 export function MemberProfile({ id, onChange }: { id: string; onChange: () => void }) {
   const styles = useSocialStyles();
-  const [page, setPage] = useState(1);
-  const params = new URLSearchParams({ profile: id, page: String(page) });
+  const { onMovie } = useAccount();
+  const [showAll, setShowAll] = useState(false);
+  const params = new URLSearchParams({ profile: id, page: "1" });
   return (
     <Resource<SocialCollection> path={"/api/social?" + params} refreshWhileVisible>
       {collection => (
@@ -153,9 +168,33 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
           {collection.profile.canViewCollection && (
             <>
               <TasteFacts collection={collection} />
-              {collection.records.map(record => <Review key={record.id} record={record} />)}
+              <View style={styles.row}>
+                <Text style={[styles.title, styles.grow]}>{showAll ? "모든 기록" : "최근 기록"}</Text>
+                {(showAll || collection.records.length > 0) && (
+                  <Action
+                    label={showAll ? "접기" : "전체 보기 ›"}
+                    quiet
+                    onPress={() => setShowAll(!showAll)}
+                  />
+                )}
+              </View>
+              {showAll ? (
+                <ProfileRecords collection={collection} />
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+                  {collection.records.slice(0, 5).map(record => (
+                    <Pressable
+                      key={record.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={record.movie.title + (record.rating === null ? " 미평가" : " " + record.rating.toFixed(1) + "점")}
+                      onPress={() => onMovie(record.movie.id)}
+                    >
+                      <RecordPoster record={record} />
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
               {!collection.records.length && <Text style={styles.caption}>아직 기록한 영화가 없어요.</Text>}
-              <Pager page={page} hasNext={collection.hasNext} onPage={setPage} />
             </>
           )}
         </>
@@ -169,7 +208,7 @@ function SharedLinkEntry() {
   const { colors } = useAppearance();
   const { origin, onOpenList, onOpenTier } = useAccount();
   const [value, setValue] = useState("");
-  const [open, setOpen] = useState(false);
+
   const collection = readSharedCollection(value, origin);
   function openCollection() {
     if (!collection) return;
@@ -178,43 +217,79 @@ function SharedLinkEntry() {
   }
 
   return (
-    <>
-      <Action label="리스트 · 티어표 공유 링크" selected={open} onPress={() => setOpen(!open)} />
-      {open && (
-        <View style={styles.card}>
-          <TextInput
-            style={styles.field}
-            accessibilityLabel="공유 링크"
-            placeholder="받은 주소 붙여넣기"
-            placeholderTextColor={colors.muted}
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardType="url"
-            value={value}
-            maxLength={2048}
-            onChangeText={setValue}
-            onSubmitEditing={openCollection}
-          />
-          {!!value.trim() && !collection && (
-            <Text style={styles.caption}>현재 연결된 {origin}의 공유 링크를 넣어 주세요.</Text>
-          )}
-          <Action label="열기" primary disabled={!collection} onPress={openCollection} />
-        </View>
+    <View style={styles.card}>
+      <Text style={styles.label}>리스트 · 티어표 공유 링크</Text>
+      <TextInput
+        style={styles.field}
+        accessibilityLabel="공유 링크"
+        placeholder="받은 주소 붙여넣기"
+        placeholderTextColor={colors.muted}
+        autoCorrect={false}
+        autoCapitalize="none"
+        keyboardType="url"
+        value={value}
+        maxLength={2048}
+        onChangeText={setValue}
+        onSubmitEditing={openCollection}
+      />
+      {!!value.trim() && !collection && (
+        <Text style={styles.caption}>현재 연결된 {origin}의 공유 링크를 넣어 주세요.</Text>
       )}
-    </>
+      <Action label="열기" primary disabled={!collection} onPress={openCollection} />
+    </View>
   );
 }
 
 type CommunityProps =
   | { profileId: string; onProfile?: never }
-  | { profileId?: never; onProfile: OpenProfile };
+  | { profileId?: never; onProfile: OpenProfile; revision: number; onSettings?: () => void };
 
-export function Community({ onProfile, profileId }: CommunityProps) {
+function PublicHeading({ profileName, onSettings }: { profileName?: string; onSettings?: () => void }) {
+  const styles = useSocialStyles();
+  const { userId } = useAccount();
+  const { saving } = useArchive();
+  const { openLogin } = useAuth();
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
+  const [showLink, setShowLink] = useState(false);
+  return (
+    <>
+      <View style={{ gap: 14 }}>
+        <View style={styles.row}>
+          <View style={[styles.grow, { gap: 12 }]}>
+            <Text style={[styles.caption, { fontSize: 9, letterSpacing: 1.5, lineHeight: 12 }]}>SCENES WE SHARE</Text>
+            <Text accessibilityRole="header" style={[styles.heading, { fontSize: 28, letterSpacing: -1.6 }]}>
+              {profileName ? profileName + "의 장면" : "함께 보는 영화 기록"}
+            </Text>
+          </View>
+          {onSettings && <IconButton icon="settings-outline" label="설정" onPress={onSettings} />}
+        </View>
+        <Text style={[styles.caption, { fontSize: 15, lineHeight: 24 }]}>공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.</Text>
+        <View style={styles.row}>
+          <Pressable
+            style={[styles.grow, { minHeight: 44, justifyContent: "center" }]}
+            accessibilityRole="button"
+            disabled={!userId && saving}
+            onPress={userId ? () => navigation.push("Movies", { query: "", page: 1 }) : openLogin}
+          >
+            <Text style={[styles.label, { fontSize: 13 }]}>{userId ? "기록 남기기 ↗" : "로그인하고 기록 남기기 ↗"}</Text>
+          </Pressable>
+          {!profileName && (
+            <IconButton icon="link-outline" label="리스트 · 티어표 공유 링크" onPress={() => setShowLink(!showLink)} />
+          )}
+        </View>
+      </View>
+      {showLink && <SharedLinkEntry />}
+    </>
+  );
+}
+
+export function Community(props: CommunityProps) {
+  const { onProfile, profileId } = props;
   const styles = useSocialStyles();
   const { userId } = useAccount();
   const [query, setQuery] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
-  const showProfiles = Boolean(profileId || (userId && query));
+  const showProfiles = Boolean(userId && query);
 
   function search(text: string) {
     setCursors([]);
@@ -222,12 +297,17 @@ export function Community({ onProfile, profileId }: CommunityProps) {
   }
   return (
     <>
-      {!profileId && <SharedLinkEntry />}
+      {profileId === undefined && <PublicHeading onSettings={props.onSettings} />}
       {userId && !profileId && <SearchField placeholder="공개 프로필 검색" onSearch={search} />}
-      {!userId && !profileId && <Text style={styles.caption}>계정을 연결하면 닉네임으로 검색할 수 있어요.</Text>}
-      <Resource<PublicSocial> path={publicQuery(query, profileId, cursors.at(-1))} refreshWhileVisible>
+      <Resource<PublicSocial>
+        key={profileId === undefined ? props.revision : profileId}
+        path={publicQuery(query, profileId, cursors.at(-1))}
+        placeholder={<ReviewPlaceholders />}
+        refreshWhileVisible
+      >
         {({ profiles, records, nextCursor, page }) => (
           <>
+            {profileId && <PublicHeading profileName={profiles[0]?.displayName} />}
             {showProfiles && profiles.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
                 {profiles.map(profile => (
@@ -252,7 +332,11 @@ export function Community({ onProfile, profileId }: CommunityProps) {
                 target={{ targetType: "profile", targetUserId: profileId }}
               />
             )}
-            {!records.length && <Text style={styles.caption}>표시할 공개 기록이 없어요.</Text>}
+            {!records.length && (
+              <Text style={[styles.caption, { textAlign: "center", paddingVertical: 108 }]}>
+                {page === 1 ? "아직 공개된 영화 기록이 없어요." : "이 페이지에 남은 공개 기록이 없어요."}
+              </Text>
+            )}
             {records.map(record => (
               <Review
                 key={record.userId + ":" + record.id}
@@ -299,6 +383,9 @@ function PeopleList({ tab, query = "", onProfile, onChange, revision }: Director
     <Resource<SocialList> key={revision} path={socialQuery(tab, query, page)}>
       {({ users, hasNext }) => (
         <>
+          {tab === "friends" && (
+            <Text style={styles.title}>{page === 1 && !hasNext ? "친구 " + users.length + "명" : "친구"}</Text>
+          )}
           {users.map(person => (
             <FriendCard key={person.id} person={person} onProfile={onProfile} onChange={onChange} />
           ))}
@@ -310,15 +397,19 @@ function PeopleList({ tab, query = "", onProfile, onChange, revision }: Director
   );
 }
 
-export function FriendDirectory({ onOpenGroups, ...props }: DirectoryProps & { onOpenGroups: () => void }) {
+export function FriendDirectory({ onOpenGroups, profile, ...props }: DirectoryProps & {
+  onOpenGroups: () => void;
+  profile?: OwnProfile;
+}) {
   const styles = useSocialStyles();
   const [query, setQuery] = useState("");
   const [showSent, setShowSent] = useState(false);
 
   return (
     <>
+      <VisibilityLine profile={profile} />
       <SearchField key={query} placeholder="닉네임으로 친구 찾기" initialQuery={query} onSearch={setQuery} />
-      <Resource<SocialSummary> key={props.revision} path="/api/social?tab=summary" refreshWhileVisible>
+      <Resource<SocialSummary> key={props.revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
         {summary => (
           <>
             {summary.incomingGroupInvitations > 0 && (
@@ -343,7 +434,6 @@ export function FriendDirectory({ onOpenGroups, ...props }: DirectoryProps & { o
         </>
       ) : (
         <>
-          <Text style={styles.title}>내 친구</Text>
           <PeopleList {...props} tab="friends" />
           <Action
             label={showSent ? "보낸 요청 닫기" : "보낸 요청 보기"}

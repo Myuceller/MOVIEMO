@@ -19,10 +19,25 @@ EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 �
 
 ## 2. 인증과 계정
 
-- Supabase의 허용된 복귀 주소에 각 대상의 `/auth/callback`을 등록한다. 로그인 시작 앱이 PKCE 검증값을 보관하고 HTTPS 웹 페이지는 고정 스킴으로 상태값과 일회용 코드 또는 실패 신호만 전달한다. 취소, 다른 앱 열기 차단, 콜백 재사용과 만료도 확인한다.
+- Google·카카오는 Supabase의 허용된 복귀 주소에 각 대상의 `/auth/callback`을 등록한다. 로그인 시작 앱이 PKCE 검증값을 보관하고 HTTPS 웹 페이지는 고정 스킴으로 상태값과 일회용 코드 또는 실패 신호만 전달한다. 취소, 다른 앱 열기 차단, 콜백 재사용과 만료도 확인한다.
 - 이메일 가입·재인증, Google, 카카오 로그인을 실제 제공자에서 시험한다. 카카오 이메일이 없는 계정과 [외부 연결 해제](kakao-unlink.md)도 포함한다. 비회원은 기기에만 기록하고 별도 익명 Auth 계정을 만들지 않는다. 이전 개발판 익명 계정이나 진행 중인 서버 이전 정보가 있으면 원본 인증 파일을 보존하고 계정 문의로 안내한다. 해당 서버 기록은 자동 이관하지 않는다.
 - 가입 전 계정은 동의를 완료하기 전까지 회원 데이터를 사용하지 않는다. [공통 문서 버전](../packages/domain/src/signup-documents.ts)은 앱에도 들어간다. 문서 개정 시 구버전 앱에서 가입을 마칠 수 있는지 확인하고 업데이트를 안내한다.
-- **iOS 제출 전 결정**. 현재 Google·카카오 로그인은 유지하고 Apple 로그인은 기본 비활성화했다. [Apple 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services)의 동등한 로그인 요건과 적용 여부를 검토한다. Apple 방식을 채택하면 [Supabase 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple), 비밀키 갱신, 비공개 이메일 중계, 탈퇴 시 토큰 취소와 서버 간 알림을 먼저 준비한다. [Apple 계정 삭제 지침](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)은 한국 개발자의 신규 Services ID 알림 엔드포인트도 설명한다. 현재 코드에는 Apple 토큰 폐기나 알림 수신이 없다. 검증이 끝나기 전에는 `EXPO_PUBLIC_APPLE_SIGN_IN=true`를 설정하지 않는다.
+
+### iPhone에서 Apple 로그인 테스트
+
+무비모는 iOS 시스템 인증 창에서 받은 ID 토큰과 앱에서 생성한 일회용 난수로 Supabase에 로그인한다. 기본 설정은 꺼져 있다. 아래 절차는 격리된 HTTPS 서버와 테스트 계정으로 진행한다.
+
+1. [Apple Developer Program 팀](https://developer.apple.com/help/account/reference/supported-capabilities-ios/)에서 App ID `com.myuceller.scenelog`의 **Sign in with Apple**을 켠다. Xcode에서 같은 팀과 권한이 포함된 서명 프로필을 사용한다.
+2. [Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple)의 **Authentication → Providers → Apple**에서 **Client IDs**에 같은 번들 ID를 추가하고 제공자를 켠다. 이 네이티브 로그인에는 웹 OAuth용 Services ID와 Client Secret이 필요 없다.
+3. `apps/mobile/.env.local`에 `EXPO_PUBLIC_API_URL`과 `EXPO_PUBLIC_APPLE_SIGN_IN=true`를 설정한다. `apps/mobile`에서 `npx expo prebuild --platform ios` 후 `npx expo run:ios --device`로 연결한 iPhone을 선택한다. [네이티브 권한](https://docs.expo.dev/versions/latest/sdk/apple-authentication/)을 바꾸면 다시 빌드한다. Metro와 EAS 빌드에도 각 환경의 설정값을 동일하게 적용한다.
+4. 테스트 영화 한 편을 기기에 기록하고 **설정 → 계정 연결과 기록 백업**에서 Apple 버튼을 누른다. 취소하면 기기 기록이 그대로 남고, 처음 가입하면 약관 동의 후 기록 백업 여부를 선택할 수 있어야 한다. 재로그인과 **나의 이메일 가리기**도 확인한다. 무비모는 Expo Go와 Android에 이 버튼을 표시하지 않는다.
+
+### Apple 연결 해제와 제출 전 확인
+
+- [Apple 로그인용 키](https://developer.apple.com/help/account/capabilities/create-a-sign-in-with-apple-private-key/)를 같은 App ID에 연결한다. [웹 서버 환경](../apps/web/.env.example)에만 `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`를 설정하고 해당 API를 앱보다 먼저 배포한다.
+- 탈퇴 전용 계정으로 재인증한다. 앱은 새 일회용 코드를 `DELETE /api/account`의 `appleAuthorizationCode`로 보내고 [서버](../apps/web/src/server/account-cleanup/apple.ts)는 Apple 계정을 대조한 뒤 토큰을 폐기한다. 취소·계정 불일치·폐기 실패 시 회원 데이터가 남아야 한다. 직접 해제를 선택하거나 코드 없이 탈퇴한 경우 [iPhone 설정에서 연결을 해제](https://support.apple.com/ko-kr/102571)한다.
+- Apple만 연결한 계정은 iPhone 설정에서 사용 중단 후 앱에 복귀하면 로그아웃되는지 확인한다. 이 검사는 실기기에서 진행한다. [비공개 이메일 중계](https://developer.apple.com/help/account/capabilities/configure-private-email-relay-service/)를 사용해 안내 메일을 보낸다면 발신 주소 등록과 수신도 확인한다.
+- 서버 간 알림 수신은 아직 구현하지 않았다. [Apple 계정 삭제 지침](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)에 따라 계정 변경 알림 수신을 준비한다. 한국 소재 개발자가 신규 Services ID를 등록하려면 알림 엔드포인트가 필요하다.
 
 ## 3. 실기기에서 확인할 결과
 

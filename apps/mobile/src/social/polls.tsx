@@ -1,6 +1,6 @@
 import { useAppearance } from "../appearance";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import {
   describePollDue, findLeadingCandidates, findPollWinner, formatPollDeadline, isPastPoll,
   sortPollsByDeadline,
@@ -8,6 +8,7 @@ import {
 import type { GroupPoll, GroupPollCandidate } from "@moviemo/types";
 import type { GroupControls } from "./groups";
 import { describePollVotes, pollDeadline, toggleSelection, type Deadline } from "./model";
+import { needsMyVote, pollStanding } from "./profile-model";
 import { useAccount } from "./requests";
 import { MoviePicker, Watchers } from "./shares";
 import { Action, Choices, confirmAction, MovieRow, useSocialStyles } from "./ui";
@@ -283,6 +284,7 @@ export function GroupPolls(props: GroupControls & { pollId?: string; onOpen: (id
   const styles = useSocialStyles();
   const { detail, pollId, onOpen } = props;
   const [creating, setCreating] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const selected = detail.polls.find(poll => poll.id === pollId);
   if (selected) {
     return (
@@ -293,30 +295,74 @@ export function GroupPolls(props: GroupControls & { pollId?: string; onOpen: (id
     );
   }
 
-  const polls = sortPollsByDeadline(detail.polls).sort((left, right) =>
-    Number(isPastPoll(left)) - Number(isPastPoll(right))
-  );
+  const current = sortPollsByDeadline(detail.polls.filter(poll => !isPastPoll(poll)));
+  const past = detail.polls.filter(isPastPoll);
+  const openCount = current.filter(poll => !poll.isClosed).length;
   return (
     <>
-      <Action label={creating ? "닫기" : "＋ 새 투표"} selected={creating} onPress={() => setCreating(!creating)} />
+      <View style={styles.row}>
+        <Text style={[styles.title, styles.grow]}>진행 중 {openCount}개</Text>
+        <Action label={creating ? "닫기" : "＋ 새 투표"} primary={!creating} onPress={() => setCreating(!creating)} />
+      </View>
       {creating && <CreatePoll {...props} />}
-      {!polls.length && <Text style={styles.caption}>다음에 볼 영화를 투표로 정해 보세요.</Text>}
-      {polls.map(poll => (
-        <Pressable
-          accessibilityRole="button"
-          style={styles.card}
-          key={poll.id}
-          onPress={() => onOpen(poll.id)}
-        >
-          <Text style={styles.accent}>
-            {poll.isAnonymous ? "익명 투표" : "공개 투표"} · {poll.watchedAt ? "함께 봄" : describePollDue(poll, new Date()).label}
-          </Text>
+      {!current.length && !creating && <Text style={styles.caption}>같이 볼 영화를 투표로 정해 보세요.</Text>}
+      {current.map(poll => (
+        <PollCard key={poll.id} poll={poll} memberCount={detail.members.length} onOpen={() => onOpen(poll.id)} />
+      ))}
+      {past.length > 0 && (
+        <Action
+          label={showHistory ? "지난 투표 접기" : "지난 투표 " + past.length + "개 ›"}
+          selected={showHistory}
+          onPress={() => setShowHistory(!showHistory)}
+        />
+      )}
+      {showHistory && past.map(poll => (
+        <Pressable style={styles.card} key={poll.id} accessibilityRole="button" onPress={() => onOpen(poll.id)}>
           <Text style={styles.title}>{poll.title}</Text>
           <Text style={styles.caption}>
-            후보 {poll.candidates.length}편 · {poll.voterCount}명 참여 · {poll.allowsMultiple ? "복수 선택" : "한 편 선택"}
+            {pollStanding(poll)}{poll.watchedAt ? " · 함께 봤어요" : ""}
           </Text>
         </Pressable>
       ))}
     </>
+  );
+}
+
+function PollCard({ poll, memberCount, onOpen }: { poll: GroupPoll; memberCount: number; onOpen: () => void }) {
+  const styles = useSocialStyles();
+  const due = describePollDue(poll, new Date());
+  const standing = pollStanding(poll);
+  let action = needsMyVote(poll) ? "투표하기" : "투표 바꾸기";
+  if (!poll.candidates.length) action = "후보 넣기";
+  if (poll.isClosed) action = poll.canManage && !findPollWinner(poll) ? "영화 정하기" : "결과 보기";
+
+  return (
+    <Pressable accessibilityRole="button" style={styles.card} onPress={onOpen}>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <Text style={styles.title}>{poll.title}</Text>
+          <Text style={styles.caption}>
+            {poll.isAnonymous ? "익명 투표" : "공개 투표"} · {poll.allowsMultiple ? "복수 선택" : "한 편 선택"}
+          </Text>
+        </View>
+        <Text style={due.isSoon ? styles.accent : styles.caption}>{due.label}</Text>
+      </View>
+      <View style={styles.wrap}>
+        {poll.candidates.slice(0, 4).map(({ id, movie }) => (
+          movie.poster?.startsWith("https://")
+            ? <Image key={id} style={styles.poster} source={{ uri: movie.poster }} accessibilityLabel={movie.title} />
+            : <Text style={styles.caption} key={id}>{movie.title}</Text>
+        ))}
+        {poll.candidates.length > 4 && <Text style={styles.caption}>+{poll.candidates.length - 4}</Text>}
+        {!poll.candidates.length && <Text style={styles.caption}>아직 후보가 없어요.</Text>}
+      </View>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          {!!standing && <Text style={styles.label}>{standing}</Text>}
+          <Text style={styles.caption}>{memberCount}명 중 {poll.voterCount}명 투표</Text>
+        </View>
+        <Text style={needsMyVote(poll) ? styles.accent : styles.label}>{action} ›</Text>
+      </View>
+    </Pressable>
   );
 }

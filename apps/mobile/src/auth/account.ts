@@ -3,7 +3,7 @@ import { createGuestSessionManager } from "@moviemo/api-client/guest-session";
 import { authFailure, type PublicConfig } from "./config";
 import type { LoginRequest, LoginResult } from "../social-login";
 
-export type SocialProvider = "google" | "kakao" | "apple";
+export type SocialProvider = "google" | "kakao";
 type Tokens = Pick<Session, "access_token" | "refresh_token">;
 type Storage = SupportedStorage & { requireAvailable: () => Promise<void> };
 
