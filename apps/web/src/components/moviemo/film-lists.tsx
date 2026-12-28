@@ -22,7 +22,7 @@ import { ListExposure } from "./list-exposure";
 import { FilmListCardsSkeleton, FilmListsHeading } from "./list-loading";
 import { TierCatalogResults, TierWatchedResults } from "./tier-candidate-results";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { useMovies } from "@/hooks/use-movies";
+import { useMovieSearch } from "@/hooks/use-movie-search";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import {
   clearNewFilmListDraft,
@@ -803,35 +803,22 @@ export function FilmListMoviePicker({
   const [source, setSource] = useState<"search" | "watched">(
     watchedMovies.length ? "watched" : "search",
   );
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const {
+    searchInput, setSearchInput, resetSearch, debouncedSearchQuery, isSearchReady,
+    page, setPage, result, retry,
+  } = useMovieSearch({ enabled: !standalone && source === "search" });
   const [sort, setSort] = useState<WatchedSort>("watched-desc");
   const [selectedYear, setSelectedYear] = useState("");
   const [selectedGenre, setSelectedGenre] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearchQuery(searchInput.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-  const { result, retry } = useMovies(
-    debouncedSearchQuery,
-    page,
-    !standalone && source === "search" && !!debouncedSearchQuery,
-  );
   const deferredQuery = useDeferredValue(searchInput);
   const sortedWatched = useMemo(
     () => sortWatchedMovies(watchedMovies, watchedLogs, "", sort),
     [watchedMovies, watchedLogs, sort],
   );
-  const searchReady =
-    !!searchInput.trim() &&
-    debouncedSearchQuery === searchInput.trim() &&
-    result?.status === "success";
+  const hasSearchResults = !!searchInput.trim() && result?.status === "success";
   const searchedMovies = useMemo(() => {
     if (source !== "watched") {
-      return searchReady && result?.status === "success"
-        ? result.data.data.map(normalizeMovie)
-        : [];
+      return hasSearchResults ? result.data.data.map(normalizeMovie) : [];
     }
     const term = deferredQuery.trim().toLocaleLowerCase().replace(/\s/g, "");
     return term
@@ -841,7 +828,7 @@ export function FilmListMoviePicker({
           ),
         )
       : sortedWatched;
-  }, [source, sortedWatched, deferredQuery, result, searchReady]);
+  }, [source, sortedWatched, deferredQuery, result, hasSearchResults]);
   const candidateFilters = useMemo(
     () => ({ year: selectedYear, genre: selectedGenre }),
     [selectedYear, selectedGenre],
@@ -897,8 +884,7 @@ export function FilmListMoviePicker({
   function changeMovieSource(nextSource: typeof source) {
     if (nextSource === source) return;
     setSource(nextSource);
-    setSearchInput("");
-    setPage(1);
+    resetSearch();
     setSelectedYear("");
     setSelectedGenre("");
   }
@@ -940,10 +926,7 @@ export function FilmListMoviePicker({
             }}
             value={searchInput}
             maxLength={100}
-            onChange={(event) => {
-              setSearchInput(event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => setSearchInput(event.target.value)}
             placeholder="영화 제목 검색"
           />
           <button
@@ -951,10 +934,7 @@ export function FilmListMoviePicker({
             className={styles.clearSearch}
             aria-label="검색어 지우기"
             disabled={!searchInput}
-            onClick={() => {
-              setSearchInput("");
-              setPage(1);
-            }}
+            onClick={resetSearch}
           >
             <X size={16} />
           </button>
@@ -1027,7 +1007,7 @@ export function FilmListMoviePicker({
           query={debouncedSearchQuery}
           year={selectedYear}
           genreId={selectedGenre ? Number(selectedGenre) : undefined}
-          isSearchReady={debouncedSearchQuery === searchInput.trim()}
+          isSearchReady={isSearchReady}
           selectedIds={selectedIds}
           onAdd={onAdd}
           onToggle={onToggle}
@@ -1058,7 +1038,7 @@ export function FilmListMoviePicker({
           <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
             {source === "search" && !searchInput.trim() ? (
               <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
-            ) : source === "search" && (debouncedSearchQuery !== searchInput.trim() || !result) ? (
+            ) : source === "search" && !result ? (
               <MoviePickerRowsSkeleton />
             ) : source === "search" && result?.status === "error" ? (
               <p className={styles.pickerMessage} role="alert">
@@ -1085,19 +1065,15 @@ export function FilmListMoviePicker({
             <div className={styles.pickerPagination}>
               <button
                 type="button"
-                disabled={!searchReady || page === 1}
+                disabled={!hasSearchResults || page === 1}
                 onClick={() => setPage((p) => p - 1)}
               >
                 이전
               </button>
-              <span>{searchReady ? `${page} 페이지` : "—"}</span>
+              <span>{hasSearchResults ? `${page} 페이지` : "—"}</span>
               <button
                 type="button"
-                disabled={
-                  !searchReady ||
-                  result?.status !== "success" ||
-                  page >= result.data.pagination.totalPages
-                }
+                disabled={!hasSearchResults || page >= result.data.pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >
                 다음

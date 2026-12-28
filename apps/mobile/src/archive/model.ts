@@ -92,7 +92,9 @@ export function indexLogs(logs: FilmLog[], field: "movieId" | "watchedOn") {
   return groups;
 }
 
-export function collectionRows(archive: PersonalArchive, order: SortOrder, showWatchlist: boolean) {
+export function collectionRows(
+  archive: PersonalArchive, order: SortOrder, showWatchlist: boolean, filter: "all" | "reviews" = "all",
+) {
   const catalog = new Map(archive.catalog.map(movie => [movie.id, movie]));
   const logsByMovie = indexLogs(archive.logs, "movieId");
   const ids = showWatchlist ? [...archive.watchlist].reverse() : Array.from(logsByMovie.keys());
@@ -100,7 +102,10 @@ export function collectionRows(archive: PersonalArchive, order: SortOrder, showW
     const movie = catalog.get(movieId);
     if (!movie) return [];
     const entries = logsByMovie.get(movieId) || [];
-    const log = entries.reduce<FilmLog | undefined>((latest, item) => {
+    // 대표 리뷰만 골라 보여 줘도 재관람 횟수와 상세 이력은 전체 기록을 기준으로 한다.
+    const candidates = filter === "reviews" ? entries.filter(entry => entry.review.trim()) : entries;
+    if (filter === "reviews" && !candidates.length) return [];
+    const log = candidates.reduce<FilmLog | undefined>((latest, item) => {
       if (!latest) return item;
       if (order === "watched" && item.watchedOn !== latest.watchedOn) {
         return item.watchedOn > latest.watchedOn ? item : latest;
@@ -126,4 +131,17 @@ export function matchesQuery(movie: Movie, entries: FilmLog[], query: string) {
   const fields = [movie.title, movie.originalTitle, ...movie.genres];
   return fields.some(text => text.toLowerCase().includes(term))
     || entries.some(entry => entry.review.toLowerCase().includes(term));
+}
+
+// 별점을 드래그할 때마다 전체 기록을 다시 정렬하지 않도록 영화별 최신 기록을 0.1점 단위로 묶는다.
+export function indexRatingPeers(archive: PersonalArchive, currentMovieId: string) {
+  const byScore = new Map<number, { movie: ArchiveMovie; log: FilmLog }[]>();
+  for (const { movie, log } of collectionRows(archive, "recorded", false)) {
+    if (movie.id === currentMovieId || log?.rating == null) continue;
+    const score = Math.round(log.rating * 10);
+    const peers = byScore.get(score);
+    if (peers) peers.push({ movie, log });
+    else byScore.set(score, [{ movie, log }]);
+  }
+  return byScore;
 }

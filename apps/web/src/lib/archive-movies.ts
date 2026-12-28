@@ -1,10 +1,7 @@
 import type { Movie, MovieDetail } from "@/types/movie";
 
-/** The archive can render list results before the separate detail request finishes. */
-export interface ArchiveMovie extends Omit<MovieDetail, "poster"> {
-  poster: string;
-  detailLoaded: boolean;
-}
+import type { ArchiveMovie } from "@moviemo/types";
+export type { ArchiveMovie } from "@moviemo/types";
 
 export function normalizeMovie(movie: Movie | MovieDetail): ArchiveMovie {
   const detail = "director" in movie ? movie : null;

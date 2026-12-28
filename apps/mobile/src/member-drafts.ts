@@ -1,0 +1,20 @@
+import type { BoardDraft, ListKind, SavedBoard } from "./list-model";
+
+export interface MemberDraft {
+  key: string;
+  kind: ListKind;
+  boardId: string;
+  revision?: number;
+  conflicted: boolean;
+  draft: BoardDraft;
+}
+
+export function retainDraft(drafts: MemberDraft[], next: MemberDraft) {
+  return [next, ...drafts.filter(item => item.key !== next.key)];
+}
+
+export function resumeDraft(saved: MemberDraft, board: SavedBoard, userId: string | undefined) {
+  if (board.ownerId !== userId || board.id !== saved.boardId) return;
+  const conflicted = saved.conflicted || board.revision !== saved.revision;
+  return { draft: saved.draft, conflicted };
+}

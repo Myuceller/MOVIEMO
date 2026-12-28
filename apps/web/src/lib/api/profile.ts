@@ -1,4 +1,4 @@
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 
 export const PROFILE_UPDATED = "moviemo:profile-updated";
 export function notifyProfileUpdated(profile: OwnProfile) {

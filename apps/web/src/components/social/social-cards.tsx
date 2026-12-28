@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
-import type { SocialRecord } from "@/types/social";
+import type { SocialRecord } from "@moviemo/types";
 import avatarStyles from "@/components/profile/user-avatar.module.css";
 import styles from "./friends-tab.module.css";
 

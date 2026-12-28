@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Bookmark, Check, LayoutGrid, List } from "lucide-react";
+import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { setListSaved } from "@/lib/api/list-discovery";
 import { getWatchedPercent } from "@/lib/list-pagination";
@@ -27,6 +27,12 @@ export interface BrowserProps {
 
 export type AccountProps = Pick<BrowserProps, "userId" | "onLogin">;
 const bookmarkEvent = "moviemo:list-bookmarks-changed";
+
+export function AwardName({ name }: { name: string }) {
+  const suffix = name.endsWith("판타스틱영화제") ? "판타스틱영화제" : "영화제";
+  if (!name.endsWith(suffix)) return name;
+  return <>{name.slice(0, -suffix.length)}<wbr />{suffix}</>;
+}
 
 export function ListPosterThumbnail({ poster }: { poster: string }) {
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
@@ -55,8 +61,8 @@ export function ListLayoutToggle({ showPosters, onShowPosters }: ListLayoutProps
   );
 }
 
-export function useListResource<T extends DiscoveryListDetail | DiscoveryOverview>(
-  load: (signal: AbortSignal) => Promise<T>,
+export function useListResource<T extends DiscoveryListDetail | DiscoveryOverview | { lists: DiscoveryList[] }>(
+  load: (signal: AbortSignal, options: { refresh: boolean }) => Promise<T>,
   enabled = true,
   watchedRatings?: BrowserProps["watchedRatings"],
 ) {
@@ -68,7 +74,7 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    load(controller.signal).then(value => {
+    load(controller.signal, { refresh: revision > 0 }).then(value => {
       if (controller.signal.aborted) return;
       setResponse({ data: value, ratings: watchedRatings });
       setError("");
@@ -115,10 +121,7 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   };
 }
 
-export function SaveListButton({ list, userId, onLogin, compact = false }: AccountProps & {
-  list: DiscoveryList;
-  compact?: boolean;
-}) {
+export function SaveListButton({ list, userId, onLogin }: AccountProps & { list: DiscoveryList }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const label = list.saved ? "리스트 저장 해제" : "리스트 저장";
@@ -138,11 +141,13 @@ export function SaveListButton({ list, userId, onLogin, compact = false }: Accou
   }
 
   return (
-    <div className={compact ? styles.compactSave : styles.save}>
-      <button type="button" onClick={toggleSave} aria-label={compact ? list.title + " " + label : label}
+    <div className={styles.save}>
+      <button type="button" onClick={toggleSave} aria-label={label}
         aria-pressed={list.saved} disabled={pending} title={label}>
         <Bookmark size={18} fill={list.saved ? "currentColor" : "none"} aria-hidden="true" />
-        {!compact && (list.saved ? "저장됨" : "리스트 저장")}
+        {list.saved ? "저장됨" : (
+          <span><span className={styles.savePrefix}>리스트 </span>저장</span>
+        )}
       </button>
       {error && <span role="alert">{error}</span>}
     </div>
@@ -156,12 +161,19 @@ interface ListProgressProps {
 }
 
 export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
+  if (watched === null && onLogin) {
+    return (
+      <button type="button" className={styles.loginProgress} onClick={onLogin}>
+        <ChartPie size={18} aria-hidden="true" />
+        로그인하고 관람률 보기
+        <ChevronRight size={17} aria-hidden="true" />
+      </button>
+    );
+  }
   if (watched === null) {
     return (
       <div className={styles.progress}>
-        {onLogin ? (
-          <button type="button" className={styles.loginProgress} onClick={onLogin}>로그인하고 관람률 보기</button>
-        ) : <span>전체 {total}편</span>}
+        <span>전체 {total}편</span>
         <span aria-hidden="true">—%</span>
         <span className={styles.emptyTrack} aria-hidden="true" />
       </div>

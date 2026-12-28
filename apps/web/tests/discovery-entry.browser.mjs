@@ -1,4 +1,51 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+
+// 빌드마다 파일 이름이 달라지므로 접근성 이름과 리소스 경로로 탭 코드를 구분한다.
+export async function checkTabCodeLoading(page, base) {
+  const scripts = [];
+  function collectScript(response) {
+    if (response.request().resourceType() === "script" && response.url().startsWith(base.origin + "/_next/")) {
+      scripts.push(response);
+    }
+  }
+  async function countScriptsContaining(marker) {
+    const sources = await Promise.all(scripts.map(response => response.text()));
+    return sources.filter(source => source.includes(marker)).length;
+  }
+
+  await page.setCacheEnabled(false);
+  page.on("response", collectScript);
+  try {
+    await page.goto(new URL("/app#collection", base).href, { waitUntil: "domcontentloaded" });
+    const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
+    const accessibleName = await search.evaluate(input => input.getAttribute("aria-label"));
+    const figureLoader = "/glass-figure/glass-figure.js";
+    assert.equal(await countScriptsContaining(accessibleName), 1, "Direct entry and rendering share the collection code");
+    assert.equal(await countScriptsContaining(figureLoader), 0, "Collection does not download the character loader");
+
+    await page.locator('nav a[href="#discover"]').click();
+    await page.waitForSelector("main button[aria-controls][aria-expanded=false]", { visible: true });
+    assert.equal(await countScriptsContaining(figureLoader), 1, "Switching to discovery loads the character once");
+    assert.equal(await countScriptsContaining("data-appearance-picker"), 0, "Appearance controls stay on settings");
+    assert.equal(await countScriptsContaining("/api/archive/discovery"), 0, "Guests skip the personal archive client");
+    assert.equal(await countScriptsContaining("다음 카드"), 0, "Guests skip the personal taste detail controls");
+
+    const publicFeedPath = "/api/public/social";
+    assert.equal(await countScriptsContaining(publicFeedPath), 0, "Discovery does not load the public feed");
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === publicFeedPath),
+      page.locator('nav a[href="#friends"]').click(),
+    ]);
+    await page.waitForSelector('.public-community:not(:has([role="status"], [role="alert"]))');
+    assert.equal(await countScriptsContaining(publicFeedPath), 1, "Friends loads one copy of the public feed");
+    await page.locator('nav a[href="#collection"]').click();
+    await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });
+    assert.equal(await countScriptsContaining(accessibleName), 1, "Returning to collection reuses its code");
+  } finally {
+    page.off("response", collectScript);
+  }
+}
 
 async function readPosterTop(page) {
   return page.evaluate(async () => {
@@ -50,19 +97,24 @@ export async function checkDiscoveryEntry(page, base) {
   const posters = [];
   const scripts = Promise.withResolvers();
   let workspaceScripts = Promise.withResolvers();
+  let workspaceRequested;
+  let stalledPoster;
   let entryScripts;
   const stylesheets = Promise.withResolvers();
   const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
   let directEntry = false;
   let heldStylesheets = 0;
+  let filmPageRequests = 0;
   await page.setCacheEnabled(false);
   await page.setRequestInterception(true);
   async function intercept(request) {
     const path = new URL(request.url()).pathname;
+    if (directEntry && path === "/films") filmPageRequests += 1;
     const variant = path.match(matchPoster)?.[1];
     if (variant) {
       posters.push(variant);
       stylesheets.resolve();
+      if (stalledPoster) await stalledPoster.promise;
     }
     // 모바일에서는 CSS가 도착하기 전에 캐릭터 요청이 시작돼야 한다.
     if (directEntry && isMobile && request.resourceType() === "stylesheet") {
@@ -70,8 +122,12 @@ export async function checkDiscoveryEntry(page, base) {
       await stylesheets.promise;
     }
     if (directEntry && request.resourceType() === "script" && path.startsWith("/_next/")) {
-      if (entryScripts && !entryScripts.has(request.url())) await workspaceScripts.promise;
-      else await scripts.promise;
+      if (entryScripts && !entryScripts.has(request.url())) {
+        workspaceRequested?.resolve(true);
+        await workspaceScripts.promise;
+      } else {
+        await scripts.promise;
+      }
     }
     return request.continue();
   }
@@ -108,6 +164,20 @@ export async function checkDiscoveryEntry(page, base) {
     // Hold the deferred workspace separately. The initial menu should become
     // interactive without replacing the content that is already on screen.
     const pendingMain = await page.waitForSelector("main[aria-busy]");
+    const poster = await page.waitForSelector('main[aria-busy] [elementtiming="discovery-poster"]', { visible: true });
+    const firstPaint = await page.evaluateHandle(element => {
+      const result = { painted: false };
+      const observer = new PerformanceObserver(list => {
+        if (!list.getEntries().some(entry => entry.element === element)) return;
+        result.painted = true;
+        observer.disconnect();
+      });
+      observer.observe({ type: "element", buffered: true });
+      return result;
+    }, poster);
+    await page.waitForFunction(result => result.painted, {}, firstPaint);
+    await firstPaint.dispose();
+    assert.ok(await page.$('header a[href="/films"][aria-label="영화 검색"]'), "The search link exists before hydration");
     entryScripts = new Set(await page.$$eval("script[src]", nodes => nodes.map(node => node.src)));
     scripts.resolve();
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
@@ -116,6 +186,7 @@ export async function checkDiscoveryEntry(page, base) {
     await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });
     await page.waitForFunction(() => performance.getEntriesByType("resource")
       .some(entry => entry.name.endsWith("/glass-figure/glass-figure.js")));
+    assert.equal(filmPageRequests, 0, "The search link does not prefetch the films page on entry");
     assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
     await page.evaluate(async () => { await document.fonts.ready; });
     const interactiveTop = await readPosterTop(page);
@@ -146,22 +217,40 @@ export async function checkDiscoveryEntry(page, base) {
     }, {}, card + " img");
     if (isMobile) await checkRestoredCatalog(page, card);
 
-    // Reload the same entry with its menu ready but the workspace still in flight.
-    // A late discovery render must not undo the user's first navigation.
+    // Start a fresh visit so Chrome cannot restore the catalog scroll over the desktop menu.
+    await page.goto("about:blank");
     workspaceScripts = Promise.withResolvers();
-    await page.reload({ waitUntil: "domcontentloaded" });
+    workspaceRequested = Promise.withResolvers();
+    await page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
+    // The menu may activate before the poster is painted. Click while the actual request is held.
+    const inFlight = await Promise.race([
+      workspaceRequested.promise,
+      delay(page.getDefaultTimeout(), false, { ref: false }),
+    ]);
+    assert.ok(inFlight, "The discovery workspace is in flight before switching tabs");
     const friends = 'nav a[href="#friends"]';
     if (isMobile) await page.tap(friends);
-    // Chrome can still be restoring the previous scroll position on reload.
-    // The locator waits for the desktop target to stop moving before clicking.
-    else await page.locator(friends).click();
+    else await page.click(friends);
     await page.waitForSelector(friends + '[aria-current="page"]', { visible: true });
     assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
     workspaceScripts.resolve();
-    await page.waitForSelector("#public-records-title", { visible: true });
+    await page.waitForSelector(
+      'main:not([aria-busy]) .public-community:not(:has([role="status"], [role="alert"])) #public-records-title',
+      { visible: true },
+    );
     assert.equal(new URL(page.url()).hash, "#friends", "The loaded workspace keeps the selected tab");
+
+    // Even if the first image never arrives, the bare /app route must still become usable.
+    await page.goto("about:blank");
+    posters.length = 0;
+    stalledPoster = Promise.withResolvers();
+    await page.goto(new URL("/app", base).href, { waitUntil: "domcontentloaded" });
+    const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 검색"]', { visible: true });
+    assert.deepEqual(posters, [expected]);
+    assert.equal(await search.evaluate(input => input.disabled), false, "Search works while the poster is pending");
   } finally {
+    stalledPoster?.resolve();
     stylesheets.resolve();
     scripts.resolve();
     workspaceScripts.resolve();

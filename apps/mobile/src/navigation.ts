@@ -1,13 +1,19 @@
+import type { BoardDraft } from "./list-model";
+
 export type AppRoutes = {
-  Home: undefined;
+  Home: {
+    tab: "discover" | "diary" | "collection" | "themes" | "friends" | "print";
+    collectionFilter?: "all" | "reviews";
+  } | undefined;
+  Taste: { insightId?: string };
+  Settings: undefined;
   Movies: { query: string; page: number };
   Movie: { id: string };
   Community: undefined;
   MemberProfile: { id: string };
   Group: { id: string };
   Profile: undefined;
-  Print: undefined;
-  Lists: { kind: "lists" | "tier-lists"; id?: string };
+  Lists: { kind: "lists" | "tier-lists"; id?: string; discoveryId?: string; guestTier?: BoardDraft; draftKey?: string };
 };
 
 const productionOrigin = "https://moviemo-app.vercel.app";

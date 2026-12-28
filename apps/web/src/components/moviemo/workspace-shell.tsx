@@ -7,7 +7,7 @@ import { Printer, Search } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { RecordFilter } from "@/lib/collection-insights";
-import type { OwnProfile, SocialSummary } from "@/types/social";
+import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
@@ -19,15 +19,17 @@ import { MainNav } from "./main-nav";
 import { workspaceViews as views, type View } from "./workspace-navigation";
 import styles from "./workspace-shell.module.css";
 
-const AuthControls = dynamic(() => import("@/components/auth/auth-controls").then(module => module.AuthControls), {
+const loadMemberHeader = () => import("./member-header-controls");
+const AuthControls = dynamic(() => loadMemberHeader().then(module => module.AuthControls), {
   loading: () => <LoadingIndicator compact label="계정 확인 중…" />,
 });
-const GlobalSearch = dynamic(() => import("@/components/search/global-search").then(module => module.GlobalSearch), {
+const GlobalSearch = dynamic(() => loadMemberHeader().then(module => module.GlobalSearch), {
   loading: MovieSearchLink,
 });
 
 function MovieSearchLink() {
-  return <Link className={styles.printNav} href="/films" aria-label="영화 검색"><Search size={19} /></Link>;
+  // 비회원과 세션 확인 중에는 검색 링크만 표시하고 영화 목록은 이동할 때 받는다.
+  return <Link className={styles.printNav} href="/films" prefetch={false} aria-label="영화 검색"><Search size={19} /></Link>;
 }
 
 export function WorkspaceHeader({

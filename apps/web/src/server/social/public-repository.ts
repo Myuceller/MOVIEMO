@@ -7,7 +7,7 @@ import { avatarUrl } from "@/server/supabase/storage";
 import { findAchievement } from "@/lib/achievements";
 import type { PublicSocial } from "@/types/public-social";
 import { filterSharedRecord } from "@/server/moderation/content-filter";
-import type { SocialRecord } from "@/types/social";
+import type { SocialRecord } from "@moviemo/types";
 
 type RecordRow = Omit<SocialRecord, "avatarUrl" | "rating"> & { avatarPath: string | null; rating: string | number | null };
 const PAGE_SIZE = 10;

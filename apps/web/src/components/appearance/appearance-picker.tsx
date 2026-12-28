@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import {
   appearanceStorageKey,
@@ -8,9 +8,8 @@ import {
   parseAppearanceMode,
   type AppearanceMode,
 } from "@/lib/appearance";
+import { applyAppearance, subscribeAppearance } from "./appearance-sync";
 import styles from "./appearance-picker.module.css";
-
-const appearanceChanged = "moviemo:appearance-changed";
 
 const appearanceOptions = [
   { value: "system", label: "시스템", icon: Monitor },
@@ -22,12 +21,6 @@ function readAppearance(): AppearanceMode {
   return parseAppearanceMode(document.documentElement.dataset.theme);
 }
 
-function applyAppearance(appearance: AppearanceMode) {
-  if (document.documentElement.dataset.theme === appearance) return;
-  document.documentElement.dataset.theme = appearance;
-  window.dispatchEvent(new Event(appearanceChanged));
-}
-
 function saveAppearance(appearance: AppearanceMode) {
   try {
     window.localStorage.setItem(appearanceStorageKey, appearance);
@@ -35,35 +28,6 @@ function saveAppearance(appearance: AppearanceMode) {
     // The selected appearance still works for this visit if storage is unavailable.
   }
   applyAppearance(appearance);
-}
-
-function subscribeAppearance(listener: () => void) {
-  window.addEventListener(appearanceChanged, listener);
-  return () => window.removeEventListener(appearanceChanged, listener);
-}
-
-export function AppearanceSync() {
-  useEffect(() => {
-    try {
-      applyAppearance(parseAppearanceMode(window.localStorage.getItem(appearanceStorageKey)));
-    } catch {
-      // Keep the appearance already initialized on the document.
-    }
-
-    function synchronizeAppearance(event: StorageEvent) {
-      if (event.key !== appearanceStorageKey && event.key !== null) return;
-      try {
-        if (event.storageArea !== window.localStorage) return;
-      } catch {
-        return;
-      }
-      applyAppearance(parseAppearanceMode(event.newValue));
-    }
-    window.addEventListener("storage", synchronizeAppearance);
-    return () => window.removeEventListener("storage", synchronizeAppearance);
-  }, []);
-
-  return null;
 }
 
 export function AppearancePicker() {

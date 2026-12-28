@@ -1,0 +1,4 @@
+interface:
+  display_name: "무비모 PR 준비"
+  short_description: "변경 범위와 검사 결과를 확인하고 요청한 단계까지 PR 진행"
+  default_prompt: "$moviemo-pr 현재 변경을 dev 기준으로 검토하고 PR 제목과 본문만 초안으로 보여 줘."

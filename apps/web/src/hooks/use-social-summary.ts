@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { requestSocial, SOCIAL_UPDATED } from "@/lib/api/social";
 import { isFriendsLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
-import type { SocialSummary } from "@/types/social";
+import type { SocialSummary } from "@moviemo/types";
 
 const emptySummary: SocialSummary = { incomingRequests: 0, incomingGroupInvitations: 0 };
 

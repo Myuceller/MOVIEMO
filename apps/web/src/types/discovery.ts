@@ -4,6 +4,8 @@ import type { EarlyRating } from "@/lib/early-ratings";
 import type { TasteCardDetail } from "@/lib/taste-card-details";
 
 export const WATCHED_MOVIES_PER_PAGE = 15;
+// 비회원 예시와 회원 분석이 같은 기준을 사용한다.
+export const MIN_RATINGS_FOR_INSIGHTS = 3;
 
 export type DiscoveryHero = {
   cards: FigureCard[];

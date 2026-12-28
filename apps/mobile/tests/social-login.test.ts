@@ -117,7 +117,7 @@ for (const linkProvider of ["google", "kakao"] as const) {
   });
 }
 
-for (const provider of ["google", "kakao", "apple"]) {
+for (const provider of ["google", "kakao"]) {
   test(`${provider} 인증 후 로그인 요청을 보낸 서버에만 일회용 코드를 전달한다`, async () => {
     const url = authorizationUrl(provider).href;
     const request = { state, url };
@@ -138,6 +138,7 @@ test("서버, 제공자, 복귀 주소나 PKCE가 다르면 시스템 브라우�
     return { type: "dismiss" };
   }
   for (const url of [
+    authorizationUrl("apple").href,
     valid.replace("https://", "http://"),
     valid.replace(project, project + ".example"),
     valid.replace(project, "https://login.example@" + new URL(project).hostname),

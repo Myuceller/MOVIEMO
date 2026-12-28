@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
+import { resendEmailChallenge, verifyEmailCode } from "../src/auth/email";
 import { createAccount } from "../src/auth/account";
+import { requestAppleUnlinkCode, signInWithApple, type AppleSignInClient } from "../src/auth/apple-sign-in";
 import { loadPublicConfig } from "../src/auth/config";
 import { openSocialLogin, type LoginRequest } from "../src/social-login";
 
@@ -20,13 +22,16 @@ function accountResponse(id: string, isAnonymous: boolean) {
   };
 }
 
-function fixture({ guestEnabled = true, sameId = false } = {}) {
+function fixture({ guestEnabled = true, sameId = false, appleEnabled = true } = {}) {
   const storage = new Map<string, string>();
   const guest = accountResponse("guest", true);
   const member = accountResponse(sameId ? "guest" : "member", false);
   const merges: Headers[] = [];
+  const verifications: { email: string; token: string; type: string }[] = [];
+  const resends: Request[] = [];
   const challenges: URL[] = [];
   const exchanges: { code_verifier: string; auth_code: string }[] = [];
+  const appleExchanges: { provider: string; id_token: string; nonce: string }[] = [];
   let signups = 0;
   let interruptMerge = false;
 
@@ -52,7 +57,18 @@ function fixture({ guestEnabled = true, sameId = false } = {}) {
         });
         return Response.json({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + query });
       }
+      case "/auth/v1/resend":
+        resends.push(incoming);
+        return Response.json({});
+      case "/auth/v1/verify":
+        verifications.push(await incoming.json());
+        return Response.json(member);
       case "/auth/v1/token":
+        if (url.searchParams.get("grant_type") === "id_token") {
+          appleExchanges.push(await incoming.json());
+          if (!appleEnabled) return Response.json({ error_code: "provider_disabled" }, { status: 400 });
+          return Response.json(member);
+        }
         exchanges.push(await incoming.json());
         return Response.json(member);
       case "/auth/v1/user":
@@ -81,13 +97,94 @@ function fixture({ guestEnabled = true, sameId = false } = {}) {
   }
 
   return {
-    start, consent, merges, challenges, exchanges, guest, member,
+    start, consent, merges, challenges, exchanges, appleExchanges, verifications, resends, guest, member,
     get signups() { return signups; },
     setInterrupted(value: boolean) { interruptMerge = value; },
   };
 }
 
-for (const provider of ["google", "kakao", "apple"] as const) {
+const appleCredential = { state, user: "apple-user", identityToken: "id-token", authorizationCode: "fresh-code" };
+
+function appleClient(authorize: AppleSignInClient["authorize"]): AppleSignInClient {
+  const randomValues = [state, "raw-nonce"];
+  return {
+    randomValue: () => randomValues.shift()!,
+    hashNonce: async nonce => createHash("sha256").update(nonce).digest("hex"),
+    authorize,
+  };
+}
+
+test("Apple은 해시로 인증하고 원본 nonce로 Supabase에 로그인한 뒤 사용자 승인 시에만 세션을 저장한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const client = appleClient(async options => {
+    assert.deepEqual(options, {
+      state, requestEmail: true, nonce: createHash("sha256").update("raw-nonce").digest("hex"),
+    });
+    return appleCredential;
+  });
+  const member = await signInWithApple(account, client, new AbortController().signal);
+  assert.ok(member);
+  assert.equal(scenario.appleExchanges.length, 1);
+  const [exchange] = scenario.appleExchanges;
+  assert.equal(exchange.provider, "apple");
+  assert.equal(exchange.id_token, appleCredential.identityToken);
+  assert.equal(exchange.nonce, "raw-nonce");
+  assert.ok(!JSON.stringify(exchange).includes(appleCredential.authorizationCode));
+  assert.equal(scenario.challenges.length, 0);
+  assert.equal((await account.auth.getSession()).data.session, null);
+  assert.equal(await scenario.start().guests.open({ createAnonymous: false }), null);
+  await account.acceptSession(member);
+  assert.equal((await scenario.start().guests.open())?.user.id, "member");
+  assert.equal(scenario.merges.length, 0);
+});
+
+test("Apple 인증 취소, 닫힌 화면의 응답, 잘못된 state와 빈 토큰은 교환하지 않고 게스트 기록을 유지한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  await account.guests.open();
+  const controller = new AbortController();
+  const attempt = (authorize: AppleSignInClient["authorize"]) =>
+    signInWithApple(account, appleClient(authorize), controller.signal);
+  assert.equal(await attempt(async () => { throw { code: "ERR_REQUEST_CANCELED" }; }), null);
+  for (const invalid of [{ state: null }, { state: "other" }, { identityToken: null }, { user: "" }]) {
+    await assert.rejects(attempt(async () => ({ ...appleCredential, ...invalid })), { code: "apple_sign_in_failed" });
+  }
+  assert.equal(await attempt(async () => {
+    controller.abort();
+    return appleCredential;
+  }), null);
+  assert.equal(scenario.appleExchanges.length, 0);
+  assert.equal(scenario.merges.length, 0);
+  assert.equal((await scenario.start().guests.open())?.user.id, "guest");
+});
+
+test("Apple 제공자 비활성화와 익명 세션 응답은 로그인 완료로 처리하지 않는다", async () => {
+  for (const appleEnabled of [false, true]) {
+    const scenario = fixture({ appleEnabled });
+    scenario.member.user.is_anonymous = true;
+    const client = appleClient(async () => appleCredential);
+    await assert.rejects(signInWithApple(scenario.start(), client, new AbortController().signal), {
+      code: appleEnabled ? "apple_sign_in_failed" : "apple_not_configured",
+    });
+    assert.equal(await scenario.start().guests.open({ createAnonymous: false }), null);
+  }
+});
+
+test("탈퇴 인증은 이메일을 다시 요청하지 않고 같은 Apple 계정의 새 코드만 돌려준다", async () => {
+  const client = appleClient(async options => {
+    assert.equal(options.requestEmail, false);
+    return appleCredential;
+  });
+  assert.equal(await requestAppleUnlinkCode(client, "apple-user"), "fresh-code");
+  await assert.rejects(requestAppleUnlinkCode(appleClient(async () => appleCredential), "other"), {
+    code: "apple_account_mismatch",
+  });
+  const noCode = appleClient(async () => ({ ...appleCredential, authorizationCode: null }));
+  await assert.rejects(requestAppleUnlinkCode(noCode, "apple-user"), { code: "apple_sign_in_failed" });
+});
+
+for (const provider of ["google", "kakao"] as const) {
   test(provider + " 인증 취소 후 재시도하면 PKCE로 교환하고 재실행과 로그아웃에 반영한다", async () => {
     const scenario = fixture({ guestEnabled: false });
     const account = scenario.start();
@@ -173,4 +270,45 @@ test("HTTP 사설 주소와 비공개 키로 인증을 시작하지 않는다", 
     if (previousUrl !== undefined) process.env.EXPO_PUBLIC_SUPABASE_URL = previousUrl;
     if (previousKey !== undefined) process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = previousKey;
   }
+});
+
+test("이메일 가입은 숫자 여섯 자리만 email 인증으로 보내고 비밀번호 복구와 구분한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const email = "owner@example.com";
+  const challenge = { email, client: account.createCandidate(), state, purpose: "signup" as const };
+  for (const invalid of ["12345", "1234567", "12345a"]) {
+    await assert.rejects(verifyEmailCode(challenge, invalid), { code: "invalid_signup_code" });
+  }
+  assert.deepEqual(scenario.verifications, []);
+  const member = await verifyEmailCode(challenge, "１２３- 456");
+  assert.equal(member.user.id, "member");
+  await verifyEmailCode({ ...challenge, purpose: "recovery" }, "12345678");
+  assert.deepEqual(scenario.verifications.map(({ email, token, type }) => ({ email, token, type })), [
+    { email, token: "123456", type: "email" },
+    { email, token: "12345678", type: "recovery" },
+  ]);
+  assert.equal((await account.auth.getSession()).data.session, null);
+});
+
+test("인증번호를 다시 받을 때 대기 시간과 주소를 지키고 새 콜백에만 기존 동의 선택을 유지한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const email = "signup@example.com";
+  const agreements = { ageConfirmed: true, termsAccepted: true, privacyAcknowledged: true };
+  const challenge = { email, client: account.createCandidate(), state, purpose: "signup" as const, agreements };
+  const nextState = "abcdef0123456789abcdef0123456789";
+  const waiting = await resendEmailChallenge(challenge, origin, nextState, Date.now() + 60_000);
+  assert.equal(waiting, undefined);
+  assert.equal(scenario.resends.length, 0);
+  const resent = await resendEmailChallenge(challenge, origin, nextState, Date.now() - 1);
+  assert.equal(resent?.state, nextState);
+  assert.deepEqual(resent?.agreements, agreements);
+  assert.equal(scenario.resends.length, 1);
+  const request = scenario.resends[0];
+  assert.equal(new URL(request.url).searchParams.get("redirect_to"), origin + "/auth/callback#app_state=" + nextState);
+  const body = await request.json();
+  assert.equal(body.type, "signup");
+  assert.equal(body.email, email);
+  assert.equal("agreements" in body, false);
 });

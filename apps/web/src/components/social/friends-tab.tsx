@@ -9,7 +9,6 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import { FriendsHeader, type FriendsMenu } from "./friends-header";
 import { FriendsDirectorySkeleton, GroupsPanelSkeleton } from "./friends-tab-skeleton";
 import { ProfilePageSkeleton } from "./user-profile-skeleton";
-import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
 
 // 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
@@ -91,7 +90,6 @@ export function FriendsTab({
       <FriendsHeader selectedMenu={selectedMenu} incomingRequests={incomingRequests} onSelect={selectMenu} />
     )}
     {isInsideGroup && invitationNotice}
-    {!groupLocation && <VisibilityLine userId={userId} />}
     {groupLocation ? (
       <Suspense fallback={
         <GroupsPanelSkeleton groupLocation={groupLocation} incomingInvitations={incomingGroupInvitations} />

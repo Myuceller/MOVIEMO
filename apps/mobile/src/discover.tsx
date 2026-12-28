@@ -5,24 +5,32 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useIsFocused } from "@react-navigation/native";
-import { MIN_RATED } from "@moviemo/domain/taste-insights";
 import { TMDB_MOVIE_GENRES } from "@moviemo/domain";
 import type { Movie } from "@moviemo/types";
+import { createThemedStyles, useAppearance } from "./appearance";
 import { useAuth } from "./auth";
 import { useArchive } from "./archive";
 import { Chip, LoadNotice, Poster } from "./archive/components";
 import { collectionRows, matchesQuery } from "./archive/model";
-import { CatalogStatus, Pager, SearchBox, useCatalog } from "./catalog";
-import { InteractiveFigure } from "./figure/interactive-figure";
+import { CatalogStatus, Pager, SearchBox, useCatalog, YearFilter } from "./catalog";
+import { DiscoveryHero } from "./discovery-hero";
+import { DiscoveryLists } from "./discovery-lists";
 import { useGuide } from "./onboarding";
 import { useTaste } from "./use-taste";
+import { GuestNotice } from "./workspace-header";
 
 interface DiscoverProps {
+  accountName?: string;
   onSearch: () => void;
   onThemes: () => void;
+  onTaste: (insightId?: string) => void;
   onDiary: () => void;
+  onBrowseLists: (discoveryId?: string) => void;
 }
 
+const pageInset = 17;
+const columnGap = 14;
+const localPageSize = 20;
 const filters = [
   { label: "전체 영화", key: "all" },
   { label: "내가 본 영화", key: "watched" },
@@ -30,13 +38,15 @@ const filters = [
 ] as const;
 type Filter = typeof filters[number]["key"];
 
-export function DiscoverScreen({ onSearch, onThemes, onDiary }: DiscoverProps) {
-  const { loginVisible } = useAuth();
+export function DiscoverScreen({ accountName, onSearch, onThemes, onTaste, onDiary, onBrowseLists }: DiscoverProps) {
+  const styles = useStyles();
+  const { loginVisible, session } = useAuth();
   const { isGuideVisible } = useGuide();
-  const {
-    archive, origin, openMovie, toggleWatchlist, ready, loading, dialogVisible, saving, refresh, error,
-  } = useArchive();
-  const { latest, average, insights, ratedCount } = useTaste();
+  const { archive, origin, ready, loading, dialogVisible, refresh, error } = useArchive();
+  const fullName = session?.user.user_metadata?.full_name;
+  const archiveName = accountName || (typeof fullName === "string" && fullName) || "나의 계정";
+  const taste = useTaste();
+  const { latest, average } = taste;
   const [filter, setFilter] = useState<Filter>("all");
   const isCatalog = filter === "all";
   const catalog = useCatalog(origin, isCatalog);
@@ -46,39 +56,47 @@ export function DiscoverScreen({ onSearch, onThemes, onDiary }: DiscoverProps) {
   const focused = useIsFocused();
   const isFigureActive = focused && figureOnScreen && !dialogVisible && !loginVisible && !isGuideVisible;
   const list = useRef<FlatList<Movie>>(null);
+  const [noticeHeight, setNoticeHeight] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
   const sectionTop = useRef(0);
-  const { width } = useWindowDimensions();
-  const size = Math.min(width - 36, 385);
-  const columns = width > 640 ? 5 : 3;
+  const { width, height } = useWindowDimensions();
+  const [listsApproached, setListsApproached] = useState(height >= 940);
+  const contentWidth = width - pageInset * 2;
+  const figureBottom = useRef(650);
+  const columns = width > 900 ? 5 : width > 640 ? 4 : 2;
+  const cardWidth = (contentWidth - columnGap * (columns - 1)) / columns;
   const savedIds = useMemo(() => new Set(archive.watchlist), [archive.watchlist]);
+  const watchedRatings = useMemo(() => new Map(latest.map(log => [log.movieId, log.rating])), [latest]);
   const ownMovies = useMemo(() => {
     if (isCatalog) return [];
     return collectionRows(archive, "watched", filter === "saved")
       .filter(({ movie, entries }) => matchesQuery(movie, entries, query.term))
       .map(({ movie }) => movie);
   }, [archive, isCatalog, filter, query.term]);
-  const totalPages = isCatalog ? result?.data?.pagination.totalPages ?? 0 : Math.ceil(ownMovies.length / 21);
-  const data = isCatalog ? result?.data?.data ?? [] : ownMovies.slice((query.page - 1) * 21, query.page * 21);
-  const [highlight] = insights;
-  const remaining = Math.max(0, MIN_RATED - ratedCount);
-  const teaser = highlight
-    ? highlight.rank?.foot || highlight.sentence
-    : `영화 ${remaining}편에 별점을 남기면 취향을 분석해요.`;
+  const totalPages = isCatalog ? result?.data?.pagination.totalPages ?? 0 : Math.ceil(ownMovies.length / localPageSize);
+  const movieCount = isCatalog ? result?.data?.pagination.totalResults : ownMovies.length;
+  const page = isCatalog ? query.page : Math.min(query.page, Math.max(1, totalPages));
+  const data = isCatalog ? result?.data?.data ?? [] : ownMovies.slice((page - 1) * localPageSize, page * localPageSize);
 
   function selectFilter(next: Filter) {
+    if (next === filter) return;
     setFilter(next);
-    update({ genreId: undefined, acclaimed: false });
+    update({ year: undefined, genreId: undefined, acclaimed: false });
   }
 
   function showWatchlist() {
     setFilter("saved");
-    update({ term: "", genreId: undefined, acclaimed: false });
+    update({ term: "", year: undefined, genreId: undefined, acclaimed: false });
     list.current?.scrollToOffset({ offset: sectionTop.current });
   }
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const visible = event.nativeEvent.contentOffset.y < size + 90;
+    const { contentOffset, layoutMeasurement } = event.nativeEvent;
+    const visible = contentOffset.y < figureBottom.current + noticeHeight;
     if (visible !== figureOnScreen) setFigureOnScreen(visible);
+    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current + noticeHeight) {
+      setListsApproached(true);
+    }
   }
 
   function goToPage(page: number) {
@@ -89,6 +107,7 @@ export function DiscoverScreen({ onSearch, onThemes, onDiary }: DiscoverProps) {
   return (
     <FlatList
       key={columns} ref={list} data={data} numColumns={columns} keyExtractor={movie => movie.id}
+      onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}
       contentContainerStyle={styles.content} columnWrapperStyle={styles.row}
       keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
       scrollEnabled={!dragging} onScroll={handleScroll} scrollEventThrottle={100}
@@ -96,97 +115,187 @@ export function DiscoverScreen({ onSearch, onThemes, onDiary }: DiscoverProps) {
       removeClippedSubviews={false}
       ListHeaderComponent={
         <View>
-          <View style={styles.heroHeading}>
-            <View style={styles.flex}>
-              <Text style={styles.kicker}>MY MOVIE TASTE</Text>
-              <Text style={styles.headline}>{highlight ? "나의 취향 " + insights.length + "가지" : "기록이 쌓이면,\n내 취향이 보여요"}</Text>
-            </View>
-            <Pressable style={styles.primary} onPress={onSearch} accessibilityRole="button">
-              <Text style={styles.primaryText}>＋ 기록</Text>
-            </Pressable>
+          <View style={styles.notice} onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}>
+            <GuestNotice />
           </View>
-          <InteractiveFigure key={size} size={size} active={isFigureActive} onDrag={setDragging} />
-          <Pressable style={styles.feature} onPress={onThemes} accessibilityRole="button">
-            <View style={styles.flex}>
-              <Text style={styles.featureTitle}>{highlight?.label ?? "나의 취향 분석"}</Text>
-              <Text style={styles.featureText}>{teaser}</Text>
-            </View>
-            <Ionicons name="arrow-forward" color="white" size={22} />
-          </Pressable>
+          <DiscoveryHero
+            availableHeight={viewportHeight - noticeHeight}
+            width={contentWidth} taste={taste} active={isFigureActive} onDrag={setDragging}
+            onSearch={onSearch} onDiary={onDiary} onTaste={onTaste}
+            onFigureLayout={bottom => { figureBottom.current = bottom; }}
+          />
           <View style={styles.metrics}>
-            <Metric value={String(latest.length)} label="기록한 영화" onPress={onDiary} />
-            <Metric value={average?.toFixed(1) ?? "—"} label="평균 별점" onPress={onThemes} />
-            <Metric value={String(savedIds.size)} label="보고 싶은 영화" onPress={showWatchlist} />
+            <View style={styles.byline}>
+              <View style={styles.dot} />
+              <Text style={styles.archiveName} numberOfLines={1}>{archiveName}’s ARCHIVE</Text>
+            </View>
+            <View style={styles.stats}>
+              <Metric value={String(latest.length).padStart(2, "0")} label="기록한 영화" onPress={onDiary} />
+              <Metric accent value={average?.toFixed(1) ?? "—"} label="나의 평균 별점" onPress={() => onThemes()} />
+              <Metric value={String(savedIds.size).padStart(2, "0")} label="보고 싶은 영화" onPress={showWatchlist} />
+            </View>
           </View>
           {error && <LoadNotice error={error} loading={loading} refresh={refresh} />}
+          <DiscoveryLists enabled={listsApproached && focused} onBrowseLists={onBrowseLists} />
           <View style={styles.search} onLayout={event => { sectionTop.current = event.nativeEvent.layout.y; }}>
-            <Text style={styles.heading}>다음 장면을 골라볼까요?</Text>
-            <SearchBox term={query.term} onChange={term => update({ term, genreId: undefined, acclaimed: false })} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {filters.map(option => <Chip key={option.key} label={option.label} selected={filter === option.key}
-                onPress={() => selectFilter(option.key)} />)}
+            <View>
+              <Text style={styles.eyebrow}>01 / FIND YOUR NEXT SCENE</Text>
+              <Text style={styles.heading} accessibilityRole="header">다음 장면을 골라볼까요?{"  "}
+                <Text style={styles.count}>({movieCount?.toLocaleString("ko-KR") ?? "—"})</Text>
+              </Text>
+            </View>
+            <SearchBox term={query.term} onChange={term => update({ term, acclaimed: false })} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.notice}>
+              {filters.map(option => {
+                const selected = filter === option.key;
+                return (
+                  <Pressable key={option.key} accessibilityRole="button" accessibilityState={{ selected }}
+                    style={[styles.chip, selected && styles.selected]} onPress={() => selectFilter(option.key)}>
+                    <Text style={[styles.chipLabel, selected && styles.selectedLabel]}>{option.label}</Text>
+                    {option.key !== "all" && (
+                      <Text style={[styles.chipCount, selected && styles.selectedCount]}>
+                        {option.key === "watched" ? latest.length : savedIds.size}
+                      </Text>
+                    )}
+                  </Pressable>
+                );
+              })}
             </ScrollView>
-            {isCatalog && !query.term && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                <Chip label="평점 높은 순" selected={query.acclaimed} onPress={() => update({ acclaimed: !query.acclaimed })} />
-                {TMDB_MOVIE_GENRES.map(genre => (
-                  <Chip key={genre.id} label={genre.name} selected={genre.id === query.genreId}
-                    onPress={() => update({ genreId: query.genreId === genre.id ? undefined : genre.id })} />
-                ))}
-              </ScrollView>
-            )}
+            {isCatalog && <CatalogFilters catalog={catalog} />}
           </View>
         </View>
       }
       ListEmptyComponent={isCatalog ? <CatalogStatus catalog={catalog} /> : <Text style={styles.muted}>조건에 맞는 영화가 없어요.</Text>}
       renderItem={({ item: movie }) => (
-        <View style={{ width: columns === 3 ? "31.5%" : "18%" }}>
-          <Pressable accessibilityRole="button" onPress={() => openMovie(movie)}>
-            <Poster movie={movie} origin={origin} style={styles.poster} />
-            <Text numberOfLines={2} style={styles.movie}>{movie.title}</Text>
-            <Text style={styles.muted}>{movie.year ?? "미정"} · ★ {movie.rating?.toFixed(1) ?? "–"}</Text>
-          </Pressable>
-          <Pressable style={styles.heart} disabled={saving} accessibilityRole="button"
-            accessibilityLabel={movie.title + (savedIds.has(movie.id) ? " 찜 해제" : " 찜하기")}
-            onPress={() => void toggleWatchlist(movie)}>
-            <Ionicons name={savedIds.has(movie.id) ? "heart" : "heart-outline"} color="#fff" size={19} />
-          </Pressable>
-        </View>
+        <MovieTile movie={movie} width={cardWidth} saved={savedIds.has(movie.id)} rating={watchedRatings.get(movie.id)} />
       )}
-      ListFooterComponent={<Pager page={query.page} total={totalPages} onChange={goToPage} />}
+      ListFooterComponent={<Pager page={page} total={totalPages} onChange={goToPage} />}
     />
   );
 }
 
-function Metric({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+function CatalogFilters({ catalog: { query, update } }: { catalog: ReturnType<typeof useCatalog> }) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [expanded, setExpanded] = useState(false);
+  const genre = TMDB_MOVIE_GENRES.find(item => item.id === query.genreId);
+  const labels = [query.term.trim() ? "검색 결과" : "국내 공개작", query.year, genre?.name];
+  if (!query.term.trim()) labels.push(query.acclaimed ? "평점 높은 순" : "TMDB 인기순");
+  return (
+    <View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel="영화 필터"
+        style={styles.ordering} onPress={() => setExpanded(!expanded)}>
+        <Text style={styles.muted}>{labels.filter(Boolean).join(" · ")}</Text>
+        <Ionicons name={expanded ? "chevron-up" : "options-outline"} size={19} color={colors.muted} />
+      </Pressable>
+      {expanded && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.notice}>
+          <YearFilter year={query.year} onChange={year => update({ year })} />
+          {!query.term && <Chip label="평점 높은 순" selected={query.acclaimed} onPress={() => update({ acclaimed: !query.acclaimed })} />}
+          {TMDB_MOVIE_GENRES.map(genre => (
+            <Chip key={genre.id} label={genre.name} selected={genre.id === query.genreId}
+              onPress={() => update({ genreId: query.genreId === genre.id ? undefined : genre.id })} />
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+interface MovieTileProps {
+  movie: Movie;
+  width: number;
+  saved: boolean;
+  rating: number | null | undefined;
+}
+
+function MovieTile({ movie, width, saved, rating }: MovieTileProps) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const { openMovie, origin, toggleWatchlist, saving } = useArchive();
+  const director = "director" in movie && typeof movie.director === "string" ? movie.director : "";
+  const detail = director || movie.genres.join(" / ");
+  return (
+    <View style={{ width }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={movie.title + " 기록 열기"} onPress={() => openMovie(movie)}>
+        <View>
+          <Poster movie={movie} origin={origin} style={styles.poster} />
+          {rating !== undefined && (
+            <View style={styles.watched}>
+              <Text style={styles.watchedText}>기록함</Text>
+              {rating !== null && <Text style={[styles.watchedText, styles.rating]}>★ {rating.toFixed(1)}</Text>}
+            </View>
+          )}
+        </View>
+        <Text numberOfLines={1} style={styles.movie}>{movie.title}</Text>
+        <Text numberOfLines={1} style={styles.muted}>{movie.year ?? "개봉일 미정"}{detail && " · " + detail}</Text>
+      </Pressable>
+      <Pressable style={[styles.bookmark, saved && styles.saved, { top: width * 1.5 + 5 }]} hitSlop={4}
+        disabled={saving} accessibilityRole="button" accessibilityState={{ selected: saved, disabled: saving }}
+        accessibilityLabel={movie.title + (saved ? " 보고 싶은 영화에서 빼기" : " 보고 싶은 영화에 저장")}
+        onPress={() => void toggleWatchlist(movie)}>
+        <Ionicons name={saved ? "bookmark" : "bookmark-outline"} color={saved ? colors.accent : colors.secondary} size={18} />
+      </Pressable>
+    </View>
+  );
+}
+
+function Metric({ label, value, onPress, accent }: { label: string; value: string; onPress: () => void; accent?: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable style={styles.metric} onPress={onPress} accessibilityRole="button">
-      <Text style={styles.value}>{value}</Text>
-      <Text style={styles.muted}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.value, accent && styles.highlight]}>{value}</Text>
+      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  content: { paddingHorizontal: 18, paddingBottom: 24 },
-  flex: { flex: 1 },
-  heroHeading: { flexDirection: "row", gap: 8, alignItems: "center", marginVertical: 14 },
-  kicker: { fontSize: 11, color: "#bd3512", letterSpacing: 1.3, fontWeight: "800", marginBottom: 6 },
-  headline: { fontWeight: "900", fontSize: 28, lineHeight: 34, letterSpacing: -1, color: "#171717" },
-  primary: { backgroundColor: "#171717", padding: 13, borderRadius: 30 },
-  primaryText: { color: "white", fontWeight: "700" },
-  feature: { backgroundColor: "#1b1b1b", borderRadius: 18, padding: 18, gap: 9, marginTop: 12, flexDirection: "row", alignItems: "center" },
-  featureTitle: { color: "#ff8866", fontSize: 12, fontWeight: "700", marginBottom: 5 },
-  featureText: { fontWeight: "700", fontSize: 16, lineHeight: 22, color: "white" },
-  metrics: { flexDirection: "row", marginVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#ccc" },
-  metric: { flex: 1, paddingVertical: 15, gap: 4, alignItems: "center" },
-  value: { fontSize: 22, fontWeight: "800", color: "#171717" },
-  search: { paddingVertical: 18, gap: 12 },
-  chips: { gap: 7 },
-  heading: { fontSize: 23, fontWeight: "800", color: "#161616", letterSpacing: -0.9 },
-  row: { gap: "2.5%", marginBottom: 20 },
-  movie: { color: "#161616", marginTop: 7, marginBottom: 4, fontSize: 14, fontWeight: "700" },
-  poster: { width: "100%", aspectRatio: 2 / 3, borderRadius: 12 },
-  heart: { position: "absolute", right: 4, top: 5, borderRadius: 22, width: 35, height: 35, backgroundColor: "#0009", justifyContent: "center", alignItems: "center" },
-  muted: { fontSize: 12, color: "#626262" },
-});
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  content: { paddingHorizontal: pageInset, paddingBottom: 108 },
+  notice: { marginHorizontal: -pageInset },
+  metrics: {
+    marginTop: 22, paddingTop: 20, paddingBottom: 18, borderTopWidth: 2, borderTopColor: colors.text,
+    borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12,
+  },
+  byline: { flexDirection: "row", gap: 8, alignItems: "center" },
+  dot: { height: 7, width: 7, borderRadius: 4, backgroundColor: colors.accent },
+  archiveName: { fontSize: 15, fontWeight: "700", letterSpacing: 0.8, color: colors.text, flexShrink: 1 },
+  stats: { flexDirection: "row", gap: 10 },
+  metric: { flex: 1, gap: 7 },
+  value: { fontSize: 36, fontWeight: "800", letterSpacing: -2, color: colors.text },
+  highlight: { color: colors.accent },
+  label: { fontSize: 14, color: colors.secondary },
+  search: { paddingTop: 38, paddingBottom: 12, gap: 14 },
+  eyebrow: { color: colors.muted, fontSize: 13, fontWeight: "600", letterSpacing: 1, marginBottom: 7 },
+  heading: { fontSize: 23, fontWeight: "800", color: colors.text, letterSpacing: -0.9 },
+  count: { color: colors.muted, fontSize: 16, fontWeight: "500", letterSpacing: 0 },
+  chips: { gap: 8, paddingHorizontal: pageInset },
+  chip: {
+    minHeight: 40, paddingHorizontal: 16, borderRadius: 24, flexDirection: "row", alignItems: "center",
+    backgroundColor: colors.subtle, gap: 7,
+  },
+  chipLabel: { fontWeight: "600", fontSize: 15, color: colors.secondary },
+  chipCount: {
+    fontSize: 13, fontWeight: "700", color: colors.muted, minWidth: 22, lineHeight: 22, paddingHorizontal: 6,
+    backgroundColor: colors.card, borderRadius: 11, textAlign: "center", overflow: "hidden",
+  },
+  selected: { backgroundColor: colors.action },
+  selectedLabel: { color: colors.onAction },
+  selectedCount: { color: colors.onAction, backgroundColor: colors.onAction + "26" },
+  ordering: { flexDirection: "row", justifyContent: "space-between", minHeight: 44, alignItems: "center", gap: 6 },
+  muted: { fontSize: 14, color: colors.muted, flexShrink: 1 },
+  row: { gap: columnGap, marginBottom: 24 },
+  movie: { color: colors.text, marginTop: 12, marginBottom: 9, paddingRight: 40, fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  poster: { width: "100%", aspectRatio: 2 / 3, borderRadius: 9 },
+  watched: {
+    position: "absolute", bottom: 8, left: 8, flexDirection: "row", gap: 5, paddingVertical: 5, paddingHorizontal: 10,
+    borderRadius: 20, backgroundColor: "#ffffffed",
+  },
+  watchedText: { color: "#111111", fontWeight: "800", fontSize: 13 },
+  rating: { color: "#a13013" },
+  bookmark: {
+    position: "absolute", right: 0, borderRadius: 18, width: 36, height: 36,
+    backgroundColor: colors.subtle, justifyContent: "center", alignItems: "center",
+  },
+  saved: { backgroundColor: colors.tint },
+}));

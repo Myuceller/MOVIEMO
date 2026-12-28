@@ -4,7 +4,7 @@ import styles from "@/components/moviemo/workspace-skeleton.module.css";
 
 export const metadata = { title: "둘러보기", robots: { index: false, follow: true } };
 
-// This hint only affects the first paint. Supabase resolves the actual session.
+// The hint selects the initial layout and code to load. Supabase resolves the actual session.
 const markInitialLayout = `(() => {
   const entry = document.currentScript.dataset;
   if (location.hash && location.hash !== "#discover") entry.otherTab = "";

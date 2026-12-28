@@ -1,175 +1,202 @@
-import { useMemo, useRef, useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { createThemedStyles, useAppearance } from "../appearance";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   FlatList,
+  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { MoviePicker } from "../catalog";
-import type { Movie } from "@moviemo/types";
-import { shareImage } from "../share-image";
+import { useAuth } from "../auth";
+import { createArchiveStorage } from "../session-crypto";
+import { ListImagePreview } from "../list-image-preview";
 import { useArchive } from "./context";
-import { Calendar } from "./calendar";
-import { Action, ArchiveRow, Chip, Empty, LoadNotice, Poster, accent, uiStyles } from "./components";
+import { ArchiveHeading } from "./archive-heading";
+import { DiaryDay, type DiarySelection } from "./diary-day";
+import { DiaryCalendar } from "./calendar";
+import { calendarCoverScope, createCalendarCoverStore, dayCover, type CalendarCovers } from "./calendar-covers";
+import { ArchiveRow, LoadNotice, Poster, useUiStyles } from "./components";
 import { indexLogs, seoulDate } from "./model";
 
-function AddViewing({ day }: { day: string }) {
-  const { addViewing } = useArchive();
-  const [selecting, setSelecting] = useState(false);
-  function select(movie: Movie) {
-    setSelecting(false);
-    addViewing(movie, day);
-  }
+const coverStore = createCalendarCoverStore(createArchiveStorage);
 
-  return (
-    <>
-      <Action secondary label={selecting ? "영화 검색 닫기" : "＋ 이날 본 영화 추가"} onPress={() => setSelecting(!selecting)} />
-      {selecting && <MoviePicker exclude={new Set()} onAdd={select} />}
-    </>
-  );
+export function DiaryScreen({ profileName }: { profileName?: string }) {
+  const { origin } = useArchive();
+  const { session, project } = useAuth();
+  const scope = calendarCoverScope(origin, session?.user.id ?? null, project);
+  return <Diary key={scope} scope={scope} profileName={profileName} />;
 }
 
-export function DiaryScreen() {
+function Diary({ scope, profileName }: { scope: string; profileName?: string }) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const uiStyles = useUiStyles();
   const { archive, origin, ready, error, loading, refresh, openMovie } = useArchive();
   const [month, setMonth] = useState(() => seoulDate().slice(0, 7));
-  const [selected, setSelected] = useState<string | undefined>();
-  const [covers, setCovers] = useState<Record<string, string>>({});
-  const [sharing, setSharing] = useState(false);
-  const loadedPosters = useRef(new Set<string>());
-  const calendar = useRef<React.ComponentRef<typeof View>>(null);
+  const [selection, setSelection] = useState<DiarySelection>();
+  const [showMonthly, setShowMonthly] = useState(false);
+  const [covers, setCovers] = useState<CalendarCovers>();
+  const [coverError, setCoverError] = useState<string>();
+  const [pendingCoverSaves, setPendingCoverSaves] = useState(0);
+  const [preview, setPreview] = useState(false);
   const catalog = useMemo(() => new Map(archive.catalog.map(movie => [movie.id, movie])), [archive]);
   const monthly = useMemo(() => archive.logs
     .filter(log => log.watchedOn.startsWith(month + "-"))
-    .sort((a, b) => b.watchedOn.localeCompare(a.watchedOn) || b.createdAt.localeCompare(a.createdAt)),
+    .sort((a, b) => b.watchedOn.localeCompare(a.watchedOn)
+      || b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)),
   [archive, month]);
   const logsByDay = useMemo(() => indexLogs(monthly, "watchedOn"), [monthly]);
-  const visible = selected ? logsByDay.get(selected) ?? [] : monthly;
+  const coverByDay = useMemo(() => new Map(
+    Array.from(logsByDay, ([day, entries]) => [day, dayCover(entries, covers?.[day])] as const),
+  ), [logsByDay, covers]);
+  const monthNumber = Number(month.slice(5));
+
+  useEffect(() => {
+    let active = true;
+    void coverStore.load(scope).then(saved => {
+      if (active) setCovers(saved);
+    }).catch(() => {
+      if (!active) return;
+      setCovers({});
+      setCoverError("대표 포스터를 불러오지 못해 최근 기록으로 표시해요.");
+    });
+    return () => { active = false; };
+  }, [scope]);
+
+  async function selectCover(day: string, logId: string) {
+    setPendingCoverSaves(count => count + 1);
+    try {
+      const saved = await coverStore.select(scope, day, logId);
+      setCovers(saved);
+      setCoverError(undefined);
+    } catch {
+      setCoverError("대표 포스터를 저장하지 못했어요. 다시 선택해 주세요.");
+    } finally {
+      setPendingCoverSaves(count => count - 1);
+    }
+  }
 
   function changeMonth(next: string) {
-    setSelected(undefined);
+    setShowMonthly(false);
     setMonth(next);
   }
 
   function getCover(day: string) {
-    const logs = logsByDay.get(day);
-    if (!logs) return null;
-    const entry = logs.find(log => log.id === covers[day]) ?? logs[0];
-    return catalog.get(entry.movieId);
+    const entry = coverByDay.get(day);
+    return entry && catalog.get(entry.movieId);
   }
 
   function dayPoster(day: string) {
     const movie = getCover(day);
     if (!movie) return null;
-    const count = logsByDay.get(day)?.length ?? 0;
+    const rating = coverByDay.get(day)?.rating;
     return (
       <>
         <Poster
           style={styles.dayPoster}
           origin={origin}
           movie={movie}
-          onReady={() => loadedPosters.current.add(movie.poster)}
         />
-        {count > 1 && <Text style={styles.badge}>+{count - 1}</Text>}
+        <Text style={styles.rating} maxFontSizeMultiplier={1.1}>
+          <Text style={styles.star}>★</Text> {rating?.toFixed(1) ?? "—"}
+        </Text>
       </>
     );
   }
 
-  async function shareCalendar() {
-    if (sharing) return;
-    const pending = Array.from(logsByDay.keys()).some(day => {
-      const movie = getCover(day);
-      return movie && !loadedPosters.current.has(movie.poster);
-    });
-    if (pending) {
-      Alert.alert("포스터를 불러오고 있어요.", "이미지가 표시되면 다시 시도해 주세요.");
-      return;
-    }
-    setSharing(true);
-    try {
-      await shareImage(calendar);
-    } catch {
-      Alert.alert("달력 이미지를 공유하지 못했어요.", "잠시 후 다시 시도해 주세요.");
-    } finally {
-      setSharing(false);
-    }
-  }
-
   return (
-    <FlatList
-      data={visible}
-      keyExtractor={log => log.id}
-      style={uiStyles.page}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      onRefresh={refresh}
-      refreshing={ready && loading}
-      ListHeaderComponent={(
-        <View style={styles.header}>
-          <View style={uiStyles.between}>
-            <Text style={uiStyles.title}>관람일지</Text>
-            {ready && <Chip label={sharing ? "준비 중…" : "달력 공유"} onPress={() => void shareCalendar()} />}
-          </View>
-          <View ref={calendar} collapsable={false} style={styles.paper}>
-            <View style={uiStyles.between}>
-              <Text style={styles.brand}>Moviemo</Text>
-              {ready && <Text style={uiStyles.muted}>관람 {monthly.length}회</Text>}
+    <>
+      <FlatList
+        data={showMonthly ? monthly : []}
+        keyExtractor={log => log.id}
+        style={uiStyles.page}
+        contentContainerStyle={styles.content}
+        onRefresh={refresh}
+        refreshing={ready && loading}
+        ListHeaderComponent={(
+          <>
+            <ArchiveHeading label="02 / DAYS IN FILM" title="달력에 남은" emphasis="장면들."
+              description="본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.">
+              <Pressable accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
+                onPress={() => setSelection({ day: seoulDate(), pickingMovie: true })}>
+                <Ionicons name="add" size={18} color={colors.onAction} />
+                <Text style={styles.addText}>관람 기록</Text>
+              </Pressable>
+            </ArchiveHeading>
+            <View style={styles.paper}>
+              <DiaryCalendar month={month} onMonth={changeMonth}
+                onDay={day => setSelection({ day, pickingMovie: false })}
+                disabled={!ready} posterForDay={dayPoster}
+                countForDay={day => logsByDay.get(day)?.length ?? 0}
+              />
             </View>
-            <Calendar
-              month={month} onMonth={changeMonth}
-              selected={selected} onDay={day => setSelected(selected === day ? undefined : day)}
-              posterForDay={dayPoster}
-            />
-          </View>
-          {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
-          {ready && (
-            <>
-              <View style={uiStyles.between}>
-                <Text style={uiStyles.heading}>{selected ?? "이달의 기록"}</Text>
-                {selected && <Chip label="한 달 전체" onPress={() => setSelected(undefined)} />}
-              </View>
-              {selected
-                ? <AddViewing key={selected} day={selected} />
-                : <Text style={uiStyles.muted}>날짜를 누르면 그날 본 영화를 추가하거나 확인할 수 있어요.</Text>}
-            </>
-          )}
-        </View>
-      )}
-      ListEmptyComponent={ready ? <Empty>아직 관람 기록이 없어요.</Empty> : undefined}
-      renderItem={({ item }) => {
-        const movie = catalog.get(item.movieId);
-        if (!movie) return null;
-        const entries = logsByDay.get(item.watchedOn) ?? [];
-        const isCover = (covers[item.watchedOn] ?? entries[0]?.id) === item.id;
-        return (
-          <View>
-            <ArchiveRow origin={origin} movie={movie} log={item} onPress={() => openMovie(movie, item)} />
-            {entries.length > 1 && (
-              <View style={styles.cover}>
-                <Chip
-                  label={isCover ? "✓ 달력 대표 포스터" : "대표 포스터로 선택"}
-                  selected={isCover}
-                  onPress={() => setCovers(current => ({ ...current, [item.watchedOn]: item.id }))}
-                />
-              </View>
+            {coverError && <Text accessibilityRole="alert" style={uiStyles.muted}>{coverError}</Text>}
+            {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
+            {ready && covers && monthly.length > 0 && (
+              <Pressable accessibilityRole="button" style={styles.save} disabled={pendingCoverSaves > 0}
+                accessibilityHint={(profileName ?? "나") + "의 관람 달력 공유하기"}
+                onPress={() => setPreview(true)}>
+                <Ionicons name="download-outline" size={18} color={colors.text} />
+                <Text style={styles.saveText}>
+                  {pendingCoverSaves > 0 ? "준비 중…" : monthNumber + "월 달력 이미지로 저장"}
+                </Text>
+              </Pressable>
             )}
-          </View>
-        );
-      }}
-    />
+            <Text style={styles.helper}>
+              날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.
+            </Text>
+            {ready && monthly.length > 0 && (
+              <Pressable style={styles.monthly} accessibilityRole="button" accessibilityState={{ expanded: showMonthly }}
+                onPress={() => setShowMonthly(!showMonthly)}>
+                <Text style={styles.saveText}>{monthNumber}월 관람 기록 {monthly.length}회</Text>
+                <Ionicons name={showMonthly ? "chevron-up" : "chevron-down"} size={18} color={colors.text} />
+              </Pressable>
+            )}
+          </>
+        )}
+        renderItem={({ item }) => {
+          const movie = catalog.get(item.movieId);
+          if (!movie) return null;
+          return <ArchiveRow origin={origin} movie={movie} log={item} onPress={() => openMovie(movie, item)} />;
+        }}
+      />
+      {preview && (
+        <ListImagePreview origin={origin} owner={profileName} calendar={{ month, logs: monthly, getCover }}
+          onClose={() => setPreview(false)} />
+      )}
+      {selection && (
+        <DiaryDay selection={selection} onChange={setSelection} entries={logsByDay.get(selection.day) ?? []}
+          catalog={catalog} coverId={coverByDay.get(selection.day)?.id} coverError={coverError}
+          onCover={covers ? selectCover : undefined} />
+      )}
+    </>
   );
 }
 
-const styles = StyleSheet.create({
-  content: { width: "100%", alignSelf: "center", maxWidth: 580, padding: 16, paddingBottom: 54 },
-  header: { gap: 16 },
-  paper: { backgroundColor: "#fff", borderRadius: 18, padding: 12, gap: 10 },
-  brand: { fontSize: 19, fontWeight: "900", color: accent, letterSpacing: -0.9 },
-  dayPoster: { width: "100%", height: "100%", aspectRatio: undefined, borderRadius: 5 },
-  badge: {
-    position: "absolute", top: 0, left: 0, backgroundColor: "#161616d6", color: "#fff",
-    fontSize: 10, paddingHorizontal: 4, borderBottomRightRadius: 5,
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  content: { width: "100%", alignSelf: "center", maxWidth: 580, paddingHorizontal: 17, paddingBottom: 108 },
+  add: {
+    alignSelf: "flex-start", backgroundColor: colors.action, minHeight: 48, paddingHorizontal: 22, marginTop: 20,
+    borderRadius: 24, flexDirection: "row", gap: 8, alignItems: "center",
   },
-  cover: { alignItems: "flex-end", paddingVertical: 6 },
-});
+  addText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
+  disabled: { opacity: 0.5 },
+  paper: { backgroundColor: colors.background },
+  dayPoster: { width: "100%", height: "100%", aspectRatio: undefined, borderRadius: 0 },
+  rating: {
+    position: "absolute", bottom: 0, left: 0, right: 0, paddingLeft: 3,
+    color: "#fff", fontSize: 11, lineHeight: 17, backgroundColor: "#0008", fontWeight: "600",
+  },
+  star: { color: "#ff8a66" },
+  save: {
+    flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 18,
+    borderRadius: 24, borderColor: colors.border, borderWidth: 1, minHeight: 48,
+  },
+  saveText: { color: colors.text, fontWeight: "600", fontSize: 15 },
+  helper: { color: colors.muted, fontSize: 14, lineHeight: 23, marginTop: 18 },
+  monthly: {
+    marginTop: 20, borderTopColor: colors.border, borderTopWidth: 1, minHeight: 52,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+  },
+}));

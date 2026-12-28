@@ -6,7 +6,7 @@ import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
 import { buildProfileChanges } from "@/lib/profile-settings";
 import { validateNickname } from "@/lib/profile-name";
-import type { CollectionVisibility, OwnProfile } from "@/types/social";
+import type { CollectionVisibility, OwnProfile } from "@moviemo/types";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import shimmer from "@/components/ui/content-skeleton.module.css";
 import styles from "./social-settings.module.css";

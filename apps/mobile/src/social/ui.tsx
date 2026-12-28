@@ -1,40 +1,60 @@
-import { useState, type ReactNode } from "react";
+import { createThemedStyles, useAppearance } from "../appearance";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View,
+  RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import type { Movie } from "@moviemo/types";
+export { Avatar } from "./avatar";
 
-export const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#fafafa" },
+export const useSocialStyles = createThemedStyles(colors => StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.background },
   content: { padding: 18, gap: 16, paddingBottom: 56, maxWidth: 780, alignSelf: "center", width: "100%" },
-  card: { backgroundColor: "white", borderRadius: 20, padding: 16, gap: 12, borderWidth: 1, borderColor: "#eae8e5" },
+  card: { backgroundColor: colors.card, borderRadius: 20, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.border },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   wrap: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   stack: { gap: 10 },
   grow: { flex: 1, minWidth: 0, gap: 4 },
-  heading: { color: "#161616", fontSize: 27, letterSpacing: -1.3, fontWeight: "800" },
-  title: { color: "#161616", fontSize: 18, fontWeight: "700", letterSpacing: -0.4 },
-  label: { color: "#161616", fontSize: 15, fontWeight: "600" },
-  caption: { color: "#686660", fontSize: 13, lineHeight: 20 },
-  note: { color: "#383734", fontSize: 15, lineHeight: 23 },
-  accent: { color: "#c63810", fontWeight: "700" },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#ffede7", alignItems: "center", justifyContent: "center" },
-  poster: { width: 52, height: 78, borderRadius: 8, backgroundColor: "#eee" },
-  field: { backgroundColor: "white", fontSize: 16, color: "#161616", padding: 12, borderWidth: 1, borderColor: "#d8d6d2", borderRadius: 14, minHeight: 46 },
-  button: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: 22, minHeight: 42, justifyContent: "center", alignItems: "center", backgroundColor: "#f0efed", maxWidth: "100%" },
-  active: { backgroundColor: "#161616" },
-  primary: { backgroundColor: "#ff4b21" },
-  buttonLabel: { fontWeight: "700", fontSize: 14, color: "#393733", textAlign: "center" },
-  light: { color: "#fff" },
+  heading: { color: colors.text, fontSize: 32, letterSpacing: -1.4, fontWeight: "800" },
+  title: { color: colors.text, fontSize: 18, fontWeight: "700", letterSpacing: -0.4 },
+  label: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  caption: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  note: { color: colors.secondary, fontSize: 15, lineHeight: 23 },
+  accent: { color: colors.accentText, fontWeight: "700" },
+  circleButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  search: { backgroundColor: colors.subtle, minHeight: 48, paddingHorizontal: 16, borderRadius: 26 },
+  searchInput: { color: colors.text, fontSize: 15, minHeight: 46, paddingVertical: 8 },
+  tabs: { flexDirection: "row", borderBottomWidth: 1, borderColor: colors.border },
+  tab: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", paddingVertical: 12, marginBottom: -1, borderBottomWidth: 3, borderBottomColor: "transparent" },
+  currentTab: { borderBottomColor: colors.text },
+  tabLabel: { color: colors.muted, fontSize: 19, letterSpacing: -0.6, textAlign: "center", fontWeight: "700" },
+  currentTabLabel: { color: colors.text },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.tint, alignItems: "center", justifyContent: "center" },
+  poster: { width: 52, height: 78, borderRadius: 8, backgroundColor: colors.subtle },
+  field: { backgroundColor: colors.card, fontSize: 16, color: colors.text, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 14, minHeight: 46 },
+  button: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: 22, minHeight: 42, justifyContent: "center", alignItems: "center", backgroundColor: colors.subtle, maxWidth: "100%" },
+  active: { backgroundColor: colors.action },
+  buttonLabel: { fontWeight: "700", fontSize: 14, color: colors.secondary, textAlign: "center" },
+  light: { color: colors.onAction },
+  quiet: { alignSelf: "flex-end", minHeight: 36, backgroundColor: "transparent", paddingVertical: 6, paddingHorizontal: 6 },
   dim: { opacity: 0.5 },
   center: { padding: 20, alignItems: "center", gap: 12 },
-});
+}));
 
-export function Page({ children }: { children: ReactNode }) {
+export function Page({ children, floatingMenu, onRefresh }: {
+  children: ReactNode;
+  floatingMenu?: boolean;
+  onRefresh?: () => void;
+}) {
+  const styles = useSocialStyles();
   return (
     <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        refreshControl={onRefresh ? <RefreshControl refreshing={false} onRefresh={onRefresh} /> : undefined}
+        contentContainerStyle={[styles.content, floatingMenu && { paddingBottom: 108 }]}
+      >
         {children}
       </ScrollView>
     </KeyboardAvoidingView>
@@ -46,10 +66,12 @@ interface ButtonProps {
   onPress: () => void;
   selected?: boolean;
   primary?: boolean;
+  quiet?: boolean;
   disabled?: boolean;
 }
 
-export function Action({ label, onPress, selected, primary, disabled }: ButtonProps) {
+export function Action({ label, onPress, selected, primary, disabled, quiet }: ButtonProps) {
+  const styles = useSocialStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,11 +79,26 @@ export function Action({ label, onPress, selected, primary, disabled }: ButtonPr
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.button, selected && styles.active, primary && styles.primary,
+        styles.button, quiet && styles.quiet, (selected || primary) && styles.active,
         (pressed || disabled) && styles.dim,
       ]}
     >
-      <Text style={[styles.buttonLabel, (selected || primary) && styles.light]}>{label}</Text>
+      <Text style={[styles.buttonLabel, quiet && styles.caption, (selected || primary) && styles.light]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function IconButton({ icon, label, onPress }: {
+  icon: ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  onPress: () => void;
+}) {
+  const styles = useSocialStyles();
+  const { colors } = useAppearance();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [styles.circleButton, pressed && styles.dim]}>
+      <Ionicons name={icon} size={20} color={colors.text} />
     </Pressable>
   );
 }
@@ -69,34 +106,65 @@ export function Action({ label, onPress, selected, primary, disabled }: ButtonPr
 interface ChoicesProps<T extends string> {
   labels: Record<T, string>;
   selected: T;
+  disabled?: boolean;
   onSelect: (value: T) => void;
 }
 
-export function Choices<T extends string>({ labels, selected, onSelect }: ChoicesProps<T>) {
+export function SectionTabs<T extends string>({ labels, selected, onSelect, notification }: ChoicesProps<T> & {
+  notification?: { tab: T; label: string };
+}) {
+  const styles = useSocialStyles();
+  const tabs = Object.keys(labels) as T[];
   return (
-    <View style={styles.wrap}>
-      {(Object.keys(labels) as T[]).map(id => (
-        <Action key={id} label={labels[id]} selected={id === selected} onPress={() => onSelect(id)} />
+    <View accessibilityRole="tablist" style={styles.tabs}>
+      {tabs.map(tab => (
+        <Pressable
+          key={tab}
+          accessibilityRole="tab"
+          accessibilityLabel={notification?.tab === tab ? labels[tab] + ", " + notification.label : labels[tab]}
+          accessibilityState={{ selected: selected === tab }}
+          onPress={() => onSelect(tab)}
+          style={[styles.tab, selected === tab && styles.currentTab]}
+        >
+          <Text style={[styles.tabLabel, tabs.length > 2 && { fontSize: 16 }, selected === tab && styles.currentTabLabel]}>
+            {labels[tab]}{notification?.tab === tab && <Text style={styles.accent}> •</Text>}
+          </Text>
+        </Pressable>
       ))}
     </View>
   );
 }
 
-export function SearchField({ placeholder, onSearch }: {
+export function Choices<T extends string>({ labels, selected, disabled, onSelect }: ChoicesProps<T>) {
+  const styles = useSocialStyles();
+  return (
+    <View style={styles.wrap}>
+      {(Object.keys(labels) as T[]).map(id => (
+        <Action key={id} label={labels[id]} selected={id === selected} disabled={disabled} onPress={() => onSelect(id)} />
+      ))}
+    </View>
+  );
+}
+
+export function SearchField({ placeholder, initialQuery = "", onSearch }: {
+  initialQuery?: string;
   placeholder: string;
   onSearch: (text: string) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const styles = useSocialStyles();
+  const { colors } = useAppearance();
+  const [query, setQuery] = useState(initialQuery);
   function submit() {
     onSearch(query.trim());
   }
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, styles.search]}>
+      <Ionicons name="search-outline" color={colors.muted} size={20} />
       <TextInput
         accessibilityLabel={placeholder}
         placeholder={placeholder}
-        placeholderTextColor="#75716d"
-        style={[styles.field, styles.grow]}
+        placeholderTextColor={colors.muted}
+        style={[styles.searchInput, styles.grow]}
         autoCorrect={false}
         value={query}
         maxLength={60}
@@ -105,7 +173,9 @@ export function SearchField({ placeholder, onSearch }: {
         onSubmitEditing={submit}
         clearButtonMode="while-editing"
       />
-      <Action label="검색" selected onPress={submit} />
+      <Pressable accessibilityRole="button" onPress={submit} hitSlop={10}>
+        <Text style={styles.label}>검색</Text>
+      </Pressable>
     </View>
   );
 }
@@ -115,6 +185,7 @@ export function Pager({ page, hasNext, onPage }: {
   hasNext: boolean;
   onPage: (page: number) => void;
 }) {
+  const styles = useSocialStyles();
   if (!hasNext && page === 1) return null;
   return (
     <View style={styles.row}>
@@ -125,16 +196,12 @@ export function Pager({ page, hasNext, onPage }: {
   );
 }
 
-export function Avatar({ uri, name }: { uri?: string | null; name: string }) {
-  if (uri) return <Image source={{ uri }} style={styles.avatar} />;
-  return <View style={styles.avatar}><Text style={styles.accent}>{Array.from(name)[0]}</Text></View>;
-}
-
 export function MovieRow({ movie, onPress, detail }: {
   movie: Movie;
   onPress: (id: string) => void;
   detail?: string;
 }) {
+  const styles = useSocialStyles();
   return (
     <Pressable accessibilityRole="button" style={styles.row} onPress={() => onPress(movie.id)}>
       {movie.poster?.startsWith("https://") && (
@@ -149,13 +216,19 @@ export function MovieRow({ movie, onPress, detail }: {
   );
 }
 
-export function confirmAction(label: string, message: string, onConfirm: () => void) {
+export function confirmAction(
+  label: string,
+  message: string,
+  onConfirm: () => void,
+  style: "destructive" | "default" = "destructive",
+) {
   Alert.alert(label, message, [
     { text: "취소", style: "cancel" },
-    { text: label, style: "destructive", onPress: onConfirm },
+    { text: label, style, onPress: onConfirm },
   ]);
 }
 
 export function Loading() {
+  const styles = useSocialStyles();
   return <ActivityIndicator style={styles.center} color="#ff4b21" accessibilityLabel="불러오는 중" />;
 }

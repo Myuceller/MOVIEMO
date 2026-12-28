@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { fetchCrewWorks } from "@/lib/api/recommendations";
-import type { CrewRequest } from "@/lib/movie-recommendation";
-import type { CrewWorks } from "@/types/recommendation";
+import type { CrewRequest } from "@moviemo/domain/movie-recommendation";
+import type { CrewWorks } from "@moviemo/types";
 
 /** Filmographies rarely change, so returning to the tab does not load them again. */
 const loadedWorks = new Map<string, CrewWorks[]>();

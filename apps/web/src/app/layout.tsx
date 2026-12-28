@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AnalyticsController } from "@/components/analytics/analytics-controller";
-import { AppearanceSync } from "@/components/appearance/appearance-picker";
+import { AppearanceSync } from "@/components/appearance/appearance-sync";
 import { appearanceInitializationScript } from "@/lib/appearance";
 import { siteUrl } from "@/lib/site-url";
 

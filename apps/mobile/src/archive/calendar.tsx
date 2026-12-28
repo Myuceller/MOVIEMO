@@ -1,18 +1,21 @@
+import { createThemedStyles, useAppearance } from "../appearance";
 import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { calendarCells, seoulDate, shiftMonth } from "./model";
-import { accent, uiStyles } from "./components";
+import { accent, useUiStyles } from "./components";
 
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 
-export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
+export function Calendar({ month, onMonth, selected, onDay }: {
   month: string;
   onMonth: (month: string) => void;
   selected?: string;
   onDay: (date: string) => void;
-  posterForDay?: (date: string) => ReactNode;
 }) {
+  const styles = useStyles();
+  const uiStyles = useUiStyles();
+  const { colors } = useAppearance();
   const today = seoulDate();
   const firstMonth = month === "0001-01";
   const latestMonth = month >= today.slice(0, 7);
@@ -23,7 +26,7 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
           accessibilityRole="button" accessibilityLabel="이전 달" style={styles.monthControl}
           disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}
         >
-          <Ionicons name="chevron-back" size={22} color={firstMonth ? "#ccc" : "#161616"} />
+          <Ionicons name="chevron-back" size={22} color={firstMonth ? colors.border : colors.text} />
         </Pressable>
         <Pressable accessibilityLabel="이번 달로 돌아가기" accessibilityRole="button" onPress={() => onMonth(today.slice(0, 7))}>
           <Text style={uiStyles.heading}>{month.slice(0, 4)}년 {Number(month.slice(5))}월</Text>
@@ -32,29 +35,27 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
           accessibilityRole="button" accessibilityLabel="다음 달" style={styles.monthControl}
           disabled={latestMonth} onPress={() => onMonth(shiftMonth(month, 1))}
         >
-          <Ionicons name="chevron-forward" size={22} color={latestMonth ? "#ccc" : "#161616"} />
+          <Ionicons name="chevron-forward" size={22} color={latestMonth ? colors.border : colors.text} />
         </Pressable>
       </View>
       <View style={styles.grid}>
         {weekdays.map(day => <Text key={day} style={[styles.column, styles.weekday]}>{day}</Text>)}
         {calendarCells(month).map((day, index) => {
           if (!day) return <View key={"gap-" + index} style={styles.column} />;
-          const poster = posterForDay?.(day);
           return (
             <Pressable
               key={day}
               accessibilityRole="button"
-              accessibilityLabel={day + (poster ? " 관람 기록 있음" : "")}
+              accessibilityLabel={day}
               accessibilityState={{ selected: day === selected, disabled: day > today }}
               disabled={day > today}
               onPress={() => onDay(day)}
-              style={[styles.column, styles.day, posterForDay && styles.tall]}
+              style={[styles.column, styles.day]}
             >
               <View style={[styles.tile, day === today && styles.today, selected === day && styles.selected]}>
-                {poster}
                 <Text style={[
                   styles.number, day === today && styles.bold, day > today && styles.disabled,
-                  !!poster && styles.overlay, day === selected && styles.highlight,
+                  day === selected && styles.highlight,
                 ]}>
                   {Number(day.slice(-2))}
                 </Text>
@@ -67,26 +68,131 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   board: { gap: 12 },
   monthControl: { padding: 10 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   column: { width: "14.2857%" },
-  weekday: { textAlign: "center", fontSize: 12, color: "#737373", paddingBottom: 8 },
+  weekday: { textAlign: "center", fontSize: 12, color: colors.muted, paddingBottom: 8 },
   day: { aspectRatio: 1, padding: 1.5 },
-  tall: { aspectRatio: 2 / 3 },
   tile: {
-    flex: 1, borderRadius: 8, backgroundColor: "#f5f5f2", alignItems: "center",
+    flex: 1, borderRadius: 8, backgroundColor: colors.subtle, alignItems: "center",
     justifyContent: "center", borderColor: "transparent", borderWidth: 1.5, overflow: "hidden",
   },
-  number: { fontSize: 13, fontWeight: "500", color: "#454545", fontVariant: ["tabular-nums"] },
-  overlay: {
-    position: "absolute", bottom: 2, right: 2, backgroundColor: "#161616b5", color: "white", fontSize: 11,
-    paddingHorizontal: 4, paddingVertical: 1, borderRadius: 5, overflow: "hidden",
-  },
+  number: { fontSize: 13, fontWeight: "500", color: colors.secondary, fontVariant: ["tabular-nums"] },
   today: { borderColor: "#ff9678" },
-  bold: { color: "#a12e0d", fontWeight: "800" },
+  bold: { color: colors.accent, fontWeight: "800" },
   selected: { borderColor: accent, backgroundColor: accent },
   highlight: { color: "white", fontWeight: "800", backgroundColor: accent },
-  disabled: { color: "#b0b0ae" },
-});
+  disabled: { color: colors.border },
+}));
+
+const diaryWeekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay, disabled }: {
+  month: string;
+  onMonth: (month: string) => void;
+  onDay: (day: string) => void;
+  countForDay: (day: string) => number;
+  posterForDay: (day: string) => ReactNode;
+  disabled: boolean;
+}) {
+  const styles = useDiaryStyles();
+  const { colors } = useAppearance();
+  const today = seoulDate();
+  const firstMonth = disabled || month === "0001-01";
+  const lastMonth = disabled || month === "9999-12";
+  return (
+    <View>
+      <View style={styles.header}>
+        <View style={styles.monthLabel}>
+          <Text style={styles.month} maxFontSizeMultiplier={1.15}>{month.slice(5)}</Text>
+          <Text style={styles.year} numberOfLines={2} adjustsFontSizeToFit>
+            {month.slice(0, 4)}{"\n"}MY FILM DIARY
+          </Text>
+        </View>
+        <View style={styles.controls}>
+          <Pressable accessibilityRole="button" accessibilityLabel="이전 달" style={styles.arrow}
+            disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}>
+            <Ionicons name="chevron-back" size={20} color={firstMonth ? colors.border : colors.text} />
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={disabled}
+            style={styles.reset} onPress={() => onMonth(today.slice(0, 7))}>
+            <Text style={styles.resetText} maxFontSizeMultiplier={1.2}>이번 달</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="다음 달" style={styles.arrow}
+            disabled={lastMonth} onPress={() => onMonth(shiftMonth(month, 1))}>
+            <Ionicons name="chevron-forward" size={20} color={lastMonth ? colors.border : colors.text} />
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.weekdays}>
+        {diaryWeekdays.map((day, index) => (
+          <Text key={day} style={[styles.weekday, index === 0 && styles.sunday]} maxFontSizeMultiplier={1.1}>
+            {day}
+          </Text>
+        ))}
+      </View>
+      <View style={styles.grid}>
+        {calendarCells(month).map((day, index) => {
+          if (!day) return <View key={"gap-" + index} style={[styles.cell, styles.empty]} />;
+          const count = countForDay(day);
+          const poster = posterForDay(day);
+          return (
+            <Pressable key={day} accessibilityRole="button" disabled={disabled}
+              accessibilityLabel={day + ", " + count + "편 기록"}
+              style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+              onPress={() => onDay(day)}>
+              {poster}
+              <Text maxFontSizeMultiplier={1.15} style={[
+                styles.number, !!poster && styles.posterNumber, day === today && styles.today,
+              ]}>
+                {Number(day.slice(-2))}
+              </Text>
+              {count > 1 && <Text style={styles.badge} maxFontSizeMultiplier={1.1}>+{count - 1}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const useDiaryStyles = createThemedStyles(colors => StyleSheet.create({
+  header: {
+    borderTopWidth: 1, borderTopColor: colors.border, flexDirection: "row", alignItems: "center",
+    paddingTop: 24, paddingBottom: 18, gap: 6,
+  },
+  monthLabel: { flex: 1, flexDirection: "row", alignItems: "center", gap: 9 },
+  month: { fontSize: 45, lineHeight: 48, fontWeight: "600", color: colors.text, letterSpacing: -3 },
+  year: { fontSize: 12, fontWeight: "500", color: colors.muted, flexShrink: 1, lineHeight: 16 },
+  controls: { flexDirection: "row", gap: 2 },
+  arrow: {
+    width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.subtle,
+  },
+  reset: {
+    height: 44, borderRadius: 22, backgroundColor: colors.subtle, paddingHorizontal: 9, justifyContent: "center",
+  },
+  resetText: { fontSize: 12, fontWeight: "600", color: colors.text },
+  weekdays: { flexDirection: "row", marginBottom: 5 },
+  weekday: { flex: 1, color: colors.muted, textAlign: "center", paddingVertical: 7, fontSize: 13, fontWeight: "600", letterSpacing: 0.4 },
+  sunday: { color: colors.accentText },
+  grid: { flexDirection: "row", flexWrap: "wrap", borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.border },
+  cell: {
+    width: "14.2857%", aspectRatio: 0.7, backgroundColor: colors.card, overflow: "hidden",
+    borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.border,
+  },
+  pressed: { opacity: 0.65 },
+  empty: { backgroundColor: colors.subtle },
+  number: {
+    position: "absolute", top: 3, left: 3, width: 18, lineHeight: 18, borderRadius: 5, overflow: "hidden",
+    color: colors.text, textAlign: "center", fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"],
+  },
+  posterNumber: { color: "#fff", backgroundColor: "#0006" },
+  today: { backgroundColor: "#c43b1d", color: "#fff" },
+  badge: {
+    position: "absolute", top: 23, left: 3, paddingHorizontal: 3, borderRadius: 4, overflow: "hidden",
+    fontSize: 10, lineHeight: 14, backgroundColor: "#0009", color: "#fff",
+  },
+}));

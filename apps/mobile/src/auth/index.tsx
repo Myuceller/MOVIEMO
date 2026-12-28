@@ -4,8 +4,9 @@ import type { Session } from "@supabase/supabase-js";
 import { createDeviceArchive, type LocalArchive } from "../archive/device-archive";
 import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
 import { createAccount, type Account } from "./account";
+import { useAppleCredential } from "./apple-credential";
 import { loadPublicConfig } from "./config";
-import { MembershipBoundary } from "./account-settings";
+import { MembershipBoundary, WithdrawalSheet } from "./account-settings";
 import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
 import { BackupUnavailable, LoginSheet } from "./login-sheet";
@@ -18,6 +19,7 @@ interface AuthValue {
   loading: boolean;
   loginVisible: boolean;
   openLogin: () => void;
+  openWithdrawal: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -35,8 +37,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [loginVisible, setLoginVisible] = useState(false);
+  const [withdrawalId, setWithdrawalId] = useState<string>();
   const [problem, setProblem] = useState<{ message: string; project?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  useAppleCredential(account, session);
 
   useEffect(() => {
     let active = true;
@@ -64,6 +69,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
         setSession(nextSession);
         if (event === "SIGNED_OUT") {
           setLoading(true);
+          setWithdrawalId(undefined);
           setAccount(null);
           setAttempt(value => value + 1);
         }
@@ -130,6 +136,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     setLoginVisible(true);
   }
 
+  function openWithdrawal() {
+    if (!session || session.user.is_anonymous || loading) return;
+    setWithdrawalId(session.user.id);
+  }
+
   async function signOut() {
     if (!account || !session || loading) return;
     if (session.user.is_anonymous) {
@@ -146,15 +157,23 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
 
   const damagedProject = problem?.project;
   return (
-    <AuthContext.Provider value={{ session, loading, loginVisible, openLogin, signOut, deviceArchive, project: account?.project }}>
+    <AuthContext.Provider value={{
+      session, loading, deviceArchive,
+      loginVisible: loginVisible || Boolean(withdrawalId),
+      openLogin, openWithdrawal, signOut, project: account?.project,
+    }}>
       {session && !session.user.is_anonymous ? (
         <MembershipBoundary key={session.user.id} member={session} origin={origin} onExit={signOut}>
           {children}
+          {withdrawalId === session.user.id && (
+            <WithdrawalSheet key={withdrawalId} member={session} origin={origin}
+              onClose={() => setWithdrawalId(undefined)}
+              onExit={() => { setWithdrawalId(undefined); void signOut(); }} />
+          )}
         </MembershipBoundary>
       ) : children}
       {loginVisible && !account && (
         <BackupUnavailable
-          origin={origin}
           loading={loading}
           message={problem?.message}
           onClose={() => setLoginVisible(false)}

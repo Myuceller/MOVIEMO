@@ -1,6 +1,7 @@
 {
   "expo": {
-    "name": "Moviemo",
+    "name": "무비모",
+    "userInterfaceStyle": "automatic",
     "slug": "scenelog",
     "icon": "./assets/icon.png",
     "scheme": "com.myuceller.scenelog",
@@ -30,6 +31,12 @@
     "platforms": ["ios", "android"],
     "plugins": [
       ["expo-secure-store", { "faceIDPermission": false }],
+      ["expo-audio", {
+        "microphonePermission": false,
+        "recordAudioAndroid": false,
+        "enableBackgroundRecording": false,
+        "enableBackgroundPlayback": false
+      }],
       ["expo-image-picker", {
         "photosPermission": "프로필과 그룹에 사용할 사진을 선택합니다.",
         "cameraPermission": false,

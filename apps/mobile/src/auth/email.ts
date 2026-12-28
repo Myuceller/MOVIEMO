@@ -1,3 +1,4 @@
+import { normalizeSignupCode, signupCodeLength } from "@moviemo/domain/signup-code";
 import type { Account } from "./account";
 import type { Agreements } from "./membership";
 import { authFailure } from "./config";
@@ -38,4 +39,38 @@ export async function confirmEmailLink(challenge: EmailChallenge, url: string) {
     throw authFailure("otp_expired");
   }
   return data.session;
+}
+
+export function validSignupCode(input: string) {
+  const code = normalizeSignupCode(input);
+  return code.length === signupCodeLength && /^\d+$/.test(code);
+}
+
+export async function verifyEmailCode(challenge: EmailChallenge, input: string) {
+  const signup = challenge.purpose === "signup";
+  if (signup && !validSignupCode(input)) throw authFailure("invalid_signup_code");
+  const { data, error } = await challenge.client.verifyOtp({
+    email: challenge.email,
+    type: signup ? "email" : "recovery",
+    token: signup ? normalizeSignupCode(input) : input.trim(),
+  });
+  if (error) throw error;
+  if (!data.session) throw authFailure("otp_expired");
+  return data.session;
+}
+
+export async function resendEmailChallenge(
+  challenge: EmailChallenge,
+  origin: string,
+  state: string,
+  availableAtMs: number,
+) {
+  if (Date.now() < availableAtMs) return;
+  const redirectTo = origin + "/auth/callback#app_state=" + state;
+  const { client, email, purpose } = challenge;
+  const result = purpose === "signup"
+    ? await client.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } })
+    : await client.resetPasswordForEmail(email, { redirectTo });
+  if (result.error) throw result.error;
+  return { ...challenge, state };
 }

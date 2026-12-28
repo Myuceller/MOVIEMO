@@ -247,6 +247,15 @@ export async function checkDelayedMemberDirectory(page, base) {
     await page.waitForSelector(skeleton, { visible: true });
     const fetchingTop = await page.$eval(skeleton, node => node.getBoundingClientRect().top);
     assert.ok(Math.abs(fetchingTop - pendingTop) <= 1, "Cards stay aligned while the API is pending");
+    // 친구 목록 응답 전에도 공개 범위 설정을 열 수 있다.
+    const visibility = await page.waitForSelector("main button:has(> span > b)", { visible: true });
+    assert.match(await visibility.evaluate(button => button.textContent), /내 기록 공개.*나만 보기/);
+    await visibility.click();
+    const selected = await page.waitForSelector('dialog[open] button[aria-pressed="true"] strong', { visible: true });
+    assert.equal(await selected.evaluate(label => label.textContent), "나만 보기");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog[open]", { hidden: true });
+    assert.ok(Math.abs(await page.$eval(skeleton, node => node.getBoundingClientRect().top) - pendingTop) <= 1);
     friendsResponse.resolve();
     await friendTop();
     assert.ok(Math.abs(await readTop(page, menu, "친구") - menuTop) <= 1, "The friends menu stays in place");

@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Alert, Linking, Text, TextInput, View } from "react-native";
-import { Action, confirmAction, styles } from "./ui";
+import { Alert, Text, TextInput, View } from "react-native";
+import { useAppearance } from "../appearance";
+import { ReportAction } from "./report";
+import { Action, confirmAction, useSocialStyles } from "./ui";
 import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests";
 import { reasons, reportBody, type OwnReport, type ReportTarget, type ReportReason } from "./safety-model";
 
@@ -31,6 +33,8 @@ function BlockAction({ member, undo = false }: { member: BlockedMember; undo?: b
 }
 
 function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
+  const styles = useSocialStyles();
+  const { colors } = useAppearance();
   const [reason, setReason] = useState<ReportReason>();
   const [details, setDetails] = useState("");
   const { saving, save } = useMutation();
@@ -49,7 +53,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
       <Text style={styles.label}>{targets[target.targetType]} 신고 사유</Text>
       <View style={styles.wrap}>
         {(Object.keys(reasons) as ReportReason[]).map(key => (
-          <Action key={key} label={reasons[key]} selected={reason === key} onPress={() => setReason(key)} />
+          <Action key={key} label={reasons[key]} disabled={saving} selected={reason === key} onPress={() => setReason(key)} />
         ))}
       </View>
       <TextInput
@@ -61,7 +65,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
         editable={!saving}
         maxLength={500}
         placeholder="상세 설명 (선택, 최대 500자)"
-        placeholderTextColor="#75716d"
+        placeholderTextColor={colors.muted}
       />
       <Text style={styles.caption}>연락처 등 불필요한 개인정보는 적지 마세요.</Text>
       <Action label="신고 접수" disabled={!reason || saving} primary onPress={submit} />
@@ -70,19 +74,16 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
 }
 
 export function SafetyActions({ target, name }: { target: ReportTarget; name: string }) {
-  const { origin, userId } = useAccount();
+  const styles = useSocialStyles();
+  const { userId } = useAccount();
   const [expanded, setExpanded] = useState(false);
-  if (!userId) {
-    function openReportHelp() {
-      void Linking.openURL(origin + "/support#reports").catch(() => Alert.alert("문의·신고", origin + "/support#reports"));
-    }
-    return <Action label="신고 방법" onPress={openReportHelp} />;
-  }
+  if (!userId) return <ReportAction label="신고 방법" quiet />;
   if (userId === target.targetUserId) return null;
 
   return (
     <View style={styles.stack}>
       <Action
+        quiet
         label={expanded ? "닫기" : "신고 · 차단"}
         selected={expanded}
         onPress={() => setExpanded(!expanded)}
@@ -98,6 +99,7 @@ export function SafetyActions({ target, name }: { target: ReportTarget; name: st
 }
 
 export function SafetySettings() {
+  const styles = useSocialStyles();
   const [panel, setPanel] = useState<"blocks" | "reports">();
   return (
     <View style={styles.card}>

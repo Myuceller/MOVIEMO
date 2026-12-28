@@ -1,11 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Image, Linking, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Image, Modal, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { PolicyReader, type DocumentName } from "../settings/policy-reader";
 import { ApiError } from "../native-api";
-import { Action, confirmAction, Loading, Page, styles } from "../social/ui";
+import { Action, confirmAction, Loading, Page, useSocialStyles } from "../social/ui";
 import { authMessage } from "./messages";
+import { getAppleUserId } from "./apple-credential-state";
+import { isAppleSignInEnabled, nativeApple } from "./apple-native";
+import { requestAppleUnlinkCode } from "./apple-sign-in";
+import { failureCode } from "./recovery";
 import {
   checkMembership, emptyAgreements, hasAllAgreements, saveAgreements,
   withdrawMember, withdrawalPhrase, type Agreements,
@@ -16,39 +21,37 @@ import {
 const tmdbLogo = require("../../assets/tmdb-alt-short-blue.png");
 
 const pages = {
-  "/terms": "이용약관",
-  "/privacy": "개인정보 처리방침",
-  "/support": "문의·신고",
-  "/account/delete": "웹에서 탈퇴하기",
-  "/support#account": "계정 문의",
+  terms: "이용약관",
+  privacy: "개인정보 처리방침",
+  support: "문의·신고",
 };
 
-function ServiceLink({ origin, path }: { origin: string; path: keyof typeof pages }) {
-  function openPage() {
-    void Linking.openURL(origin + path).catch(() => {
-      Alert.alert("페이지를 열지 못했어요", origin + path);
-    });
-  }
+function ServiceLink({ document }: { document: DocumentName }) {
+  const styles = useSocialStyles();
+  const [reading, setReading] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="link"
-      style={{ minHeight: 44, maxWidth: "100%", justifyContent: "center" }}
-      onPress={openPage}
-    >
-      <Text style={styles.accent}>{pages[path]} ↗</Text>
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        style={{ minHeight: 44, maxWidth: "100%", justifyContent: "center" }}
+        onPress={() => setReading(true)}
+      >
+        <Text style={styles.accent}>{pages[document]} 보기</Text>
+      </Pressable>
+      {reading && <PolicyReader document={document} onClose={() => setReading(false)} />}
+    </>
   );
 }
 
-export function ServiceInfo({ origin }: { origin: string }) {
+export function ServiceInfo() {
+  const styles = useSocialStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.label}>무비모 이용 안내</Text>
       <View style={styles.wrap}>
-        <ServiceLink origin={origin} path="/terms" />
-        <ServiceLink origin={origin} path="/privacy" />
-        <ServiceLink origin={origin} path="/support" />
-        <ServiceLink origin={origin} path="/account/delete" />
+        <ServiceLink document="terms" />
+        <ServiceLink document="privacy" />
+        <ServiceLink document="support" />
       </View>
       <Image source={tmdbLogo} accessibilityLabel="TMDB" resizeMode="contain" style={{ width: 136, height: 18 }} />
       <Text style={styles.caption}>영화 정보와 포스터 제공 · TMDB</Text>
@@ -59,22 +62,22 @@ export function ServiceInfo({ origin }: { origin: string }) {
 
 const checkboxes = [
   { key: "ageConfirmed", label: "만 14세 이상입니다" },
-  { key: "termsAccepted", label: "이용약관에 동의합니다", path: "/terms" },
-  { key: "privacyAcknowledged", label: "개인정보 처리방침을 확인했습니다", path: "/privacy" },
+  { key: "termsAccepted", label: "이용약관에 동의합니다", document: "terms" },
+  { key: "privacyAcknowledged", label: "개인정보 처리방침을 확인했습니다", document: "privacy" },
 ] as const;
 
-export function SignupAgreements({ origin, value, onChange, disabled }: {
-  origin: string;
+export function SignupAgreements({ value, onChange, disabled }: {
   value: Agreements;
   onChange: (value: Agreements) => void;
   disabled: boolean;
 }) {
+  const styles = useSocialStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.label}>회원가입 필수 확인</Text>
       {checkboxes.map(item => (
         <View style={styles.stack} key={item.key}>
-          {"path" in item && <ServiceLink origin={origin} path={item.path} />}
+          {"document" in item && <ServiceLink document={item.document} />}
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: value[item.key], disabled }}
@@ -82,7 +85,7 @@ export function SignupAgreements({ origin, value, onChange, disabled }: {
             disabled={disabled}
             onPress={() => onChange({ ...value, [item.key]: !value[item.key] })}
           >
-            <Ionicons name={value[item.key] ? "checkbox" : "square-outline"} size={24} color="#c63810" />
+            <Ionicons name={value[item.key] ? "checkbox" : "square-outline"} size={24} color={styles.accent.color} />
             <Text style={[styles.note, styles.grow]}>{item.label}</Text>
           </Pressable>
         </View>
@@ -97,25 +100,47 @@ interface MemberProps {
   onExit: () => void;
 }
 
-export function Withdrawal({ origin, member, onExit, disabled, onBusyChange }: MemberProps & {
+export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onCancel }: MemberProps & {
   disabled?: boolean;
   onBusyChange?: (value: boolean) => void;
+  onCancel?: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const styles = useSocialStyles();
+  const [expanded, setExpanded] = useState(Boolean(onCancel));
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
+  const appleUserId = getAppleUserId(member.user);
+  const appleInstructions = "iPhone 설정 → Apple 계정 → Apple로 로그인 → 무비모에서 연결을 직접 삭제할 수 있어요.";
 
-  async function withdraw() {
+  function confirmWithdrawal() {
+    const warning = "이 계정과 영화 기록을 영구 삭제할까요?";
+    if (!appleUserId || !isAppleSignInEnabled()) {
+      confirmAction("회원 탈퇴", warning, () => withdraw());
+      return;
+    }
+    Alert.alert("회원 탈퇴", warning + "\n\n" + appleInstructions, [
+      { text: "Apple 연결 해제 후 탈퇴", onPress: () => void withdraw(appleUserId), style: "destructive" },
+      { text: "무비모만 탈퇴", onPress: () => void withdraw(), style: "destructive" },
+      { text: "취소", style: "cancel" },
+    ]);
+  }
+
+  async function withdraw(unlinkAppleId?: string) {
     setBusy(true);
     onBusyChange?.(true);
     try {
-      const status = await withdrawMember(origin, member, confirmation);
+      const requestCode = unlinkAppleId ? () => requestAppleUnlinkCode(nativeApple, unlinkAppleId) : undefined;
+      const status = await withdrawMember(origin, member, confirmation, requestCode);
+      if (status === "cancelled") return;
       onExit();
-      Alert.alert("회원 탈퇴", status === "cleanup_pending"
+      const message = status === "cleanup_pending"
         ? "계정을 삭제했어요. 남은 데이터는 정리 중이에요. 진행 상황은 계정 문의에서 확인할 수 있어요."
-        : "무비모 계정을 삭제했어요. 기기에 따로 보관한 기록과 백업은 직접 관리해 주세요.");
+        : "무비모 계정을 삭제했어요. 기기에 따로 보관한 기록과 백업은 직접 관리해 주세요.";
+      Alert.alert("회원 탈퇴", appleUserId && !unlinkAppleId ? message + "\n\n" + appleInstructions : message);
     } catch (error) {
-      if (error instanceof ApiError && (error.code === "REAUTHENTICATION_REQUIRED" || error.status === 401)) {
+      if (failureCode(error).startsWith("apple_")) {
+        Alert.alert("탈퇴를 중단했어요", authMessage(error));
+      } else if (error instanceof ApiError && (error.code === "REAUTHENTICATION_REQUIRED" || error.status === 401)) {
         Alert.alert("본인 확인이 필요해요", "로그아웃하고 같은 계정으로 다시 로그인한 뒤 탈퇴해 주세요.", [
           { text: "취소", style: "cancel" },
           { text: "계정 연결 종료", onPress: onExit },
@@ -137,12 +162,14 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange }: M
       <Text style={styles.label}>{member.user.email || member.user.id}</Text>
       <Text style={styles.note}>
         계정, 프로필 사진, 기록, 찜, 리스트와 티어표를 지우면 복구할 수 없어요.
-        카카오를 연결했다면 탈퇴하면서 연결을 해제해요. 다른 소셜 계정은 해당 서비스에서 연결을 관리해 주세요.
+        카카오를 연결했다면 탈퇴하면서 연결을 해제해요. Google 연결은 Google 계정에서 관리해 주세요.
         방장인 그룹은 다른 멤버에게 넘어가거나 닫혀요. 기기에 따로 보관한 기록과 백업은 남아요.
       </Text>
+      {appleUserId && <Text style={styles.note}>{isAppleSignInEnabled()
+        ? "Apple 연결도 해제하려면 탈퇴할 때 같은 Apple 계정으로 한 번 더 인증해 주세요."
+        : appleInstructions}</Text>}
       <View style={styles.wrap}>
-        <ServiceLink origin={origin} path="/account/delete" />
-        <ServiceLink origin={origin} path="/support#account" />
+        <ServiceLink document="support" />
       </View>
       <Text style={styles.note}>탈퇴하려면 ‘{withdrawalPhrase}’를 입력해 주세요.</Text>
       <TextInput
@@ -152,10 +179,24 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange }: M
       <Action
         label={busy ? "탈퇴 처리 중" : "계정과 기록 영구 삭제"}
         disabled={busy || disabled || confirmation !== withdrawalPhrase}
-        onPress={() => confirmAction("회원 탈퇴", "이 계정과 영화 기록을 영구 삭제할까요?", withdraw)}
+        onPress={confirmWithdrawal}
       />
-      <Action label="취소" disabled={busy} onPress={() => { setConfirmation(""); setExpanded(false); }} />
+      <Action label="취소" disabled={busy} onPress={() => { setConfirmation(""); setExpanded(false); onCancel?.(); }} />
     </View>
+  );
+}
+
+export function WithdrawalSheet({ origin, member, onExit, onClose }: MemberProps & { onClose: () => void }) {
+  const styles = useSocialStyles();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal visible animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}>
+      <SafeAreaView style={styles.page}>
+        <Page>
+          <Withdrawal origin={origin} member={member} onExit={onExit} onCancel={onClose} onBusyChange={setBusy} />
+        </Page>
+      </SafeAreaView>
+    </Modal>
   );
 }
 
@@ -164,21 +205,23 @@ export function PendingAccount({ origin, member, onExit, onAccept, busy, setBusy
   busy: boolean;
   setBusy: (value: boolean) => void;
 }) {
+  const styles = useSocialStyles();
   const [agreements, setAgreements] = useState(emptyAgreements);
 
   return (
     <>
       <Text style={styles.note}>{member.user.email || "인증한 계정"}으로 가입을 마친 뒤 기록을 연결할 수 있어요.</Text>
-      <SignupAgreements origin={origin} value={agreements} onChange={setAgreements} disabled={busy} />
+      <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
       <Action label="가입 완료" primary disabled={busy || !hasAllAgreements(agreements)} onPress={() => onAccept(agreements)} />
       <Action label="가입하지 않고 나가기" disabled={busy} onPress={onExit} />
       <Withdrawal origin={origin} member={member} onExit={onExit} disabled={busy} onBusyChange={setBusy} />
-      <ServiceInfo origin={origin} />
+      <ServiceInfo />
     </>
   );
 }
 
 export function MembershipBoundary({ origin, member, onExit, children }: MemberProps & { children: ReactNode }) {
+  const styles = useSocialStyles();
   const [status, setStatus] = useState<"checking" | "consent" | "ready" | "error">("checking");
   const [busy, setBusy] = useState(false);
 
@@ -214,7 +257,7 @@ export function MembershipBoundary({ origin, member, onExit, children }: MemberP
             <Text accessibilityRole="alert" style={styles.note}>계정 상태를 확인할 수 없어요. 연결 상태를 확인해 주세요.</Text>
             <Action label="다시 확인" onPress={() => setStatus("checking")} />
             <Action label="로그아웃" onPress={onExit} />
-            <ServiceInfo origin={origin} />
+            <ServiceInfo />
           </>
         )}
         {status === "consent" && (

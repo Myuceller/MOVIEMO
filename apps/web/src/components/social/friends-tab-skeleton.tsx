@@ -1,15 +1,14 @@
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import type { GroupLocation } from "@/lib/group-navigation";
 import { FriendsHeader } from "./friends-header";
-import { GroupBackButton } from "./group-navigation";
-import { GroupDetailSkeleton, GroupListSkeleton } from "./group-skeletons";
 import { FriendsListSkeleton, PeopleSkeletons } from "./people-skeletons";
-import { TextPlaceholder } from "./social-placeholder";
 import { ProfilePageSkeleton } from "./user-profile-skeleton";
-import { VisibilityLineSkeleton } from "./visibility-line";
+import visibility from "./visibility-line.module.css";
 import styles from "./friends-tab.module.css";
-import groupStyles from "./group-detail.module.css";
+
+export const GroupsPanelSkeleton = dynamic(() => import("./group-skeletons").then(module => module.GroupsPanelSkeleton));
 
 export function FriendsTabSkeleton({ groupLocation, profileId }: {
   groupLocation?: GroupLocation | null;
@@ -32,36 +31,14 @@ export function FriendsTabSkeleton({ groupLocation, profileId }: {
       {groupLocation ? (
         <GroupsPanelSkeleton groupLocation={groupLocation} />
       ) : (
-        <>
-          <VisibilityLineSkeleton />
-          <FriendsDirectorySkeleton isSummaryPending />
-        </>
+        <FriendsDirectorySkeleton isSummaryPending />
       )}
     </section>
   );
 }
 
-export function GroupsPanelSkeleton({ groupLocation, incomingInvitations }: {
-  groupLocation: GroupLocation;
-  incomingInvitations?: number;
-}) {
-  if (groupLocation.groupId) {
-    return (
-      <div className={groupStyles.screen}>
-        <div inert aria-hidden="true"><GroupBackButton /></div>
-        <GroupDetailSkeleton section={groupLocation.section} />
-      </div>
-    );
-  }
-  return (
-    <section className={groupStyles.screen}>
-      <div inert aria-hidden="true" className={groupStyles.bar}>
-        <TextPlaceholder width="4em" />
-        <button type="button">＋ 새 그룹</button>
-      </div>
-      <GroupListSkeleton invitationCount={incomingInvitations} />
-    </section>
-  );
+export function VisibilityLineSkeleton() {
+  return <div className={visibility.line} aria-hidden="true"><span className={visibility.placeholder} /></div>;
 }
 
 export function FriendsDirectorySkeleton({ incomingRequests = 0, isSummaryPending, children }: {
@@ -71,6 +48,7 @@ export function FriendsDirectorySkeleton({ incomingRequests = 0, isSummaryPendin
 }) {
   const hasRequests = incomingRequests > 0;
   return <>
+    <VisibilityLineSkeleton />
     <div inert aria-hidden="true" className={styles.toolbar}>
       <div className={styles.search}>
         <Search size={18} />

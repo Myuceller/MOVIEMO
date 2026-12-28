@@ -1,6 +1,6 @@
-import type { GroupSection } from "@/lib/group-navigation";
+import type { GroupLocation, GroupSection } from "@/lib/group-navigation";
 import shimmer from "@/components/ui/content-skeleton.module.css";
-import { GroupTabs } from "./group-navigation";
+import { GroupBackButton, GroupTabs } from "./group-navigation";
 import { LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import styles from "./group-detail.module.css";
 import panel from "./groups-panel.module.css";
@@ -154,5 +154,28 @@ export function GroupDetailSkeleton({ section }: { section: GroupSection }) {
         <GroupContentPlaceholder section={section} />
       </div>
     </LoadingRegion>
+  );
+}
+
+export function GroupsPanelSkeleton({ groupLocation, incomingInvitations }: {
+  groupLocation: GroupLocation;
+  incomingInvitations?: number;
+}) {
+  if (groupLocation.groupId) {
+    return (
+      <div className={styles.screen}>
+        <div inert aria-hidden="true"><GroupBackButton /></div>
+        <GroupDetailSkeleton section={groupLocation.section} />
+      </div>
+    );
+  }
+  return (
+    <section className={styles.screen}>
+      <div inert aria-hidden="true" className={styles.bar}>
+        <TextPlaceholder width="4em" />
+        <button type="button">＋ 새 그룹</button>
+      </div>
+      <GroupListSkeleton invitationCount={incomingInvitations} />
+    </section>
   );
 }
