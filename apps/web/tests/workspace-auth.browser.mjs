@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 const origin = "http://127.0.0.1:4631";
 const tokenEndpoint = "http://127.0.0.1:4628/auth/v1/token?grant_type=password";
+const refreshEndpoint = "http://127.0.0.1:4628/auth/v1/token?grant_type=refresh_token";
 const newUser = {
   id: "00000000-0000-4000-8000-000000000002",
   email: "signup@example.invalid",
@@ -41,6 +42,7 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
   assert.equal(new URL(base).href, origin + "/");
   const context = await browser.createBrowserContext();
   const privateRequests = [];
+  let refreshCount = 0;
   let signInCount = 0;
 
   function intercept(request) {
@@ -51,12 +53,17 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
       headers: { "access-control-allow-origin": origin, "cache-control": "no-store" },
       body: JSON.stringify(body),
     });
-    if (url.href === tokenEndpoint) {
+    if (url.href === tokenEndpoint || url.href === refreshEndpoint) {
       if (method === "OPTIONS") return request.respond({ status: 204, headers: {
         "access-control-allow-origin": origin,
         "access-control-allow-methods": "POST",
         "access-control-allow-headers": "authorization, apikey, x-client-info, x-supabase-api-version, content-type",
       } });
+      if (method === "POST" && url.href === refreshEndpoint) {
+        refreshCount += 1;
+        // 갱신 중 개인 기록을 조회하지 않는지 검사한 뒤 직접 응답한다.
+        return;
+      }
       if (method === "POST") {
         signInCount += 1;
         return json({
@@ -68,6 +75,9 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
     if (url.origin !== origin) return request.abort("blockedbyclient");
     if (url.pathname === "/api/public/social" && method === "GET") {
       return json({ profiles: [], records: [], page: 1, hasNext: false, nextCursor: null });
+    }
+    if (url.pathname === "/api/movies" && method === "GET" && !request.headers().authorization) {
+      return json({ data: [], pagination: { page: 1, totalPages: 1, totalResults: 0 } });
     }
     if (url.pathname.startsWith("/api/")) privateRequests.push(url.pathname);
     if (method === "GET" && !request.headers().authorization && !request.headers().cookie &&
@@ -109,5 +119,39 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
     assert.deepEqual(privateRequests, [], "No member API should run before signup consent");
   } finally {
     await context.close();
+  }
+
+  // 기존 탭의 로그인 상태와 분리해 비회원 진입과 만료된 세션 복원을 차례로 검사한다.
+  const discovery = await browser.createBrowserContext();
+  try {
+    const { page } = await openGuestTab(discovery, viewport, "discover", 'input[aria-label="영화 검색"]', intercept);
+    await page.evaluate(user => {
+      localStorage.setItem("sb-127-auth-token", JSON.stringify({
+        access_token: "expired-fixture", refresh_token: "refresh-fixture", token_type: "bearer", user,
+        expires_at: Math.floor(Date.now() / 1000) - 60,
+      }));
+    }, newUser);
+    const [refreshRequest] = await Promise.all([
+      page.waitForRequest(request => request.url() === refreshEndpoint && request.method() === "POST"),
+      page.reload({ waitUntil: "domcontentloaded" }),
+    ]);
+    assert.equal(JSON.parse(refreshRequest.postData()).refresh_token, "refresh-fixture");
+    // 갱신 요청만 남을 때까지 기다려 본문 코드가 먼저 도착한 경우도 확인한다.
+    await page.waitForNetworkIdle({ concurrency: 1 });
+    assert.ok(await page.$('main[aria-busy="true"]'));
+    assert.deepEqual(privateRequests, [], "No member API should run during session refresh");
+    await refreshRequest.respond({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": origin, "cache-control": "no-store" },
+      body: JSON.stringify({
+        access_token: "refreshed-fixture", refresh_token: "rotated-fixture", token_type: "bearer",
+        expires_in: 3600, user: newUser,
+      }),
+    });
+    await page.waitForSelector('main input[name="termsAccepted"]', { visible: true });
+    assert.equal(refreshCount, 1);
+    assert.deepEqual(privateRequests, [], "Session refresh must not bypass signup consent");
+  } finally {
+    await discovery.close();
   }
 }

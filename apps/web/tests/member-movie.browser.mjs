@@ -162,7 +162,11 @@ async function checkMemberHeader(page, origin) {
     const workspaceScripts = scripts.filter((_, index) => sources[index].includes("discover-title"));
     assert.equal(workspaceScripts.length, 1, "Discovery and the diary placeholder reuse one workspace");
     assert.equal(sources.some(source => source.includes("내 기록 공개 범위")), false, "Visibility settings wait for Friends");
-    return workspaceScripts[0].url();
+    const entryScript = scripts.find((_, index) => sources[index].includes("discovery-poster"));
+    const authScripts = scripts.filter((_, index) => sources[index].includes("/token?grant_type=password"));
+    assert.ok(entryScript, "Found the initial discovery script");
+    assert.equal(authScripts.length, 1, "A saved session loads the auth SDK once");
+    return { workspaceUrl: workspaceScripts[0].url(), entryUrl: entryScript.url(), authUrl: authScripts[0].url() };
   } finally {
     page.off("response", collectScript);
     await page.goto("about:blank");
@@ -170,16 +174,31 @@ async function checkMemberHeader(page, origin) {
   }
 }
 
-async function openMemberDiscovery(page, origin, fixture, workspaceUrl) {
-  page.on("request", request => {
-    if (request.url() === workspaceUrl) return;
+async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, workspaceUrl }) {
+  // HTML이 먼저 그려지는 느린 네트워크를 재현한다.
+  const allowScripts = Promise.withResolvers();
+  page.on("request", async request => {
+    if (request.url() === entryUrl || request.url() === workspaceUrl) return;
+    if (request.resourceType() === "script") await allowScripts.promise;
     return fixture.intercept(request);
   });
+  const [entryRequest] = await Promise.all([
+    page.waitForRequest(entryUrl),
+    page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" }),
+  ]);
+  await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint", "paint").length > 0);
+
+  // 앱 진입 스크립트를 보류해도 SDK는 받지만 개인 기록은 조회하지 않는다.
+  const authResponse = page.waitForResponse(authUrl);
+  allowScripts.resolve();
+  assert.ok((await authResponse).ok());
+  assert.deepEqual(fixture.archiveReads, []);
+
   // 본문 코드 요청을 보류해도 인증된 회원의 요약은 먼저 도착해야 한다.
   const [workspaceRequest, overview] = await Promise.all([
     page.waitForRequest(workspaceUrl),
     page.waitForResponse(origin + "/api/archive/discovery"),
-    page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" }),
+    fixture.intercept(entryRequest),
   ]);
   assert.ok(overview.ok());
   assert.ok(await page.$('main[aria-busy="true"]'), "The workspace is still loading");
@@ -220,9 +239,9 @@ export async function checkMemberMovie(browser, base, viewport) {
         expires_at: Math.floor(Date.now() / 1000) + 3600,
       }));
     }, { origin, token, user });
-    const workspaceUrl = await checkMemberHeader(page, origin);
+    const entryScripts = await checkMemberHeader(page, origin);
     const fixture = createFixture(origin);
-    await openMemberDiscovery(page, origin, fixture, workspaceUrl);
+    await openMemberDiscovery(page, origin, fixture, entryScripts);
     await checkMemberEarlyRatings(page);
     assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"], "Rendering reuses the member overview");
 
