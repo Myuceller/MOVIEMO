@@ -56,6 +56,15 @@ export function defaultBoard(archive: PersonalArchive): TierListContent {
   return { title: "나의 영화 티어표", visibility: "private", ranks: defaultTierListRanks, items };
 }
 
+export function makeGuestTier(archive: PersonalArchive): BoardDraft {
+  const tier = defaultBoard(archive);
+  return {
+    ...tier,
+    description: "",
+    items: tier.items.map(item => ({ ...item, note: "" })),
+  };
+}
+
 export function removeRank(board: BoardDraft, id: string) {
   if (board.ranks.length <= 1) return board;
   return {

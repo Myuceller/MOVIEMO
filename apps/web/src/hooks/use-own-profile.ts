@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PROFILE_UPDATED, fetchOwnProfile } from "@/lib/api/profile";
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 
 export function useOwnProfile(userId?: string) {
   const [result, setResult] = useState<{

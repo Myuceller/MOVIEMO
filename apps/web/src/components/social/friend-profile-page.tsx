@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Check, LockKeyhole } from "lucide-react";
+import { getProfileTasteFacts } from "@moviemo/domain/social-taste";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { Modal } from "@/components/moviemo/ui";
 import { BackIcon } from "@/components/ui/back-icon";
@@ -11,7 +12,7 @@ import { ScrollToTopButton } from "@/components/ui/scroll-to-top-button";
 import { useSocialResource } from "@/hooks/use-social-resource";
 import { findAchievement } from "@/lib/achievements";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import type { SocialCollection, SocialProfile, SocialRecord, SocialTasteSummary } from "@/types/social";
+import type { SocialCollection, SocialProfile, SocialRecord } from "@moviemo/types";
 import { FriendshipActions, useFriendshipAction } from "./friendship-actions";
 import { SafetyActions } from "./safety-actions";
 import styles from "./friend-profile.module.css";
@@ -136,13 +137,13 @@ function Collection({ userId, profile, collection, onMovie, onBlocked }: {
   onBlocked: () => void;
 }) {
   const [isListOpen, setIsListOpen] = useState(false);
-  const { records, taste } = collection;
+  const { records } = collection;
   return <>
     <dl className={styles.stats}>
       <div><dd>{profile.ratedCount ?? 0}편</dd><dt>평가한 영화</dt></div>
       <div><dd>{profile.reviewCount ?? 0}개</dd><dt>작성한 리뷰</dt></div>
     </dl>
-    {taste && <TasteFacts taste={taste} />}
+    <TasteFacts collection={collection} />
     <section aria-label="기록">
       <div className={styles.sectionHead}>
         <h2>{isListOpen ? "모든 기록" : "최근 기록"}</h2>
@@ -155,12 +156,8 @@ function Collection({ userId, profile, collection, onMovie, onBlocked }: {
   </>;
 }
 
-function TasteFacts({ taste }: { taste: SocialTasteSummary }) {
-  const facts: { label: string; value: string }[] = [];
-  if (taste.favouriteGenres.length > 0) facts.push({ label: "가장 많이 본 장르", value: taste.favouriteGenres.join(" · ") });
-  if (taste.averageRating !== null) facts.push({ label: "평균 별점", value: `${taste.averageRating.toFixed(1)}점` });
-  if (taste.topRated) facts.push({ label: "가장 높게 준 영화", value: `${taste.topRated.title} · ${taste.topRated.rating.toFixed(1)}점` });
-  if (taste.sharedCount !== null) facts.push({ label: "나와 같이 본 영화", value: `${taste.sharedCount}편` });
+function TasteFacts({ collection }: { collection: SocialCollection }) {
+  const facts = getProfileTasteFacts(collection);
   if (facts.length === 0) return null;
   return <section aria-label="이 친구의 취향">
     <div className={styles.sectionHead}><h2>이 친구의 취향</h2></div>

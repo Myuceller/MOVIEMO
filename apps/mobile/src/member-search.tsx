@@ -1,0 +1,205 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { Movie } from "@moviemo/types";
+import { createThemedStyles, useAppearance } from "./appearance";
+import { Chip, Poster } from "./archive/components";
+import {
+  fetchFilmography, searchMembersAndMovies, type Person, type SearchCategory, type SearchGroup, type SearchResponse,
+} from "./member-search-api";
+import { getHttpsUrl } from "./movie-detail/watch-providers";
+
+interface MemberSearchProps {
+  origin: string;
+  token: string;
+  query: string;
+  onDetails: (id: string) => void;
+  onProfile?: (id: string) => void;
+  onMovieSearch: () => void;
+}
+
+const categories = [
+  { id: "all", label: "전체" }, { id: "movie", label: "영화" },
+  { id: "person", label: "인물" }, { id: "user", label: "유저" },
+] as const;
+
+export function MemberSearch({ origin, token, query, onDetails, onProfile, onMovieSearch }: MemberSearchProps) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [person, setPerson] = useState<Person>();
+  const [category, setCategory] = useState<SearchCategory>("all");
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState<SearchResponse | null>();
+  // 첫 페이지에 받은 세 묶음은 탭 전환 때 재사용한다. 다음 페이지는 선택한 묶음만 요청한다.
+  const requestCategory = page === 1 ? "all" : category;
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void searchMembersAndMovies(origin, token, query, requestCategory, page, signal).then(result => {
+      if (!signal.aborted) setResponse(result);
+    }).catch(() => {
+      if (!signal.aborted) setResponse(null);
+    });
+    return () => controller.abort();
+  }, [origin, token, query, requestCategory, page, attempt]);
+
+  function selectTab(next: SearchCategory) {
+    setCategory(next);
+    if (page !== 1) goToPage(1);
+  }
+  function goToPage(next: number) {
+    setResponse(undefined);
+    setPage(next);
+  }
+  function retry() {
+    setResponse(undefined);
+    setAttempt(count => count + 1);
+  }
+
+  function section<Item>(
+    id: SearchCategory, group: SearchGroup<Item> | null | undefined, render: (item: Item) => ReactNode,
+  ) {
+    if (!group || (category !== "all" && category !== id)) return null;
+    const preview = category === "all";
+    const items = preview ? group.items.slice(0, 3) : group.items;
+    const label = categories.find(item => item.id === id)?.label;
+    return (
+      <View style={styles.section}>
+        <View style={styles.row}>
+          <Text accessibilityRole="header" style={[styles.title, styles.flex]}>{label}{group.total !== null && " · " + group.total}</Text>
+          {preview && (group.hasNext || group.items.length > items.length) && <Chip label="더 보기" onPress={() => selectTab(id)} />}
+        </View>
+        {group.error && <Chip label="불러오지 못했어요 · 다시 시도" onPress={retry} />}
+        {!group.error && !items.length && <Text style={styles.body}>검색 결과가 없어요.</Text>}
+        {items.map(render)}
+        {!preview && (page > 1 || group.hasNext) && (
+          <View style={styles.row}>
+            {page > 1 && <Chip label="← 이전" onPress={() => goToPage(page - 1)} />}
+            <Text style={styles.body}>{page} 페이지</Text>
+            {group.hasNext && <Chip label="다음 →" onPress={() => goToPage(page + 1)} />}
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.row}>
+        {categories.map(item => (item.id !== "user" || onProfile) && (
+          <Chip key={item.id} label={item.label} selected={item.id === category} onPress={() => selectTab(item.id)} />
+        ))}
+      </View>
+      {response === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel="통합 검색 중" />}
+      {response === null && (
+        <View style={styles.section}>
+          <Text style={styles.body}>통합 검색을 불러오지 못했어요.</Text>
+          <Chip label="다시 시도" onPress={retry} />
+          <Chip label="영화만 검색하기" onPress={onMovieSearch} />
+        </View>
+      )}
+      {section("movie", response?.movies, movie => (
+        <Pressable key={movie.id} accessibilityRole="button" style={styles.item} onPress={() => onDetails(movie.id)}>
+          <Poster movie={movie} origin={origin} />
+          <View style={styles.flex}>
+            <Text style={styles.name}>{movie.title}</Text>
+            <Text style={styles.body}>{movie.year ?? "미정"} · {movie.genres.join(" / ")}</Text>
+          </View>
+        </Pressable>
+      ))}
+      {section("person", response?.people, item => (
+        <Pressable key={item.id} accessibilityRole="button" style={styles.item} onPress={() => setPerson(item)}>
+          <Portrait uri={item.photo} name={item.name} />
+          <View style={styles.flex}>
+            <Text style={styles.name}>{item.name} · {item.department}</Text>
+            <Text style={styles.body}>{item.knownFor.join(" · ") || "출연작 보기"}</Text>
+          </View>
+        </Pressable>
+      ))}
+      {onProfile && section("user", response?.users, user => (
+        <Pressable key={user.id} accessibilityRole="button" style={styles.item} onPress={() => onProfile(user.id)}>
+          <Portrait uri={user.avatarUrl} name={user.displayName} />
+          <Text style={[styles.flex, styles.name]}>{user.displayName}</Text>
+        </Pressable>
+      ))}
+      {person && <Filmography origin={origin} person={person} onClose={() => setPerson(undefined)} onDetails={onDetails} />}
+    </View>
+  );
+}
+
+function Portrait({ uri, name }: { uri: string | null; name: string }) {
+  const styles = useStyles();
+  const url = getHttpsUrl(uri);
+  if (url) return <Image source={{ uri: url }} style={styles.photo} />;
+  return <View style={styles.photo}><Text style={styles.name}>{Array.from(name)[0]}</Text></View>;
+}
+
+interface FilmographyProps {
+  origin: string;
+  person: Person;
+  onClose: () => void;
+  onDetails: (id: string) => void;
+}
+
+function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [attempt, setAttempt] = useState(0);
+  const [films, setFilms] = useState<(Movie & { character: string })[] | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchFilmography(origin, person.id, controller.signal).then(result => {
+      if (!controller.signal.aborted) setFilms(result.data.movies);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFilms(null);
+    });
+    return () => controller.abort();
+  }, [origin, person.id, attempt]);
+
+  return (
+    <Modal animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.modal}>
+        <View style={styles.item}>
+          <Portrait name={person.name} uri={person.photo} />
+          <Text style={[styles.title, styles.flex]}>{person.name} 출연작</Text>
+          <Chip label="닫기" onPress={onClose} />
+        </View>
+        {films === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel="출연작 불러오는 중" />}
+        {films === null && <Chip label="출연작 다시 불러오기" onPress={() => {
+          setFilms(undefined);
+          setAttempt(count => count + 1);
+        }} />}
+        {films && (
+          <FlatList data={films} keyExtractor={film => film.id}
+            ListEmptyComponent={<Text style={styles.body}>등록된 출연작이 없어요.</Text>}
+            renderItem={({ item }) => (
+              <Pressable accessibilityRole="button" style={styles.item} onPress={() => {
+                onClose();
+                onDetails(item.id);
+              }}>
+                <Poster movie={item} origin={origin} />
+                <View style={styles.flex}>
+                  <Text style={styles.name}>{item.title}</Text>
+                  <Text style={styles.body}>{item.year ?? "미정"}{item.character && " · " + item.character}</Text>
+                </View>
+              </Pressable>
+            )}
+          />
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  modal: { flex: 1, paddingHorizontal: 18, backgroundColor: colors.background, gap: 16 },
+  flex: { flex: 1, gap: 4 },
+  row: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" },
+  section: { gap: 12, marginBottom: 12 },
+  title: { fontSize: 20, color: colors.text, fontWeight: "800" },
+  name: { fontSize: 16, color: colors.text, fontWeight: "700" },
+  body: { fontSize: 14, color: colors.muted, lineHeight: 21 },
+  item: { flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 8 },
+  photo: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.tint, alignItems: "center", justifyContent: "center" },
+}));

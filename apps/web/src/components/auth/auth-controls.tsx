@@ -14,7 +14,7 @@ import { Modal } from "@/components/moviemo/ui";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { AchievementsSkeleton } from "@/components/profile/achievement-preview";
 import { UserAvatar } from "@/components/profile/user-avatar";
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 import styles from "./auth.module.css";
 
 const AchievementsPanel = dynamic(

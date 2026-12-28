@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Image, Linking, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Image, Modal, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { PolicyReader, type DocumentName } from "../settings/policy-reader";
 import { ApiError } from "../native-api";
-import { Action, confirmAction, Loading, Page, styles } from "../social/ui";
+import { Action, confirmAction, Loading, Page, useSocialStyles } from "../social/ui";
 import { authMessage } from "./messages";
 import {
   checkMembership, emptyAgreements, hasAllAgreements, saveAgreements,
@@ -16,39 +17,37 @@ import {
 const tmdbLogo = require("../../assets/tmdb-alt-short-blue.png");
 
 const pages = {
-  "/terms": "이용약관",
-  "/privacy": "개인정보 처리방침",
-  "/support": "문의·신고",
-  "/account/delete": "웹에서 탈퇴하기",
-  "/support#account": "계정 문의",
+  terms: "이용약관",
+  privacy: "개인정보 처리방침",
+  support: "문의·신고",
 };
 
-function ServiceLink({ origin, path }: { origin: string; path: keyof typeof pages }) {
-  function openPage() {
-    void Linking.openURL(origin + path).catch(() => {
-      Alert.alert("페이지를 열지 못했어요", origin + path);
-    });
-  }
+function ServiceLink({ document }: { document: DocumentName }) {
+  const styles = useSocialStyles();
+  const [reading, setReading] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="link"
-      style={{ minHeight: 44, maxWidth: "100%", justifyContent: "center" }}
-      onPress={openPage}
-    >
-      <Text style={styles.accent}>{pages[path]} ↗</Text>
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        style={{ minHeight: 44, maxWidth: "100%", justifyContent: "center" }}
+        onPress={() => setReading(true)}
+      >
+        <Text style={styles.accent}>{pages[document]} 보기</Text>
+      </Pressable>
+      {reading && <PolicyReader document={document} onClose={() => setReading(false)} />}
+    </>
   );
 }
 
-export function ServiceInfo({ origin }: { origin: string }) {
+export function ServiceInfo() {
+  const styles = useSocialStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.label}>무비모 이용 안내</Text>
       <View style={styles.wrap}>
-        <ServiceLink origin={origin} path="/terms" />
-        <ServiceLink origin={origin} path="/privacy" />
-        <ServiceLink origin={origin} path="/support" />
-        <ServiceLink origin={origin} path="/account/delete" />
+        <ServiceLink document="terms" />
+        <ServiceLink document="privacy" />
+        <ServiceLink document="support" />
       </View>
       <Image source={tmdbLogo} accessibilityLabel="TMDB" resizeMode="contain" style={{ width: 136, height: 18 }} />
       <Text style={styles.caption}>영화 정보와 포스터 제공 · TMDB</Text>
@@ -59,22 +58,22 @@ export function ServiceInfo({ origin }: { origin: string }) {
 
 const checkboxes = [
   { key: "ageConfirmed", label: "만 14세 이상입니다" },
-  { key: "termsAccepted", label: "이용약관에 동의합니다", path: "/terms" },
-  { key: "privacyAcknowledged", label: "개인정보 처리방침을 확인했습니다", path: "/privacy" },
+  { key: "termsAccepted", label: "이용약관에 동의합니다", document: "terms" },
+  { key: "privacyAcknowledged", label: "개인정보 처리방침을 확인했습니다", document: "privacy" },
 ] as const;
 
-export function SignupAgreements({ origin, value, onChange, disabled }: {
-  origin: string;
+export function SignupAgreements({ value, onChange, disabled }: {
   value: Agreements;
   onChange: (value: Agreements) => void;
   disabled: boolean;
 }) {
+  const styles = useSocialStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.label}>회원가입 필수 확인</Text>
       {checkboxes.map(item => (
         <View style={styles.stack} key={item.key}>
-          {"path" in item && <ServiceLink origin={origin} path={item.path} />}
+          {"document" in item && <ServiceLink document={item.document} />}
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: value[item.key], disabled }}
@@ -82,7 +81,7 @@ export function SignupAgreements({ origin, value, onChange, disabled }: {
             disabled={disabled}
             onPress={() => onChange({ ...value, [item.key]: !value[item.key] })}
           >
-            <Ionicons name={value[item.key] ? "checkbox" : "square-outline"} size={24} color="#c63810" />
+            <Ionicons name={value[item.key] ? "checkbox" : "square-outline"} size={24} color={styles.accent.color} />
             <Text style={[styles.note, styles.grow]}>{item.label}</Text>
           </Pressable>
         </View>
@@ -97,11 +96,13 @@ interface MemberProps {
   onExit: () => void;
 }
 
-export function Withdrawal({ origin, member, onExit, disabled, onBusyChange }: MemberProps & {
+export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onCancel }: MemberProps & {
   disabled?: boolean;
   onBusyChange?: (value: boolean) => void;
+  onCancel?: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const styles = useSocialStyles();
+  const [expanded, setExpanded] = useState(Boolean(onCancel));
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -141,8 +142,7 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange }: M
         방장인 그룹은 다른 멤버에게 넘어가거나 닫혀요. 기기에 따로 보관한 기록과 백업은 남아요.
       </Text>
       <View style={styles.wrap}>
-        <ServiceLink origin={origin} path="/account/delete" />
-        <ServiceLink origin={origin} path="/support#account" />
+        <ServiceLink document="support" />
       </View>
       <Text style={styles.note}>탈퇴하려면 ‘{withdrawalPhrase}’를 입력해 주세요.</Text>
       <TextInput
@@ -154,8 +154,22 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange }: M
         disabled={busy || disabled || confirmation !== withdrawalPhrase}
         onPress={() => confirmAction("회원 탈퇴", "이 계정과 영화 기록을 영구 삭제할까요?", withdraw)}
       />
-      <Action label="취소" disabled={busy} onPress={() => { setConfirmation(""); setExpanded(false); }} />
+      <Action label="취소" disabled={busy} onPress={() => { setConfirmation(""); setExpanded(false); onCancel?.(); }} />
     </View>
+  );
+}
+
+export function WithdrawalSheet({ origin, member, onExit, onClose }: MemberProps & { onClose: () => void }) {
+  const styles = useSocialStyles();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal visible animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}>
+      <SafeAreaView style={styles.page}>
+        <Page>
+          <Withdrawal origin={origin} member={member} onExit={onExit} onCancel={onClose} onBusyChange={setBusy} />
+        </Page>
+      </SafeAreaView>
+    </Modal>
   );
 }
 
@@ -164,21 +178,23 @@ export function PendingAccount({ origin, member, onExit, onAccept, busy, setBusy
   busy: boolean;
   setBusy: (value: boolean) => void;
 }) {
+  const styles = useSocialStyles();
   const [agreements, setAgreements] = useState(emptyAgreements);
 
   return (
     <>
       <Text style={styles.note}>{member.user.email || "인증한 계정"}으로 가입을 마친 뒤 기록을 연결할 수 있어요.</Text>
-      <SignupAgreements origin={origin} value={agreements} onChange={setAgreements} disabled={busy} />
+      <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
       <Action label="가입 완료" primary disabled={busy || !hasAllAgreements(agreements)} onPress={() => onAccept(agreements)} />
       <Action label="가입하지 않고 나가기" disabled={busy} onPress={onExit} />
       <Withdrawal origin={origin} member={member} onExit={onExit} disabled={busy} onBusyChange={setBusy} />
-      <ServiceInfo origin={origin} />
+      <ServiceInfo />
     </>
   );
 }
 
 export function MembershipBoundary({ origin, member, onExit, children }: MemberProps & { children: ReactNode }) {
+  const styles = useSocialStyles();
   const [status, setStatus] = useState<"checking" | "consent" | "ready" | "error">("checking");
   const [busy, setBusy] = useState(false);
 
@@ -214,7 +230,7 @@ export function MembershipBoundary({ origin, member, onExit, children }: MemberP
             <Text accessibilityRole="alert" style={styles.note}>계정 상태를 확인할 수 없어요. 연결 상태를 확인해 주세요.</Text>
             <Action label="다시 확인" onPress={() => setStatus("checking")} />
             <Action label="로그아웃" onPress={onExit} />
-            <ServiceInfo origin={origin} />
+            <ServiceInfo />
           </>
         )}
         {status === "consent" && (

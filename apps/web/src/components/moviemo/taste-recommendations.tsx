@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useRecommendations, useViewingHistory } from "@/hooks/use-recommendations";
-import type { ArchiveMovie } from "@/lib/archive-movies";
-import { chooseSeeds, takePage } from "@/lib/movie-recommendation";
-import type { FilmLog } from "@/lib/scene-model";
-import type { Movie } from "@/types/movie";
+import { takePage } from "@moviemo/domain/movie-recommendation";
+import type { FilmLog } from "@moviemo/domain";
+import type { ArchiveMovie, Movie } from "@moviemo/types";
 import { Basis, LoadState, RecommendationRow, type WatchlistControls } from "./recommendation-items";
 import { TasteRecommendationActions, TasteRecommendationsSkeleton, TASTE_RECOMMENDATION_COUNT } from "./taste-recommendations-layout";
 import pageStyles from "./recommendation-page.module.css";
@@ -26,7 +25,7 @@ export function TasteRecommendations({ movies, logs, isArchiveReady, archiveErro
 }) {
   const [page, setPage] = useState(0);
   const history = useViewingHistory(movies, logs);
-  const seeds = isArchiveReady ? chooseSeeds(logs, history.canFollow) : [];
+  const seeds = isArchiveReady ? history.getSeeds("overall") : [];
   const { recommendations, failed, retry } = useRecommendations(seeds, history);
   const shown = takePage(recommendations ?? [], page, TASTE_RECOMMENDATION_COUNT);
   const canRefresh = (recommendations?.length ?? 0) > TASTE_RECOMMENDATION_COUNT;

@@ -23,6 +23,7 @@ export * from "./public-social";
 export * from "./group";
 export * from "./group-movie";
 export * from "./film-list";
+export * from "./list-discovery";
 export * from "./tier-list";
 export * from "./archive";
 export * from "./tiers";

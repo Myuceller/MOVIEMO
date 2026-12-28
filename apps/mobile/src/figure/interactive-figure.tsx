@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Image, StyleSheet, View, type GestureResponderEvent } from "react-native";
-import { NativeFigure } from "./native-figure";
 import { createFigureMotion } from "./figure-motion";
 import { gazeFromTouch, headRegion, movedBeyondTap } from "./head-gesture";
 
@@ -14,7 +13,8 @@ function touchPoint({ nativeEvent }: GestureResponderEvent) {
   return { x: nativeEvent.locationX, y: nativeEvent.locationY };
 }
 
-export function InteractiveFigure({ size, active, onDrag }: FigureProps) {
+export const InteractiveFigure = memo(function InteractiveFigure({ size, active, onDrag }: FigureProps) {
+  const [renderer, setRenderer] = useState<typeof import("./native-figure")>();
   const [motion] = useState(createFigureMotion);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -22,6 +22,23 @@ export function InteractiveFigure({ size, active, onDrag }: FigureProps) {
   const moved = useRef(false);
   const showFrame = useCallback(() => setReady(true), []);
   const handleFailure = useCallback(() => setFailed(true), []);
+
+  // 첫 화면은 정적 이미지로 열고, 가이드가 닫혀 실제로 보일 때만 GL과 메시를 준비한다.
+  useEffect(() => {
+    if (!active || renderer || failed) return;
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      void import("./native-figure").then(module => {
+        if (!cancelled) setRenderer(module);
+      }).catch(() => {
+        if (!cancelled) handleFailure();
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [active, renderer, failed, handleFailure]);
 
   const release = useCallback(() => {
     if (!start.current) return;
@@ -68,8 +85,8 @@ export function InteractiveFigure({ size, active, onDrag }: FigureProps) {
 
   return (
     <View style={[styles.frame, { width: size, height: size }]}>
-      {!failed && (
-        <NativeFigure
+      {renderer && !failed && (
+        <renderer.NativeFigure
           stage={{ id: "figure", visible: active, left: 0, top: 0, width: size, height: size }}
           motion={motion} onReady={showFrame} onFailure={handleFailure}
         />
@@ -95,7 +112,7 @@ export function InteractiveFigure({ size, active, onDrag }: FigureProps) {
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   frame: { borderRadius: 32, overflow: "hidden", alignSelf: "center" },

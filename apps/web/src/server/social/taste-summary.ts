@@ -1,5 +1,5 @@
 import type { DatabaseClient } from "@/server/db/pool";
-import type { SocialTasteSummary } from "@/types/social";
+import type { SocialTasteSummary } from "@moviemo/types";
 
 const FAVOURITE_GENRE_COUNT = 2;
 

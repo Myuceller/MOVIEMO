@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ArchiveMovie, PersonalArchive } from "@moviemo/types";
-import { defaultBoard, listContent, makeDraft, removeRank, reorder } from "../src/list-model";
+import { defaultBoard, listContent, makeDraft, makeGuestTier, removeRank, reorder } from "../src/list-model";
 
 const movie: ArchiveMovie = {
   id: "51", title: "보관한 영화", year: 2026, originalTitle: "보관한 영화",
@@ -33,4 +33,16 @@ test("기본 티어표는 재관람을 한 편으로 집계하고 마지막 수�
     ],
   };
   assert.deepEqual(defaultBoard(archive).items, [{ movie, rankId: "F" }]);
+});
+
+test("기기 기록으로 만든 티어 초안은 비공개이고 편집 전에는 기존 영화·등급을 유지한다", () => {
+  const archive: PersonalArchive = {
+    catalog: [movie], watchlist: [],
+    logs: [{ movieId: movie.id, watchedOn: "", review: "개인 감상", themes: {}, rating: 4, spoiler: false,
+      id: "one", createdAt: "2026-01-01T00:00:00Z", tier: "A" }],
+  };
+  const draft = makeGuestTier(archive);
+  assert.equal(draft.visibility, "private");
+  assert.deepEqual(draft.items, [{ movie, rankId: "A", note: "" }]);
+  assert.deepEqual(listContent("tier-lists", draft), defaultBoard(archive));
 });

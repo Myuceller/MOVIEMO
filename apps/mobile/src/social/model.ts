@@ -1,5 +1,7 @@
 import { deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
-import type { FriendshipAction, FriendshipState, OwnProfile, SocialTab } from "@moviemo/types";
+import type {
+  FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
+} from "@moviemo/types";
 
 export interface SocialScreenProps {
   origin: string;
@@ -30,6 +32,35 @@ export function toggleSelection(ids: string[], id: string, multiple = true) {
   return multiple ? [...ids, id] : [id];
 }
 
+export function describePollVotes(
+  candidate: Pick<GroupPollCandidate, "voteCount" | "voterIds">,
+  isAnonymous: boolean,
+  memberNames: ReadonlyMap<string, string>,
+) {
+  if (typeof candidate.voteCount !== "number") return undefined;
+  const count = candidate.voteCount + "표";
+  if (isAnonymous || !candidate.voterIds) return count;
+  const names = candidate.voterIds.map(id => memberNames.get(id)).filter(Boolean);
+  return [count, ...names].join(" · ");
+}
+
+export function watcherPermissions(
+  share: Pick<GroupShare, "authorId" | "watchers">,
+  userId: string | null,
+) {
+  const canEdit = share.authorId === userId;
+  return {
+    canEdit,
+    canRemoveSelf: !canEdit && share.watchers.some(watcher => watcher.id === userId),
+  };
+}
+
+// 표시 순서가 바뀌어도 같은 명단이면 작성 중인 선택을 그대로 유지한다.
+export function hasWatcherListChanged(expectedIds: string[], watchers: GroupMember[]) {
+  const currentIds = new Set(watchers.map(watcher => watcher.id));
+  return expectedIds.length !== currentIds.size || expectedIds.some(id => !currentIds.has(id));
+}
+
 export type Deadline = "threeDays" | "week" | "date" | "none";
 
 // Date가 2월 31일처럼 잘못된 날짜를 자동으로 다음 달로 넘기므로 입력값과 다시 비교한다.
@@ -54,10 +85,18 @@ export const friendshipActions: Record<FriendshipState, FriendshipAction[]> = {
   friends: ["remove"],
 };
 
-export function socialQuery(tab: SocialTab, query: string, page: number) {
+export function socialQuery(tab: Exclude<SocialTab, "feed">, query: string, page: number) {
   const params = new URLSearchParams({ tab, page: String(page) });
   if (query.trim()) params.set("q", query.trim());
   return "/api/social?" + params;
+}
+
+export function socialViewer(session: {
+  user: { id: string; is_anonymous?: boolean };
+  access_token: string;
+} | null) {
+  if (!session || session.user.is_anonymous) return { userId: null, token: undefined };
+  return { userId: session.user.id, token: session.access_token };
 }
 
 export function publicQuery(query: string, profileId?: string, cursor?: string) {

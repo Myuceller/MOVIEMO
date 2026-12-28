@@ -1,5 +1,8 @@
+import type { BoardDraft } from "./list-model";
+
 export type AppRoutes = {
-  Home: undefined;
+  Home: { tab: "discover" | "diary" | "collection" | "themes" | "friends"; insightId?: string } | undefined;
+  Settings: undefined;
   Movies: { query: string; page: number };
   Movie: { id: string };
   Community: undefined;
@@ -7,7 +10,7 @@ export type AppRoutes = {
   Group: { id: string };
   Profile: undefined;
   Print: undefined;
-  Lists: { kind: "lists" | "tier-lists"; id?: string };
+  Lists: { kind: "lists" | "tier-lists"; id?: string; discoveryId?: string; guestTier?: BoardDraft };
 };
 
 const productionOrigin = "https://moviemo-app.vercel.app";

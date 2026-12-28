@@ -6,6 +6,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { createSignupCooldown, getResendSeconds, normalizeSignupCode, signupCodeLength } from "@moviemo/domain/signup-code";
+import { createThemedStyles, useAppearance } from "../appearance";
 import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import type { Account, SocialProvider } from "./account";
 import { PendingAccount, ServiceInfo, SignupAgreements } from "./account-settings";
@@ -13,7 +15,7 @@ import { emptyAgreements, hasAllAgreements, prepareMembership, saveAgreements, t
 import { authorize, createAuthState } from "./browser";
 import { authFailure } from "./config";
 import {
-  confirmEmailLink, requireNickname, validateEmail, validatePassword,
+  confirmEmailLink, requireNickname, resendEmailChallenge, validSignupCode, validateEmail, validatePassword, verifyEmailCode,
   type EmailChallenge, type EmailClient,
 } from "./email";
 import { authMessage } from "./messages";
@@ -54,6 +56,7 @@ function Button({ children, onPress, disabled, tone = "dark" }: {
   disabled: boolean;
   tone?: "light" | "kakao" | "dark" | "text";
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -61,16 +64,38 @@ function Button({ children, onPress, disabled, tone = "dark" }: {
       onPress={onPress}
       style={({ pressed }) => [styles.button, styles[tone], (disabled || pressed) && styles.dim]}
     >
-      <Text style={[styles.label, tone === "dark" && styles.white]}>{children}</Text>
+      <Text style={[styles.label, tone === "dark" && styles.white, tone === "kakao" && styles.kakaoLabel]}>{children}</Text>
     </Pressable>
   );
 }
 
+function ResendButton({ availableAtMs, disabled, onPress }: {
+  availableAtMs: number;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const [now, setNow] = useState(Date.now);
+  const seconds = getResendSeconds(availableAtMs, now);
+  const waiting = seconds > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+  return (
+    <Button tone="text" disabled={disabled || waiting} onPress={onPress}>
+      {waiting ? `메일 다시 받기 · ${seconds}초 후` : "메일 다시 받기"}
+    </Button>
+  );
+}
+
 function BackupIntro() {
+  const styles = useStyles();
+  const { colors } = useAppearance();
   return (
     <View style={styles.intro}>
       <View style={styles.cloud}>
-        <Ionicons name="cloud-upload-outline" size={29} color="#ba3813" />
+        <Ionicons name="cloud-upload-outline" size={29} color={colors.accent} />
       </View>
       <View style={styles.introCopy}>
         <Text style={styles.introTitle}>휴대폰을 바꿔도 그대로</Text>
@@ -81,7 +106,6 @@ function BackupIntro() {
 }
 
 interface BackupUnavailableProps {
-  origin: string;
   loading: boolean;
   message?: string;
   onClose: () => void;
@@ -89,7 +113,8 @@ interface BackupUnavailableProps {
   onRecover?: () => void;
 }
 
-export function BackupUnavailable({ origin, loading, message, onClose, onRetry, onRecover }: BackupUnavailableProps) {
+export function BackupUnavailable({ loading, message, onClose, onRetry, onRecover }: BackupUnavailableProps) {
+  const styles = useStyles();
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.fill}>
@@ -108,7 +133,7 @@ export function BackupUnavailable({ origin, loading, message, onClose, onRetry, 
             </>
           )}
           <Button disabled={false} tone="text" onPress={onClose}>나중에 할게요</Button>
-          <ServiceInfo origin={origin} />
+          <ServiceInfo />
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -116,6 +141,10 @@ export function BackupUnavailable({ origin, loading, message, onClose, onRetry, 
 }
 
 export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeMerge }: LoginProps) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [cooldown, setCooldown] = useState<ReturnType<typeof createSignupCooldown>>();
+  const [resent, setResent] = useState(false);
   const firstScreen = guestId ? "link" : "backup";
   const [screen, setScreen] = useState<Screen>({ type: firstScreen });
   const [agreements, setAgreements] = useState(emptyAgreements);
@@ -131,6 +160,8 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
   const isSignup = screen.type === "signup";
   const isLogin = screen.type === "login";
   const canClose = !busy && screen.type !== "pending";
+  const resendAtMs = screen.type === "verify" && cooldown?.email === screen.challenge.email.toLowerCase()
+    ? cooldown.availableAtMs : 0;
   const isBackup = screen.type === "backup" || isLink;
   const showSocial = isBackup || (isLogin && Boolean(guestId));
   const showEmail = isLogin || isSignup || screen.type === "recover";
@@ -141,6 +172,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     setPassword("");
     setRepeat("");
     setOtp("");
+    setResent(false);
     setError("");
     setAgreements(emptyAgreements());
     setScreen(next);
@@ -221,6 +253,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
       if (screen.type === "recover") {
         const { error } = await client.resetPasswordForEmail(address, { redirectTo });
         if (error) throw error;
+        setCooldown(createSignupCooldown(address));
         show({ type: "verify", challenge: { ...challenge, purpose: "recovery" } });
         return;
       }
@@ -237,48 +270,67 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
         : await client.signInWithPassword({ email: address, password });
       if (result.error && result.error.code !== "email_not_confirmed") throw result.error;
       const accepted = isSignup ? agreements : undefined;
-      if (result.data.session) await finish(result.data.session, signal, accepted);
-      else show({ type: "verify", challenge: { ...challenge, purpose: "signup", agreements: accepted } });
+      if (result.data.session) {
+        const sameAddress = result.data.session.user.email?.toLowerCase() === address.toLowerCase();
+        await finish(result.data.session, signal, sameAddress ? accepted : undefined);
+        return;
+      }
+      if (isSignup) setCooldown(createSignupCooldown(address));
+      show({ type: "verify", challenge: { ...challenge, purpose: "signup", agreements: accepted } });
     });
   }
 
-  function verify(challenge: EmailChallenge, link?: string) {
+  function verify(challenge: EmailChallenge, code: string, link?: string) {
     void run(async signal => {
       let member: Session | null;
-      if (link) {
-        member = await confirmEmailLink(challenge, link);
-      } else {
-        const { data, error } = await challenge.client.verifyOtp({
-          email: challenge.email, type: challenge.purpose, token: otp.trim(),
-        });
-        if (error) throw error;
-        member = data.session;
+      try {
+        member = link ? await confirmEmailLink(challenge, link) : await verifyEmailCode(challenge, code);
+      } catch (reason) {
+        setOtp("");
+        throw reason;
       }
       if (!member) return;
-      if (challenge.purpose === "recovery") show({ type: "password", client: challenge.client });
-      else {
-        const sameAddress = member.user.email?.toLowerCase() === challenge.email.toLowerCase();
-        await finish(member, signal, sameAddress ? challenge.agreements : undefined);
+      if (challenge.purpose === "recovery") {
+        show({ type: "password", client: challenge.client });
+        return;
       }
+      const sameAddress = member.user.email?.toLowerCase() === challenge.email.toLowerCase();
+      await finish(member, signal, sameAddress ? challenge.agreements : undefined);
     });
+  }
+
+  function changeCode(challenge: EmailChallenge, input: string) {
+    if (pending.current) return;
+    const code = challenge.purpose === "signup" ? normalizeSignupCode(input) : input;
+    if (challenge.purpose === "signup" && (code.length > signupCodeLength || /\D/.test(code))) {
+      setError("숫자 6자리만 입력해 주세요.");
+      return;
+    }
+    setError("");
+    setOtp(code);
+    if (challenge.purpose === "signup" && validSignupCode(code)) verify(challenge, code);
   }
 
   useEffect(() => {
     if (screen.type !== "verify") return;
-    const listener = Linking.addEventListener("url", ({ url }) => verify(screen.challenge, url));
+    const listener = Linking.addEventListener("url", ({ url }) => verify(screen.challenge, "", url));
     return () => listener.remove();
   });
 
   function resend(challenge: EmailChallenge) {
     void run(async () => {
-      const state = createAuthState();
-      const redirectTo = account.origin + "/auth/callback#app_state=" + state;
-      const { client, email, purpose } = challenge;
-      const result = purpose === "signup"
-        ? await client.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } })
-        : await client.resetPasswordForEmail(email, { redirectTo });
-      if (result.error) throw result.error;
-      show({ type: "verify", challenge: { ...challenge, state } });
+      try {
+        const next = await resendEmailChallenge(challenge, account.origin, createAuthState(), resendAtMs);
+        if (!next) return;
+        setCooldown(createSignupCooldown(challenge.email));
+        show({ type: "verify", challenge: next });
+        setResent(true);
+      } catch (reason) {
+        if (["over_email_send_rate_limit", "over_request_rate_limit"].includes(failureCode(reason))) {
+          setCooldown(createSignupCooldown(challenge.email));
+        }
+        throw reason;
+      }
     });
   }
 
@@ -389,41 +441,46 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
                 )}
               </>
             )}
-            {isBackup && <ServiceInfo origin={account.origin} />}
+            {isBackup && <ServiceInfo />}
             {showEmail && (
               <>
                 {showSocial && <Text style={styles.divider}>또는 이메일로</Text>}
                 {isSignup && (
                   <TextInput style={styles.input} value={nickname} onChangeText={setNickname}
-                    accessibilityLabel="닉네임" placeholder="닉네임" placeholderTextColor="#727272" maxLength={30} editable={!busy} />
+                    accessibilityLabel="닉네임" placeholder="닉네임" placeholderTextColor={colors.muted} maxLength={30} editable={!busy} />
                 )}
                 <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="이메일"
-                  placeholder="이메일" placeholderTextColor="#727272" autoComplete="email" autoCorrect={false}
+                  placeholder="이메일" placeholderTextColor={colors.muted} autoComplete="email" autoCorrect={false}
                   keyboardType="email-address" autoCapitalize="none" editable={!busy} />
               </>
             )}
             {(isSignup || isLogin || screen.type === "password") && (
               <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry
                 accessibilityLabel="비밀번호" placeholder={isLogin ? "비밀번호" : "비밀번호 · 8자 이상"}
-                placeholderTextColor="#727272" autoComplete={isLogin ? "current-password" : "new-password"} editable={!busy} />
+                placeholderTextColor={colors.muted} autoComplete={isLogin ? "current-password" : "new-password"} editable={!busy} />
             )}
             {(isSignup || screen.type === "password") && (
               <TextInput style={styles.input} value={repeat} onChangeText={setRepeat} secureTextEntry
-                accessibilityLabel="비밀번호 확인" placeholder="비밀번호 확인" placeholderTextColor="#727272" editable={!busy} />
+                accessibilityLabel="비밀번호 확인" placeholder="비밀번호 확인" placeholderTextColor={colors.muted} editable={!busy} />
             )}
             {isSignup && (
-              <SignupAgreements origin={account.origin} value={agreements} onChange={setAgreements} disabled={busy} />
+              <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
             )}
             {(showEmail || screen.type === "password") && (
               <Button disabled={busy || (isSignup && !hasAllAgreements(agreements))} onPress={submitEmail}>{isLogin ? "이메일로 연결하기" : titles[screen.type]}</Button>
             )}
             {screen.type === "verify" && (
               <>
-                <Text style={styles.hint}>{screen.challenge.email}로 온 인증번호를 입력하거나 이 화면을 열어 둔 채 메일의 확인 링크를 눌러 주세요.</Text>
+                <Text style={styles.hint}>
+                  {screen.challenge.email}로 온 {screen.challenge.purpose === "signup" ? "인증번호 6자리" : "인증번호"}를 입력해 주세요.
+                  {screen.challenge.purpose === "recovery" && " 메일에 확인 링크가 있다면 이 화면을 열어 둔 채 눌러 주세요."}
+                </Text>
+                {resent && <Text accessibilityLiveRegion="polite" style={styles.hint}>다시 보냈어요. 최근 메일을 확인해 주세요.</Text>}
                 <TextInput accessibilityLabel="인증번호" autoComplete="one-time-code" keyboardType="number-pad"
-                  value={otp} onChangeText={setOtp} editable={!busy} style={styles.input} placeholder="인증번호" placeholderTextColor="#727272" />
-                <Button disabled={busy || !otp.trim()} onPress={() => verify(screen.challenge)}>인증번호 확인</Button>
-                <Button disabled={busy} tone="text" onPress={() => resend(screen.challenge)}>메일 다시 받기</Button>
+                  value={otp} onChangeText={input => changeCode(screen.challenge, input)} editable={!busy}
+                  style={styles.input} placeholder="인증번호" placeholderTextColor={colors.muted} />
+                <Button disabled={busy || !otp.trim()} onPress={() => verify(screen.challenge, otp)}>인증번호 확인</Button>
+                <ResendButton key={resendAtMs} availableAtMs={resendAtMs} disabled={busy} onPress={() => resend(screen.challenge)} />
               </>
             )}
             {busy && <ActivityIndicator color="#ff4b21" />}
@@ -446,34 +503,35 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
   );
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: "#fafafa" },
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  fill: { flex: 1, backgroundColor: colors.background },
   body: { paddingHorizontal: 24, paddingBottom: 36, gap: 12, width: "100%", maxWidth: 500, alignSelf: "center" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginVertical: 14 },
   row: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap" },
   brand: { fontWeight: "900", color: "#ff4b21", fontSize: 24 },
-  title: { fontSize: 29, fontWeight: "800", letterSpacing: -1, color: "#161616", marginBottom: 10 },
+  title: { fontSize: 29, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 10 },
   intro: {
     flexDirection: "row", alignItems: "center", gap: 14, padding: 18,
-    borderRadius: 20, backgroundColor: "#ffede5", marginBottom: 6,
+    borderRadius: 20, backgroundColor: colors.tint, marginBottom: 6,
   },
   cloud: {
     width: 48, height: 48, alignItems: "center", justifyContent: "center",
-    backgroundColor: "#fff", borderRadius: 24,
+    backgroundColor: colors.card, borderRadius: 24,
   },
   introCopy: { flex: 1 },
-  introTitle: { fontSize: 17, color: "#201510", fontWeight: "800" },
-  introText: { fontSize: 14, lineHeight: 21, color: "#65493d", marginTop: 6 },
-  hint: { fontSize: 15, lineHeight: 23, color: "#555", marginBottom: 12 },
+  introTitle: { fontSize: 17, color: colors.text, fontWeight: "800" },
+  introText: { fontSize: 14, lineHeight: 21, color: colors.secondary, marginTop: 6 },
+  hint: { fontSize: 15, lineHeight: 23, color: colors.secondary, marginBottom: 12 },
   button: { minHeight: 50, borderRadius: 16, justifyContent: "center", alignItems: "center", paddingHorizontal: 15 },
-  dark: { backgroundColor: "#161616" },
-  light: { backgroundColor: "#fff", borderWidth: 1, borderColor: "#ddd" },
+  dark: { backgroundColor: colors.action },
+  light: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  kakaoLabel: { color: "#161616" },
   kakao: { backgroundColor: "#fee500" },
   text: { backgroundColor: "transparent" },
   dim: { opacity: 0.55 },
-  white: { color: "#fff" },
-  label: { fontWeight: "700", fontSize: 16, color: "#161616" },
-  divider: { textAlign: "center", fontSize: 14, color: "#707070", marginVertical: 7 },
-  input: { paddingHorizontal: 16, minHeight: 52, fontSize: 16, backgroundColor: "#fff", color: "#161616", borderWidth: 1, borderColor: "#ddd", borderRadius: 15 },
-  error: { color: "#b33314", fontSize: 15, lineHeight: 22 },
-});
+  white: { color: colors.onAction },
+  label: { fontWeight: "700", fontSize: 16, color: colors.text },
+  divider: { textAlign: "center", fontSize: 14, color: colors.muted, marginVertical: 7 },
+  input: { paddingHorizontal: 16, minHeight: 52, fontSize: 16, backgroundColor: colors.card, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 15 },
+  error: { color: colors.error, fontSize: 15, lineHeight: 22 },
+}));
