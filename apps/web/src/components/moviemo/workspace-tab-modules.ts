@@ -1,8 +1,14 @@
 import { readListLocation } from "@/lib/list-navigation";
 import { readView } from "./workspace-navigation";
 
-// 첫 진입과 실제 렌더가 같은 import를 써야 번들러가 탭 코드를 중복해서 묶지 않는다.
-export const loadWorkspaceModule = () => import("./cloud-workspace");
+export const hasSavedSession = typeof document !== "undefined" && !!document.querySelector("script[data-saved-session]");
+// 탭을 옮겨도 로딩 화면은 처음 받은 본문 모듈을 재사용한다.
+const startsOnMemberDiscovery = hasSavedSession && (!location.hash || location.hash === "#discover");
+type WorkspaceModule = typeof import("./cloud-workspace") & Pick<EntryTab, "TasteHero">;
+
+export function loadWorkspaceModule(): Promise<WorkspaceModule> {
+  return startsOnMemberDiscovery ? import("./member-discovery") : import("./cloud-workspace");
+}
 export const loadMemberModule = () => import("./workspace-member");
 export const loadListDiscovery = () => import("./list-discovery");
 export const loadGuestTasteHero = () => import("./taste-hero-frame");
@@ -12,10 +18,11 @@ export const loadPrintRoom = () => import("./print-room");
 export const loadCollectionViews = () => import("./collection-views");
 
 // 해시는 서버에 전달되지 않는다. 본문이 준비되기 전에 주소가 가리키는 탭의 코드만 함께 받는다.
-function loadEntryTab(hasSavedSession: boolean) {
+function loadEntryTab() {
   if (readListLocation(location.hash)) return loadListDiscovery();
   switch (readView()) {
     case "discover":
+      if (startsOnMemberDiscovery) return;
       return hasSavedSession ? loadTasteHero() : loadGuestTasteHero();
     case "friends":
       // 회원용 메뉴는 개인 기록 코드와 함께 받는다.
@@ -40,12 +47,13 @@ export interface EntryTab {
   ListBrowser?: typeof import("./list-discovery").ListBrowser;
 }
 
-export async function loadWorkspace({ hasSavedSession = false } = {}) {
+export async function loadWorkspace() {
   let entryTab: EntryTab = {};
   // 이미 받은 화면은 다시 로딩 UI를 거치지 않는다. 느리거나 실패한 탭은 기존 지연 로더가 처리한다.
-  void loadEntryTab(hasSavedSession)?.then(module => {
+  void loadEntryTab()?.then(module => {
     entryTab = module;
   }).catch(() => undefined);
-  const { Workspace } = await loadWorkspaceModule();
+  const { Workspace, TasteHero } = await loadWorkspaceModule();
+  if (TasteHero) entryTab = { ...entryTab, TasteHero };
   return { Workspace, entryTab };
 }

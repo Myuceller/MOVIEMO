@@ -155,10 +155,14 @@ async function checkMemberHeader(page, origin) {
     await page.waitForSelector("dialog[open]", { hidden: true });
     assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"]);
 
+    // 첫 전체 기록 응답은 보류된다. 일지 로딩 화면이 발견 본문을 다시 받지 않아야 한다.
+    await activate(page, 'nav a[href="#diary"]');
+    await page.waitForSelector('main[aria-busy="true"] h1 em', { visible: true });
     const sources = await Promise.all(scripts.map(response => response.text()));
-    const workspace = scripts.find((_, index) => sources[index].includes("discover-title"));
-    assert.ok(workspace, "The workspace script contains the discovery heading ID");
-    return workspace.url();
+    const workspaceScripts = scripts.filter((_, index) => sources[index].includes("discover-title"));
+    assert.equal(workspaceScripts.length, 1, "Discovery and the diary placeholder reuse one workspace");
+    assert.equal(sources.some(source => source.includes("내 기록 공개 범위")), false, "Visibility settings wait for Friends");
+    return workspaceScripts[0].url();
   } finally {
     page.off("response", collectScript);
     await page.goto("about:blank");

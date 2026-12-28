@@ -5,7 +5,7 @@ import type { GroupLocation } from "@/lib/group-navigation";
 import { FriendsHeader } from "./friends-header";
 import { FriendsListSkeleton, PeopleSkeletons } from "./people-skeletons";
 import { ProfilePageSkeleton } from "./user-profile-skeleton";
-import { VisibilityLineSkeleton } from "./visibility-line";
+import visibility from "./visibility-line.module.css";
 import styles from "./friends-tab.module.css";
 
 export const GroupsPanelSkeleton = dynamic(() => import("./group-skeletons").then(module => module.GroupsPanelSkeleton));
@@ -31,13 +31,14 @@ export function FriendsTabSkeleton({ groupLocation, profileId }: {
       {groupLocation ? (
         <GroupsPanelSkeleton groupLocation={groupLocation} />
       ) : (
-        <>
-          <VisibilityLineSkeleton />
-          <FriendsDirectorySkeleton isSummaryPending />
-        </>
+        <FriendsDirectorySkeleton isSummaryPending />
       )}
     </section>
   );
+}
+
+export function VisibilityLineSkeleton() {
+  return <div className={visibility.line} aria-hidden="true"><span className={visibility.placeholder} /></div>;
 }
 
 export function FriendsDirectorySkeleton({ incomingRequests = 0, isSummaryPending, children }: {
@@ -47,6 +48,7 @@ export function FriendsDirectorySkeleton({ incomingRequests = 0, isSummaryPendin
 }) {
   const hasRequests = incomingRequests > 0;
   return <>
+    <VisibilityLineSkeleton />
     <div inert aria-hidden="true" className={styles.toolbar}>
       <div className={styles.search}>
         <Search size={18} />

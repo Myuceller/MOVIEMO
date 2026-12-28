@@ -3,13 +3,11 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
-import { loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
+import { hasSavedSession, loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
 import { discoveryPosterAttributes, WorkspaceLoading } from "./workspace-skeleton";
 
 type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
 type MemberModule = Awaited<ReturnType<typeof loadMemberModule>>;
-
-const hasSavedSession = typeof document !== "undefined" && !!document.querySelector("script[data-saved-session]");
 
 const SignupCompletion = dynamic(() => import("@/components/auth/signup-completion").then(module => module.SignupCompletion), {
   loading: () => <WorkspaceLoading />,
@@ -93,7 +91,7 @@ export function MoviemoApp() {
         void loadMemberModule().catch(() => undefined);
         setCanCheckSession(true);
       }
-      const workspaceModule = await loadWorkspace({ hasSavedSession });
+      const workspaceModule = await loadWorkspace();
       if (controller.signal.aborted) return;
       if (showPoster) startTransition(() => setWorkspace(workspaceModule));
       else setWorkspace(workspaceModule);
