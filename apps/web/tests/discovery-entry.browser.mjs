@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 
 // 빌드마다 파일 이름이 달라지므로 접근성 이름과 리소스 경로로 탭 코드를 구분한다.
 export async function checkTabCodeLoading(page, base) {
@@ -96,7 +97,8 @@ export async function checkDiscoveryEntry(page, base) {
   const posters = [];
   const scripts = Promise.withResolvers();
   let workspaceScripts = Promise.withResolvers();
-  let heldWorkspaceScripts = 0;
+  let workspaceRequested;
+  let stalledPoster;
   let entryScripts;
   const stylesheets = Promise.withResolvers();
   const matchPoster = /\/glass-figure\/resting-(portrait|wide)\.webp$/;
@@ -112,6 +114,7 @@ export async function checkDiscoveryEntry(page, base) {
     if (variant) {
       posters.push(variant);
       stylesheets.resolve();
+      if (stalledPoster) await stalledPoster.promise;
     }
     // 모바일에서는 CSS가 도착하기 전에 캐릭터 요청이 시작돼야 한다.
     if (directEntry && isMobile && request.resourceType() === "stylesheet") {
@@ -120,7 +123,7 @@ export async function checkDiscoveryEntry(page, base) {
     }
     if (directEntry && request.resourceType() === "script" && path.startsWith("/_next/")) {
       if (entryScripts && !entryScripts.has(request.url())) {
-        heldWorkspaceScripts += 1;
+        workspaceRequested?.resolve(true);
         await workspaceScripts.promise;
       } else {
         await scripts.promise;
@@ -161,6 +164,19 @@ export async function checkDiscoveryEntry(page, base) {
     // Hold the deferred workspace separately. The initial menu should become
     // interactive without replacing the content that is already on screen.
     const pendingMain = await page.waitForSelector("main[aria-busy]");
+    const poster = await page.waitForSelector('main[aria-busy] [elementtiming="discovery-poster"]', { visible: true });
+    const firstPaint = await page.evaluateHandle(element => {
+      const result = { painted: false };
+      const observer = new PerformanceObserver(list => {
+        if (!list.getEntries().some(entry => entry.element === element)) return;
+        result.painted = true;
+        observer.disconnect();
+      });
+      observer.observe({ type: "element", buffered: true });
+      return result;
+    }, poster);
+    await page.waitForFunction(result => result.painted, {}, firstPaint);
+    await firstPaint.dispose();
     assert.ok(await page.$('header a[href="/films"][aria-label="영화 검색"]'), "The search link exists before hydration");
     entryScripts = new Set(await page.$$eval("script[src]", nodes => nodes.map(node => node.src)));
     scripts.resolve();
@@ -201,18 +217,21 @@ export async function checkDiscoveryEntry(page, base) {
     }, {}, card + " img");
     if (isMobile) await checkRestoredCatalog(page, card);
 
-    // Reload the same entry with its menu ready but the workspace still in flight.
-    // A late discovery render must not undo the user's first navigation.
+    // Start a fresh visit so Chrome cannot restore the catalog scroll over the desktop menu.
+    await page.goto("about:blank");
     workspaceScripts = Promise.withResolvers();
-    heldWorkspaceScripts = 0;
-    await page.reload({ waitUntil: "domcontentloaded" });
+    workspaceRequested = Promise.withResolvers();
+    await page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
-    assert.ok(heldWorkspaceScripts > 0, "The discovery workspace is in flight when the menu activates");
+    // The menu may activate before the poster is painted. Click while the actual request is held.
+    const inFlight = await Promise.race([
+      workspaceRequested.promise,
+      delay(page.getDefaultTimeout(), false, { ref: false }),
+    ]);
+    assert.ok(inFlight, "The discovery workspace is in flight before switching tabs");
     const friends = 'nav a[href="#friends"]';
     if (isMobile) await page.tap(friends);
-    // Chrome can still be restoring the previous scroll position on reload.
-    // The locator waits for the desktop target to stop moving before clicking.
-    else await page.locator(friends).click();
+    else await page.click(friends);
     await page.waitForSelector(friends + '[aria-current="page"]', { visible: true });
     assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
     workspaceScripts.resolve();
@@ -221,7 +240,17 @@ export async function checkDiscoveryEntry(page, base) {
       { visible: true },
     );
     assert.equal(new URL(page.url()).hash, "#friends", "The loaded workspace keeps the selected tab");
+
+    // Even if the first image never arrives, the bare /app route must still become usable.
+    await page.goto("about:blank");
+    posters.length = 0;
+    stalledPoster = Promise.withResolvers();
+    await page.goto(new URL("/app", base).href, { waitUntil: "domcontentloaded" });
+    const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 검색"]', { visible: true });
+    assert.deepEqual(posters, [expected]);
+    assert.equal(await search.evaluate(input => input.disabled), false, "Search works while the poster is pending");
   } finally {
+    stalledPoster?.resolve();
     stylesheets.resolve();
     scripts.resolve();
     workspaceScripts.resolve();

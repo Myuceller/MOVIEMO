@@ -4,8 +4,7 @@ import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { loadWorkspace } from "./workspace-tab-modules";
-import { readView } from "./workspace-navigation";
-import { WorkspaceLoading } from "./workspace-skeleton";
+import { discoveryPosterAttributes, WorkspaceLoading } from "./workspace-skeleton";
 
 type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
 
@@ -23,22 +22,48 @@ const SignupCompletion = dynamic(() => import("@/components/auth/signup-completi
   loading: () => <WorkspaceLoading />,
 });
 
-// 첫 프레임이 표시되기 전에 캐릭터가 새 DOM으로 교체되지 않게 한다.
-// 탭이 숨겨지면 프레임 콜백이 멈추므로 화면 표시를 기다리지 않는다.
+// 이미지가 늦거나 뷰포트 밖에 있어도 본문을 계속 기다리게 하지 않는다.
+const MAX_POSTER_WAIT_MS = 100;
+
+function isDiscoveryPosterPaint(entry: PerformanceEntry) {
+  return "identifier" in entry && entry.identifier === discoveryPosterAttributes.elementtiming;
+}
+
+// 안내 문구보다 늦게 그려질 수 있는 포스터가 표시된 뒤 본문으로 교체한다.
 function waitForDiscoveryPaint(signal: AbortSignal) {
   return new Promise<void>(resolve => {
+    let frame: number | undefined;
+    let observer: PerformanceObserver | undefined;
+    const timeout = window.setTimeout(finish, MAX_POSTER_WAIT_MS);
+
     function finish() {
-      cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      observer?.disconnect();
       document.removeEventListener("visibilitychange", finish);
+      window.removeEventListener("hashchange", finish);
       signal.removeEventListener("abort", finish);
       resolve();
     }
 
-    let frame = requestAnimationFrame(() => {
+    document.addEventListener("visibilitychange", finish);
+    window.addEventListener("hashchange", finish);
+    signal.addEventListener("abort", finish);
+
+    if (window.PerformanceObserver?.supportedEntryTypes?.includes("element")) {
+      observer = new PerformanceObserver(list => {
+        if (list.getEntries().some(isDiscoveryPosterPaint)) finish();
+      });
+      observer.observe({ type: "element", buffered: true });
+      // React 실행 전에 이미 그려졌다면 다음 알림을 기다리지 않는다.
+      if (observer.takeRecords().some(isDiscoveryPosterPaint)) finish();
+      return;
+    }
+
+    // 요소 표시 시점을 알 수 없는 브라우저는 기존처럼 그릴 기회를 한 번 준다.
+    frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(finish);
     });
-    document.addEventListener("visibilitychange", finish);
-    signal.addEventListener("abort", finish);
   });
 }
 
@@ -48,17 +73,21 @@ export function MoviemoApp() {
   const [loadError, setLoadError] = useState<Error | null>(null);
 
   useEffect(() => {
-    const workspaceModule = initialWorkspace ?? loadWorkspace();
-    if (document.hidden || readView() !== "discover") {
-      workspaceModule.then(setWorkspace, setLoadError);
-      return;
+    const controller = new AbortController();
+
+    async function prepareWorkspace() {
+      // 리스트 상세 등 다른 해시로 진입하면 첫 HTML에서 포스터가 숨겨진다.
+      const showPoster = !document.hidden && (!location.hash || location.hash === "#discover");
+      if (showPoster) await waitForDiscoveryPaint(controller.signal);
+      if (controller.signal.aborted) return;
+
+      const workspaceModule = await (initialWorkspace ?? loadWorkspace());
+      if (controller.signal.aborted) return;
+      if (showPoster) startTransition(() => setWorkspace(workspaceModule));
+      else setWorkspace(workspaceModule);
     }
 
-    // 본문 다운로드와 첫 화면 그리기를 겹치고 탭 이동과 세션 변경을 우선한다.
-    const controller = new AbortController();
-    Promise.all([workspaceModule, waitForDiscoveryPaint(controller.signal)]).then(([module]) => {
-      if (!controller.signal.aborted) startTransition(() => setWorkspace(module));
-    }, setLoadError);
+    void prepareWorkspace().catch(setLoadError);
     return () => controller.abort();
   }, []);
 

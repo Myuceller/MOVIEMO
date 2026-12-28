@@ -120,6 +120,8 @@ function PendingView({ view, month, collectionView, location }: PendingViewProps
   return <ArchivePlaceholder view={view} month={month} collectionView={collectionView} location={location} />;
 }
 
+export const discoveryPosterAttributes = { elementtiming: "discovery-poster" } as const;
+
 export function DiscoveryHeroSkeleton() {
   return <section className={hero.hero + " " + styles.discover} aria-hidden="true">
       <div className={hero.title}>
@@ -128,7 +130,7 @@ export function DiscoveryHeroSkeleton() {
       </div>
       <div className={figure.wrap}>
         <div className={figure.stage}>
-          <div className={figure.poster} />
+          <div className={figure.poster} {...discoveryPosterAttributes} />
         </div>
       </div>
       <div className={hero.actions}>
