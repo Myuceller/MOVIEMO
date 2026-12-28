@@ -1,6 +1,7 @@
 @import "../../app/workspace-font.css";
 
 :global(body):has(.loading) { font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+.pendingView { display:grid; place-items:center; min-height:40svh; }
 .eyebrow, .titleLine, .titleShort, .action, .month { background:var(--soft); border-radius:8px; }
 .eyebrow { display:inline-block; width:180px; height:.8em; }
 .titleLine, .titleShort { display:inline-block; height:.8em; vertical-align:baseline; max-width:100%; }
@@ -9,8 +10,8 @@
 /* The server cannot see the URL fragment. Never fetch the discovery art for a deep link. */
 .entry[data-other-tab] ~ .loading [data-initial] .discover,
 .entry:not([data-themes]) ~ .loading [data-initial] .themes { display:none; }
-/* Keep the discovery poster ahead of optional fonts on first paint. */
-.entry[data-other-tab] ~ .loading { font-family:"Moviemo Workspace",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+/* Keep the initial menu and guest notice on system fonts until the tab content is known. */
+.entry[data-other-tab] ~ .loading:not(:has([data-initial])) { font-family:"Moviemo Workspace",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 /* The themes intro places the guest notice below the main content. */
 .entry[data-themes] ~ .loading [data-initial],
 .loading [data-themes] {

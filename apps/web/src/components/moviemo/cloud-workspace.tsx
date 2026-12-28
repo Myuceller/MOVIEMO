@@ -49,6 +49,11 @@ import { useOwnProfile } from "@/hooks/use-own-profile";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { useSocialSummary } from "@/hooks/use-social-summary";
 
+// 탭별 로딩 화면과 본문이 같은 달력, 검색 필터, 친구 목록 코드를 공유한다.
+export { ArchivePlaceholder } from "./archive-placeholder";
+export { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
+export { FriendsTabSkeleton } from "@/components/social/friends-tab-skeleton";
+
 const DeferredTasteHero = dynamic(() => loadTasteHero().then(module => module.TasteHero), {
   loading: DiscoveryHeroSkeleton,
 });

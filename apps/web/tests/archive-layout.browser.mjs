@@ -7,6 +7,47 @@ function isNextChunkScript(request) {
   return pathname.startsWith("/_next/static/chunks/") || pathname.startsWith("/_next/static/immutable/chunks/");
 }
 
+// 본문 코드가 도착하기 전에는 컬렉션의 메뉴와 비회원 안내만 표시한다.
+export async function checkCollectionEntry(page, base) {
+  const scripts = Promise.withResolvers();
+  const workspaceFonts = [];
+  async function intercept(request) {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/fonts/workspace/")) workspaceFonts.push(path);
+    if (isNextChunkScript(request)) await scripts.promise;
+    return request.continue();
+  }
+
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  page.on("request", intercept);
+  try {
+    await page.goto(new URL("/app#collection", base).href, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("p[data-pending]", { visible: true });
+    const initialTop = await page.$eval("main[aria-busy]", async main => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return main.getBoundingClientRect().top;
+    });
+    assert.deepEqual(workspaceFonts, [], "The initial collection notice waits to load workspace fonts");
+
+    scripts.resolve();
+    const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
+    const readyTop = await page.$eval("main", async main => {
+      await document.fonts.ready;
+      return main.getBoundingClientRect().top;
+    });
+    assert.ok(workspaceFonts.length > 0, "Collection content still loads the brand font");
+    assert.ok(Math.abs(readyTop - initialTop) <= 1, "The collection stays in place after the font loads");
+    await search.type("movie");
+    await page.locator('label:has(input[aria-label="영화 기록 검색"]) button').click();
+    assert.equal(await search.evaluate(input => input.value), "", "The first collection search can be cleared");
+  } finally {
+    scripts.resolve();
+    page.off("request", intercept);
+    await page.setRequestInterception(false);
+  }
+}
+
 async function readArchiveLayout(page) {
   return page.evaluate(async () => {
     const main = document.querySelector("main");

@@ -2,6 +2,7 @@ import { readListLocation } from "@/lib/list-navigation";
 import { readView } from "./workspace-navigation";
 
 // 첫 진입과 실제 렌더가 같은 import를 써야 번들러가 탭 코드를 중복해서 묶지 않는다.
+export const loadWorkspaceModule = () => import("./cloud-workspace");
 export const loadListDiscovery = () => import("./list-discovery");
 export const loadTasteHero = () => import("./taste-hero");
 export const loadPrintRoom = () => import("./print-room");
@@ -36,6 +37,6 @@ export async function loadWorkspace() {
   void loadEntryTab()?.then(module => {
     entryTab = module;
   }).catch(() => undefined);
-  const { Workspace } = await import("./cloud-workspace");
+  const { Workspace } = await loadWorkspaceModule();
   return { Workspace, entryTab };
 }
