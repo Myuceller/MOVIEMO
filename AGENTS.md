@@ -24,6 +24,20 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 대상 파일부터 검사한 뒤 영향에 따라 `npm run lint`, `npm run typecheck`, `npm test`로 넓힌다. 새 검사와 기존 검사, 기대한 동작과 실제 결과, 실행하지 못한 범위를 구분해 보고한다.
 - [실행 버튼](.codex/environments/environment.toml)과 [저장소 스킬](.agents/skills/)은 이 폴더를 Codex 프로젝트로 열어 사용한다. PR 준비·출시 점검 요청만으로 푸시, 병합, 마이그레이션, 배포를 실행하지 않는다.
 
+## 병렬 작업
+
+- 독립적인 조사가 필요할 때 [전문 에이전트](.codex/agents/) 중 관련 역할만 선택한다. 웹 화면은 `moviemo_ui`, Expo 기록·인증은 `moviemo_mobile`, API 계약·권한은 `moviemo_api`, 변경 검토는 `moviemo_reviewer`가 맡는다.
+- 한 작업 폴더에서 수정 작업을 나누면 담당 파일을 명시하고 같은 파일을 동시에 편집하지 않는다. 독립적인 기능은 [별도 Worktree](README.md#codex-worktree)에서 진행한다. 검토자는 파일을 수정하지 않는다.
+
+## Code Review Rules
+
+변경으로 새로 생기는 문제에 집중한다. 발생 조건, 사용자에게 미칠 영향, 근거가 되는 변경 위치를 함께 적는다.
+
+- **리스트 공개 범위** · 나만 보기로 바꾼 리스트와 메모는 모든 그룹에서 숨기고 다시 공개해도 옛 공유를 되살리지 않는다. 친구·전체 공개 리스트를 명시적으로 공유한 그룹에서는 비친구 그룹원도 열람할 수 있다.
+- **탈퇴 응답** · 웹과 앱 모두 `202`와 `cleanup_pending`은 정리 중, `204`는 완료다. 예상 밖 응답이나 통신 중단을 완료로 표시하거나 삭제 요청을 자동으로 반복하면 지적한다.
+- **구버전 앱** · `/api/auth/mobile-config`의 HTTPS `url`과 공개 `key`, `/api/public/policy-contact`의 `policyContact` 문자열을 기존 앱이 계속 읽을 수 있어야 한다. 호환 경로가 있는 변경과 선택 필드 추가는 허용한다.
+- **기기 기록** · 백업을 미루면 업로드하지 않는다. 저장 응답이 끊기면 동일 계정에 반영됐는지 확인할 때까지 원본을 보존한다. 기기 기록이 비어 있으면 백업 없이 로그인할 수 있다.
+
 ## 사람이 읽기 쉬운 코드
 
 코드를 작성하거나 수정할 때 [코드 컨벤션](docs/code-conventions.md)을 따른다.

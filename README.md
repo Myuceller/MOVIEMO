@@ -181,6 +181,24 @@ Mac의 기본 Node 버전이 다르면 `sh .codex/with-node.sh npm ci`처럼 실
 | `$moviemo-pr dev 기준으로 PR 초안만 써 줘` | [변경 범위와 검사 결과](.agents/skills/moviemo-pr/SKILL.md) |
 | `$moviemo-release 앱 제출 전에 남은 일을 정리해 줘` | [웹·앱 출시 근거와 미확인 항목](.agents/skills/moviemo-release/SKILL.md) |
 
+### 전문 에이전트
+
+서로 독립적인 조사만 나눠서 요청합니다. 예를 들어 “`moviemo_ui`는 그룹에서 뒤로가기를 재현하고 `moviemo_api`는 같은 그룹의 열람 범위를 확인해 줘”라고 요청합니다. Expo 로그인·기기 기록은 `moviemo_mobile`, 변경점 검토는 `moviemo_reviewer`에 맡길 수 있습니다. [역할별 지침](.codex/agents/)은 상위 세션의 권한을 따릅니다. 검토자는 조사만 하고, 나머지도 별도로 맡긴 파일만 수정하도록 설정했습니다.
+
+### Codex Worktree
+
+1. Codex 데스크톱의 새 대화에서 **Worktree**와 무비모 로컬 환경을 선택합니다. 이 설정이 포함된 브랜치를 기준으로 새 작업을 시작합니다.
+2. 초기화 명령이 `npm ci`로 의존성을 설치하고 웹·Metro 포트를 각 폴더의 `.local/codex-ports.json`에 저장합니다. 수동으로 만든 새 Worktree에서는 `sh .codex/with-node.sh npm run codex:setup`을 한 번 실행합니다. 초기화 과정에서 다른 폴더의 환경 파일을 복사하거나 DB를 시작하지 않습니다.
+3. 해당 폴더의 **웹 실행**과 **앱 실행** 버튼을 사용합니다. 앱 API 주소가 미지정이면 Expo는 그 폴더의 웹 주소를 사용합니다. 직접 지정한 `EXPO_PUBLIC_API_URL`이 우선합니다. 초기화하지 않은 기존 폴더와 직접 실행하는 `npm run dev:web`, `npm run dev:mobile`은 기존 설정을 유지합니다.
+
+- 포트는 초기화 시점에 비어 있는 번호를 고릅니다. 이후 충돌하면 두 서버를 끄고 해당 폴더의 포트 파일에서 충돌한 번호를 바꿉니다. 웹 주소가 바뀌면 앱의 기기 기록도 별도 보관함으로 열립니다.
+- [Android 에뮬레이터](#android-에뮬레이터에서-로컬-소셜-로그인-확인)는 웹과 Metro 양쪽 포트를 각각 `adb reverse`로 연결합니다. 기본 Worktree 주소로 로그인할 때는 개발용 Supabase에 `http://127.0.0.1:<웹 포트>/auth/callback`을 등록합니다. 호스트도 앱 주소와 같아야 합니다.
+- 실기기 로그인에는 별도 HTTPS 주소가 필요합니다. 같은 DB를 설정하면 여러 폴더가 데이터를 공유하므로 쓰기 검증은 격리된 환경에서 진행합니다.
+
+### PR 자동 검사
+
+`dev`·`main` 대상 PR을 열거나 갱신하면 기존 CI에서 `npm run codex:check`를 실행합니다. 역할·스킬 이름과 문서 링크, 실행 명령, 포트 분리를 검사합니다. 로컬에서는 `sh .codex/with-node.sh npm run codex:check`로 같은 검사를 실행합니다. 모델 호출이나 정기 실행은 없습니다. [코드 리뷰 기준](AGENTS.md#code-review-rules)은 Codex에 리뷰를 요청할 때 적용됩니다.
+
 ## 명령어
 
 | 명령어 | 용도 |

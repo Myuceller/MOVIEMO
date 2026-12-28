@@ -2,17 +2,17 @@ version = 1
 name = "무비모"
 
 [setup]
-script = ""
+script = "sh .codex/with-node.sh npm run codex:setup"
 
 [[actions]]
 name = "웹 실행"
 icon = "run"
-command = "sh .codex/with-node.sh npm run dev:web"
+command = "sh .codex/with-node.sh node scripts/codex/start.mjs web"
 
 [[actions]]
 name = "앱 실행"
 icon = "run"
-command = "sh .codex/with-node.sh npm run dev:mobile"
+command = "sh .codex/with-node.sh node scripts/codex/start.mjs mobile"
 
 [[actions]]
 name = "그룹 주소 검사"
