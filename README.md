@@ -170,6 +170,8 @@ Android 17에서 디버그 앱이 요청하는 ‘주변 기기’ 권한은 Rea
 
 ## Codex로 작업하기
 
+[무비모 Codex 1~9단계 사용법](docs/codex-workflow.md)에서 작업별 예시와 검사 범위, 사용량을 확인할 수 있습니다. 그룹 주소·탈퇴 응답·기기 백업·리스트 공개 범위는 버튼 하나로 해당 테스트만 실행합니다. **리뷰 범위 미리보기**와 **작업 시간·토큰 비교**도 모델 호출 없이 동작합니다.
+
 저장소 루트를 데스크톱 앱의 로컬 프로젝트로 엽니다. [무비모 실행 버튼](.codex/environments/environment.toml)으로 웹·Expo 서버를 켜거나 그룹 주소 검사, 린트, 타입 검사, 전체 테스트, 앱 번들 생성, 출시 설정 검사를 실행할 수 있습니다. 새 작업 폴더에서는 먼저 `npm ci`로 의존성을 설치합니다.
 
 Mac의 기본 Node 버전이 다르면 `sh .codex/with-node.sh npm ci`처럼 실행합니다. 버튼과 같은 방식으로 Homebrew에서 `.nvmrc` 버전을 찾고, 없으면 현재 터미널의 Node를 사용합니다. [출시 설정 검사](docs/launch-check.md)는 현재 로컬 설정을 읽으며 DB에 연결하지 않습니다.
@@ -203,6 +205,9 @@ Mac의 기본 Node 버전이 다르면 `sh .codex/with-node.sh npm ci`처럼 실
 
 | 명령어 | 용도 |
 | --- | --- |
+| `npm run test:focus` | 기능별 빠른 검사 목록. 뒤에 `-- group`, `-- account`, `-- backup`, `-- lists` 중 하나를 붙여 실행 |
+| `npm run codex:usage` | 현재 작업 폴더의 실행 시간과 CLI 리뷰 토큰 비교 |
+| `npm run codex:review` | 변경 범위와 CLI 확인. `-- --run`을 붙이면 모델 사용량이 발생하는 읽기 전용 리뷰 실행 |
 | `npm run dev` | Next.js 개발 서버 실행 (공유 Supabase 사용) |
 | `npm run dev:web` | dev와 동일하게 Next.js 실행 |
 | `npm run dev:mobile` | Expo 개발 서버 실행 |

@@ -16,10 +16,10 @@ description: "무비모 웹·Expo 앱에서 발생한 오류, 뒤로가기 불�
 - 앱은 개발 서버 주소, 앱 재실행, 기기 보관분과 로그인 계정 저장분을 구분한다. 백업 중단·재시도는 복제한 테스트 데이터로 살핀다. 소셜 로그인은 [실행 조건](../../../README.md#모바일)을 먼저 확인한다.
 - 권한 문제는 [공개 범위](../../../docs/permissions-review.md)를 기준으로 주체별 화면과 API 결과를 대조한다. DB 쓰기·탈퇴 재현은 격리 환경의 전용 계정으로 제한한다.
 
-관련 있는 명령만 루트에서 실행하고 사례에 따라 파일명을 바꾼다.
+루트에서 [기능별 검사](../../../docs/codex-workflow.md)를 먼저 고른다. `group`은 친구·그룹 주소, `account`는 탈퇴, `backup`은 백업, `lists`는 공개 범위를 검사한다. 실패하면 첫 오류와 재현 명령을 확인하고 관련 있는 검사만 넓힌다.
 
 ```sh
-(cd apps/web && node --conditions=react-server --import tsx --test tests/group-navigation.test.ts)
+npm run test:focus -- group
 (cd apps/mobile && node --import tsx --test tests/device-store.test.ts)
 npm run test:shared
 ```
