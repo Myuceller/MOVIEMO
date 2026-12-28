@@ -29,6 +29,7 @@ function ListCard({ list, userId, onLogin, saved, personalized, compact = false 
   const destination = saved ? "#saved-lists/" : "#lists/";
   const group = list.kind === "award" ? "영화상" : "감독";
   const title = compact && list.kind === "director" ? list.title.replace(/의 영화들$/, "") : list.title;
+  const award = !saved && !personalized ? list.award : undefined;
   const covers = compact ? list.posters.slice(0, COMPACT_POSTER_COUNT) : list.posters;
   return (
     <article className={styles.card} data-compact={compact || undefined}>
@@ -40,8 +41,15 @@ function ListCard({ list, userId, onLogin, saved, personalized, compact = false 
           )}
         </div>
         <div className={styles.caption}>
-          {(!compact || list.kind === "member") && <small>{list.kind === "member" ? list.ownerName : "무비모 · " + group}</small>}
-          <h3>{title}</h3>
+          {!award && (!compact || list.kind === "member") && (
+            <small>{list.kind === "member" ? list.ownerName : "무비모 · " + group}</small>
+          )}
+          <h3>{award?.name ?? title}</h3>
+          {award && (
+            <span className={styles.categorySummary}>
+              {award.categories[0].label} 외 {award.categories.length - 1}개 부문
+            </span>
+          )}
         </div>
         {personalized && <p>내가 4점 이상 준 영화가 {list.likedCount}편 있어요.</p>}
         <ListProgress watched={userId ? list.watchedCount : null} total={list.itemCount} />
@@ -106,7 +114,21 @@ function normalizeListSearch(value: string) {
 
 function matchesListSearch(list: DiscoveryList, query: string) {
   if (normalizeListSearch(list.title).includes(query)) return true;
+  if (list.award) return normalizeListSearch(list.award.name).includes(query);
   return list.kind === "director" && normalizeListSearch(list.id).includes(query);
+}
+
+function findAwardCategories(lists: DiscoveryList[], query: string) {
+  if (!query) return [];
+  return lists.flatMap(list => {
+    const award = list.award;
+    if (!award || matchesListSearch(list, query)) return [];
+    return award.categories.flatMap(category => {
+      const title = award.name + " " + category.label;
+      if (!normalizeListSearch(title).includes(query)) return [];
+      return [{ ...category, title }];
+    });
+  });
 }
 
 interface DirectoryProps extends AccountProps, ListLayoutProps {
@@ -162,6 +184,7 @@ function ListDirectory({
     );
   }
   const query = normalizeListSearch(search);
+  const matchingCategories = findAwardCategories(result.curated, query);
   const curated = query ? result.curated.filter(list => matchesListSearch(list, query)) : result.curated;
   const members = query ? result.members.filter(list => matchesListSearch(list, query)) : result.members;
 
@@ -182,8 +205,8 @@ function ListDirectory({
           <input
             ref={searchField}
             type="search"
-            aria-label="감독 이름이나 리스트 제목 검색"
-            placeholder="감독명, 리스트 제목"
+            aria-label="감독 이름이나 리스트 제목, 시상 부문 검색"
+            placeholder="감독명, 리스트 제목, 시상 부문"
             value={search}
             onChange={event => onSearch(event.target.value)}
           />
@@ -193,10 +216,24 @@ function ListDirectory({
       </div>
       {!userId && <button className={styles.guestNotice} onClick={onLogin}>로그인하고 본 영화 수와 관람률 확인하기 <ArrowRight size={16} /></button>}
       {!query && group("내가 좋아한 영화가 담긴 리스트", result.recommended, true)}
+      {matchingCategories.length > 0 && (
+        <section className={styles.group}>
+          <h2>시상 부문 <span>{matchingCategories.length}</span></h2>
+          <div className={styles.categoryResults}>
+            {matchingCategories.map(category => (
+              <a key={category.id} href={"#lists/" + category.id}>
+                {category.title}
+                <span>{category.itemCount}편</span>
+                <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
       {group("영화제와 시상식", curated.filter(list => list.kind === "award"))}
       {group("감독별 장편 영화", curated.filter(list => list.kind === "director"))}
       {group("누군가의 영화 리스트", members)}
-      {query && !curated.length && !members.length && (
+      {query && !curated.length && !members.length && !matchingCategories.length && (
         <p role="status" className={styles.empty}>일치하는 리스트가 없어요. <button onClick={clearSearch}>전체 보기</button></p>
       )}
       {!query && !result.membersUnavailable && !result.members.length && userId && (

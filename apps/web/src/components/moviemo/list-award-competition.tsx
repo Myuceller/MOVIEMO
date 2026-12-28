@@ -10,14 +10,13 @@ import { Modal } from "./ui";
 import styles from "./list-discovery.module.css";
 
 interface CompetitionProps {
+  label?: "후보작" | "경쟁작";
   listTitle: string;
   listId: string;
   competitionKey: string;
   winner: DiscoveryListItem;
   onOpen: BrowserProps["onOpen"];
 }
-
-const festivals = new Set(["cannes", "venice", "berlin"]);
 
 function getPoster(entry: CompetitionMovie) {
   return entry.posterPath ? "https://image.tmdb.org/t/p/w500" + entry.posterPath : "/images/poster-placeholder.svg";
@@ -65,7 +64,7 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
       id: entry.movieId,
       title: entry.title,
       originalTitle: entry.title,
-      year: null,
+      year: entry.year ?? null,
       poster: getPoster(entry),
       description: "",
       genres: [],
@@ -103,9 +102,10 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
   );
 }
 
-export function AwardCompetitionButton({ listTitle, listId, competitionKey, winner, onOpen }: CompetitionProps) {
+export function AwardCompetitionButton({
+  listTitle, listId, competitionKey, winner, onOpen, label = "후보작",
+}: CompetitionProps) {
   const [open, setOpen] = useState(false);
-  const label = festivals.has(listId) ? "경쟁작" : "후보작";
   const edition = winner.awardEdition ? ` 제${winner.awardEdition}회` : "";
   const title = `${winner.awardYear}년${edition} ${listTitle} ${label}`;
 

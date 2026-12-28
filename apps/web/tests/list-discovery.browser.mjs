@@ -122,6 +122,33 @@ async function checkMovieRows(page, expectedCount) {
   assert.ok(widths.every(width => width >= 36 && width <= 60), `Unexpected row poster widths: ${widths}`);
 }
 
+async function checkAwardCategorySwitch(page, competitionRequests) {
+  const isMobile = page.viewport().width <= 800;
+  const navigation = 'nav[aria-label="시상 부문"]';
+  const options = isMobile ? "dialog[open] " + navigation : navigation;
+  if (isMobile) {
+    await activate(page, '[data-list-detail] button[aria-haspopup="dialog"][aria-expanded="false"]');
+  }
+  await page.waitForSelector(options, { visible: true });
+  await checkWidth(page, options);
+  assert.equal(await page.$$eval(options + " a", links => links.length), 6);
+  const requestCount = competitionRequests.length;
+  await activate(page, options + ' a[href="#lists/oscars-adapted"]');
+  const button = 'button[aria-label="2023년 아카데미 각색상 후보작 보기"]';
+  await page.waitForSelector(button, { visible: true });
+  assert.equal(await page.$eval('select[aria-label="수상 연대"]', select => select.value), "0");
+  assert.equal(competitionRequests.length, requestCount);
+  await checkWidth(page, "[data-list-detail]");
+  await checkMovieRows(page, 12);
+  await activate(page, button);
+  await page.waitForSelector("dialog[open] li img", { visible: true });
+  assert.equal(competitionRequests.at(-1), "/api/list-discovery/oscars-adapted/competitions/2023");
+  assert.equal(await page.$$eval("dialog[open] li img", images => images.length), 5);
+  assert.match(await page.$eval("dialog[open] li", item => item.innerText), /위민 토킹.*수상/s);
+  await activate(page, 'dialog[open] button[aria-label="닫기"]');
+  await page.waitForSelector("dialog[open]", { hidden: true });
+}
+
 // 비회원은 테스트 서버에서 실제 운영 목록을 읽고, 저장 요청은 서버에 전송하지 않는다.
 export async function checkListDiscovery(browser, base, viewport) {
   await withListPage(browser, base, viewport, async (page, origin) => {
@@ -186,6 +213,7 @@ export async function checkListDiscovery(browser, base, viewport) {
         assert.match(await page.$eval("dialog[open] li", item => item.innerText), /서부 전선 이상 없다/);
         await activate(page, 'dialog[open] button[aria-label="닫기"]');
         await page.waitForSelector("dialog[open]", { hidden: true });
+        await checkAwardCategorySwitch(page, competitionRequests);
       }
       await activate(page, '[data-list-browser] a[href="#lists"]');
     }
@@ -225,6 +253,19 @@ export async function checkListDiscovery(browser, base, viewport) {
     assert.equal(new Set([...firstPage, ...secondPage, ...thirdPage]).size, 36);
     const search = '[data-list-browser] input[type="search"]';
     await page.waitForSelector(search);
+    await page.focus(search);
+    await page.keyboard.sendCharacter("각본상");
+    const screenplay = '[data-list-browser] a[href="#lists/blue-dragon-screenplay"]';
+    await page.waitForSelector(screenplay, { visible: true });
+    assert.equal(await page.$$eval(listLinks, links => links.length), 6);
+    await activate(page, screenplay);
+    await activate(page, 'button[aria-label="2023년 청룡영화상 각본상 후보작 보기"]');
+    await page.waitForSelector("dialog[open] li img", { visible: true });
+    assert.match(await page.$eval("dialog[open] li", item => item.innerText), /다음 소희.*수상/s);
+    await activate(page, 'dialog[open] button[aria-label="닫기"]');
+    await page.waitForSelector("dialog[open]", { hidden: true });
+    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await activate(page, '[data-list-browser] button[aria-label="리스트 검색어 지우기"]');
     await page.focus(search);
     await page.keyboard.sendCharacter("미야자키하야오");
     const miyazaki = '[data-list-browser] a[href="#lists/hayao-miyazaki"]';

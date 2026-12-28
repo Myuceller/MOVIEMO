@@ -14,7 +14,37 @@
 | 청룡영화상 최우수작품상 | 1963–2026 | 47 | [제47회 시상식](https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=47) |
 | 백상예술대상 영화부문 작품상 | 1965–2026 | 63 | [백상예술대상 수상 기록](https://www.baeksangawards.co.kr/ko/winners) |
 
-## 수록 범위
+## 영화상 안에서 고르는 부문
+
+대표 부문 6개와 추가 부문 23개를 합쳐 29개 목록을 제공한다. 둘러보기 카드에는 대표 부문의
+관람률이 표시된다. 작품상 목록과 북마크의 기존 ID는 유지한다. 다른 부문은
+`oscars-adapted`처럼 각각 다른 ID로 저장하고 그 부문에서 수상한 영화만 관람률에 포함한다.
+
+| 영화상 | 추가 부문 | 부문별 시상 회차 합계 | 연결한 수상작 | 후보 또는 경쟁작 명단이 있는 회차 |
+| --- | --- | ---: | ---: | ---: |
+| [아카데미](https://www.oscars.org/oscars/ceremonies/2026) | 감독상, 각본상, 각색상, 국제장편영화상, 장편애니메이션상 | 384 | 385 | 376 |
+| [청룡영화상](https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=44) | 감독상, 각본상, 신인감독상 | 126 | 128 | 94 |
+| [백상예술대상 영화부문](https://www.baeksangawards.co.kr/ko/winners) | 감독상, 각본상, 신인감독상 | 160 | 160 | 76 |
+| [칸 영화제](https://www.festival-cannes.com/en/press/press-releases/the-79th-festival-de-cannes-winners-list/) | 감독상, 각본상, 그랑프리, 심사위원상 | 228 | 272 | 217 |
+| [베니스 영화제](https://www.labiennale.org/en/news/official-awards-83rd-venice-international-film-festival) | 감독상, 각본상, 심사위원대상, 심사위원특별상 | 147 | 161 | 144 |
+| [베를린 영화제](https://www.berlinale.de/media/download/preise-jurys/berlinale-preise-2026.pdf#page=4) | 감독상, 각본상, 심사위원대상, 심사위원상 | 155 | 168 | 155 |
+| 합계 | 23개 부문 | 1,200 | 1,274 | 1,062 |
+
+[부문별 데이터](../apps/web/src/data/film-lists/categories/)에는 영화 ID와 제목, 공개 연도, 포스터 경로와
+수상 여부를 기록한다. 각 회차의 `source`에서 수상 기록을 확인할 수 있다. 인물 정보는 수록하지 않는다.
+
+- 아카데미는 [DLu의 회차별 자료](https://github.com/DLu/oscar_data)와 아카데미의 기록을 대조했다.
+  제1회 감독상은 코미디와 드라마 부문의 수상작을 함께 수록했다. 국제장편영화상은 외국어영화 특별상과
+  명예상을 포함하며 [초기 8회](https://www.oscars.org/sites/oscars/files/93aa_presentation_history.pdf#page=3)는 수상작만 제공한다.
+- 청룡과 백상은 회차별 발표와 시상 기록을 사용했다. 과거 기록 중 영화 ID가 불명확한
+  [17건](../apps/web/src/data/film-lists/categories/unlinked-winners.json)은 별도로 제목과 출처만 표시한다.
+  이 중 청룡의 1965·1969·1971·1973년 신인감독상은 특별상으로 시상했다.
+- 칸, 베니스, 베를린은 장편 본경쟁 명단을 공유하며, 선택한 부문의 수상작과 공동수상작에만 표시한다.
+  본경쟁 명단 수록 기간 전 칸과 베니스의 14건은 수상작만 제공한다. 베니스는 구 황금오젤라상 중
+  해당 부문이 확인된 각본상과 감독상을 포함한다.
+- 새 수록 자료에서 포스터 경로가 없는 6건은 기본 이미지로 표시한다. 동명 작품은 공개 연도와 영화 ID를 대조한다.
+
+## 대표 부문 수록 범위
 
 - **아카데미**는 작품상의 옛 명칭도 포함한다. 1930년에는 두 번 시상했고 1933년에는 시상식이 없었다.
   〈서부 전선 이상 없다〉의 중복 수상 행은 한 건으로 정리했다.

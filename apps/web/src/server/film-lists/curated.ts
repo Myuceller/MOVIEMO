@@ -1,9 +1,11 @@
 import "server-only";
 import awardLists from "@/data/film-lists/awards.json";
+import unlinkedWinners from "@/data/film-lists/categories/unlinked-winners.json";
 import directorLists from "@/data/film-lists/directors.json";
 import posterIndex from "@/data/film-lists/posters.json";
 import { normalizeMovie } from "@/lib/archive-movies";
-import type { DiscoverySourceItem } from "@/types/list-discovery";
+import type { AwardSeries, DiscoverySourceItem, UnlinkedWinner } from "@/types/list-discovery";
+import { awardCategories, ceremonies, getEditionKey } from "./award-categories";
 
 export interface CuratedList {
   id: string;
@@ -11,6 +13,8 @@ export interface CuratedList {
   title: string;
   description: string;
   items: DiscoverySourceItem[];
+  award?: AwardSeries;
+  unlinkedWinners?: UnlinkedWinner[];
 }
 
 const awardDescriptions: Record<string, [string, string]> = {
@@ -29,18 +33,21 @@ interface MovieEntry {
   awardYear?: number;
   competitionKey?: string;
   awardEdition?: number;
+  posterPath?: string | null;
 }
 
 const posters: Record<string, { title: string; path: string | null }> = posterIndex;
+const unlinkedByCategory: Record<string, UnlinkedWinner[]> = unlinkedWinners;
 
-function createItem({ movieId, year, title, awardYear }: MovieEntry) {
+function createItem({ movieId, year, title, awardYear, posterPath }: MovieEntry) {
   const poster = posters[movieId];
+  const path = poster?.path ?? posterPath;
   const movie = normalizeMovie({
     id: movieId,
     title: awardYear && poster?.title && /[가-힣]/.test(poster.title) ? poster.title : title,
     originalTitle: title,
     year,
-    poster: poster?.path ? "https://image.tmdb.org/t/p/w500" + poster.path : null,
+    poster: path ? "https://image.tmdb.org/t/p/w500" + path : null,
     genres: [],
     description: "",
     rating: null,
@@ -49,15 +56,65 @@ function createItem({ movieId, year, title, awardYear }: MovieEntry) {
   return { movie, note: "", awardYear };
 }
 
-function buildAwardList(list: { id: string; items: MovieEntry[] }): CuratedList {
-  const [title, description] = awardDescriptions[list.id];
+function buildAwardItems(entries: MovieEntry[]) {
   // 상세 목록에는 회차만 담고, 후보 명단은 사용자가 해당 회차를 열 때 불러온다.
-  const items = list.items.map(entry => ({
+  return entries.map(entry => ({
     ...createItem(entry),
     competitionKey: entry.competitionKey,
     awardEdition: entry.awardEdition,
   }));
-  return { id: list.id, kind: "award", title, description, items };
+}
+
+function buildAwardSeries(primary: typeof awardLists[number]): CuratedList[] {
+  const { name, primaryLabel, competitionLabel } = ceremonies[primary.id];
+  const [title, description] = awardDescriptions[primary.id];
+  const primaryItems = buildAwardItems(primary.items);
+  const award: AwardSeries = {
+    name,
+    primaryId: primary.id,
+    competitionLabel,
+    categories: [{ id: primary.id, label: primaryLabel, itemCount: primaryItems.length }],
+  };
+  const lists: CuratedList[] = [
+    { id: primary.id, kind: "award", title, description, items: primaryItems, award },
+  ];
+  const competitionKeys = new Set(primaryItems.map(item => item.competitionKey));
+  for (const category of awardCategories) {
+    if (category.primaryId !== primary.id) continue;
+    const entries: MovieEntry[] = [];
+    for (const edition of category.editions) {
+      const key = getEditionKey(edition);
+      const hasCompetition = competitionLabel === "경쟁작"
+        ? competitionKeys.has(key)
+        : edition.items.some(movie => !movie.won);
+      for (const movie of edition.items) {
+        if (!movie.won) continue;
+        if (!movie.movieId || !movie.year) {
+          throw new Error(`수상작 정보가 없습니다. ${category.id} ${key} ${movie.title}`);
+        }
+        entries.push({
+          movieId: movie.movieId,
+          title: movie.title,
+          year: movie.year,
+          posterPath: movie.posterPath,
+          awardYear: edition.awardYear,
+          awardEdition: edition.awardEdition,
+          competitionKey: hasCompetition ? key : undefined,
+        });
+      }
+    }
+    award.categories.push({ id: category.id, label: category.label, itemCount: entries.length });
+    lists.push({
+      id: category.id,
+      kind: "award",
+      title: name + " " + category.label,
+      description: "",
+      items: buildAwardItems(entries),
+      unlinkedWinners: unlinkedByCategory[category.id],
+      award,
+    });
+  }
+  return lists;
 }
 
 function buildDirectorList(list: typeof directorLists[number]): CuratedList {
@@ -71,6 +128,6 @@ function buildDirectorList(list: typeof directorLists[number]): CuratedList {
 }
 
 export const curatedLists: CuratedList[] = [
-  ...awardLists.map(buildAwardList),
+  ...awardLists.flatMap(buildAwardSeries),
   ...directorLists.map(buildDirectorList),
 ];
