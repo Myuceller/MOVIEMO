@@ -72,6 +72,11 @@ test("관람 진행률은 재관람을 한 번만 세고 미평가와 0점을 �
   assert.equal((await discovery.detail("other", list.id)).likedCount, 0);
 
   await discovery.setSaved("viewer", list.id, true);
+  // 테스트 DB에서 두 저장이 같은 시각으로 기록돼도 최신순을 검증할 수 있게 한다.
+  await db.query(
+    "UPDATE moviemo.list_bookmarks SET saved_at = saved_at - interval '1 minute' WHERE member_list_id = $1",
+    [list.id],
+  );
   await discovery.setSaved("viewer", director.id, true);
   await discovery.setSaved("viewer", director.id, true);
   const savedOverview = await discovery.overview("viewer");
