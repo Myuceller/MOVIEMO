@@ -1,12 +1,8 @@
 import "server-only";
 import { movies as sampleCatalog } from "@/data/movies";
 import { mergeMovieCatalog, normalizeMovie } from "@/lib/archive-movies";
-import { buildMonthlyPreview } from "@/lib/discovery-preview";
-import { buildFigureCards } from "@/lib/figure-cards";
-import { buildEarlyRatings } from "@/lib/early-ratings";
+import { buildDiscoveryHero } from "@/lib/discovery-hero";
 import { getLatestLogsByMovie, getTodayInSeoul } from "@/lib/scene-model";
-import { toTasteCardDetails } from "@/lib/taste-card-details";
-import { buildTasteInsightsFromLatestLogs } from "@/lib/taste-insights";
 import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
 import { errorResponse } from "@/server/http/errors";
 import { ServerTiming } from "@/server/http/server-timing";
@@ -27,26 +23,18 @@ export function buildDiscoveryOverview(
   const logs = archive.logs.map(log => ({ ...log, userId }));
   const latestLogs = getLatestLogsByMovie(logs, userId);
   const watchedIds = new Set(latestLogs.map(log => log.movieId));
-  const { insights, ratedCount } = buildTasteInsightsFromLatestLogs(movies, latestLogs);
+  const { hero } = buildDiscoveryHero(movies, logs, latestLogs, userId, today);
   const firstWatchedMovies = movies
     .filter(movie => watchedIds.has(movie.id))
     .slice(0, WATCHED_MOVIES_PER_PAGE)
     .map(movie => ({ ...movie, description: "", detailLoaded: false }));
-
-  const cards = buildFigureCards(insights);
 
   return {
     revision,
     watchedRatings: latestLogs.map(log => [log.movieId, log.rating]),
     watchlistIds: archive.watchlist,
     reviewCount: snapshot.reviewCount ?? logs.filter(log => log.review.trim().length > 0).length,
-    hero: {
-      cards,
-      ...(cards.length ? {} : { ratedFilms: buildEarlyRatings(movies, latestLogs) }),
-      insights: toTasteCardDetails(insights),
-      ratedCount,
-      ...buildMonthlyPreview(movies, logs, userId, today),
-    },
+    hero,
     firstWatchedMovies,
   };
 }

@@ -162,6 +162,8 @@ async function checkMemberHeader(page, origin) {
     const workspaceScripts = scripts.filter((_, index) => sources[index].includes("discover-title"));
     assert.equal(workspaceScripts.length, 1, "Discovery and the diary placeholder reuse one workspace");
     assert.equal(sources.some(source => source.includes("내 기록 공개 범위")), false, "Visibility settings wait for Friends");
+    assert.equal(sources.some(source => source.includes('"buildDiscoveryHero"')), false, "The overview skips local taste analysis");
+    assert.equal(sources.some(source => source.includes("comment-body")), false, "The comment editor waits for a record or discussion");
     const entryScript = scripts.find((_, index) => sources[index].includes("discovery-poster"));
     const authScripts = scripts.filter((_, index) => sources[index].includes("/token?grant_type=password"));
     assert.ok(entryScript, "Found the initial discovery script");
@@ -205,14 +207,14 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
   await fixture.intercept(workspaceRequest);
 }
 
-async function checkMemberEarlyRatings(page) {
+async function checkMemberEarlyRatings(page, expectedFilms) {
   const trigger = 'main section[aria-label="나의 영화 취향 분석"] button[aria-controls][aria-expanded="false"]';
   await activate(page, trigger);
   const preview = 'main article[aria-label="내 기록"]';
   await page.waitForSelector(preview, { visible: true });
   const rows = await page.$$eval(preview + " li", items => items.map(item => item.innerText));
-  assert.equal(rows.length, ratedFilms.length);
-  for (const movie of ratedFilms) {
+  assert.equal(rows.length, expectedFilms.length);
+  for (const movie of expectedFilms) {
     const row = rows.find(text => text.includes(movie.title));
     assert.ok(row?.includes("★ " + movie.rating.toFixed(1)), movie.title + "의 회원 별점");
   }
@@ -242,7 +244,7 @@ export async function checkMemberMovie(browser, base, viewport) {
     const entryScripts = await checkMemberHeader(page, origin);
     const fixture = createFixture(origin);
     await openMemberDiscovery(page, origin, fixture, entryScripts);
-    await checkMemberEarlyRatings(page);
+    await checkMemberEarlyRatings(page, ratedFilms);
     assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"], "Rendering reuses the member overview");
 
     const openUnseen = 'article button[aria-label="인터스텔라 기록 열기"]';
@@ -330,6 +332,9 @@ export async function checkMemberMovie(browser, base, viewport) {
     assert.equal(fixture.movieLogs.length, 3);
     assert.equal(fixture.movieLogs[2].review, "재관람 초안");
     assert.equal(fixture.archiveReads.filter(path => path === "/api/archive").length, 2);
+    // 새로 받은 전체 기록은 기생충의 관람 세 건이다. 처음 받은 두 편 요약을 계속 표시하면 안 된다.
+    await checkMemberEarlyRatings(page, [{ title: watched.title, rating: fixture.movieLogs[2].rating }]);
+    assert.equal(fixture.archiveReads.filter(path => path === "/api/archive").length, 2, "Recalculating the card reuses the archive");
   } finally {
     await context.close();
   }

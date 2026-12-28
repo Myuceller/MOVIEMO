@@ -629,6 +629,8 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
             user={state.userId}
             movies={movies}
             logs={state.logs}
+            latestLogs={myLogs}
+            fallback={<DiscoveryHeroSkeleton />}
             preview={overview?.hero}
             revision={overview?.revision}
             loadRemainingTopFilms={loadRemainingTopFilms}

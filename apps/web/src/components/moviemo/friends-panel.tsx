@@ -13,7 +13,8 @@ import {
   type AccountId,
   type SceneState,
 } from "@/lib/scene-model";
-import { Avatar, Discussion, Empty, Modal } from "./ui";
+import { Avatar, Discussion } from "./discussion";
+import { Empty, Modal } from "./ui";
 import styles from "./moviemo.module.css";
 
 export function FriendsPanel({

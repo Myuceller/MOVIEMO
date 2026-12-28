@@ -3,19 +3,15 @@
 import { trackFeature } from "@/lib/analytics/events";
 
 import dynamic from "next/dynamic";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import { buildFigureCards } from "@/lib/figure-cards";
-import { buildEarlyRatings } from "@/lib/early-ratings";
-import { TASTE_CARD_POSTER_COUNT, toTasteCardDetails, type TasteCardFilmTitle } from "@/lib/taste-card-details";
-import { buildTasteInsights, MIN_RATED } from "@/lib/taste-insights";
-import { getLatestLogsByMovie, type AccountId, type FilmLog } from "@/lib/scene-model";
+import { TASTE_CARD_POSTER_COUNT, type TasteCardFilmTitle } from "@/lib/taste-card-details";
+import type { AccountId, FilmLog } from "@/lib/scene-model";
 import { findRecommendationGenres } from "@/lib/taste-recommendation";
 import type { Movie } from "@/types/movie";
-import { buildMonthlyPreview } from "@/lib/discovery-preview";
-import type { DiscoveryHero } from "@/types/discovery";
+import { MIN_RATINGS_FOR_INSIGHTS, type DiscoveryHero } from "@/types/discovery";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
 import { SampleTasteCard, TasteHeroFrame } from "./taste-hero-frame";
@@ -23,14 +19,23 @@ import { TasteRecommendationsSkeleton } from "./taste-recommendations-layout";
 import type { WatchlistControls } from "./recommendation-items";
 import styles from "./taste-hero.module.css";
 
+// Suspense가 재렌더링할 때는 요청을 재사용하고 화면을 다시 열면 실패한 요청도 다시 시도한다.
+function createHeroLoader() {
+  let pending: Promise<typeof import("@/lib/discovery-hero")> | undefined;
+  return () => pending ??= import("@/lib/discovery-hero");
+}
+
 const loadTasteDetail = () => import("./taste-detail").then(module => ({ default: module.TasteDetail }));
 const TasteDetail = lazy(loadTasteDetail);
 const TasteRecommendations = dynamic(() => import("./taste-recommendations").then(module => module.TasteRecommendations), {
   loading: () => <TasteRecommendationsSkeleton />,
 });
 
-export function TasteHero({ movies, logs, user, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary }: {
-  movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId;
+interface TasteHeroProps {
+  movies: ArchiveMovie[];
+  logs: FilmLog[];
+  latestLogs: FilmLog[];
+  user: AccountId;
   preview?: DiscoveryHero;
   revision?: number;
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
@@ -41,40 +46,52 @@ export function TasteHero({ movies, logs, user, preview, revision, loadRemaining
   onOpenRecommendedMovie: (movie: Movie) => void;
   /** 취향 페이지로 이동한다. */
   onSeeRecommendations: () => void;
-}) {
+}
+
+export function TasteHero({ fallback, ...props }: TasteHeroProps & { fallback: ReactNode }) {
+  const [loadHeroModule] = useState(createHeroLoader);
+  return (
+    <Suspense fallback={fallback}>
+      <TasteHeroContent {...props} loadHeroModule={loadHeroModule} />
+    </Suspense>
+  );
+}
+
+function TasteHeroContent({
+  movies, logs, latestLogs, user, preview: currentPreview, revision, loadHeroModule, loadRemainingTopFilms,
+  loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary,
+}: TasteHeroProps & { loadHeroModule: ReturnType<typeof createHeroLoader> }) {
   const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
-  const analysis = useMemo(() => preview ? null : buildTasteInsights(movies, logs, user), [preview, movies, logs, user]);
-  const cards = useMemo(() => preview?.cards ?? buildFigureCards(analysis?.insights ?? []), [preview, analysis]);
+  // 서버 요약에서 전체 기록으로 바뀔 때 계산 코드를 받는 동안 열린 카드를 유지한다.
+  const deferredPreview = useDeferredValue(currentPreview);
+  const preview = currentPreview ?? deferredPreview;
+  const heroSource = preview ?? use(loadHeroModule()).buildDiscoveryHero;
+  const { hero: heroData, topFilms } = useMemo(
+    () => typeof heroSource === "function"
+      ? heroSource(movies, logs, latestLogs, user)
+      : { hero: heroSource, topFilms: undefined },
+    [heroSource, movies, logs, latestLogs, user],
+  );
+  const { cards, insights: details, ratedCount, monthlyCount, monthPosters, ratedFilms: earlyRatings = [] } = heroData;
   // 실제로 열 수 있는 카드가 생긴 경우에만 상세 화면을 미리 준비한다.
   const hasCards = cards.length > 0;
   useEffect(() => {
     if (hasCards) void loadTasteDetail().catch(() => undefined);
   }, [hasCards]);
-  const details = useMemo(
-    () => preview?.insights ?? (analysis ? toTasteCardDetails(analysis.insights) : undefined),
-    [preview, analysis],
-  );
   const recommendationGenres = useMemo(() => findRecommendationGenres(details), [details]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
-  const latestLogs = useMemo(() => getLatestLogsByMovie(logs, user), [logs, user]);
   const selectedIndex = selection?.id && details
     ? details.findIndex(insight => insight.id === selection.id)
     : Math.min(selection?.index ?? -1, (details ?? cards).length - 1);
   const loadRemainingFilms = useCallback(async (signal: AbortSignal) => {
-    if (analysis) {
-      const best = analysis.insights.find(insight => insight.id === "best");
-      return best?.films.slice(TASTE_CARD_POSTER_COUNT).map(({ movie }) => ({ id: movie.id, title: movie.title })) ?? [];
+    if (topFilms) {
+      return topFilms.slice(TASTE_CARD_POSTER_COUNT).map(({ movie }) => ({ id: movie.id, title: movie.title }));
     }
     if (!loadRemainingTopFilms || revision === undefined) throw new Error("영화 목록을 불러올 수 없어요.");
     return loadRemainingTopFilms(revision, signal);
-  }, [analysis, loadRemainingTopFilms, revision]);
-  const ratedCount = preview?.ratedCount ?? analysis?.ratedCount ?? 0;
+  }, [topFilms, loadRemainingTopFilms, revision]);
   const hero = useRef<HTMLElement>(null);
   const openedFrom = useRef<HTMLButtonElement | null>(null);
-  const { monthlyCount, monthPosters } = useMemo(
-    () => preview ?? buildMonthlyPreview(movies, logs, user),
-    [preview, movies, logs, user],
-  );
   function openCard(index: number) {
     trackFeature("taste_card_selected");
     openedFrom.current = hero.current?.querySelector<HTMLButtonElement>(`[data-taste-card="${index}"]`) ?? null;
@@ -98,10 +115,8 @@ export function TasteHero({ movies, logs, user, preview, revision, loadRemaining
   }, [selection]);
   // A refresh can remove the selected insight when another device changes the ratings.
   if (selection && selectedIndex < 0) setSelection(null);
-  const remaining = Math.max(0, MIN_RATED - ratedCount);
+  const remaining = Math.max(0, MIN_RATINGS_FOR_INSIGHTS - ratedCount);
   // 기록은 있지만 카드가 아직 없으면, 예시 대신 본인 기록을 보여준다.
-  const ratedFilms = preview?.ratedFilms ?? [];
-  const earlyRatings = !preview && !cards.length ? buildEarlyRatings(movies, latestLogs) : ratedFilms;
   const nextStep = remaining > 0 ? `영화 ${remaining}편만 더 평가하면 내 취향을 분석해요.` : "더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.";
   const speech = earlyRatings.length && !cards.length
     ? { label: "내 기록 보기", text: remaining > 0 ? `${remaining}편만 더 알려주면 취향을 읽어볼게요` : "조금 더 알려주면 취향을 읽어볼게요", action: "눌러서 내 기록 보기" }
