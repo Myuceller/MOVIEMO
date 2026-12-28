@@ -1,0 +1,4 @@
+interface:
+  display_name: "무비모 UI 점검"
+  short_description: "버튼 겹침과 스켈레톤 위치를 모바일·데스크톱에서 비교"
+  default_prompt: "$moviemo-ui-check 친구와 그룹의 로딩 전후 배치, 좁은 화면의 버튼 겹침을 확인해 줘."

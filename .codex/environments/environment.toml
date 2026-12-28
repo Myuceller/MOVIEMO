@@ -1,0 +1,45 @@
+version = 1
+name = "무비모"
+
+[setup]
+script = ""
+
+[[actions]]
+name = "웹 실행"
+icon = "run"
+command = "sh .codex/with-node.sh npm run dev:web"
+
+[[actions]]
+name = "앱 실행"
+icon = "run"
+command = "sh .codex/with-node.sh npm run dev:mobile"
+
+[[actions]]
+name = "그룹 주소 검사"
+icon = "test"
+command = "sh .codex/with-node.sh node --conditions=react-server --import tsx --test apps/web/tests/group-navigation.test.ts"
+
+[[actions]]
+name = "린트"
+icon = "test"
+command = "sh .codex/with-node.sh npm run lint"
+
+[[actions]]
+name = "타입 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run typecheck"
+
+[[actions]]
+name = "전체 테스트"
+icon = "test"
+command = "sh .codex/with-node.sh npm test"
+
+[[actions]]
+name = "앱 번들 생성"
+icon = "run"
+command = "sh .codex/with-node.sh npm run build:mobile"
+
+[[actions]]
+name = "출시 설정 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run launch:check"

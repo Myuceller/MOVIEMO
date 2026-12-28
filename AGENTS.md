@@ -8,6 +8,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## 무비모 작업 시작
+
+`apps/web`은 Next.js 웹·API, `apps/mobile`은 Expo 앱, `packages/`는 두 클라이언트의 공통 계약이다. 명령은 저장소 루트에서 실행한다. `.nvmrc`의 Node 버전을 우선하고 아래에서 작업과 관련된 문서만 읽는다.
+
+| 작업 | 먼저 읽을 문서 | 첫 확인 |
+| --- | --- | --- |
+| 웹 버튼 겹침·로딩 | [버튼](docs/control-layout.md) · [스켈레톤](docs/skeleton-layout.md) · [검사 환경](docs/page-quality.md) | `$moviemo-ui-check`로 해당 화면을 재현한다. `npm run quality:pages -- --list`는 경로 목록만 검사한다. |
+| 버그·화면 이동 | [웹 사용성](docs/mobile-web-ux.md) · [성능](docs/performance.md) | `$moviemo-debug`로 증상을 재현하고 해당 테스트부터 돌린다. |
+| 회원 권한·신고·DB | [공개 범위](docs/permissions-review.md) · [신고](docs/moderation.md) · [DB](docs/database.md) | 소유자·다른 회원·비회원의 기대 결과를 구분한다. 쓰기 검증은 격리된 테스트 데이터로 한다. |
+| 앱 실행·스토어 제출 | [기기 실행](README.md#모바일) · [앱 점검표](docs/mobile-launch-checklist.md) · [출시 절차](docs/mobile-release.md) | `npm run dev:mobile`로 개발 서버를 연다. `npm run build:mobile`은 JS·에셋 번들만 만든다. |
+| PR·웹 배포 | [CI](.github/workflows/ci-cd.yml) · [배포](docs/deployment.md) | `$moviemo-pr`로 기준 브랜치와 변경 범위를 확인한다. `main` 병합은 운영 배포를 시작한다. |
+| 출시 준비 | [출시 점검표](docs/launch-checklist.md) · [설정 검사](docs/launch-check.md) | `$moviemo-release`로 로컬·운영·실기기 근거를 구분한다. |
+
+- 대상 파일부터 검사한 뒤 영향에 따라 `npm run lint`, `npm run typecheck`, `npm test`로 넓힌다. 새 검사와 기존 검사, 기대한 동작과 실제 결과, 실행하지 못한 범위를 구분해 보고한다.
+- [실행 버튼](.codex/environments/environment.toml)과 [저장소 스킬](.agents/skills/)은 이 폴더를 Codex 프로젝트로 열어 사용한다. PR 준비·출시 점검 요청만으로 푸시, 병합, 마이그레이션, 배포를 실행하지 않는다.
+
 ## 사람이 읽기 쉬운 코드
 
 코드를 작성하거나 수정할 때 [코드 컨벤션](docs/code-conventions.md)을 따른다.
