@@ -1,5 +1,39 @@
 import assert from "node:assert/strict";
 
+// 빌드마다 파일 이름이 달라지므로 검색 입력의 접근성 이름과 캐릭터 로더 경로로 코드를 구분한다.
+export async function checkTabCodeLoading(page, base) {
+  const scripts = [];
+  function collectScript(response) {
+    if (response.request().resourceType() === "script" && response.url().startsWith(base.origin + "/_next/")) {
+      scripts.push(response);
+    }
+  }
+  async function countScriptsContaining(marker) {
+    const sources = await Promise.all(scripts.map(response => response.text()));
+    return sources.filter(source => source.includes(marker)).length;
+  }
+
+  await page.setCacheEnabled(false);
+  page.on("response", collectScript);
+  try {
+    await page.goto(new URL("/app#collection", base).href, { waitUntil: "domcontentloaded" });
+    const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
+    const accessibleName = await search.evaluate(input => input.getAttribute("aria-label"));
+    const figureLoader = "/glass-figure/glass-figure.js";
+    assert.equal(await countScriptsContaining(accessibleName), 1, "Direct entry and rendering share the collection code");
+    assert.equal(await countScriptsContaining(figureLoader), 0, "Collection does not download the character loader");
+
+    await page.locator('nav a[href="#discover"]').click();
+    await page.waitForSelector("main button[aria-controls][aria-expanded=false]", { visible: true });
+    assert.equal(await countScriptsContaining(figureLoader), 1, "Switching to discovery loads the character once");
+    await page.locator('nav a[href="#collection"]').click();
+    await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });
+    assert.equal(await countScriptsContaining(accessibleName), 1, "Returning to collection reuses its code");
+  } finally {
+    page.off("response", collectScript);
+  }
+}
+
 async function readPosterTop(page) {
   return page.evaluate(async () => {
     // Chrome can wait for the paused scripts before resolving fonts.ready

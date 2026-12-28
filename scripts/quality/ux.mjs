@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
-import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkDiscoveryEntry, checkTabCodeLoading } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
 import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
@@ -381,6 +381,7 @@ try {
       ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
       ['Landing and document layout during font loading', page => checkEntryFonts(page, base)],
       ['Responsive discovery artwork before hydration', page => checkDiscoveryEntry(page, base)],
+      ['Load the active tab code once and defer the character until discovery', page => checkTabCodeLoading(page, base)],
       ['Guest settings during session and poster loading', page => checkGuestSettingsLayout(page, base)],
       ['Guest friends during loading, failure, retry and results', page => checkGuestFriendsLayout(page, base)],
       ['Print and collection while their editors load', page => checkArchiveLayout(page, base)],

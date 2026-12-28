@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import app from "./workspace-shell.module.css";
 import hero from "./taste-hero.module.css";
@@ -11,13 +12,15 @@ import { getTodayInSeoul } from "@/lib/scene-model";
 import { readCollectionViewFromUrl } from "@/lib/collection-navigation";
 import { readListLocation } from "@/lib/list-navigation";
 import { DiscoveryPlaceholder } from "./list-discovery-loading";
-import { FriendsTabSkeleton } from "@/components/social/friends-tab-skeleton";
 import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
 import { collectionTabs } from "./collection-frame";
 import { CollectionSkeleton, DiarySkeleton, PrintRoomSkeleton } from "./archive-skeletons";
 import { RecommendationPageSkeleton, RecommendationSessionSkeleton } from "./recommendation-layout";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
+
+// 그룹·프로필의 로딩 레이아웃은 회원이 친구 탭을 열 때만 필요하다.
+const FriendsTabSkeleton = dynamic(() => import("@/components/social/friends-tab-skeleton").then(module => module.FriendsTabSkeleton));
 
 export function FriendsWorkspaceSkeleton() {
   const hash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
@@ -130,6 +133,10 @@ function PendingView({ view, month, collectionView }: PendingViewProps) {
       </section>
     );
   }
+  return <DiscoveryHeroSkeleton />;
+}
+
+export function DiscoveryHeroSkeleton() {
   return <section className={hero.hero + " " + styles.discover} aria-hidden="true">
       <div className={hero.title}>
         <p className={hero.eyebrow}><span className={styles.eyebrow} /></p>

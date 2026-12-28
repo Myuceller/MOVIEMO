@@ -1,8 +1,8 @@
-import type { Tier } from "@moviemo/domain";
+import type { Tier } from "@moviemo/domain/tier";
 import type { FilmJournal } from "./journal-model";
 import type { ArchiveMovie } from "./archive-movies";
 
-export { personalTiers, ratingToTier, type Tier } from "@moviemo/domain";
+export { personalTiers, ratingToTier, type Tier } from "@moviemo/domain/tier";
 
 export const accounts = [
   {

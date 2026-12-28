@@ -1,14 +1,18 @@
 import { ChevronDown, Download, Printer, Search } from "lucide-react";
+import dynamic from "next/dynamic";
 import { CalendarGrid } from "./calendar-grid";
 import { CollectionFrame } from "./collection-frame";
 import { DiaryPage } from "./diary-page";
-import { FilmListsSkeleton, TierListsSkeleton } from "./list-loading";
 import { PrintMachine, PrintPanel } from "./print-panel";
 import { PrintRoomFrame } from "./print-room-frame";
 import app from "./moviemo.module.css";
 import archive from "./collection-views.module.css";
 import strip from "./tool-strip.module.css";
 import styles from "./archive-skeletons.module.css";
+
+// 리스트와 티어표의 카드 스타일은 해당 하위 탭의 로딩 화면부터 사용한다.
+export const FilmListsSkeleton = dynamic(() => import("./list-loading").then(module => module.FilmListsSkeleton));
+export const TierListsSkeleton = dynamic(() => import("./list-loading").then(module => module.TierListsSkeleton));
 
 export function DiarySkeleton({ month }: { month: string }) {
   return (

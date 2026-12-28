@@ -1,4 +1,4 @@
-import styles from "./list-discovery.module.css";
+import styles from "./list-discovery-frame.module.css";
 
 export function PreviewPlaceholder() {
   return <div className={styles.previewSpace} aria-hidden="true" />;

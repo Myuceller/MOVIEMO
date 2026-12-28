@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
-import { PublicCommunity } from "@/components/public/public-community";
 import { FriendsTab } from "@/components/social/friends-tab";
+import { PublicCommunity } from "@/components/public/public-community";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
@@ -18,7 +18,7 @@ import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import { readListLocation } from "@/lib/list-navigation";
 import type { ListDirectorySnapshot } from "@/lib/api/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
-import listStyles from "./list-discovery.module.css";
+import listStyles from "./list-discovery-frame.module.css";
 import type { RecordFilter } from "@/lib/collection-insights";
 import { buildDiaryMonthUrl, readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { workspaceViews as views, readView, subscribeView, navigateWorkspace as navigate, type View } from "./workspace-navigation";
@@ -33,12 +33,11 @@ import { fetchMovieDetail } from "@/lib/api/movies";
 import { sortLogs } from "@/lib/tier-view";
 import { CollectionFrame, collectionTabs } from "./collection-frame";
 import { DiaryPage } from "./diary-page";
-import { FilmListsSkeleton, TierListsSkeleton } from "./list-loading";
-import { TasteHero } from "./taste-hero";
-import { PrintRoomSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
+import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
-import { WorkspaceSkeleton } from "./workspace-skeleton";
+import { DiscoveryHeroSkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
+import { loadCollectionViews, loadListDiscovery, loadPrintRoom, loadTasteHero, type EntryTab } from "./workspace-tab-modules";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { FilmCalendar, DayRecords } from "./film-calendar";
 import { buildMonthSummary } from "@/lib/month-summary";
@@ -50,17 +49,19 @@ import { useOwnProfile } from "@/hooks/use-own-profile";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { useSocialSummary } from "@/hooks/use-social-summary";
 
-// Keep editors and secondary views out of the discovery bundle.
+const DeferredTasteHero = dynamic(() => loadTasteHero().then(module => module.TasteHero), {
+  loading: DiscoveryHeroSkeleton,
+});
 const LoginForm = dynamic(() => import("@/components/auth/login-screen").then(module => module.LoginForm), { loading: () => <LoadingIndicator /> });
 const RecommendationPage = dynamic(() => import("./recommendation-page").then(module => module.RecommendationPage), {
   loading: RecommendationPageSkeleton,
 });
-const PrintRoom = dynamic(() => import("./print-room").then(module => module.PrintRoom), { loading: PrintRoomSkeleton });
-const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: FilmListsSkeleton });
-const ListPreview = dynamic(() => import("./list-discovery").then(module => module.ListPreview), { loading: PreviewPlaceholder });
-const ListBrowser = dynamic(() => import("./list-discovery").then(module => module.ListBrowser), { loading: DiscoveryPlaceholder });
-const VhsArchive = dynamic(() => import("./collection-views").then(module => module.VhsArchive), { loading: VhsArchiveSkeleton });
-const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: TierListsSkeleton });
+const DeferredPrintRoom = dynamic(() => loadPrintRoom().then(module => module.PrintRoom), { loading: PrintRoomSkeleton });
+const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: () => <FilmListsSkeleton /> });
+const ListPreview = dynamic(() => loadListDiscovery().then(module => module.ListPreview), { loading: PreviewPlaceholder });
+const DeferredListBrowser = dynamic(() => loadListDiscovery().then(module => module.ListBrowser), { loading: DiscoveryPlaceholder });
+const DeferredVhsArchive = dynamic(() => loadCollectionViews().then(module => module.VhsArchive), { loading: VhsArchiveSkeleton });
+const TopicTierLists = dynamic(() => import("./topic-tier-lists").then(module => module.TopicTierLists), { loading: () => <TierListsSkeleton /> });
 const MonthImageDialog = dynamic(() => import("./month-image-dialog").then(module => module.MonthImageDialog));
 const FilmJournals = dynamic(() => import("./film-journal").then(module => module.FilmJournals), { loading: () => <LoadingIndicator /> });
 
@@ -101,15 +102,16 @@ type WorkspaceStore = {
   reload?: () => void;
 };
 
-function AuthenticatedWorkspace({ user }: { user: User }) {
+function AuthenticatedWorkspace({ user, entryTab }: { user: User; entryTab: EntryTab }) {
   const store = useCloudArchive(user);
-  return <MoviemoWorkspace store={store} user={user} />;
+  return <MoviemoWorkspace store={store} user={user} entryTab={entryTab} />;
 }
 const guestState: SceneState = { version: 1, userId: "", logs: [], catalog: [], watchlist: [], friends: [], recommendations: [], groups: [], comments: [] };
 const guestStore: WorkspaceStore = { state: guestState, update: async () => false, saveRecord: async () => false, saveWatchlist: async () => false };
 
-export function Workspace({ user }: { user: User | null }) {
-  return user ? <AuthenticatedWorkspace user={user} /> : <MoviemoWorkspace store={guestStore} user={null} />;
+export function Workspace({ user, entryTab }: { user: User | null; entryTab: EntryTab }) {
+  if (user) return <AuthenticatedWorkspace user={user} entryTab={entryTab} />;
+  return <MoviemoWorkspace store={guestStore} user={null} entryTab={entryTab} />;
 }
 
 // Loading and ready share a dialog. Starting a rewatch opens a fresh form at the top.
@@ -117,7 +119,13 @@ function recordDialogKey(movieId: string, hasEntry: boolean) {
   return `${movieId}-${hasEntry ? "saved" : "new"}`;
 }
 
-function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User | null }) {
+function MoviemoWorkspace({ store, user, entryTab }: { store: WorkspaceStore; user: User | null; entryTab: EntryTab }) {
+  const {
+    TasteHero = DeferredTasteHero,
+    PrintRoom = DeferredPrintRoom,
+    VhsArchive = DeferredVhsArchive,
+    ListBrowser = DeferredListBrowser,
+  } = entryTab;
   const { state: fullState, overview, loadDiscoveryOverview, loadFullArchive, loadRemainingTopFilms, update, saveRecord, saveWatchlist, storageError, saving = false, error, reload } = store;
   const { profile, loading: profileLoading } = useOwnProfile(user?.id);
   const socialSummary = useSocialSummary(user?.id);

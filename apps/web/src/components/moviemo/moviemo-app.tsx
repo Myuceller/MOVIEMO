@@ -3,16 +3,19 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { loadWorkspace } from "./workspace-tab-modules";
 import { readView } from "./workspace-navigation";
 import { WorkspaceLoading } from "./workspace-skeleton";
 
-const loadWorkspace = () => import("./cloud-workspace");
 type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
 
-// 저장된 세션이 있는 첫 방문은 React가 화면을 준비하는 동안 인증 모듈도 받는다.
-// 세션 확인과 로딩 오류 처리는 useSupabaseUser에서 담당한다.
-if (typeof document !== "undefined" && document.querySelector("script[data-saved-session]")) {
-  void loadWorkspace().catch(() => undefined);
+// 저장된 세션이 있으면 인증 확인과 본문 다운로드를 겹친다.
+// 비회원은 첫 화면과 메뉴가 준비된 뒤 본문과 현재 탭을 함께 요청한다.
+const hasSavedSession = typeof document !== "undefined" && !!document.querySelector("script[data-saved-session]");
+const initialWorkspace = hasSavedSession ? loadWorkspace() : null;
+if (initialWorkspace) {
+  // 실제 오류는 아래 렌더 경계에 전달한다.
+  void initialWorkspace.catch(() => undefined);
   void import("@/lib/supabase/client").catch(() => undefined);
 }
 
@@ -45,7 +48,7 @@ export function MoviemoApp() {
   const [loadError, setLoadError] = useState<Error | null>(null);
 
   useEffect(() => {
-    const workspaceModule = loadWorkspace();
+    const workspaceModule = initialWorkspace ?? loadWorkspace();
     if (document.hidden || readView() !== "discover") {
       workspaceModule.then(setWorkspace, setLoadError);
       return;
@@ -81,6 +84,6 @@ export function MoviemoApp() {
   if (session.loading || !workspace) {
     return <WorkspaceLoading isMember={session.loading ? undefined : !!session.user} />;
   }
-  const { Workspace } = workspace;
-  return <Workspace key={session.user?.id} user={session.user} />;
+  const { Workspace, entryTab } = workspace;
+  return <Workspace key={session.user?.id} user={session.user} entryTab={entryTab} />;
 }
