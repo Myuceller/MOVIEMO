@@ -7,15 +7,21 @@ test("감독 목록을 순서대로 12개씩 나눠도 누락되거나 중복되
   const pages = [1, 2, 3].map(number => getListPage(directors, number));
   assert.deepEqual(pages.map(page => page.pageItems.length), [12, 12, 6]);
   assert.deepEqual(pages.flatMap(page => page.pageItems), directors);
-  assert.deepEqual(pages[2].pageNumbers, [1, 2, 3]);
+  assert.equal(pages[0].totalPages, 3);
 });
 
-test("수상작 페이지 번호는 다섯 개씩 보여주고 마지막 일곱 편까지 이동할 수 있다", () => {
+test("감독 949명의 목록에서 중간과 마지막 페이지로 바로 이동할 수 있다", () => {
+  const lists = Array.from({ length: 949 }, (_, index) => index + 1);
+  const middle = getListPage(lists, 40);
+  assert.equal(middle.totalPages, 80);
+  assert.equal(middle.pageItems[0], 469);
+  assert.equal(middle.pageItems.at(-1), 480);
+  assert.deepEqual(getListPage(lists, 80).pageItems, [949]);
+});
+
+test("수상작 79편 중 마지막 일곱 편까지 이동할 수 있다", () => {
   const movies = Array.from({ length: 79 }, (_, index) => index + 1);
-  assert.deepEqual(getListPage(movies, 1).pageNumbers, [1, 2, 3, 4, 5]);
-  assert.deepEqual(getListPage(movies, 4).pageNumbers, [2, 3, 4, 5, 6]);
   const last = getListPage(movies, 7);
-  assert.deepEqual(last.pageNumbers, [3, 4, 5, 6, 7]);
   assert.equal(last.totalPages, 7);
   assert.deepEqual(last.pageItems, [73, 74, 75, 76, 77, 78, 79]);
 });

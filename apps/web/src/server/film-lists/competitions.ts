@@ -1,7 +1,7 @@
 import "server-only";
 import competitions from "@/data/film-lists/competitions.json";
 import type { AwardCompetition } from "@/types/list-discovery";
-import { awardCategories, ceremonies, getEditionKey } from "./award-categories";
+import { findAwardCategory, findCompetitionEdition, getEditionKey } from "./award-categories";
 
 const editionsByAward: Record<string, Record<string, AwardCompetition>> = competitions;
 
@@ -12,18 +12,19 @@ function getPrimaryCompetition(listId: string, edition: string): AwardCompetitio
 }
 
 export function getAwardCompetition(listId: string, key: string): AwardCompetition | null {
-  const category = awardCategories.find(item => item.id === listId);
+  const category = findAwardCategory(listId);
   if (!category) return getPrimaryCompetition(listId, key);
   const edition = category.editions.find(item => getEditionKey(item) === key);
   if (!edition) return null;
 
-  if (ceremonies[category.primaryId].competitionLabel === "후보작") {
+  if (!category.sharedCompetitionId) {
     if (edition.items.every(movie => movie.won)) return null;
     return { source: edition.source, items: edition.items };
   }
 
-  // 영화제는 본경쟁 명단을 공유한다. 원본의 최고상 표시를 바꾸면 다른 부문에도 남는다.
-  const competition = getPrimaryCompetition(category.primaryId, key);
+  // 선댄스 관객상처럼 특정 부문끼리만 명단을 공유한다. 원본의 수상 표시는 유지한다.
+  const competition = findCompetitionEdition(category.sharedCompetitionId, key)
+    ?? getPrimaryCompetition(category.sharedCompetitionId, key);
   if (!competition) return null;
   const winnerIds = new Set(edition.items.filter(movie => movie.won).map(movie => movie.movieId));
   const items = competition.items.map(movie => ({

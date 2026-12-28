@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Bookmark, Check, LayoutGrid, List } from "lucide-react";
+import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { setListSaved } from "@/lib/api/list-discovery";
 import { getWatchedPercent } from "@/lib/list-pagination";
@@ -27,6 +27,12 @@ export interface BrowserProps {
 
 export type AccountProps = Pick<BrowserProps, "userId" | "onLogin">;
 const bookmarkEvent = "moviemo:list-bookmarks-changed";
+
+export function AwardName({ name }: { name: string }) {
+  const suffix = "영화제";
+  if (!name.endsWith(suffix)) return name;
+  return <>{name.slice(0, -suffix.length)}<wbr />{suffix}</>;
+}
 
 export function ListPosterThumbnail({ poster }: { poster: string }) {
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
@@ -142,7 +148,10 @@ export function SaveListButton({ list, userId, onLogin, compact = false }: Accou
       <button type="button" onClick={toggleSave} aria-label={compact ? list.title + " " + label : label}
         aria-pressed={list.saved} disabled={pending} title={label}>
         <Bookmark size={18} fill={list.saved ? "currentColor" : "none"} aria-hidden="true" />
-        {!compact && (list.saved ? "저장됨" : "리스트 저장")}
+        {!compact && list.saved && "저장됨"}
+        {!compact && !list.saved && (
+          <span><span className={styles.savePrefix}>리스트 </span>저장</span>
+        )}
       </button>
       {error && <span role="alert">{error}</span>}
     </div>
@@ -156,12 +165,19 @@ interface ListProgressProps {
 }
 
 export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
+  if (watched === null && onLogin) {
+    return (
+      <button type="button" className={styles.loginProgress} onClick={onLogin}>
+        <ChartPie size={18} aria-hidden="true" />
+        로그인하고 관람률 보기
+        <ChevronRight size={17} aria-hidden="true" />
+      </button>
+    );
+  }
   if (watched === null) {
     return (
       <div className={styles.progress}>
-        {onLogin ? (
-          <button type="button" className={styles.loginProgress} onClick={onLogin}>로그인하고 관람률 보기</button>
-        ) : <span>전체 {total}편</span>}
+        <span>전체 {total}편</span>
         <span aria-hidden="true">—%</span>
         <span className={styles.emptyTrack} aria-hidden="true" />
       </div>

@@ -5,7 +5,7 @@ import directorLists from "@/data/film-lists/directors.json";
 import posterIndex from "@/data/film-lists/posters.json";
 import { normalizeMovie } from "@/lib/archive-movies";
 import type { AwardSeries, DiscoverySourceItem, UnlinkedWinner } from "@/types/list-discovery";
-import { awardCategories, ceremonies, getEditionKey } from "./award-categories";
+import { awardCategories, ceremonies, findCompetitionEdition, getEditionKey } from "./award-categories";
 
 export interface CuratedList {
   id: string;
@@ -18,12 +18,20 @@ export interface CuratedList {
 }
 
 const awardDescriptions: Record<string, [string, string]> = {
-  oscars: ["아카데미 작품상", "해마다 아카데미가 작품상으로 기억한 영화들을 시상식 순서로 모았어요."],
-  cannes: ["칸 황금종려상", "1955년부터 칸 영화제의 최고상을 받은 장편들. 최고상 명칭이 그랑프리였던 시기도 포함했어요."],
-  venice: ["베니스 황금사자상", "베니스 영화제의 황금사자상 수상작으로 세계 영화의 변화를 따라가 보세요."],
-  berlin: ["베를린 황금곰상", "베를린 영화제의 장편 경쟁부문에서 황금곰상을 받은 영화들이에요."],
-  "blue-dragon": ["청룡영화상 최우수작품상", "1963년부터 청룡영화상이 선정한 한국 영화예요. 후보 명단은 1990년 재개된 제11회부터 볼 수 있어요."],
-  baeksang: ["백상예술대상 영화부문 작품상", "1965년부터 영화부문 작품상을 받은 영화를 모았어요. 후보 명단은 2005년부터 볼 수 있어요."],
+  oscars: ["아카데미 작품상", "연도는 아카데미 시상식이 열린 해를 기준으로 해요."],
+  cannes: ["칸 황금종려상", "그랑프리가 최고상이던 시기의 수상작도 포함해요."],
+  venice: ["베니스 황금사자상", "베니스 영화제의 최고상을 받은 영화들이에요."],
+  berlin: ["베를린 황금곰상", "장편 경쟁 부문에서 최고상을 받은 영화들이에요."],
+  "blue-dragon": ["청룡영화상 최우수작품상", "후보작은 시상식이 재개된 1990년 제11회부터 볼 수 있어요."],
+  baeksang: ["백상예술대상 영화부문 작품상", "영화 부문 후보작은 2005년부터 볼 수 있어요."],
+  "golden-globes": ["골든글로브 드라마 작품상", "뮤지컬·코미디 작품상은 별도 부문에서 볼 수 있어요."],
+  bafta: ["영국 아카데미 작품상", "영국영화상과 작품상을 따로 모았어요."],
+  "japan-academy": ["일본 아카데미 작품상", "일본 아카데미의 최우수 작품상 수상작이에요. 우수 작품상에 오른 영화도 함께 볼 수 있어요."],
+  buil: ["부일영화상 최우수작품상", "1958년에 시작해 2008년 재개한 부일영화상의 수상작이에요."],
+  annie: ["애니 어워즈 장편 애니메이션상", "시상식이 열린 해를 기준으로 해요. 독립 장편 애니메이션은 별도 부문에서 볼 수 있어요."],
+  sundance: ["선댄스 영화제 미국 극영화 심사위원대상", "미국 극영화 수상작을 1985년부터 모았어요. 월드 시네마와 다큐멘터리, 관객상도 부문별로 볼 수 있어요."],
+  biff: ["부산국제영화제 부산 어워드 대상", "2025년 신설된 경쟁 부문의 대상 수상작이에요. 뉴 커런츠상은 1996년부터 볼 수 있어요."],
+  bifan: ["부천국제판타스틱영화제 부천 초이스 장편 작품상", "부천 초이스 장편 부문에서 작품상을 받은 영화들이에요."],
 };
 
 interface MovieEntry {
@@ -65,7 +73,37 @@ function buildAwardItems(entries: MovieEntry[]) {
   }));
 }
 
-function buildAwardSeries(primary: typeof awardLists[number]): CuratedList[] {
+function winningEntries(category: typeof awardCategories[number], primaryKeys?: Set<string>) {
+  const entries: MovieEntry[] = [];
+  const { sharedCompetitionId, primaryId } = category;
+  for (const edition of category.editions) {
+    const key = getEditionKey(edition);
+    let hasCompetition = edition.items.some(movie => !movie.won);
+    if (sharedCompetitionId) {
+      hasCompetition = sharedCompetitionId === primaryId
+        ? Boolean(primaryKeys?.has(key))
+        : Boolean(findCompetitionEdition(sharedCompetitionId, key));
+    }
+    for (const movie of edition.items) {
+      if (!movie.won) continue;
+      if (!movie.movieId || !movie.year) {
+        throw new Error(`수상작 정보가 없습니다. ${category.id} ${key} ${movie.title}`);
+      }
+      entries.push({
+        movieId: movie.movieId,
+        title: movie.title,
+        year: movie.year,
+        posterPath: movie.posterPath,
+        awardYear: edition.awardYear,
+        awardEdition: edition.awardEdition,
+        competitionKey: hasCompetition ? key : undefined,
+      });
+    }
+  }
+  return entries;
+}
+
+function buildAwardSeries(primary: { id: string; items: MovieEntry[] }): CuratedList[] {
   const { name, primaryLabel, competitionLabel } = ceremonies[primary.id];
   const [title, description] = awardDescriptions[primary.id];
   const primaryItems = buildAwardItems(primary.items);
@@ -78,31 +116,10 @@ function buildAwardSeries(primary: typeof awardLists[number]): CuratedList[] {
   const lists: CuratedList[] = [
     { id: primary.id, kind: "award", title, description, items: primaryItems, award },
   ];
-  const competitionKeys = new Set(primaryItems.map(item => item.competitionKey));
+  const competitionKeys = new Set(primaryItems.flatMap(item => item.competitionKey ? [item.competitionKey] : []));
   for (const category of awardCategories) {
-    if (category.primaryId !== primary.id) continue;
-    const entries: MovieEntry[] = [];
-    for (const edition of category.editions) {
-      const key = getEditionKey(edition);
-      const hasCompetition = competitionLabel === "경쟁작"
-        ? competitionKeys.has(key)
-        : edition.items.some(movie => !movie.won);
-      for (const movie of edition.items) {
-        if (!movie.won) continue;
-        if (!movie.movieId || !movie.year) {
-          throw new Error(`수상작 정보가 없습니다. ${category.id} ${key} ${movie.title}`);
-        }
-        entries.push({
-          movieId: movie.movieId,
-          title: movie.title,
-          year: movie.year,
-          posterPath: movie.posterPath,
-          awardYear: edition.awardYear,
-          awardEdition: edition.awardEdition,
-          competitionKey: hasCompetition ? key : undefined,
-        });
-      }
-    }
+    if (category.primaryId !== primary.id || category.id === primary.id) continue;
+    const entries = winningEntries(category, competitionKeys);
     award.categories.push({ id: category.id, label: category.label, itemCount: entries.length });
     lists.push({
       id: category.id,
@@ -127,7 +144,10 @@ function buildDirectorList(list: typeof directorLists[number]): CuratedList {
   };
 }
 
+const primaryCategories = awardCategories.filter(category => category.id === category.primaryId);
+
 export const curatedLists: CuratedList[] = [
   ...awardLists.flatMap(buildAwardSeries),
+  ...primaryCategories.flatMap(category => buildAwardSeries({ id: category.id, items: winningEntries(category) })),
   ...directorLists.map(buildDirectorList),
 ];

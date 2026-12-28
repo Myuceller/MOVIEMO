@@ -4,8 +4,11 @@ const listId = "bong-joon-ho";
 const listLinks = '[data-list-browser] a[href^="#lists/"]';
 const listLink = `[data-list-browser] a[href="#lists/${listId}"]`;
 const directorPages = 'nav[aria-label="감독별 장편 영화 페이지"]';
+const directorShortcuts = 'nav[aria-label="감독별 장편 영화 페이지 바로가기"]';
 const moviePages = 'nav[aria-label="영화 목록 페이지"]';
+const movieShortcuts = 'nav[aria-label="영화 목록 페이지 바로가기"]';
 const savedPages = 'nav[aria-label="저장한 리스트 페이지"]';
+const savedShortcuts = 'nav[aria-label="저장한 리스트 페이지 바로가기"]';
 const savedLinks = '[data-list-browser] a[href^="#saved-lists/"]';
 const savedLink = `a[href="#saved-lists/${listId}"]`;
 const saveButton = '[data-list-detail] button[aria-label="리스트 저장"]';
@@ -94,7 +97,7 @@ async function checkCompactCards(page, selector, expectedPosterCount) {
   }));
   assert.ok(cards.length > 0, `No list cards for ${selector}`);
   for (const card of cards) {
-    assert.equal(card.count, expectedPosterCount, card.id);
+    assert.equal(card.count, card.id === "#lists/biff" ? 2 : expectedPosterCount, card.id);
     assert.ok(card.fits, `Card overflows or title overlaps the save button on ${card.id}`);
     assert.ok(card.stacked, `Expected overlapping thumbnails clear of the caption and save button on ${card.id}`);
     assert.ok(card.visibleBar, `Missing full-width progress bar on ${card.id}`);
@@ -104,7 +107,12 @@ async function checkCompactCards(page, selector, expectedPosterCount) {
 async function checkDirectorPage(page, expectedCount, expectedId) {
   await page.waitForSelector(`[data-list-browser] a[href="#lists/${expectedId}"]`, { visible: true });
   const links = await page.$$eval(listLinks, anchors => anchors.map(anchor => anchor.hash));
-  const awards = ["oscars", "cannes", "venice", "berlin", "blue-dragon", "baeksang"];
+  const awards = [
+    "oscars", "blue-dragon", "baeksang", "golden-globes", "bafta", "japan-academy", "buil", "annie",
+    "cannes", "venice", "berlin", "sundance", "biff", "bifan",
+  ];
+  const headings = await page.$$eval("[data-list-browser] section h2", nodes => nodes.map(node => node.textContent.trim()));
+  assert.deepEqual(headings.filter(text => /^(영화 시상식|영화제)/.test(text)), ["영화 시상식 8", "영화제 6"]);
   for (const id of awards) {
     assert.ok(links.includes("#lists/" + id), `Missing award list ${id}`);
   }
@@ -120,6 +128,115 @@ async function checkMovieRows(page, expectedCount) {
   }));
   assert.equal(widths.length, expectedCount);
   assert.ok(widths.every(width => width >= 36 && width <= 60), `Unexpected row poster widths: ${widths}`);
+}
+
+async function checkPageControls(page, selector, currentPage, totalPages) {
+  await checkWidth(page, selector);
+  const controls = await page.$eval(selector, nav => {
+    const buttons = [...nav.querySelectorAll("button")];
+    return {
+      labels: buttons.map(button => button.getAttribute("aria-label")),
+      disabled: buttons.map(button => button.disabled),
+      width: nav.getBoundingClientRect().width,
+      height: nav.getBoundingClientRect().height,
+      smallestWidth: Math.min(...buttons.map(button => button.getBoundingClientRect().width)),
+      smallestHeight: Math.min(...buttons.map(button => button.getBoundingClientRect().height)),
+    };
+  });
+  assert.deepEqual(controls.labels, ["이전 페이지", `전체 ${totalPages}페이지 중 ${currentPage}페이지, 페이지 이동`, "다음 페이지"]);
+  assert.deepEqual(controls.disabled, [currentPage === 1, false, currentPage === totalPages]);
+  assert.ok(controls.smallestWidth >= 44 && controls.smallestHeight >= 44, JSON.stringify(controls));
+  assert.ok(controls.height <= 50, JSON.stringify(controls));
+  return controls.width;
+}
+
+const pageField = 'dialog[open] input[aria-label="이동할 페이지 번호"]';
+
+async function openPageJump(page, selector) {
+  await activate(page, selector + ' button[aria-haspopup="dialog"]');
+  await page.waitForSelector(pageField + ":focus", { visible: true });
+}
+
+async function jumpToPage(page, selector, number) {
+  await openPageJump(page, selector);
+  await page.keyboard.type(String(number));
+  await activate(page, 'dialog[open] button[type="submit"]');
+  await page.waitForSelector(pageField, { hidden: true });
+}
+
+// 실제 목록이 작아도 80페이지에서 버튼 수와 폭이 유지되는지 확인한다.
+async function checkLargeDirectorList(browser, base, viewport) {
+  await withListPage(browser, base, viewport, async (page, origin) => {
+    const curated = Array.from({ length: 949 }, (_, index) => ({
+      id: `director-${index + 1}`, kind: "director", title: `감독 ${index + 1}의 영화들`,
+      ownerName: "무비모", description: "", itemCount: 1, watchedCount: 0, likedCount: 0, saved: false, posters: [],
+    }));
+    let overviewRequests = 0;
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (url.origin !== origin || request.method() !== "GET") return request.abort("blockedbyclient");
+      if (url.pathname !== "/api/list-discovery") return request.continue();
+      overviewRequests++;
+      return request.respond({
+        contentType: "application/json",
+        body: JSON.stringify({ curated, members: [], saved: [], recommended: [] }),
+      });
+    });
+    await page.goto(origin + "/app#lists", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(directorShortcuts, { visible: true });
+    const width = await checkPageControls(page, directorShortcuts, 1, 80);
+    const initialRequests = overviewRequests;
+    await openPageJump(page, directorShortcuts);
+    await page.keyboard.type("81");
+    await page.waitForSelector('dialog[open] [role="alert"]', { visible: true });
+    assert.equal(await page.$eval('dialog[open] button[type="submit"]', button => button.disabled), true);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(pageField, { hidden: true });
+    await checkPageControls(page, directorShortcuts, 1, 80);
+    await jumpToPage(page, directorShortcuts, 40);
+    await page.waitForSelector('a[href="#lists/director-469"]');
+    assert.equal(await checkPageControls(page, directorShortcuts, 40, 80), width);
+    await openPageJump(page, directorPages);
+    await page.keyboard.type("80");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('a[href="#lists/director-949"]');
+    assert.equal(await page.$$eval(listLinks, links => links.length), 1);
+    assert.equal(await checkPageControls(page, directorShortcuts, 80, 80), width);
+    assert.equal(await checkPageControls(page, directorPages, 80, 80), width);
+    await checkWidth(page, "[data-list-browser]");
+    await activate(page, directorShortcuts + ' button[aria-label="이전 페이지"]');
+    await page.waitForSelector('a[href="#lists/director-937"]');
+    await checkPageControls(page, directorShortcuts, 79, 80);
+    assert.equal(overviewRequests, initialRequests);
+  });
+}
+
+async function checkCannesHeader(page) {
+  const header = await page.$eval("[data-list-detail]", detail => {
+    const firstMovie = detail.querySelector("[data-list-movie]");
+    const login = [...detail.querySelectorAll("button")].find(button =>
+      button.innerText.includes("로그인하고 관람률 보기"));
+    const category = detail.querySelector('button[aria-haspopup="dialog"]');
+    return {
+      text: detail.innerText,
+      loginHeight: login?.getBoundingClientRect().height,
+      descriptionSize: parseFloat(getComputedStyle(detail.querySelector("p")).fontSize),
+      categoryText: category.innerText,
+      categorySize: parseFloat(getComputedStyle(category).fontSize),
+      firstMovieOffset: firstMovie.getBoundingClientRect().top - detail.getBoundingClientRect().top,
+      firstMovieText: firstMovie.innerText,
+    };
+  });
+  assert.equal(header.text.match(/1955–2026년/g)?.length, 1);
+  assert.doesNotMatch(header.text, /—%/);
+  assert.ok(header.loginHeight >= 44);
+  assert.ok(header.descriptionSize >= 16);
+  assert.match(header.firstMovieText, /2026\s*년?\s*수상/);
+  if (page.viewport().width <= 800) {
+    assert.match(header.categoryText, /황금종려상.*79편.*1955–2026년/s);
+    assert.ok(header.categorySize >= 18);
+    assert.ok(header.firstMovieOffset <= 390, `First movie starts ${header.firstMovieOffset}px below the heading`);
+  }
 }
 
 async function checkAwardCategorySwitch(page, competitionRequests) {
@@ -154,10 +271,14 @@ export async function checkListDiscovery(browser, base, viewport) {
   await withListPage(browser, base, viewport, async (page, origin) => {
     const writes = [];
     const competitionRequests = [];
+    const listRequests = [];
     let simulateEditionOutage = true;
     page.on("request", request => {
       const url = new URL(request.url());
       if (url.origin !== origin) return request.abort("blockedbyclient");
+      if (url.pathname === "/api/list-discovery" || url.pathname === "/api/list-discovery/cannes") {
+        listRequests.push(url.pathname);
+      }
       if (url.pathname.includes("/competitions/")) {
         competitionRequests.push(url.pathname);
         if (simulateEditionOutage) {
@@ -177,15 +298,24 @@ export async function checkListDiscovery(browser, base, viewport) {
     assert.match(await page.$eval(listLink, link => link.closest("article").innerText), /—%/);
     assert.equal(await page.$(listLink + " progress"), null, "Guests have no measured progress");
     assert.equal(await page.$(listLink + " .lucide-lock-keyhole"), null, "Public list cards do not show a lock");
-    for (const [id, label, count] of [
+    for (const [id, label, count, year = 2023, group = "후보작"] of [
       ["oscars", "아카데미 작품상", 10],
       ["blue-dragon", "청룡영화상 최우수작품상", 5],
       ["baeksang", "백상예술대상 영화부문 작품상", 5],
+      ["golden-globes", "골든글로브 드라마 작품상", 6, 2026],
+      ["bafta", "영국 아카데미 작품상", 5],
+      ["japan-academy", "일본 아카데미 작품상", 5],
+      ["buil", "부일영화상 최우수작품상", 5],
+      ["annie", "애니 어워즈 장편 애니메이션상", 5],
+      ["sundance", "선댄스 영화제 미국 극영화 심사위원대상", 12, 2023, "경쟁작"],
+      ["biff", "부산국제영화제 부산 어워드 대상", 13, 2026, "경쟁작"],
+      ["bifan", "부천국제판타스틱영화제 부천 초이스 장편 작품상", 10, 2023, "경쟁작"],
     ]) {
       const requestsBefore = competitionRequests.length;
       await activate(page, `[data-list-browser] a[href="#lists/${id}"]`);
-      const button = `button[aria-label="2023년 ${label} 후보작 보기"]`;
+      const button = `button[aria-label="${year}년 ${label} ${group} 보기"]`;
       await page.waitForSelector(button, { visible: true });
+      await checkWidth(page, "[data-list-detail]");
       assert.equal(competitionRequests.length, requestsBefore, "No nomination data before opening the dialog");
       await activate(page, button);
       if (id === "oscars") {
@@ -195,7 +325,7 @@ export async function checkListDiscovery(browser, base, viewport) {
       }
       await page.waitForSelector("dialog[open] li img", { visible: true });
       await checkWidth(page, "dialog[open]");
-      assert.equal(competitionRequests.at(-1), `/api/list-discovery/${id}/competitions/2023`);
+      assert.equal(competitionRequests.at(-1), `/api/list-discovery/${id}/competitions/${year}`);
       const widths = await page.$$eval("dialog[open] li img", images => images.map(image => image.offsetWidth));
       assert.equal(widths.length, count);
       assert.ok(widths.every(width => width >= 36 && width <= 60));
@@ -215,12 +345,29 @@ export async function checkListDiscovery(browser, base, viewport) {
         await page.waitForSelector("dialog[open]", { hidden: true });
         await checkAwardCategorySwitch(page, competitionRequests);
       }
+      if (id === "sundance") {
+        const mobile = viewport.width <= 800;
+        if (mobile) {
+          await activate(page, '[data-list-detail] button[aria-haspopup="dialog"][aria-expanded="false"]');
+        }
+        const options = (mobile ? "dialog[open] " : "") + 'nav[aria-label="시상 부문"]';
+        await page.waitForSelector(options, { visible: true });
+        await checkWidth(page, options);
+        assert.equal(await page.$$eval(options + " a", links => links.length), 8);
+        await activate(page, options + ' a[href="#lists/sundance-audience"]');
+        await activate(page, 'button[aria-label="2025년 선댄스 영화제 미국 극영화 관객상 경쟁작 보기"]');
+        await page.waitForSelector("dialog[open] li img", { visible: true });
+        assert.equal(competitionRequests.at(-1), "/api/list-discovery/sundance-audience/competitions/2025");
+        assert.match(await page.$eval("dialog[open] li", item => item.innerText), /트윈리스.*수상/s);
+        await activate(page, 'dialog[open] button[aria-label="닫기"]');
+        await page.waitForSelector("dialog[open]", { hidden: true });
+      }
       await activate(page, '[data-list-browser] a[href="#lists"]');
     }
     await activate(page, '[data-list-browser] a[href="#lists/cannes"]');
     await page.waitForSelector('[data-list-movie="1401459"]');
     await checkWidth(page, "[data-list-detail]");
-    assert.match(await page.$eval("[data-list-detail]", detail => detail.innerText), /79편/);
+    await checkCannesHeader(page);
     await checkMovieRows(page, 12);
     await activate(page, 'button[aria-label="2026년 칸 황금종려상 경쟁작 보기"]');
     await page.waitForSelector("dialog[open] li");
@@ -228,12 +375,19 @@ export async function checkListDiscovery(browser, base, viewport) {
     await activate(page, 'dialog[open] button[aria-label="닫기"]');
     await page.waitForSelector("dialog[open]", { hidden: true });
     await page.waitForSelector(moviePages, { visible: true });
-    await page.select('select[aria-label="영화 목록 페이지 바로가기"]', "7");
+    const requestsBeforeMoviePaging = listRequests.length;
+    await checkPageControls(page, movieShortcuts, 1, 7);
+    await jumpToPage(page, movieShortcuts, 4);
+    await checkPageControls(page, movieShortcuts, 4, 7);
+    await jumpToPage(page, movieShortcuts, 7);
     await page.waitForSelector('[data-list-movie="131836"]', { visible: true });
+    await checkPageControls(page, movieShortcuts, 7, 7);
+    assert.equal(listRequests.length, requestsBeforeMoviePaging);
     await checkMovieRows(page, 7);
     await page.select('select[aria-label="수상 연대"]', "1990");
     await page.waitForSelector('[data-list-movie="11489"]', { visible: true });
     await checkMovieRows(page, 12);
+    assert.equal(await page.$(movieShortcuts), null);
     await activate(page, 'button[aria-label="포스터 보기"]');
     await page.waitForSelector('[data-list-detail] button[aria-label="포스터 보기"][aria-pressed="true"]');
     const largePosters = await page.$$eval("[data-list-movie] img", images =>
@@ -246,18 +400,29 @@ export async function checkListDiscovery(browser, base, viewport) {
     await page.select('select[aria-label="수상 연대"]', "0");
     await page.waitForSelector('[data-list-movie="1401459"]', { visible: true });
     await activate(page, '[data-list-browser] a[href="#lists"]');
-    await activate(page, directorPages + ' button[aria-label="다음 페이지"]');
+    await page.waitForSelector(directorShortcuts, { visible: true });
+    const requestsBeforeDirectoryPaging = listRequests.length;
+    await checkPageControls(page, directorShortcuts, 1, 3);
+    await activate(page, directorShortcuts + ' button[aria-label="다음 페이지"]');
     const secondPage = await checkDirectorPage(page, 12, "quentin-tarantino");
-    await activate(page, directorPages + ' button[aria-label="3페이지"]');
+    await checkPageControls(page, directorShortcuts, 2, 3);
+    await activate(page, directorPages + ' button[aria-label="다음 페이지"]');
     const thirdPage = await checkDirectorPage(page, 6, "tim-burton");
-    assert.equal(new Set([...firstPage, ...secondPage, ...thirdPage]).size, 36);
+    await checkPageControls(page, directorShortcuts, 3, 3);
+    assert.equal(listRequests.length, requestsBeforeDirectoryPaging);
+    assert.equal(new Set([...firstPage, ...secondPage, ...thirdPage]).size, 44);
     const search = '[data-list-browser] input[type="search"]';
     await page.waitForSelector(search);
+    await page.focus(search);
+    await page.keyboard.sendCharacter("BIFF");
+    await page.waitForSelector('[data-list-browser] a[href="#lists/biff"]', { visible: true });
+    assert.equal(await page.$$eval(listLinks, links => links.length), 1);
+    await activate(page, '[data-list-browser] button[aria-label="리스트 검색어 지우기"]');
     await page.focus(search);
     await page.keyboard.sendCharacter("각본상");
     const screenplay = '[data-list-browser] a[href="#lists/blue-dragon-screenplay"]';
     await page.waitForSelector(screenplay, { visible: true });
-    assert.equal(await page.$$eval(listLinks, links => links.length), 6);
+    assert.equal(await page.$$eval(listLinks, links => links.length), 10);
     await activate(page, screenplay);
     await activate(page, 'button[aria-label="2023년 청룡영화상 각본상 후보작 보기"]');
     await page.waitForSelector("dialog[open] li img", { visible: true });
@@ -300,6 +465,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     assert.equal(await title.evaluate(node => node.textContent.trim()), "로그인하고 기록을 남겨보세요");
     assert.deepEqual(writes, [], "Guests must log in before saving a list");
   });
+  await checkLargeDirectorList(browser, base, viewport);
 }
 
 function createMemberFixture(origin) {
@@ -424,7 +590,8 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     await checkCompactCards(page, savedLinks, 2);
     assert.equal(await page.$$eval(savedLinks, links => links.length), 12);
     assert.match(await page.$eval(savedLink, link => link.closest("article").innerText), /50%/);
-    await activate(page, savedPages + ' button[aria-label="다음 페이지"]');
+    await checkPageControls(page, savedShortcuts, 1, 2);
+    await activate(page, savedShortcuts + ' button[aria-label="다음 페이지"]');
     await page.waitForSelector(savedLink, { hidden: true });
     assert.equal(await page.$$eval(savedLinks, links => links.length), 1);
     await activate(page, savedPages + ' button[aria-label="이전 페이지"]');
