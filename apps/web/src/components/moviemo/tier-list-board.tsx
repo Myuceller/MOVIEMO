@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
 import { ArrowLeft, ArrowRight, Pencil, Plus, X } from "lucide-react";
 import { moveTierMovie } from "@/lib/tier-board-order";
-import type { TierListContent, TierListItem } from "@/types/tier-list";
+import { defaultTierListRanks, type TierListContent, type TierListItem } from "@/types/tier-list";
+import skeleton from "@/components/ui/content-skeleton.module.css";
 import styles from "./tier-list-board.module.css";
 
 const rankColors = ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"];
@@ -25,6 +26,32 @@ type Gesture = {
   timer: ReturnType<typeof setTimeout> | null;
   target: DropPosition;
 };
+
+export function TierListBoardSkeleton() {
+  return (
+    <div className={styles.board} role="status" aria-label="티어리스트를 불러오는 중" aria-busy="true">
+      {[...defaultTierListRanks, null].map(rank => (
+        <div key={rank?.id ?? "unranked"} className={styles.row} aria-hidden="true">
+          <div className={styles.rank}>
+            <span className={`${styles.rankLabel} ${skeleton.block}`} />
+          </div>
+          <div className={styles.films}>
+            {rank && Array.from({ length: 2 }, (_, column) => (
+              <div key={column} className={styles.tile}>
+                <div className={styles.posterStatic}>
+                  <span className={`${styles.pendingPoster} ${skeleton.block}`} />
+                  <span className={styles.movieCaption}>
+                    <span className={`${styles.movieTitle} ${skeleton.block}`} />
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function TierListBoard({ content, editable = false, onChange }: {
   content: TierListContent;

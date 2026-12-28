@@ -6,6 +6,7 @@
 .popButton[aria-expanded=true] { background:light-dark(#f2f2f5, #28282d); }
 .popButton svg { flex:none; color:light-dark(#8a8a92, #b5b5bf); }
 .toggle { flex:none; min-height:48px; padding:0 10px; border:0; border-right:1px solid light-dark(#e6e6ea, #3a3a41); background:none; font-size:14px; font-weight:700; letter-spacing:-.2px; white-space:nowrap; color:var(--muted); }
+.toggle b { display:inline-block; min-width:1.2em; font-variant-numeric:tabular-nums; }
 .toggle[aria-pressed=true] { color:var(--ink); background:light-dark(#f2f2f5, #28282d); }
 .helpWrap { flex:none; width:44px; border-right:0; }
 .helpWrap .popButton { justify-content:center; padding:0; color:light-dark(#6d6d78, #b5b5bf); font-size:14px; font-weight:700; }

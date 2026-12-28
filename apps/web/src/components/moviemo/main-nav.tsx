@@ -23,7 +23,11 @@ export function MainNav<T extends string>({ items, view, navigate, extra }: {
 
     // The first resize notification runs after layout, before paint. A font
     // change can move the active link by resizing one of its neighbours.
+    let firstMeasurement = true;
     const observer = new ResizeObserver(() => {
+      // Slide between pages, but follow changes to screen width and fonts immediately.
+      element.toggleAttribute("data-slide", firstMeasurement && element.hasAttribute("data-ready"));
+      firstMeasurement = false;
       const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = active;
       element.style.setProperty("--pill-x", `${offsetLeft}px`);
       element.style.setProperty("--pill-y", `${offsetTop}px`);

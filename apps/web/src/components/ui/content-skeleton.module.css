@@ -1,24 +1,10 @@
-.root { width:100%; }
-.srOnly { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-.block { display:block; flex:none; border-radius:6px; background:linear-gradient(100deg,light-dark(#eaeaf0,#303038) 20%,light-dark(#f8f8fa,#3b3b44) 45%,light-dark(#eaeaf0,#303038) 70%); background-size:220% 100%; animation:shimmer 1.6s ease-in-out infinite; }
-.stack { display:grid; gap:10px; }
-.cardGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.card,.row { display:flex; align-items:center; gap:14px; min-width:0; padding:18px; border:1px solid light-dark(#e9e9ed,#36363d); background:var(--surface); border-radius:16px; }
-.row { border:0; border-radius:0; padding:12px 4px; }
-.root[data-variant="people"] .cardGrid { gap:0 32px; }
-.root[data-variant="people"] .card { gap:12px; padding:14px 0; border:0; border-bottom:1px solid light-dark(#e6e6e3,#38383e); border-radius:0; background:none; }
-.root[data-variant="people"] .avatar { width:34px; height:34px; }
-.lines { display:grid; flex:1; min-width:0; gap:10px; }
-.line,.short,.medium,.title { height:11px; max-width:100%; }
-.line { width:85%; margin-top:9px; }.short { width:38%; }.medium { width:65%; }.title { width:60%; height:18px; }
-.avatar,.avatarLarge { border-radius:50%; width:42px; height:42px; }
-.avatarLarge { width:76px; height:76px; }
-.intro { display:flex; gap:16px; align-items:center; margin:12px 0 24px; }
-.center { flex-direction:column; text-align:center; }.center .lines { width:180px; justify-items:center; }
-.posterGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:16px; }
-.poster { width:100%; aspect-ratio:2 / 3; border-radius:8px; }
-.smallPoster { width:48px; height:72px; }.detailPoster { width:90px; height:135px; }
+.block {
+  display:block;
+  flex:none;
+  border-radius:6px;
+  background:linear-gradient(100deg,light-dark(#eaeaf0,#303038) 20%,light-dark(#f8f8fa,#3b3b44) 45%,light-dark(#eaeaf0,#303038) 70%);
+  background-size:220% 100%;
+  animation:shimmer 1.6s ease-in-out infinite;
+}
 @keyframes shimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
-@media(max-width:800px) { .cardGrid { grid-template-columns:1fr; } }
-@media(max-width:600px) { .posterGrid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(prefers-reduced-motion:reduce) { .block { animation:none; background:light-dark(#eeeef2,#2d2d34); } }

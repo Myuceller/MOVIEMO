@@ -60,7 +60,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
 
   const tools = (
     <View style={styles.tools}>
-      <Pressable style={styles.tool} onPress={() => showList()}><Text style={styles.toolText}>내 리스트</Text></Pressable>
+      <Pressable style={styles.tool} onPress={() => showList()}><Text style={styles.toolText}>영화 리스트</Text></Pressable>
       <Pressable style={styles.tool} onPress={() => showTier()}><Text style={styles.toolText}>티어표</Text></Pressable>
       <Pressable style={styles.tool} onPress={() => navigation.push("Print")}><Text style={styles.toolText}>프린트룸</Text></Pressable>
     </View>
@@ -116,7 +116,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   full: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 10, minHeight: 57 },
   brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
-  title: { fontSize: 23, fontWeight: "900", color: colors.text, letterSpacing: -1.2 },
+  title: { flexShrink: 1, fontSize: 23, fontWeight: "900", color: colors.text, letterSpacing: -1.2 },
   icon: { width: 43, height: 46, justifyContent: "center", alignItems: "center" },
   tabs: { flexDirection: "row", backgroundColor: colors.card, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   tab: { flex: 1, paddingVertical: 6, alignItems: "center", gap: 2 },

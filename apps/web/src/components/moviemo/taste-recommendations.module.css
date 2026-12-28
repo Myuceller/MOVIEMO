@@ -1,2 +1,6 @@
 .actions { display:grid; justify-items:center; gap:14px; margin-top:20px; }
+.actions .seeAll:disabled { opacity:.5; cursor:default; }
+/* Keep the dialog anchored while we find out if there is another page. */
+.actions button:last-child:disabled { visibility:hidden; }
+.preview > p:first-child { min-height:2lh; }
 .actions .seeAll { width:100%; min-height:50px; border:0; border-radius:99px; background:light-dark(#161616, #f0f0f2); color:var(--on-ink); font-size:15px; font-weight:700; text-align:center; }

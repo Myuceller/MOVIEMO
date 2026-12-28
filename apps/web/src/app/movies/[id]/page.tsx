@@ -7,6 +7,7 @@ import { BackIcon } from "@/components/ui/back-icon";
 import { getMovie } from "@/server/movies/service";
 import { parseMovieId } from "@/server/movies/validation";
 import { ApiError } from "@/server/http/errors";
+import { BackLink } from "@/components/layout/back-link";
 import { PublicLayout } from "@/components/public/public-layout";
 import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
 import styles from "@/components/public/public.module.css";
@@ -21,7 +22,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function MoviePage({ params }: Props) {
   const movie = await read((await params).id);
-  return <PublicLayout><main id="main" className={styles.page}><Link className={styles.backLink} href="/films"><BackIcon />영화 둘러보기</Link><article className={styles.detail}>
+  return <PublicLayout><main id="main" className={styles.page}>
+    <BackLink href="/films" className={styles.backLink}>
+      <BackIcon />돌아가기
+    </BackLink>
+    <article className={styles.detail}>
     {movie.poster && <Image
       src={movie.poster}
       alt={`${movie.title} 포스터`}

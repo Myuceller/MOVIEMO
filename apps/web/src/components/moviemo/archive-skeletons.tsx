@@ -1,46 +1,62 @@
+import { ChevronDown, Download, Printer, Search } from "lucide-react";
+import { CalendarGrid } from "./calendar-grid";
+import { CollectionFrame } from "./collection-frame";
+import { DiaryPage } from "./diary-page";
+import { FilmListsSkeleton, TierListsSkeleton } from "./list-loading";
+import { PrintMachine, PrintPanel } from "./print-panel";
 import { PrintRoomFrame } from "./print-room-frame";
-import app from "./workspace-shell.module.css";
+import app from "./moviemo.module.css";
+import archive from "./collection-views.module.css";
+import strip from "./tool-strip.module.css";
 import styles from "./archive-skeletons.module.css";
+
+export function DiarySkeleton({ month }: { month: string }) {
+  return (
+    <DiaryPage month={month}>
+      <span className="sr-only" role="status">관람 기록을 불러오고 있어요.</span>
+      <CalendarGrid month={month} />
+    </DiaryPage>
+  );
+}
 
 export function PrintRoomSkeleton() {
   return (
     <PrintRoomFrame>
-      <div className={app.printSettings} role="status">
+      <div role="status">
         <span className="sr-only">프린트룸을 불러오고 있어요.</span>
-        <span className={styles.label} />
-        <span className={styles.field} />
-        <span className={styles.field} />
-        <span className={styles.field} />
-        <span className={styles.label} />
-        <span className={styles.label} />
-        <span className={app.printSummary}><span className={styles.label} /></span>
-        <span className={app.outlineButton} />
-        <span className={app.outlineButton} />
+        <PrintPanel>
+          <button className={app.redButton} disabled><Printer size={17} />프린트 시작</button>
+          <button className={app.outlineButton} disabled><Download size={17} />한 장의 PNG로 저장</button>
+        </PrintPanel>
       </div>
       <div className={app.printStage} aria-hidden="true">
-        <span className={app.machineCaption}>MOVIEMO PERSONAL PRINTER / MODEL 001</span>
-        <span className={styles.printer} />
-        <span className={styles.sheet} />
+        <PrintMachine />
+        <div className={`${app.paperWindow} ${app.paperIdle}`}>
+          <div className={app.printPaper}>
+            <div className={styles.paperHeader} />
+            <div className={styles.paperRow} />
+            <div className={styles.paperRow} />
+          </div>
+        </div>
+        <p className={app.printStatus}>옵션을 고르고 프린트 버튼을 눌러보세요.</p>
       </div>
     </PrintRoomFrame>
   );
 }
 
-export function CollectionSkeleton() {
+export function CollectionSkeleton({ view }: { view: string }) {
   return (
-    <section className={app.pageSection}>
-      <div className={app.pageHeading}>
-        <div>
-          <p className={app.eyebrow} aria-hidden="true"><span className={styles.label} /></p>
-          <h1>나의 영화 <em>컬렉션.</em></h1>
-          <p aria-hidden="true"><span className={styles.description} /></p>
-        </div>
-      </div>
-      <div className={app.collectionToolbar} aria-hidden="true">
-        <span className={styles.tabs} />
-      </div>
-      <VhsArchiveSkeleton />
-    </section>
+    <CollectionFrame view={view}>
+      {view === "lists" ? <FilmListsSkeleton /> : view === "tier" ? <TierListsSkeleton /> : <VhsArchiveSkeleton />}
+    </CollectionFrame>
+  );
+}
+
+function PendingFilter({ label }: { label: string }) {
+  return (
+    <div className={strip.popWrap}>
+      <button className={strip.popButton} disabled><span>{label}</span><ChevronDown size={18} /></button>
+    </div>
   );
 }
 
@@ -48,13 +64,29 @@ export function VhsArchiveSkeleton() {
   return (
     <div role="status">
       <span className="sr-only">영화 기록을 불러오고 있어요.</span>
-      <div className={styles.filters} aria-hidden="true">
-        <span className={styles.label} />
-        <span className={styles.tabs} />
-        <span className={styles.label} />
-      </div>
-      <div className={styles.records} aria-hidden="true">
-        <span /><span /><span />
+      <div aria-hidden="true" inert>
+        <div className={archive.search}>
+          <Search size={18} /><span className={styles.searchHint}>영화 제목, 장르, 감상 검색</span>
+        </div>
+        <div className={strip.controls}>
+          <PendingFilter label="본 날짜 순" />
+          <button className={strip.toggle} disabled>다시 본 영화 <b>…</b></button>
+          <PendingFilter label="10편씩" />
+        </div>
+        <p className={archive.resultCount}>전체 …편</p>
+        <section className={archive.group}>
+          <div className={archive.month}><span className={styles.month} /><span>…편</span></div>
+          {Array.from({ length: 4 }, (_, index) => (
+            <div className={archive.row} key={index}>
+              <span className={styles.day} />
+              <span className={archive.poster} />
+              <div className={archive.body}>
+                <span className={styles.title} />
+                <span className={styles.meta} />
+              </div>
+            </div>
+          ))}
+        </section>
       </div>
     </div>
   );

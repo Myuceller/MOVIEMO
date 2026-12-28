@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { HomeLogo } from "@/components/layout/home-logo";
 import { useEffect, useState } from "react";
 import { SafetyActions } from "@/components/social/safety-actions";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { loginHref } from "@/lib/supabase/auth-return-path";
 import { requestTierLists } from "@/lib/api/tier-lists";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import skeleton from "@/components/ui/content-skeleton.module.css";
 import type { TierList } from "@/types/tier-list";
-import { TierListBoard } from "./tier-list-board";
+import { TierListBoard, TierListBoardSkeleton } from "./tier-list-board";
 import styles from "./topic-tier-lists.module.css";
 export function SharedTierList({
   id
@@ -44,9 +45,18 @@ export function SharedTierList({
   const current = result?.key === key ? result : null;
   return (
     <main id="main" className={styles.root} style={{ maxWidth: 1000, margin: "0 auto", padding: 24 }}>
-      <Link href="/">무비모 · 홈으로</Link>
+      <HomeLogo />
       {!current && (
-        <ContentSkeleton variant="group-detail" count={5} label="티어리스트를 불러오는 중" />
+        <>
+          <div className={styles.heading} aria-hidden="true">
+            <div className={styles.pendingHeading}>
+              <h1 className={skeleton.block} />
+              <p className={skeleton.block} />
+              <span className={skeleton.block} />
+            </div>
+          </div>
+          <TierListBoardSkeleton />
+        </>
       )}
       {current?.error && (
         <>

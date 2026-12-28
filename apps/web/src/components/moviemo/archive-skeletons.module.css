@@ -1,58 +1,8 @@
-.label, .description, .field, .tabs, .records > span {
-  display: block;
-  background: var(--soft);
-  border-radius: 8px;
-}
-
-.label, .description {
-  display: inline-block;
-  width: min(160px, 65%);
-  height: .9em;
-}
-
-.description {
-  width: min(380px, 74vw);
-}
-
-.field {
-  height: 48px;
-  margin-top: 26px;
-}
-
-.printer {
-  width: min(490px, 100%);
-  height: 175px;
-  margin-top: 52px;
-  border-radius: 14px;
-  background: var(--surface);
-}
-
-.sheet {
-  width: min(390px, 82%);
-  height: 300px;
-  background: var(--soft);
-}
-
-.tabs {
-  width: min(400px, 100%);
-  height: 50px;
-  border-radius: 999px;
-}
-
-.filters {
-  display: grid;
-  align-items: center;
-  grid-template-rows: 48px 50px 48px;
-  max-width: 560px;
-}
-
-.records {
-  display: grid;
-  gap: 16px;
-  max-width: 760px;
-  padding-block: 16px;
-}
-
-.records > span {
-  height: 108px;
-}
+.paperHeader { width:62%; height:24px; margin-bottom:24px; background:#ddd; }
+.paperRow { height:74px; border-top:1px solid #ddd; background:linear-gradient(#eee,#eee) left center / 33px 48px no-repeat; }
+.searchHint { font-size:var(--fs-14); }
+.month, .day, .title, .meta { display:block; background:var(--soft); border-radius:5px; }
+.month { width:108px; height:24px; }
+.day { width:70%; height:30px; }
+.title { width:min(68%,220px); height:18px; }
+.meta { width:min(52%,126px); height:13px; margin-top:12px; }

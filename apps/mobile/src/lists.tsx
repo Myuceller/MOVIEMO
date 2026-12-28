@@ -15,6 +15,8 @@ import { Action, Chip, Poster } from "./archive/components";
 import { toArchiveMovie } from "./archive/model";
 import { MoviePicker } from "./catalog";
 import { ApiError, requestJson } from "./native-api";
+import { ListDiscovery, ListExposure } from "./list-discovery";
+import { canManageExposure } from "./list-discovery-model";
 import { defaultBoard, listContent, makeDraft, makeGuestTier, removeRank, reorder, type BoardDraft, type SavedBoard } from "./list-model";
 import type { AppRoutes } from "./navigation";
 import { shareImage } from "./share-image";
@@ -32,8 +34,17 @@ export function ListsScreen(props: Props) {
   const styles = useStyles();
   const { session, openLogin, loading } = useAuth();
   const { saving, ready } = useArchive();
-  const { kind, id } = props.route.params;
+  const { kind, id, discoveryId } = props.route.params;
   const token = session && !session.user.is_anonymous ? session.access_token : undefined;
+  if (kind === "lists" && !id) {
+    return (
+      <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
+        <ListDiscovery navigation={props.navigation} discoveryId={discoveryId}>
+          <Directory {...props} token={token} />
+        </ListDiscovery>
+      </SafeAreaView>
+    );
+  }
   const requiresMember = !id || (id === "new" && kind === "lists");
   if (!token && requiresMember) {
     const collection = kind === "lists" ? "리스트" : "티어표";
@@ -269,7 +280,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
         {picking && editable && <MoviePicker onAdd={add} exclude={new Set(draft.items.map(entry => entry.movie.id))} />}
       </> : (
         <View style={styles.row}>
-          {canWrite && <Chip label="편집" onPress={() => setEditing(true)} />}
+          {canWrite && !saving && <Chip label="편집" onPress={() => setEditing(true)} />}
           {board && board.visibility !== "private" && (
             <Chip label="링크 공유" onPress={() => {
               void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => Alert.alert("링크를 공유하지 못했어요."));
@@ -279,6 +290,15 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
             void shareImage(sheet).catch(() => Alert.alert("이미지를 공유하지 못했어요."));
           }} />
         </View>
+      )}
+      {!editing && token && board && canManageExposure(board, session?.user.id) && (
+        <ListExposure
+          key={board.id + ":" + board.revision}
+          list={board}
+          token={token}
+          saving={saving}
+          onSavingChange={setSaving}
+        />
       )}
       {editable && tiers && (
         <View style={styles.card}>

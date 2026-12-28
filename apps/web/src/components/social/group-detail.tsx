@@ -1,11 +1,12 @@
 "use client";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Modal } from "@/components/moviemo/ui";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { findPollWinner, isPastPoll } from "@/lib/group-poll";
 import type { GroupSection } from "@/lib/group-navigation";
 import type { GroupAction, GroupDetail, GroupPoll } from "@/types/group";
+import { GroupTabs } from "./group-navigation";
 import { GroupDetailHeader } from "./group-detail-header";
 import { GroupMembersSheet } from "./group-members-sheet";
 import { GroupPollForm, type PollDraft } from "./group-poll-form";
@@ -23,13 +24,6 @@ type OpenSheet =
   | { type: "members" }
   | { type: "watchers"; shareId: string }
   | { type: "share"; kind: GroupShareKind };
-
-const tabs: { id: GroupSection; label: string }[] = [
-  { id: "polls", label: "투표" },
-  { id: "recommendation", label: "추천" },
-  { id: "watched", label: "함께 봄" },
-  { id: "lists", label: "리스트" },
-];
 
 function PastPolls({ polls, onOpen, onClose }: {
   polls: GroupPoll[];
@@ -76,7 +70,6 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
   const tabBarRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const groupId = detail.group.id;
-  const selectedIndex = tabs.findIndex((tab) => tab.id === section);
   const hasPollToVote = detail.polls.some((poll) =>
     !poll.isClosed && poll.candidates.length > 0 && !poll.candidates.some((candidate) => candidate.isMyVote));
   const openPollId = openSheet?.type === "poll" ? openSheet.pollId : null;
@@ -141,17 +134,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
     <GroupDetailHeader groupName={detail.group.name} photo={photo} members={detail.members}
       onBack={onBack} onOpenMembers={() => showSheet({ type: "members" })} />
     {errorMessage && !openSheet && <p role="alert" className={styles.alert}>{errorMessage}</p>}
-    <div ref={tabBarRef} className={styles.tabs} role="group" aria-label="그룹 화면 메뉴">
-      {tabs.map((tab) => {
-        const showsDot = tab.id === "polls" && hasPollToVote;
-        return <button type="button" key={tab.id} aria-pressed={section === tab.id}
-          aria-label={showsDot ? "투표, 아직 안 한 투표 있음" : undefined} onClick={() => selectTab(tab.id)}>
-          {tab.label}
-          {showsDot && <i className={styles.dot} aria-hidden="true" />}
-        </button>;
-      })}
-      <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-    </div>
+    <GroupTabs section={section} tabBarRef={tabBarRef} hasPollToVote={hasPollToVote} onSelect={selectTab} />
     <div ref={pageRef} key={section} className={styles.page}>{renderTab()}</div>
 
     {openSheet?.type === "newPoll" && <GroupPollForm isSaving={isSaving} errorMessage={errorMessage}

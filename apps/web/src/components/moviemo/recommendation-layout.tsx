@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { themes, type ThemeKey } from "@/lib/scene-model";
+import app from "./moviemo.module.css";
 import styles from "./recommendation-page.module.css";
 
 export function RecommendationHeader({ children }: { children: ReactNode }) {
@@ -60,6 +61,7 @@ export function RecommendationHeroSkeleton() {
     <div className={styles.heroPoster} aria-hidden="true" />
     <div className={styles.heroText} aria-hidden="true">
       <span className={styles.tags}><span className={styles.pendingTag} /></span>
+      <span className={`${app.bookmark} ${styles.heroBookmark}`} />
       <div className={styles.pendingTitle} />
       <div className={styles.meta}><span className={styles.pendingLine} /></div>
       <div className={styles.reason}><span className={styles.pendingLine} /></div>
@@ -69,19 +71,30 @@ export function RecommendationHeroSkeleton() {
   </div>;
 }
 
+export function RecommendationRowsSkeleton({ count }: { count: number }) {
+  return (
+    <div role="status" aria-label="추천 영화를 불러오는 중" aria-busy="true">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className={styles.rowItem} aria-hidden="true">
+          <div className={styles.row}>
+            <span className={styles.rowPoster} />
+            <span className={styles.rowText}>
+              <span className={styles.tags}><span className={styles.pendingTag} /></span>
+              <strong className={styles.pendingTitle} />
+              <span className={`${styles.reason} ${styles.pendingLine}`} />
+            </span>
+          </div>
+          <span className={app.bookmark} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function RecommendationListSkeleton() {
-  return <section aria-hidden="true">
+  return <section>
     <div className={styles.sectionHeading}><h2>취향에 맞는 영화</h2></div>
-    {[0, 1, 2, 3].map(index => <div key={index} className={styles.rowItem}>
-      <div className={styles.row}>
-        <span className={styles.rowPoster} />
-        <span className={styles.rowText}>
-          <span className={styles.pendingTag} />
-          <span className={styles.pendingTitle} />
-          <span className={styles.pendingLine} />
-        </span>
-      </div>
-    </div>)}
+    <RecommendationRowsSkeleton count={4} />
   </section>;
 }
 

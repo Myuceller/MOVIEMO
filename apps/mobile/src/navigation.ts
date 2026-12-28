@@ -5,10 +5,12 @@ export type AppRoutes = {
   Settings: undefined;
   Movies: { query: string; page: number };
   Movie: { id: string };
-  Community: { profileId: string } | undefined;
+  Community: undefined;
+  MemberProfile: { id: string };
+  Group: { id: string };
   Profile: undefined;
   Print: undefined;
-  Lists: { kind: "lists" | "tier-lists"; id?: string; guestTier?: BoardDraft };
+  Lists: { kind: "lists" | "tier-lists"; id?: string; discoveryId?: string; guestTier?: BoardDraft };
 };
 
 const productionOrigin = "https://moviemo-app.vercel.app";

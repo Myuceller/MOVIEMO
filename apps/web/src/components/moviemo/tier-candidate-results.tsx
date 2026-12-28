@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { fetchTierCandidateBatch } from "@/lib/api/tier-candidates";
 import type { ArchiveMovie } from "@/lib/archive-movies";
-import { TierCandidateGrid } from "./tier-candidate-grid";
+import { TierCandidateGrid, TierCandidateGridSkeleton } from "./tier-candidate-grid";
 import styles from "./film-lists.module.css";
 
 type SelectionProps = {
@@ -194,9 +193,7 @@ function CandidateResults({
         {movies.length > 0 && (
           <TierCandidateGrid movies={movies} selectedIds={selectedIds} onToggle={onToggle} />
         )}
-        {isLoading && !movies.length && (
-          <ContentSkeleton variant="posters" count={8} label="영화를 불러오는 중" />
-        )}
+        {isLoading && !movies.length && <TierCandidateGridSkeleton />}
         {isLoading && movies.length > 0 && (
           <div className={styles.candidateFeedback}>
             <LoadingIndicator size="small" label="영화를 불러오는 중…" />

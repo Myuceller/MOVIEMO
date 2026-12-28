@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { ChartNoAxesColumn, ChevronRight, X } from "lucide-react";
 import {
   isAnalyticsConfigured,
   postHogConfig,
@@ -42,6 +42,7 @@ function ConsentControl({ variant = "footer" }: AnalyticsPreferencesProps) {
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
+        {variant === "settings" && <ChartNoAxesColumn size={18} aria-hidden="true" />}
         사용 통계 설정
         <span className={styles.status} data-enabled={enabled}>{enabled ? "켜짐" : "꺼짐"}</span>
         <ChevronRight size={16} aria-hidden="true" />

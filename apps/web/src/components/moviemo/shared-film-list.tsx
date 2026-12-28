@@ -1,18 +1,23 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from "next/navigation";
+import { HomeLogo } from '@/components/layout/home-logo';
 import { loginHref } from '@/lib/supabase/auth-return-path';
 import { useEffect, useState } from 'react';
 import { SafetyActions } from "@/components/social/safety-actions";
 import { useSupabaseUser } from '@/hooks/use-supabase-user';
 import { requestLists } from '@/lib/api/film-lists';
 import { listVisibilityLabels, type FilmList } from '@/types/film-list';
-import { ListFilms } from './film-list-gallery';
-import { ListLoading } from './list-loading';
+import { ListFilms, ListFilmsSkeleton } from './film-list-gallery';
 import styles from './film-lists.module.css';
+
+type SharedList = FilmList & { listed: boolean };
+
 export function SharedFilmList({ id }: { id: string }) {
+  const router = useRouter();
   const { user, loading } = useSupabaseUser();
   const viewerId = user?.id ?? null;
-  const [result, setResult] = useState<{ key: string; list?: FilmList; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; list?: SharedList; error?: string } | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
   const key = JSON.stringify([id, viewerId, refreshCount]);
   const current = result?.key === key ? result : null;
@@ -22,7 +27,7 @@ export function SharedFilmList({ id }: { id: string }) {
     const controller = new AbortController();
     async function loadList() {
       try {
-        const list = await requestLists<FilmList>(viewerId, `/${encodeURIComponent(id)}`, undefined, controller.signal);
+        const list = await requestLists<SharedList>(viewerId, `/${encodeURIComponent(id)}`, undefined, controller.signal);
         if (!controller.signal.aborted) setResult({ key, list });
       } catch (error) {
         if (!controller.signal.aborted) {
@@ -57,8 +62,18 @@ export function SharedFilmList({ id }: { id: string }) {
 
   return (
     <main id="main" className={`${styles.root} ${styles.shared}`}>
-      <Link href="/">무비모 · 홈으로</Link>
-      {!current && <ListLoading detail />}
+      <HomeLogo />
+      {!current && (
+        <>
+          <div className={styles.heading} aria-hidden="true">
+            <h1 className={styles.skeleton} />
+            <span className={`${styles.badge} ${styles.skeleton}`} />
+          </div>
+          <p className={`${styles.muted} ${styles.skeleton}`} aria-hidden="true" />
+          <div className={`${styles.pendingReport} ${styles.skeleton}`} data-member={!!user || undefined} aria-hidden="true" />
+          <ListFilmsSkeleton />
+        </>
+      )}
       {current?.error && (
         <>
           <p role="alert">{current.error}</p>
@@ -79,7 +94,10 @@ export function SharedFilmList({ id }: { id: string }) {
           <SafetyActions viewerId={user?.id} label={`${current.list.ownerName} 회원`}
             target={{ targetType: "profile", targetUserId: current.list.ownerId }}
             onBlocked={() => setResult({ key, error: "작성자를 차단해 이 목록을 숨겼어요." })} />
-          <ListFilms list={current.list} />
+          {current.list.listed && (
+            <p><Link href={"/app#lists/" + current.list.id}>리스트 저장 및 관람률 보기 →</Link></p>
+          )}
+          <ListFilms list={current.list} onOpen={movie => router.push("/app?movie=" + encodeURIComponent(movie.id) + "#discover")} />
           {!current.list.items.length && <p>아직 담긴 영화가 없어요.</p>}
         </>
       )}

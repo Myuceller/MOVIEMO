@@ -9,9 +9,19 @@ function OrnamentSymbol({ symbol, size }: { symbol: AvatarSymbol; size: number }
 import { findAchievement } from "@/lib/achievements";
 import styles from "./user-avatar.module.css";
 
-export function UserAvatar({ userId, name, size = "small", imageUrl, titleId, animate = false }: {
-  userId: string; name: string; size?: "small" | "large" | "preview"; imageUrl?: string | null; titleId?: string | null; animate?: boolean;
-}) {
+interface UserAvatarProps {
+  userId: string;
+  name: string;
+  size?: "small" | "large" | "preview";
+  imageUrl?: string | null;
+  titleId?: string | null;
+  animate?: boolean;
+  showGlow?: boolean;
+}
+
+export function UserAvatar({
+  userId, name, size = "small", imageUrl, titleId, animate = false, showGlow = true,
+}: UserAvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const title = findAchievement(titleId);
   let hash = 2166136261;
@@ -21,8 +31,8 @@ export function UserAvatar({ userId, name, size = "small", imageUrl, titleId, an
   return <span className={styles.avatar} data-size={size} data-frame={title.ornament?.frame} data-level={title.ornament?.level} data-metal={title.ornament?.metal} data-effect={title.effect} data-animate={animate || undefined}
     role="img" aria-label={`${name}의 프로필 · ${title.title}`} title={title.title}
     style={{ "--title-color": title.ornament?.color ?? title.color, "--avatar-bg": `hsl(${hue} 45% 90%)`, "--avatar-ink": `hsl(${hue} 35% 30%)` } as CSSProperties}>
-    {title.ornament?.metal && <span className={styles.aura} aria-hidden="true" />}
-    {title.ornament?.metal && <span className={styles.metalGlint} aria-hidden="true">✦</span>}
+    {showGlow && title.ornament?.metal && <span className={styles.aura} aria-hidden="true" />}
+    {showGlow && title.ornament?.metal && <span className={styles.metalGlint} aria-hidden="true">✦</span>}
     {(title.ornament?.frame === "laurel" || title.ornament?.frame === "royal") && <svg className={styles.laurel} viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
       <path d="M28 91C8 77 2 51 14 28M72 91C92 77 98 51 86 28" />
       <path d="M18 79Q5 78 3 66Q16 65 18 79ZM11 63Q0 59 3 46Q15 49 11 63ZM12 45Q4 34 12 24Q22 34 12 45ZM82 79Q95 78 97 66Q84 65 82 79ZM89 63Q100 59 97 46Q85 49 89 63ZM88 45Q96 34 88 24Q78 34 88 45Z" fill="currentColor" stroke="none" />

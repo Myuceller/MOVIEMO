@@ -17,8 +17,8 @@ import {
 } from "@/lib/group-navigation";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { GroupAction, GroupOverview, GroupDetail } from "@/types/group";
-import { BackIcon } from "@/components/ui/back-icon";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { GroupDetailSkeleton } from "./group-skeletons";
+import { GroupBackButton } from "./group-navigation";
 import { GroupPhotoPicker } from "./group-photo-picker";
 import { GroupDetailView } from "./group-detail";
 import { GroupInviteSheet } from "./group-invite-sheet";
@@ -30,10 +30,12 @@ export function GroupsPanel({
   userId,
   onMovie,
   groupLocation,
+  incomingInvitations,
 }: {
   userId: string;
   onMovie: (movie: ArchiveMovie) => void;
   groupLocation: GroupLocation;
+  incomingInvitations: number;
 }) {
   const [groupOverview, setGroupOverview] = useState<GroupOverview | null>(null);
   const [groupOverviewError, setGroupOverviewError] = useState("");
@@ -262,18 +264,14 @@ export function GroupsPanel({
   if (groupId) {
     return (
       <div className={styles.screen}>
-        <div className={styles.top}>
-          <button type="button" className={styles.back} onClick={() => selectGroup(null)}>
-            <BackIcon /> 그룹
-          </button>
-        </div>
+        <GroupBackButton onBack={() => selectGroup(null)} />
         {currentGroupDetailError ? (
           <p role="alert" className={styles.alert}>
             {currentGroupDetailError}{" "}
             <button type="button" className={styles.link} onClick={retryGroupLoad}>다시 시도</button>
           </p>
         ) : (
-          <ContentSkeleton variant="group-detail" label="그룹을 불러오는 중" />
+          <GroupDetailSkeleton section={section} />
         )}
       </div>
     );
@@ -284,6 +282,7 @@ export function GroupsPanel({
       <GroupList
         userId={userId}
         overview={groupOverview}
+        incomingInvitations={incomingInvitations}
         isSaving={isSubmittingGroupAction}
         errorMessage={inviteSheet ? "" : error || groupOverviewError}
         onCreate={() => openInviteSheet("create")}

@@ -3,9 +3,35 @@
 import { useState, type FormEvent } from "react";
 import { Search, X } from "lucide-react";
 import { MovieCard } from "@/components/movies/movie-card";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LoadingRegion, TextPlaceholder } from "@/components/social/social-placeholder";
+import card from "@/components/movies/movie-card.module.css";
+import shimmer from "@/components/ui/content-skeleton.module.css";
 import { useMovies } from "@/hooks/use-movies";
 import styles from "./movie-list.module.css";
+
+function MovieGridSkeleton() {
+  return (
+    <LoadingRegion label="영화를 불러오는 중">
+      <div className={styles.grid}>
+        {Array.from({ length: 12 }, (_, index) => (
+          <article key={index} className={card.card}>
+            <div className={card.poster}><span className={`${shimmer.block} ${styles.posterFill}`} /></div>
+            <div className={card.heading}>
+              <h3><TextPlaceholder width="6em" /></h3>
+              <span className={card.rating}><TextPlaceholder width="2.5em" /></span>
+            </div>
+            <p className={card.meta}><TextPlaceholder width="60%" /></p>
+            <p className={card.description}>
+              <TextPlaceholder width="100%" />
+              <TextPlaceholder width="100%" />
+              <TextPlaceholder width="68%" />
+            </p>
+          </article>
+        ))}
+      </div>
+    </LoadingRegion>
+  );
+}
 
 export function MovieList() {
   const [input, setInput] = useState("");
@@ -45,7 +71,7 @@ export function MovieList() {
         {loading ? <span className={styles.countPlaceholder} aria-hidden="true" /> : data ? `${criteria.query ? `“${criteria.query}” 검색 결과` : "TMDB 인기 영화"} · ${data.pagination.totalResults.toLocaleString("ko-KR")}편` : "영화 정보를 불러오지 못했습니다."}
       </p>
       <div aria-busy={loading}>
-        {loading && <ContentSkeleton variant="posters" label="영화를 불러오는 중"/>}
+        {loading && <MovieGridSkeleton />}
         {result?.status === "error" && (
           <div className={styles.empty} role="alert">
             <h3>영화를 불러올 수 없어요</h3>

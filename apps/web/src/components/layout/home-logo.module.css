@@ -1,0 +1,27 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  white-space: nowrap;
+}
+.mark {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 5px;
+  gap: 3px;
+  width: 25px;
+  height: 25px;
+  background: var(--accent);
+  border-radius: 7px;
+}
+.mark i { background: #fff; border-radius: 50%; }
+
+@media (max-width: 600px) {
+  .logo { font-size: 17px; gap: 6px; }
+  .mark { width: 21px; height: 21px; padding: 4px; }
+}

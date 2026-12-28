@@ -1,5 +1,5 @@
 "use client";
-import { BackIcon } from "@/components/ui/back-icon";
+import { GroupBackButton } from "./group-navigation";
 import type { ReactNode } from "react";
 import type { GroupMember } from "@/types/group";
 import { MemberFace } from "./member-face";
@@ -15,11 +15,7 @@ export function GroupDetailHeader({ groupName, photo, members, onBack, onOpenMem
   onOpenMembers: () => void;
 }) {
   return <header>
-    <div className={styles.top}>
-      <button type="button" className={styles.back} onClick={onBack}>
-        <BackIcon /> 그룹
-      </button>
-    </div>
+    <GroupBackButton onBack={onBack} />
     <div className={styles.identity}>
       {photo}
       <div className={styles.identityText}>

@@ -1,4 +1,8 @@
+/* 출연작 수가 적어도 중앙 모달과 모바일 시트의 닫기 버튼이 이동하지 않게 한다. */
+:global(dialog):has(> .profile) { height: min(100dvh, 960px); }
 .profile { display: flex; align-items: center; gap: 24px; margin-bottom: 32px; }
+.profile > div { min-width: 0; overflow-wrap: anywhere; }
+.movieTitle, .character { overflow-wrap: anywhere; }
 .photo { display: grid; place-items: center; width: 96px; height: 120px; flex-shrink: 0; border-radius: 14px; object-fit: cover; background: light-dark(#eeeef0,#2d2d33); color: light-dark(#74747e,#aaaab5); }
 .profile h3 { margin: 0; font-size: 26px; letter-spacing: -.8px; }
 .profile p { margin: 8px 0 0; color: light-dark(#72727c,#adadb8); font-size: 14px; }
@@ -11,12 +15,13 @@
 .movie { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: 10px; }
 .movie:focus-visible, .more:focus-visible { outline: 2px solid light-dark(#ff5128,#ff7454); outline-offset: 5px; }
 .poster { display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 10px; background: light-dark(#eeeef0,#2d2d33); color: light-dark(#85858f,#aaaab3); }
+.poster > span { width: 100%; height: 100%; border-radius: inherit; }
 .poster img { object-fit: cover; transition: transform 180ms ease; }
 .movie:hover .poster img { transform: scale(1.035); }
-.movieTitle { margin-top: 12px; font-size: 15px; font-weight: 700; line-height: 1.5; word-break: keep-all; }
+.movieTitle { width: 100%; margin-top: 12px; font-size: 15px; font-weight: 700; line-height: 1.5; word-break: keep-all; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 5px; color: light-dark(#72727c,#adadb8); font-size: 12px; }
 .rating { display: inline-flex; align-items: center; gap: 3px; color: light-dark(#c54224,#ff967c); }
-.character { margin-top: 5px; font-size: 12px; line-height: 1.5; color: light-dark(#72727c,#adadb8); }
+.character { width: 100%; min-height: 1lh; margin-top: 5px; font-size: 12px; line-height: 1.5; color: light-dark(#72727c,#adadb8); }
 .status { padding: 36px 0; text-align: center; color: light-dark(#72727c,#adadb8); }
 .more { display: block; margin: 28px auto 0; padding: 12px 24px; border: 0; border-radius: 24px; background: light-dark(#eeeef0,#2d2d33); color: light-dark(#38383f,#e0e0e6); font: inherit; font-size: 14px; cursor: pointer; }
 @media (max-width: 600px) { .movies { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; } .profile { gap: 18px; } .profile h3 { font-size: 22px; } }

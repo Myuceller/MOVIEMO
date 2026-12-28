@@ -1,9 +1,10 @@
 "use client";
 
 import { Pencil } from "lucide-react";
-import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
+import { MovieWatchAvailability, WatchAvailabilitySkeleton } from "@/components/movies/movie-watch-availability";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { ratingToTier, themes, type FilmLog } from "@/lib/scene-model";
+import { ModalFooter } from "./ui";
 import styles from "./record-view.module.css";
 
 const dotted = (day: string) => day.replaceAll("-", ".");
@@ -23,15 +24,7 @@ export function RecordView({ movie, entry, history, onSelect, onEdit, onRewatch 
   return <div className={styles.view}>
     <div className={styles.columns}>
       <div className={styles.summary}>
-        <div className={styles.film}>
-          {/* The original poster URL is also used by the Canvas PNG exporter. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={movie.poster} alt="" />
-          <div className={styles.about}>
-            <h3>{movie.title}</h3>
-            <p>{[movie.year, ...movie.genres.slice(0, 2)].filter(Boolean).join(" · ")}{movie.director && <><br />{movie.director}</>}</p>
-          </div>
-        </div>
+        <RecordFilm movie={movie} />
         {movie.source === "tmdb" && <div className={styles.watch}><MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} /></div>}
         <dl className={styles.stats}>
           <div><dt>별점</dt><dd className={styles.rating}>{entry.rating === null ? "나중에" : `★ ${entry.rating.toFixed(1)}`}</dd></div>
@@ -53,9 +46,59 @@ export function RecordView({ movie, entry, history, onSelect, onEdit, onRewatch 
         </div>}
       </div>
     </div>
-    <div className={styles.actions}>
-      <button type="button" className={styles.rewatch} onClick={onRewatch}>재관람 기록</button>
-      <button type="button" className={styles.edit} onClick={onEdit}><Pencil size={17} aria-hidden="true" />수정하기</button>
-    </div>
+    <RecordActions onRewatch={onRewatch} onEdit={onEdit} />
   </div>;
+}
+
+function RecordFilm({ movie }: { movie: Movie }) {
+  return (
+    <div className={styles.film}>
+      {/* The original poster URL is also used by the Canvas PNG exporter. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={movie.poster} alt="" />
+      <div className={styles.about}>
+        <h3>{movie.title}</h3>
+        <p>{[movie.year, ...movie.genres.slice(0, 2)].filter(Boolean).join(" · ")}{movie.director && <><br />{movie.director}</>}</p>
+      </div>
+    </div>
+  );
+}
+
+function RecordActions({ onRewatch, onEdit }: { onRewatch?: () => void; onEdit?: () => void }) {
+  return (
+    <ModalFooter>
+      <div className={styles.actions} aria-hidden={!onEdit || undefined}>
+        <button type="button" className={styles.rewatch} disabled={!onRewatch} onClick={onRewatch}>재관람 기록</button>
+        <button type="button" className={styles.edit} disabled={!onEdit} onClick={onEdit}><Pencil size={17} aria-hidden="true" />수정하기</button>
+      </div>
+    </ModalFooter>
+  );
+}
+
+export function RecordViewSkeleton({ movie }: { movie?: Movie }) {
+  return (
+    <div className={styles.view} aria-hidden="true" inert>
+      <div className={styles.columns}>
+        <div className={styles.summary}>
+          {movie ? <RecordFilm movie={movie} /> : (
+            <div className={styles.film}>
+              <span className={styles.pendingPoster} />
+              <span className={styles.pendingLine} />
+            </div>
+          )}
+          {(!movie || movie.source === "tmdb") && <div className={styles.watch}><WatchAvailabilitySkeleton /></div>}
+          <dl className={styles.stats}>
+            {["별점", "본 날", "티어"].map(label => (
+              <div key={label}><dt>{label}</dt><dd>…{label === "본 날" && <small>…</small>}</dd></div>
+            ))}
+          </dl>
+        </div>
+        <div className={styles.writing}>
+          <span className={styles.pendingLine} />
+          <span className={styles.pendingLine} />
+        </div>
+      </div>
+      <RecordActions />
+    </div>
+  );
 }

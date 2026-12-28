@@ -1,7 +1,7 @@
 "use client";
 
 import type { MovieListResponse } from "@/types/movie";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import shimmer from "@/components/ui/content-skeleton.module.css";
 import styles from "./moviemo.module.css";
 import { Segmented } from "./segmented";
 
@@ -16,7 +16,19 @@ export function CatalogMode({ mode, onChange }: { mode: LibraryMode; onChange: (
 
 export function CatalogFeedback({ result, onRetry, onDemo }: { result: CatalogResult; onRetry: () => void; onDemo: () => void }) {
   if (!result) {
-    return <ContentSkeleton variant="movie-rows" count={4} label="영화를 불러오고 있어요" />;
+    return (
+      <div className={styles.pickerList} role="status" aria-label="영화를 불러오고 있어요">
+        {Array.from({ length: 10 }, (_, index) => (
+          <button type="button" key={index} disabled aria-hidden="true">
+            <i className={`${styles.pickerPoster} ${shimmer.block}`} />
+            <span>
+              <strong className={shimmer.block} />
+              <small className={shimmer.block} />
+            </span>
+          </button>
+        ))}
+      </div>
+    );
   }
   if (result.status === "success") return null;
   return <div className={styles.catalogFeedback} role="alert">

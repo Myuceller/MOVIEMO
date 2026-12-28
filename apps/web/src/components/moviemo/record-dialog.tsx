@@ -3,17 +3,17 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Send } from "lucide-react";
-import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
+import { MovieWatchAvailability, WatchAvailabilitySkeleton } from "@/components/movies/movie-watch-availability";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getAcceptedFriendIds, type AccountId, type SceneState } from "@/lib/scene-store";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { RecordEditorSkeleton } from "./record-editor-skeleton";
 import type { RecordEditorProps } from "./record-editor";
 import { Modal } from "./ui";
-import { RecordView } from "./record-view";
+import { RecordView, RecordViewSkeleton } from "./record-view";
 import styles from "./moviemo.module.css";
 
 const RecordEditor = dynamic(() => import("./record-editor").then(module => module.RecordEditor), {
-  loading: () => <LoadingIndicator />,
+  loading: () => <RecordEditorSkeleton />,
 });
 
 /** Long TMDB synopses fold to three lines; the toggle only appears when the text really overflows. */
@@ -51,6 +51,39 @@ function MovieSynopsis({ text }: { text: string }) {
   );
 }
 
+function RecordIntro({ movie, onRecommend }: { movie: Movie; onRecommend?: () => void }) {
+  return (
+    <div className={styles.filmIntro}>
+      {/* The original poster URL is also used by the Canvas PNG exporter. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={movie.poster} alt={`${movie.title} 포스터`} />
+      <div>
+        <p className={styles.originalTitle}>{movie.originalTitle}</p>
+        <p className={styles.muted} aria-busy={movie.source === "tmdb" && !movie.detailLoaded}>
+          {movie.year ?? "개봉일 미정"}{movie.director && ` · ${movie.director}`}
+          <br />{movie.genres.join(" / ")}
+        </p>
+        <MovieSynopsis text={movie.description} />
+        {onRecommend && (
+          <div className={styles.buttonRow}>
+            <button type="button" className={styles.outlineButton} onClick={onRecommend}>
+              <Send size={15} /> 친구에게 추천
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export type OpeningRecord = { movieId: string; movie?: Movie; showSavedRecord: boolean };
+
+interface PendingRecordProps {
+  pending: OpeningRecord;
+  beforeClose: () => boolean;
+  onClose: () => void;
+}
+
 type LeaveAction = "close" | "rewatch" | "recommend";
 
 type RecordDialogProps = RecordEditorProps & {
@@ -63,17 +96,45 @@ type RecordDialogProps = RecordEditorProps & {
   watchlist?: { saved: boolean; busy: boolean; onToggle: () => void };
 };
 
-export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, onRecommend, watchlist, ...editorProps }: RecordDialogProps) {
-  const { movie, personal } = editorProps;
-  const isLoadingDetails = movie.source === "tmdb" && !movie.detailLoaded;
+export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
   const dirtyRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [pendingAction, setPendingAction] = useState<LeaveAction | null>(null);
   const keepWritingButton = useRef<HTMLButtonElement>(null);
   // A saved record opens for reading first; the form only appears after choosing to edit.
   const [isEditing, setIsEditing] = useState(false);
-  const [viewedId, setViewedId] = useState(editorProps.entry?.id);
+  const [viewedId, setViewedId] = useState<string>();
+
+  // Keep the same dialog open while the archive arrives, including focus and scroll.
+  if ("pending" in props) {
+    const { movie, showSavedRecord } = props.pending;
+    const title = showSavedRecord ? "나의 기록" : movie?.title ?? "영화 기록";
+    return (
+      <Modal
+        title={title}
+        historyKey="moviemoMovie"
+        beforeClose={props.beforeClose}
+        onClose={props.onClose}
+        wide
+        scrollRef={scrollRef}
+      >
+        <span className="sr-only" role="status">감상 기록을 불러오고 있어요</span>
+        {showSavedRecord ? <RecordViewSkeleton movie={movie} /> : (
+          <div inert aria-hidden="true">
+            {movie && <RecordIntro movie={movie} />}
+            <div className={styles.watchLater}>보고 싶은 영화에 저장</div>
+            {movie?.source === "tmdb" && <WatchAvailabilitySkeleton />}
+            <RecordEditorSkeleton />
+          </div>
+        )}
+      </Modal>
+    );
+  }
+
+  const { readOnly = false, onLogin, onClose, beforeClose, onRecommend, watchlist, ...editorProps } = props;
+  const { movie, personal } = editorProps;
   const history = editorProps.state.logs.filter(log => log.userId === editorProps.state.userId && log.movieId === movie.id);
-  const entry = history.find(log => log.id === viewedId) ?? editorProps.entry;
+  const entry = editorProps.entry && (history.find(log => log.id === viewedId) ?? editorProps.entry);
   const viewed = !readOnly && personal && !isEditing ? entry : undefined;
 
   function canLeaveRecord(action: LeaveAction) {
@@ -104,29 +165,22 @@ export function RecordDialog({ readOnly = false, onLogin, onClose, beforeClose, 
   }
 
   return <>
-    <Modal title={viewed ? "나의 기록" : movie.title} historyKey="moviemoMovie" onClose={onClose} beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false} wide>
+    <Modal
+      title={viewed ? "나의 기록" : movie.title}
+      historyKey="moviemoMovie"
+      onClose={onClose}
+      beforeClose={() => canLeaveRecord("close") && beforeClose?.() !== false}
+      wide
+      scrollRef={scrollRef}
+    >
       {viewed ? <RecordView movie={movie} entry={viewed} history={history} onSelect={setViewedId} onRewatch={editorProps.onRewatch}
-        onEdit={() => { document.querySelector("dialog[open]")?.scrollTo(0, 0); setIsEditing(true); }} /> : <>
-      <div className={styles.filmIntro}>
-        {/* The original poster URL is also used by the Canvas PNG exporter. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={movie.poster} alt={`${movie.title} 포스터`} />
-        <div>
-          <p className={styles.originalTitle}>{movie.originalTitle}</p>
-          <p className={styles.muted} aria-busy={isLoadingDetails}>
-            {movie.year ?? "개봉일 미정"}{movie.director && ` · ${movie.director}`}
-            <br />{movie.genres.join(" / ")}
-          </p>
-          <MovieSynopsis text={movie.description} />
-          {!personal && (
-            <div className={styles.buttonRow}>
-              <button type="button" className={styles.outlineButton} onClick={() => { if (canLeaveRecord("recommend")) onRecommend(); }}>
-                <Send size={15} /> 친구에게 추천
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+        onEdit={() => {
+          scrollRef.current?.scrollTo(0, 0);
+          setIsEditing(true);
+        }} /> : <>
+      <RecordIntro movie={movie} onRecommend={personal ? undefined : () => {
+        if (canLeaveRecord("recommend")) onRecommend();
+      }} />
       {history.length === 0 && watchlist && (
         <button type="button" className={styles.watchLater} aria-pressed={watchlist.saved} aria-disabled={watchlist.busy} onClick={watchlist.onToggle}>
           <Bookmark size={18} fill={watchlist.saved ? "currentColor" : "none"} aria-hidden="true" />

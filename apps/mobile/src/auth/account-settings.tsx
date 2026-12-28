@@ -27,7 +27,11 @@ function ServiceLink({ document }: { document: DocumentName }) {
   const [reading, setReading] = useState(false);
   return (
     <>
-      <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setReading(true)}>
+      <Pressable
+        accessibilityRole="button"
+        style={{ minHeight: 44, maxWidth: "100%", justifyContent: "center" }}
+        onPress={() => setReading(true)}
+      >
         <Text style={styles.accent}>{pages[document]} 보기</Text>
       </Pressable>
       {reading && <PolicyReader document={document} onClose={() => setReading(false)} />}

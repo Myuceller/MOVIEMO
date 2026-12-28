@@ -17,7 +17,7 @@ if (typeof document !== "undefined" && document.querySelector("script[data-saved
 }
 
 const SignupCompletion = dynamic(() => import("@/components/auth/signup-completion").then(module => module.SignupCompletion), {
-  loading: WorkspaceLoading,
+  loading: () => <WorkspaceLoading />,
 });
 
 // 첫 프레임이 표시되기 전에 캐릭터가 새 DOM으로 교체되지 않게 한다.
@@ -78,7 +78,9 @@ export function MoviemoApp() {
 
   if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   if (loadError) throw loadError;
-  if (session.loading || !workspace) return <WorkspaceLoading />;
+  if (session.loading || !workspace) {
+    return <WorkspaceLoading isMember={session.loading ? undefined : !!session.user} />;
+  }
   const { Workspace } = workspace;
   return <Workspace key={session.user?.id} user={session.user} />;
 }

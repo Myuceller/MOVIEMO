@@ -113,11 +113,20 @@
 .profileSummary { display:flex; flex-direction:column; align-items:center; gap:14px; padding:4px 0 24px; }
 .profileName { max-width:100%; overflow-wrap:anywhere; text-align:center; font-size:20px; font-weight:650; }
 .profileStats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0 0 24px; }
-.profileStats > button { padding:22px 10px; border:0; border-radius:18px; background:light-dark(#f5f5f7,#292930); font:inherit; text-align:center; cursor:pointer; }
+.profileStats > button { container-type:inline-size; min-width:0; padding:22px 10px; border:0; border-radius:18px; background:light-dark(#f5f5f7,#292930); font:inherit; text-align:center; cursor:pointer; }
 .profileStats > button:hover { background:light-dark(#ebebef,#383840); }
 .profileStats > button:focus-visible { outline:2px solid light-dark(#e84b29,#ff7454); outline-offset:4px; }
 .statLabel { display:flex; align-items:center; justify-content:center; gap:6px; color:light-dark(#62626c,#b8b8c2); font-size:13px; }
-.statValue { display:block; margin:12px 0 0; color:light-dark(#222,#ececee); font-size:32px; font-weight:700; font-variant-numeric:tabular-nums; }
+.statValue {
+  display:block;
+  margin:12px 0 0;
+  color:light-dark(#222,#ececee);
+  /* 단위 자리를 남기고 긴 숫자에 맞춰 양쪽 글자 크기를 함께 줄인다. */
+  font-size:clamp(14px,calc((100cqw - 20px) / var(--count-characters) * 1.55),32px);
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
 .statValue > span { margin-left:4px; color:light-dark(#73737b,#adadb8); font-size:13px; font-weight:400; }
 .profileActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .logoutButton, .settingsButton { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:48px; padding:12px; border:1px solid light-dark(#e3e3e8,#3b3b42); border-radius:999px; background:var(--surface); color:light-dark(#55555d,#c3c3cc); font:inherit; font-size:14px; font-weight:600; cursor:pointer; text-decoration:none; }
@@ -170,7 +179,7 @@
 .links { align-items: center; }
 .links button { min-height: 40px; }
 /* Round icon buttons, no text. Kakao: #FEE500 with the black symbol. Google: white with a 1px #747775 border and the G mark. */
-.socialSignIn { display: flex; justify-content: center; gap: 16px; margin-top: 2px; }
+.socialSignIn { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 2px; }
 .socialSignIn .error { flex-basis: 100%; text-align: center; }
 .form .socialButton { flex: none; display: grid; place-items: center; width: 52px; height: 52px; min-height: 0; padding: 0; border-radius: 50%; }
 .form .socialButton[data-provider="kakao"] { border-radius: 50%; }
@@ -186,12 +195,21 @@
   .collage::after { inset: 0 0 0 auto; width: 120px; height: auto; background: linear-gradient(90deg, transparent, var(--surface)); }
   .collageColumn { flex: 1 1 0; width: auto; gap: 14px; }
   .collageColumn > * { width: 100%; height: auto; aspect-ratio: 2 / 3; }
-  .panel { flex: 1 1 0; margin: 0; padding: 48px; display: grid; align-content: center; overflow-y: auto; }
+  .panel { flex: 1 1 0; margin: 0; padding: 48px; display: grid; align-content: safe center; overflow-y: auto; }
 }
 
-/* SIGN-UP PAGE · no poster wall, a small centred title, roomier and bolder fields */
-.signupLabel { margin: 0; padding: max(18px, env(safe-area-inset-top)) 24px 22px; text-align: center; font-size: 15px; font-weight: 700; color: light-dark(#55555d,#c3c3cc); }
-.page[data-mode="signup"] .collage, .page[data-mode="signup"] .brand { display: none; }
+/* SIGN-UP PAGE */
+.signupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 0 18px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+}
+.page[data-mode="signup"] .collage { display: none; }
 .page[data-mode="signup"] .panel { flex: 1 0 auto; margin-top: 0; justify-content: flex-start; }
 .page[data-mode="signup"] .form { gap: 20px; padding-top: 26px; }
 .page[data-mode="signup"] .field { gap: 4px; }
@@ -203,3 +221,21 @@
   .page[data-mode="signup"] .panel { display: block; padding-top: 0; }
 }
 .page[data-mode="signup"] .links { justify-content: center; margin-top: 8px; }
+
+.returnPage {
+  width: min(440px, calc(100% - 40px));
+  margin: clamp(24px, 8vh, 96px) auto;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.returnPage h1 { font-size: 28px; letter-spacing: -.045em; }
+.returnPage p { line-height: 1.6; }
+.returnAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

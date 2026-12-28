@@ -6,6 +6,7 @@
 .root .primary { background:light-dark(#191919, #f0f0f2); color:var(--on-ink); border-color:light-dark(#191919, #f0f0f2); font-weight:700; }
 .heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:18px 0 10px; }
 .heading h2 { font-size:22px; margin:0; letter-spacing:-.7px; }
+.heading h1,.heading h2,.body strong { min-width:0; overflow-wrap:anywhere; }
 .heading h3 { margin:0; font-size:18px; overflow-wrap:anywhere; }
 .muted,.root small { color:light-dark(#707079, #b5b5bf); font-size:13px; }
 .badge { background:light-dark(#f2f2f5, #28282d); padding:4px 10px; border-radius:30px; font-size:12px; white-space:nowrap; }
@@ -61,7 +62,14 @@
 .result span { flex:1; min-width:0; }
 .result small { display:block; }
 .result b { font-size:12px; flex:none; }
-.root .save { width:100%; position:sticky; bottom:6px; margin-top:16px; }
+.root .save { flex:none; width:100%; margin-top:16px; }
+/* Scroll the fields independently so the save action cannot obscure the picker. */
+@media (min-height:360px) {
+  dialog[open]:has(> .editor) { display:flex; flex-direction:column; }
+  dialog[open]:has(> .editor)>:not(.editor) { flex:none; }
+  .editor { display:flex; flex-direction:column; min-height:0; }
+  .editorBody { min-height:0; overflow:auto; padding:0 6px; margin:0 -6px; }
+}
 .error { color:light-dark(#ad2e19, #ff8a70); }
 .confirm { padding:16px; background:light-dark(#fff0eb, #432922); border-radius:12px; }
 .shared { max-width:760px; margin:0 auto; padding:32px 20px; }
@@ -121,8 +129,8 @@
   .root .sortBar>button { font-size:11px; gap:1px; }
 }
 /* Stable picker row geometry reserves poster space and keeps the scrollbar exact. */
-.root .result { height:76px; box-sizing:border-box; }
-.result img { flex:none; width:36px; height:54px; }
+.root .result { display:flex; align-items:center; height:76px; box-sizing:border-box; }
+.result img,.resultPoster { flex:none; width:36px; height:54px; }
 .resultText small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .results { height:320px; max-height:none; overflow-anchor:none; overscroll-behavior-y:contain; }
 .resultMeta { height:44px; }
@@ -133,23 +141,28 @@
 .itemsSummary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; }
 .itemsSummary h3 { margin:0; font-size:15px; font-weight:600; }
 .itemsEditor { max-height:360px; overflow:auto; overflow-anchor:none; scrollbar-width:thin; scrollbar-color:light-dark(#dcdce3, #3a3a41) transparent; }
-.loadingStatus { display:flex; align-items:center; gap:8px; margin:14px 0; color:light-dark(#85858f, #b5b5bf); font-size:13px; }
-.loadingSpinner { width:15px; height:15px; flex:none; border:2px solid light-dark(#e3e3e9, #3a3a41); border-top-color:light-dark(#85858f, #666670); border-radius:50%; animation:listSpin .8s linear infinite; }
 .skeleton { background:linear-gradient(100deg,light-dark(#ececf1, #28282d) 20%,light-dark(#f8f8fa, #393940) 45%,light-dark(#ececf1, #28282d) 70%); background-size:220% 100%; animation:listShimmer 1.6s ease-in-out infinite; border-radius:6px; }
-.skeletonTitle { width:55%; height:23px; margin:5px 0 12px; }
-.skeletonLine { width:70%; height:12px; margin:8px 0; }
-.skeletonRail { display:flex; gap:8px; overflow:hidden; margin:16px 0 20px; }
-.skeletonRail .skeletonPoster { flex:0 0 88px; height:132px; }
-.skeletonPoster { width:100%; aspect-ratio:2/3; }
-.loadingFilmGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px 12px; }
+.skeletonTitle { display:flex; align-items:center; width:55%; min-height:32px; }
+.skeletonTitle span { width:100%; height:18px; }
+.badge.skeleton { width:65px; height:calc(1lh + 8px); border-radius:30px; }
+.skeletonRail { display:flex; gap:8px; overflow:hidden; }
+.skeletonRail .posterSlot { position:static; flex:none; }
+.cardFooter { min-height:44px; }
+.cardFooter .skeleton { width:28px; height:1lh; }
+.cardFooter .skeleton:last-child { width:80px; }
+.pendingOwner { display:inline-block; vertical-align:middle; width:70px; height:1em; }
+.heading h1.skeleton { width:55%; height:1lh; }
+.muted.skeleton { width:120px; height:1lh; }
+.pendingReport { width:56px; height:40px; }
+.pendingReport[data-member] { width:96px; height:44px; }
+.filmTile h3.skeleton,.resultText strong.skeleton { width:70%; height:1lh; }
+.filmTile small.skeleton,.resultText small.skeleton { width:38%; height:1lh; }
 .posterSlot { position:absolute; top:0; width:88px; height:132px; }
 .loadingPoster { position:relative; width:100%; height:100%; overflow:hidden; border-radius:8px; }
 .imageSkeleton { position:absolute; inset:0; }
 .loadingPoster img[data-ready=false] { opacity:0; }
-@keyframes listSpin { to { transform:rotate(360deg); } }
 @keyframes listShimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
-@media(min-width:700px) { .loadingFilmGrid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
-@media(prefers-reduced-motion:reduce) { .skeleton,.loadingSpinner { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .skeleton { animation:none; } }
 
 /* Tier-board picker: group discovery controls and results into one quiet surface. */
 .root.tierPicker { min-width:0; margin:0; padding:16px; border:1px solid light-dark(#e8e8ed, #3a3a41); border-radius:16px; background:var(--surface); }

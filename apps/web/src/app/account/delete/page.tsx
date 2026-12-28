@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Archive, Users, UserRoundMinus, HardDrive } from "lucide-react";
+import { Archive, Users, UserRoundMinus, HardDrive } from "lucide-react";
+import { AccountHeader } from "@/components/layout/account-header";
 import { AccountDeletionPanel } from "@/components/account-deletion/account-deletion-panel";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import { PolicyMain } from "@/components/policies/policy-main";
@@ -15,13 +16,8 @@ export const metadata: Metadata = {
 export default function DeleteAccountPage() {
   return (
     <PolicyMain className={styles.page}>
-      <Link href="/" prefetch={false} className={styles.back}>
-        <ArrowLeft size={17} aria-hidden="true" /> 무비모 홈
-      </Link>
-      <header className={styles.heading}>
-        <h1>회원 탈퇴</h1>
-        <p>무비모 계정과 영화 기록을 삭제하면 복구할 수 없어요.</p>
-      </header>
+      <AccountHeader title="회원 탈퇴" backHref="/settings" />
+      <p className={styles.warning}>무비모 계정과 영화 기록을 삭제하면 복구할 수 없어요.</p>
       <div className={styles.layout}>
         <section aria-labelledby="deletion-guide">
           <h2 id="deletion-guide">탈퇴 전 확인해 주세요</h2>

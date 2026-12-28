@@ -1,118 +1,79 @@
 "use client";
 
-import { SafetyHistory } from "./safety-history";
-
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { AccountHeader } from "@/components/layout/account-header";
 import type { User } from "@supabase/supabase-js";
-import { ChevronRight, KeyRound, LogOut } from "lucide-react";
-import { BackIcon } from "@/components/ui/back-icon";
+import { UserRound, Settings2 } from "lucide-react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { PolicyLinks } from "@/components/policies/policy-links";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { getSupabaseClient } from "@/lib/supabase/client";
-import { authMessage } from "@/lib/supabase/auth-errors";
-import { SocialSettings } from "./social-settings";
 import { useOwnProfile } from "@/hooks/use-own-profile";
+import { AccountActions } from "./account-actions";
+import { AvatarEditorSkeleton } from "./avatar-editor-skeleton";
+import { SocialSettings } from "./social-settings";
+import { SafetyHistory } from "./safety-history";
 import styles from "./account-settings.module.css";
 
+const AvatarEditor = lazy(async () => ({
+  default: (await import("./avatar-editor")).AvatarEditor,
+}));
+
 export function AccountSettings({ user }: { user: User }) {
-  const router = useRouter();
-  const own = useOwnProfile(user.id);
-  const pending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState("");
-  const [isSigningOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState("");
+  const { profile, loading, error, reload } = useOwnProfile(user.id);
+  // 두 요청 모두 프로필 전체를 반환하므로 이전 응답이 최신 편집을 덮지 않도록 순차 저장한다.
+  const [saving, setSaving] = useState<"avatar" | "profile" | null>(null);
 
-  async function signOut() {
-    if (isSigningOut) return;
-    setSigningOut(true);
-    setSignOutError("");
-    try {
-      const { error } = await getSupabaseClient().auth.signOut({ scope: "local" });
-      if (error) throw error;
-      router.replace("/app");
-    } catch (error) {
-      setSignOutError(authMessage(error));
-      setSigningOut(false);
-    }
-  }
+  return (
+    <main id="main" className={styles.page}>
+      <AccountHeader title="계정 설정" backHref="/app" />
 
-  async function resetPassword() {
-    if (!user?.email || pending.current) return;
-    pending.current = true;
-    setBusy(true); setError("");
-    try {
-      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(user.email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
-      });
-      if (error) throw error;
-      setSent(true);
-    } catch (error) { setError(authMessage(error)); }
-    finally { pending.current = false; setBusy(false); }
-  }
+      <section className={`${styles.card} ${styles.profileSummary}`} aria-label="내 프로필" aria-busy={loading}>
+        {(loading || profile) && (
+          <Suspense fallback={<AvatarEditorSkeleton email={user.email} />}>
+            <AvatarEditor
+              profile={profile}
+              email={user.email}
+              disabled={saving !== null}
+              onSavingChange={isSaving => setSaving(isSaving ? "avatar" : null)}
+            />
+          </Suspense>
+        )}
+        {error && <div className={styles.retry} role="alert">
+          {error}
+          <button type="button" onClick={reload}>다시 시도</button>
+        </div>}
+      </section>
 
-  const emailLogin = user.identities?.some(identity => identity.provider === "email");
+      <div className={styles.layout}>
+        <section className={styles.card} aria-labelledby="account-heading">
+          <h2 id="account-heading" className={styles.cardTitle}>
+            <UserRound aria-hidden="true" />프로필 설정
+          </h2>
+          <SocialSettings
+            profile={profile}
+            loading={loading}
+            isSaving={saving === "profile"}
+            disabled={saving !== null}
+            onSavingChange={isSaving => setSaving(isSaving ? "profile" : null)}
+          />
+        </section>
 
-  return <main id="main" className={styles.page}>
-    <Link href="/app" className={styles.back}><BackIcon />무비모</Link>
-    <header className={styles.heading}>
-      <span>YOUR ACCOUNT</span>
-      <h1>계정 설정</h1>
-      <p>프로필과 공개 범위를 관리하세요.</p>
-    </header>
-    <div className={styles.layout}>
-    <section className={styles.card} aria-labelledby="account-heading">
-      <div className={styles.cardHeading}>
-        <h2 id="account-heading">프로필 설정</h2>
-        <p>친구들에게 보여질 내 정보를 설정해요.</p>
+        <div className={styles.preferences}>
+          <section className={styles.card} aria-labelledby="appearance-heading">
+            <h2 id="appearance-heading" className={styles.cardTitle}>
+              <Settings2 aria-hidden="true" />화면 모드
+              <span className={styles.instant}>이 기기에 바로 적용</span>
+            </h2>
+            <AppearancePicker />
+          </section>
+          <section className={`${styles.card} ${styles.accountMenu}`} aria-label="보안 및 계정 관리">
+            <SafetyHistory viewerId={user.id} />
+            <AnalyticsPreferences variant="settings" />
+            <AccountActions user={user} />
+          </section>
+        </div>
       </div>
-      <SocialSettings key={user.id} profile={own.profile} error={own.error} loading={own.loading} onRetry={own.reload}>
-        <dl className={styles.details}><div><dt>이메일</dt><dd>{user.email || "연결된 이메일 없음"}</dd></div></dl>
-      </SocialSettings>
-    </section>
-    <div className={styles.accountActions}>
-    <section className={styles.card} aria-labelledby="appearance-heading">
-      <div className={styles.cardHeading}>
-        <h2 id="appearance-heading">화면 설정</h2>
-        <p>이 기기에서 사용할 화면 모드를 선택하세요.</p>
-      </div>
-      <AppearancePicker />
-    </section>
-    <section className={styles.card} aria-labelledby="safety-heading">
-      <h2 id="safety-heading">신고 및 차단</h2>
-      <SafetyHistory key={user.id} viewerId={user.id} />
-    </section>
-    <AnalyticsPreferences variant="settings" />
-    {emailLogin && <section className={styles.card} aria-labelledby="security-heading">
-      <h2 id="security-heading">보안</h2>
-      <div className={styles.security}><div><strong>비밀번호</strong><p>가입한 이메일로 재설정 링크를 받아요.</p></div>
-        <button type="button" disabled={busy || sent || !user.email} onClick={resetPassword}>
-          {busy ? <LoadingIndicator size="small" label="전송 중…" /> : <><KeyRound size={17} aria-hidden="true" />{sent ? "메일 전송 완료" : "비밀번호 재설정"}</>}
-        </button>
-      </div>
-      {sent && <p role="status" className={styles.success}>메일을 확인해 주세요. 링크는 이 브라우저에서 열어 주세요.</p>}
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-    </section>}
-    <section className={styles.card} aria-labelledby="session-heading">
-      <h2 id="session-heading">계정 관리</h2>
-      <div className={styles.session}>
-        <div><strong>로그아웃</strong><p>이 기기에서 로그아웃해요.</p></div>
-        <button type="button" disabled={isSigningOut} onClick={() => void signOut()}>
-          {isSigningOut ? <LoadingIndicator size="small" label="로그아웃 중…" /> : <><LogOut size={17} aria-hidden="true" />로그아웃</>}
-        </button>
-      </div>
-      {signOutError && <p role="alert" className={styles.error}>{signOutError}</p>}
-      <Link href="/account/delete" prefetch={false} className={styles.withdrawal}>
-        회원 탈퇴 <ChevronRight size={16} aria-hidden="true" />
-      </Link>
-    </section>
-    </div>
-    </div>
-    <PolicyLinks />
-  </main>;
+      <footer className={styles.footer}><PolicyLinks /></footer>
+    </main>
+  );
 }

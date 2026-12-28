@@ -20,7 +20,6 @@ interface MovieDetailPageProps {
   baseUrl: string;
   movieId: string;
   onRecord: (movie: MovieDetail) => void;
-  onBackToFilms: () => void;
 }
 
 type MovieRequestState =
@@ -32,7 +31,6 @@ export function MovieDetailPage({
   baseUrl,
   movieId,
   onRecord,
-  onBackToFilms,
 }: MovieDetailPageProps) {
   const styles = useStyles();
   const { width, height } = useWindowDimensions();
@@ -40,14 +38,6 @@ export function MovieDetailPage({
 
   return (
     <View style={[styles.page, { minHeight: height / 2, marginTop: isWide ? 42 : 23 }]}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="영화 둘러보기"
-        onPress={onBackToFilms}
-        style={({ pressed }) => [styles.backLink, pressed && styles.pressed]}
-      >
-        <Text style={styles.backText}>← 영화 둘러보기</Text>
-      </Pressable>
       <MovieContent
         key={`${baseUrl}/${movieId}`}
         baseUrl={baseUrl}
@@ -59,7 +49,7 @@ export function MovieDetailPage({
   );
 }
 
-type MovieContentProps = Omit<MovieDetailPageProps, "onBackToFilms"> & { isWide: boolean };
+type MovieContentProps = MovieDetailPageProps & { isWide: boolean };
 
 function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps) {
   const styles = useStyles();
@@ -180,8 +170,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
     marginBottom: 54,
     paddingHorizontal: 24,
   },
-  backLink: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start", marginBottom: 28 },
-  backText: { color: colors.text, fontSize: 16, lineHeight: 20 },
   pressed: { opacity: 0.65 },
   error: { gap: 16, alignItems: "center" },
   detail: { gap: 20 },

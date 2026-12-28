@@ -18,6 +18,18 @@ async function readArchiveLayout(page) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     const heading = section.querySelector("h1").getBoundingClientRect();
+    const collectionTabs = section.querySelector('[aria-label="컬렉션 보기"]');
+    const controls = collectionTabs
+      ? [
+          collectionTabs,
+          ...collectionTabs.querySelectorAll("button"),
+          [...section.querySelectorAll("button")].find(button => button.textContent.includes("다시 본 영화")),
+        ]
+      : [...section.querySelectorAll('aside input, aside [role="group"], aside select')];
+    const controlRects = controls.map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    });
     const footerTop = document.querySelector("footer").getBoundingClientRect().top;
     const nestedScroll = [main, ...main.querySelectorAll("*")].some((element) =>
       element.scrollHeight > element.clientHeight + 1 &&
@@ -30,12 +42,31 @@ async function readArchiveLayout(page) {
     return {
       headingTop: heading.top,
       headingLeft: heading.left,
+      controlRects,
       footerTop,
       viewportHeight: innerHeight,
       footerGap: footerTop - contentEnd,
       nestedScroll,
     };
   });
+}
+
+export async function checkSegmentHighlight(page, label) {
+  const layout = await page.$eval(`[role="group"][aria-label="${label}"]`, async group => {
+    const highlight = group.querySelector(':scope > span[aria-hidden="true"]');
+    await Promise.all(highlight.getAnimations().map(animation => animation.finished));
+    const selected = group.querySelector('button[aria-pressed="true"]');
+    const button = selected.getBoundingClientRect();
+    const pill = highlight.getBoundingClientRect();
+    return {
+      label: selected.textContent,
+      leftGap: Math.abs(button.left - pill.left),
+      rightGap: Math.abs(button.right - pill.right),
+      overflow: [...group.querySelectorAll("button")].some(tab => tab.scrollWidth > tab.clientWidth + 1),
+    };
+  });
+  assert.ok(layout.leftGap <= 1 && layout.rightGap <= 1, `Selection must fit the ${layout.label} button`);
+  assert.equal(layout.overflow, false, `Each ${label} label fits inside its own tab`);
 }
 
 export async function checkArchiveLayout(page, base) {
@@ -67,6 +98,7 @@ export async function checkArchiveLayout(page, base) {
       assert.equal(await page.$(readyInput), null);
       assert.equal(await page.$("main section h2"), null, "Empty guidance waits for the module");
       const loading = await readArchiveLayout(page);
+      if (tab === "collection") await checkSegmentHighlight(page, "컬렉션 보기");
       assert.ok(heldScripts > 0, "A real module request was held during the loading check");
 
       pendingModule.resolve();
@@ -85,10 +117,27 @@ export async function checkArchiveLayout(page, base) {
       console.log("ARCHIVE_LAYOUT", tab, JSON.stringify({ heldScripts, loading, ready }));
       assert.ok(Math.abs(loading.headingTop - ready.headingTop) <= 1, "Heading stays at the same height");
       assert.ok(Math.abs(loading.headingLeft - ready.headingLeft) <= 1, "Heading stays aligned");
+      assert.equal(loading.controlRects.length, tab === "print" ? 4 : 5);
+      assert.equal(ready.controlRects.length, loading.controlRects.length);
+      for (const [index, rect] of loading.controlRects.entries()) {
+        for (const key of ["x", "y", "width", "height"]) {
+          const actual = ready.controlRects[index][key];
+          assert.ok(Math.abs(rect[key] - actual) <= 1, `${tab} control ${index} ${key} changed from ${rect[key]} to ${actual}`);
+        }
+      }
       for (const layout of [loading, ready]) {
         assert.ok(layout.footerTop >= layout.viewportHeight - 1, "No visible footer jumps on load");
         assert.ok(Math.abs(layout.footerGap) <= 1, "Only the designed spacing precedes the footer");
         assert.equal(layout.nestedScroll, false, "Archive content uses the document scrollbar");
+      }
+      if (tab === "collection") {
+        await checkSegmentHighlight(page, "컬렉션 보기");
+        const tabs = await page.$$('[aria-label="컬렉션 보기"] button');
+        for (const button of tabs.slice(1)) {
+          await button.click();
+          await page.waitForFunction(tab => tab.getAttribute("aria-pressed") === "true", {}, button);
+          await checkSegmentHighlight(page, "컬렉션 보기");
+        }
       }
     }
   } finally {

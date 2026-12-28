@@ -1,18 +1,22 @@
-import { useCallback, useState, type ReactNode } from "react";
-import { useFocusEffect } from "@react-navigation/native";
-import { BackHandler, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Text, View } from "react-native";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
+import type { AppRoutes } from "../navigation";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
 import { socialViewer, type SocialScreenProps } from "./model";
 import { SafetySettings } from "./safety";
 import { ProfileEditor } from "./profile";
-import { Resource, SocialContext, useAccount } from "./requests";
+import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
 import { Action, Choices, confirmAction, Loading, Page, useSocialStyles } from "./ui";
 
-function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: SocialScreenProps & { children: ReactNode }) {
+export function AccountBoundary({
+  origin, onMovie, onOpenList, onOpenTier, children,
+}: SocialScreenProps & { children: ReactNode }) {
   const { session, loading } = useAuth();
   if (loading) return <Loading />;
   const { userId, token } = socialViewer(session);
@@ -81,7 +85,6 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   if (providers.includes("email")) methods.push("이메일");
   return (
     <Page>
-      <Text style={styles.heading}>내 프로필</Text>
       {shortcuts}
       <Resource<OwnProfile> path="/api/profile">
         {profile => <ProfileEditor profile={profile} showAchievements={showAchievements} />}
@@ -103,58 +106,69 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   );
 }
 
+export function MemberProfileScreen(props: SocialScreenProps & { profileId: string }) {
+  return (
+    <AccountBoundary {...props}>
+      <Page>
+        <ViewedProfile profileId={props.profileId} />
+      </Page>
+    </AccountBoundary>
+  );
+}
+
+function ViewedProfile({ profileId }: { profileId: string }) {
+  const { userId } = useAccount();
+  const { refresh } = useSocialRefresh();
+  if (!userId) {
+    return <Community profileId={profileId} />;
+  }
+  return <MemberProfile id={profileId} onChange={refresh} />;
+}
+
+export function GroupScreen(props: SocialScreenProps & { groupId: string; onLeave: () => void }) {
+  return (
+    <AccountBoundary {...props}>
+      <GroupPage groupId={props.groupId} onLeave={props.onLeave} />
+    </AccountBoundary>
+  );
+}
+
 type Tab = "friends" | "groups" | "public";
 interface InitialSelection {
   initialTab?: Tab;
-  initialProfileId?: string;
   onSettings?: () => void;
 }
 
 export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome {...props} />
+      <FriendsHome initialTab={props.initialTab} onSettings={props.onSettings} />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab, initialProfileId, onSettings }: InitialSelection) {
+function FriendsHome({ initialTab, onSettings }: InitialSelection) {
   const styles = useSocialStyles();
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { userId } = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
-  const [profileId, setProfileId] = useState(initialProfileId);
-  const [groupId, setGroupId] = useState<string>();
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(count => count + 1);
   const community = !userId || tab === "public";
 
-  useFocusEffect(useCallback(() => {
-    if (!profileId) return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setProfileId(undefined);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [profileId]));
+  // 목록을 교체하지 않고 상세 화면을 쌓아 검색어, 페이지, 스크롤 위치를 유지한다.
+  function openProfile(id: string) {
+    navigation.push("MemberProfile", { id });
+  }
 
-  if (profileId) {
-    return (
-      <Page>
-        <Action label="‹ 목록으로" onPress={() => setProfileId(undefined)} />
-        {userId
-          ? <MemberProfile key={revision} id={profileId} onChange={refresh} />
-          : <Community profileId={profileId} onProfile={setProfileId} />}
-      </Page>
-    );
-  }
-  if (groupId && userId) {
-    return <GroupPage groupId={groupId} onBack={() => setGroupId(undefined)} />;
-  }
+  const hasPublicHeader = initialTab === "public" && community;
   return (
     <Page key={tab}>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
+          {!hasPublicHeader && (
+            <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
+          )}
         </View>
         {onSettings && <Action label="설정" onPress={onSettings} />}
         <Action label="새로고침" onPress={refresh} />
@@ -181,13 +195,17 @@ function FriendsHome({ initialTab, initialProfileId, onSettings }: InitialSelect
         </Resource>
       )}
       {!userId && tab !== "public" && <ConnectForFriends />}
-      {community && <Community key={revision} onProfile={setProfileId} />}
+      {community && <Community key={revision} onProfile={openProfile} />}
       {userId && tab === "groups" && (
-        <GroupDirectory revision={revision} onChange={refresh} onOpen={setGroupId} />
+        <GroupDirectory
+          revision={revision}
+          onChange={refresh}
+          onOpen={id => navigation.push("Group", { id })}
+        />
       )}
       {userId && tab === "friends" && (
         <FriendDirectory
-          onProfile={setProfileId}
+          onProfile={openProfile}
           onChange={refresh}
           onOpenGroups={() => setTab("groups")}
           revision={revision}

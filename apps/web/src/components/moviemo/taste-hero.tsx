@@ -16,16 +16,15 @@ import { findRecommendationGenres } from "@/lib/taste-recommendation";
 import type { Movie } from "@/types/movie";
 import { buildMonthlyPreview } from "@/lib/discovery-preview";
 import type { DiscoveryHero } from "@/types/discovery";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
 import { TasteDetail } from "./taste-detail";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { TasteRecommendationsSkeleton } from "./taste-recommendations-layout";
 import type { WatchlistControls } from "./recommendation-items";
 import styles from "./taste-hero.module.css";
 
 const TasteRecommendations = dynamic(() => import("./taste-recommendations").then(module => module.TasteRecommendations), {
-  loading: () => <LoadingIndicator label="추천 영화를 불러오는 중" />,
+  loading: () => <TasteRecommendationsSkeleton />,
 });
 
 export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, preview, revision, loadRemainingTopFilms, loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary }: {
@@ -53,9 +52,9 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
   const recommendationGenres = useMemo(() => isGuest ? [] : findRecommendationGenres(details), [isGuest, details]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
   const latestLogs = useMemo(() => getLatestLogsByMovie(logs, user), [logs, user]);
-  const selectedIndex = selection?.id
-    ? details?.findIndex(insight => insight.id === selection.id) ?? -1
-    : Math.min(selection?.index ?? -1, (details?.length ?? 0) - 1);
+  const selectedIndex = selection?.id && details
+    ? details.findIndex(insight => insight.id === selection.id)
+    : Math.min(selection?.index ?? -1, (details ?? cards).length - 1);
   const loadRemainingFilms = useCallback(async (signal: AbortSignal) => {
     if (analysis) {
       const best = analysis.insights.find(insight => insight.id === "best");
@@ -93,7 +92,7 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
     target?.focus({ preventScroll: true });
   }, [selection]);
   // A refresh can remove the selected insight when another device changes the ratings.
-  if (selection && details && selectedIndex < 0) setSelection(null);
+  if (selection && selectedIndex < 0) setSelection(null);
   const remaining = Math.max(0, MIN_RATED - ratedCount);
   // 기록은 있지만 카드가 아직 없으면, 예시 대신 본인 기록을 보여준다.
   const ratedFilms = cards.length || isGuest ? [] : preview ? preview.ratedFilms ?? [] : buildEarlyRatings(movies, getLatestLogsByMovie(logs, user));
@@ -133,14 +132,6 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
           </button>
         </article>)
     } />
-    {selection && preview && !details && <Modal title="취향 카드" onClose={closeDetail}>
-      {archiveError ? (
-        <>
-          <p role="alert">{archiveError}</p>
-          <button onClick={() => void loadFullArchive?.()}>다시 불러오기</button>
-        </>
-      ) : <ContentSkeleton variant="movie-detail" count={2} label="카드의 영화 기록을 불러오고 있어요" />}
-    </Modal>}
     {isRecommendationOpen && <Modal title="오늘은 이 영화 어때요?" onClose={() => setIsRecommendationOpen(false)}>
       <TasteRecommendations
         movies={movies}
@@ -156,8 +147,9 @@ export function TasteHero({ movies, logs, user, isGuest, isSessionChecking, prev
         }}
       />
     </Modal>}
-    {details && selectedIndex >= 0 && <TasteDetail revision={revision} insights={details} index={selectedIndex}
-      onChange={index => setSelection({ id: details[index].id, index })}
+    {selectedIndex >= 0 && <TasteDetail revision={revision} insights={details} cards={cards} index={selectedIndex}
+      archiveError={archiveError} onRetry={() => void loadFullArchive?.()}
+      onChange={index => setSelection({ id: details?.[index]?.id, index })}
       onClose={closeDetail} onOpenMovie={onOpenMovie} onLoadRemainingFilms={loadRemainingFilms} />}
     <div className={styles.actions}>
       <button className={styles.primary} onClick={onRecord}><Plus size={20} />영화 기록하기</button>

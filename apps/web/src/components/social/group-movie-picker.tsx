@@ -4,7 +4,8 @@ import Image from "next/image";
 import { Plus, Search } from "lucide-react";
 import { useMovies } from "@/hooks/use-movies";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import shimmer from "@/components/ui/content-skeleton.module.css";
+import { LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import detailStyles from "./group-detail.module.css";
 import styles from "./groups-panel.module.css";
 
@@ -35,7 +36,22 @@ export function GroupMoviePicker({ isSaving, onSelect }: {
         setPageNumber(1);
       }} placeholder="영화 제목 검색" />
     </label>
-    {isWaiting && <ContentSkeleton variant="rows" count={3} label="영화를 검색하는 중" />}
+    {isWaiting && (
+      <LoadingRegion label="영화를 검색하는 중">
+        <div className={styles.results}>
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className={styles.movieSearchResult}>
+              <span className={`${shimmer.block} ${styles.movieSearchPoster}`} />
+              <span className={styles.movieSearchText}>
+                <strong><TextPlaceholder width="8em" /></strong>
+                <small><TextPlaceholder width="3em" /></small>
+              </span>
+              <Plus size={18} aria-hidden="true" className={styles.movieSearchAdd} />
+            </div>
+          ))}
+        </div>
+      </LoadingRegion>
+    )}
     {shownResult?.status === "error" && <p role="alert">
       {shownResult.message} <button type="button" onClick={retry}>다시 시도</button>
     </p>}

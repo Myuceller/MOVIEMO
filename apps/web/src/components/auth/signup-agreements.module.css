@@ -61,9 +61,10 @@
 }
 .completion {
   width: min(440px, calc(100% - 40px));
-  margin: clamp(44px, 12vh, 140px) auto;
+  margin: clamp(24px, 8vh, 96px) auto;
   color: var(--ink);
 }
+.completion > [role="status"] { display: flex; margin-top: 20px; }
 .completion h1 { font-size: 28px; letter-spacing: -.045em; }
 .completion > p, .loginNote {
   color: light-dark(#62626c, #b8b8c2);

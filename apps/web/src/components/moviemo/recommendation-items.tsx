@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Bookmark } from "lucide-react";
-import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { RecommendationRowsSkeleton } from "./recommendation-layout";
 import {
   describeBasis, describeReason, describeShortReason, isReadableName, ROLE_LABELS, ROLE_PERSON_NAMES, sharedRoles,
   type CategorySummary, type Recommendation,
@@ -117,7 +117,7 @@ export function Basis({ categories }: { categories: CategorySummary[] }) {
 }
 
 export function LoadState({ failed, retry }: { failed: boolean; retry: () => void }) {
-  if (!failed) return <div className={styles.notice}><LoadingIndicator label="영화를 고르는 중이에요" /></div>;
+  if (!failed) return <RecommendationRowsSkeleton count={3} />;
   return <div className={styles.notice}>
     <p>추천 영화를 불러오지 못했어요.</p>
     <button type="button" className={styles.textButton} onClick={retry}>다시 시도</button>

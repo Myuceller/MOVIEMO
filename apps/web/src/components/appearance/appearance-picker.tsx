@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useSyncExternalStore } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 import {
   appearanceStorageKey,
   defaultAppearance,
@@ -72,7 +72,7 @@ export function AppearancePicker() {
 
   return (
     <div className={styles.picker} data-appearance-picker>
-      <span id={groupId}>화면 모드</span>
+      <span className="sr-only" id={groupId}>화면 모드</span>
       <div className={styles.choices} role="radiogroup" aria-labelledby={groupId}>
         {appearanceOptions.map(({ value, label, icon: Icon }) => (
           <label key={value} className={styles.choice}>
@@ -83,8 +83,14 @@ export function AppearancePicker() {
               checked={appearance === value}
               onChange={() => saveAppearance(value)}
             />
-            <Icon size={16} aria-hidden="true" />
-            <span>{label}</span>
+            <span className={styles.preview} data-mode={value} aria-hidden="true">
+              <span className={styles.window}>
+                <span className={styles.banner} />
+                <span className={styles.lines} />
+              </span>
+              <span className={styles.selected}><Check size={12} strokeWidth={3} /></span>
+            </span>
+            <span className={styles.label}><Icon size={15} aria-hidden="true" />{label}</span>
           </label>
         ))}
       </div>

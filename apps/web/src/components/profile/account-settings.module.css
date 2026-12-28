@@ -1,41 +1,112 @@
-.page { width:min(1020px,calc(100% - 40px)); margin:0 auto; padding:32px 0 80px; color:var(--ink,light-dark(#222,#ececee)); }
-.back { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:light-dark(#696974,#b5b5c0); text-decoration:none; font-size:13px; }
-.heading { margin:28px 0 32px; }
-.heading span { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:1.5px; }
-.heading h1 { margin:10px 0 8px; font-size:clamp(28px,4vw,38px); letter-spacing:-1.2px; }
-.heading p,.cardHeading p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
-.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,320px); align-items:start; gap:18px; }
-.card { min-width:0; padding:26px; border:1px solid light-dark(#e7e7eb,#37373e); border-radius:20px; background:var(--surface); }
-.card h2 { margin:0; font-size:17px; letter-spacing:-.3px; }
-.cardHeading { margin-bottom:24px; }
-.cardHeading p { margin-top:6px; font-size:13px; }
-.accountActions { display:grid; gap:18px; }
-.details { margin:0 0 24px; }
-.details > div { display:flex; align-items:baseline; justify-content:space-between; gap:16px; padding:18px 0; border-top:1px solid light-dark(#eeeef1,#34343b); border-bottom:1px solid light-dark(#eeeef1,#34343b); font-size:13px; }
-.details dt { flex:none; color:var(--muted); }
-.details dd { margin:0; overflow-wrap:anywhere; text-align:right; }
-.security,.session { display:grid; gap:16px; margin-top:20px; }
-.security strong,.session strong { font-size:14px; }
-.security p,.session p { margin:6px 0 0; color:var(--muted); font-size:12px; line-height:1.6; }
-.security button,.session button { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; min-height:44px; padding:10px 14px; border:1px solid light-dark(#e7e7eb,#37373e); border-radius:12px; background:light-dark(#f7f7f9,#292930); color:light-dark(#34343c,#e5e5e9); cursor:pointer; font:inherit; font-size:13px; font-weight:600; }
-.security button:hover:not(:disabled),.session button:hover:not(:disabled) { background:light-dark(#eeeef2,#2d2d34); }
-.session button { border-color:#c83b28; background:#c83b28; color:#fff; }
-.session button:hover:not(:disabled) { background:#aa2f20; }
-.withdrawal {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  min-height:44px;
-  margin:18px 0 -10px;
-  border-top:1px solid var(--border);
-  font-size:14px;
-  color:var(--muted);
+.page {
+  --control-accent: light-dark(#be3514, #ff977e);
+  --control-tint: light-dark(#fff4ef, #392823);
+  --card-padding: clamp(20px, 2.4vw, 30px);
+  --gap: 20px;
+  width: min(1040px, 100% - 80px);
+  margin: 0 auto;
+  padding: 36px 0 24px;
+  letter-spacing: -.02em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.withdrawal:hover { color:var(--ink); }
-.security button:disabled,.session button:disabled { opacity:.6; cursor:default; }
-.back:focus-visible,.security button:focus-visible,.session button:focus-visible { outline:2px solid light-dark(#e84b29,#ff7454); outline-offset:4px; }
-.success,.error { margin:16px 0 0; font-size:13px; line-height:1.7; }
-.success { color:light-dark(#28734a,#8bd6ad); }
-.error { color:light-dark(#b42318,#ff998d); }
-@media (max-width:760px) { .layout { grid-template-columns:1fr; }.accountActions { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media (max-width:520px) { .page { padding-top:20px; }.heading { margin:20px 0 24px; }.card { padding:20px; border-radius:16px; }.accountActions { grid-template-columns:1fr; gap:12px; }.layout { gap:12px; } }
+
+.cardTitle, .row {
+  display: flex;
+  align-items: center;
+}
+.profileSummary {
+  display: flex;
+  align-items: center;
+  min-height: 148px;
+}
+.retry { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+  margin-top: var(--gap);
+}
+.card {
+  min-width: 0;
+  padding: var(--card-padding);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: 0 3px 9px #24130904;
+}
+.cardTitle { gap: 10px; margin: 0 0 23px; font-size: 20px; font-weight: 740; letter-spacing: -.04em; }
+.cardTitle svg { width: 21px; height: 21px; }
+.instant {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+.preferences { display: grid; align-content: start; gap: var(--gap); min-width: 0; }
+.accountMenu { --menu-row-height: 56px; padding-block: 6px; }
+/* 이메일 로그인과 통계 설정이 모두 있는 경우에도 한 화면 안에 담는다. */
+@media (min-width: 801px) {
+  .accountMenu:has(> :nth-child(5)) { --menu-row-height: 45px; }
+}
+.card.accountMenu > * + * { border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
+.row {
+  gap: 12px;
+  width: 100%;
+  min-height: var(--menu-row-height);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.2px;
+}
+.row svg { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.row svg:last-child { margin-left: auto; width: 16px; }
+.row[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.withdrawal, .withdrawal svg:first-child, .error { color: light-dark(#ba3a31, #ff978c); }
+.row:hover, .row:hover svg { color: var(--control-accent); }
+.expanded:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  padding-bottom: 18px;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.expanded p { margin: 0; }
+.secondary, .retry button {
+  border: none;
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  padding: 10px 16px;
+}
+.secondary:enabled:hover, .retry button:hover { background: var(--soft-hover); }
+.footer nav { justify-content: center; margin-top: 16px; }
+
+@media (max-width: 1024px) {
+  .page { width: calc(100% - 44px); --gap: 16px; }
+  .layout { grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr); }
+}
+@media (max-width: 800px) {
+  .page { max-width: 660px; padding-top: 22px; }
+  .layout { grid-template-columns: 100%; }
+}
+@media (max-width: 600px) {
+  .page { width: calc(100% - 32px); --gap: 14px; }
+  .card { border-radius: 18px; }
+  .cardTitle { font-size: 18px; margin-bottom: 19px; }
+  .accountMenu { padding-block: 3px; }
+  .footer nav { gap: 0 13px; font-size: 13px; }
+}
+@media (max-width: 355px) {
+  .page { --card-padding: 15px; width: calc(100% - 22px); }
+}

@@ -1,5 +1,6 @@
 import { isFriendsLocation, parseGroupLocation } from "../group-navigation";
 import { isDiaryMonth } from "../diary-navigation";
+import { readListLocation } from "../list-navigation";
 
 const defaultReturnPath = "/app";
 const returnPages = new Set(["/app", "/films", "/community", "/settings"]);
@@ -28,6 +29,7 @@ export function loginHref(returnPath: string) {
 
 export function workspaceAuthReturnPath(locationHash: string, collectionView: string, diaryMonth?: string) {
   let hash = locationHash;
+  if (readListLocation(hash)) return `/app${hash}`;
   if (!workspaceHashes.has(hash)) {
     if (!isFriendsLocation(hash)) return defaultReturnPath;
     if (!parseGroupLocation(hash)) hash = "#friends";
