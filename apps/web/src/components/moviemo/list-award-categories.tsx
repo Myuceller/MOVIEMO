@@ -2,12 +2,13 @@
 
 import { ArrowUpRight, Check, ChevronDown, Trophy } from "lucide-react";
 import { useState } from "react";
-import type { AwardSeries, UnlinkedWinner } from "@/types/list-discovery";
+import type { AwardSeries, DiscoveryListItem, UnlinkedWinner } from "@/types/list-discovery";
 import { Modal } from "./ui";
 import styles from "./list-discovery.module.css";
 
 interface CategoryProps {
   award: AwardSeries;
+  items: DiscoveryListItem[];
   listId: string;
   saved: boolean;
 }
@@ -33,10 +34,23 @@ export function UnlinkedWinners({ winners }: { winners: UnlinkedWinner[] }) {
   );
 }
 
-export function AwardCategories({ award, listId, saved }: CategoryProps) {
+export function AwardCategories({ award, items, listId, saved }: CategoryProps) {
   const [isPickerOpen, setPickerOpen] = useState(false);
   const current = award.categories.find(category => category.id === listId);
-  if (!current || award.categories.length < 2) return null;
+  if (!current) return null;
+
+  const firstYear = items.at(-1)?.awardYear;
+  const lastYear = items[0]?.awardYear;
+  const yearRange = firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`;
+  const summary = (
+    <span className={styles.awardSummary}>
+      수상작 <strong>{items.length}편</strong>
+      {firstYear && lastYear && <span>{yearRange}년</span>}
+    </span>
+  );
+  if (award.categories.length === 1) {
+    return <div className={styles.byline}>{current.label} {summary}</div>;
+  }
 
   const destination = saved ? "#saved-lists/" : "#lists/";
   const links = award.categories.map(category => {
@@ -60,6 +74,7 @@ export function AwardCategories({ award, listId, saved }: CategoryProps) {
       <nav className={styles.categoryBar} aria-label="시상 부문">
         {links}
       </nav>
+      {summary}
       <button
         type="button"
         className={styles.categoryTrigger}
@@ -67,10 +82,13 @@ export function AwardCategories({ award, listId, saved }: CategoryProps) {
         aria-expanded={isPickerOpen}
         onClick={() => setPickerOpen(true)}
       >
-        <Trophy size={19} aria-hidden="true" />
-        {current.label}
-        <span>부문 변경</span>
-        <ChevronDown size={18} aria-hidden="true" />
+        <Trophy size={22} aria-hidden="true" />
+        <span className={styles.categorySelection}>
+          {current.label}
+          {summary}
+        </span>
+        <span className={styles.changeCategory}>부문 변경</span>
+        <ChevronDown size={20} aria-hidden="true" />
       </button>
       {isPickerOpen && (
         <Modal title={award.name + " 부문 선택"} onClose={() => setPickerOpen(false)}>

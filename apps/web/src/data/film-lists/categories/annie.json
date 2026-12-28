@@ -1,0 +1,511 @@
+[
+  {
+    "id": "annie",
+    "label": "장편 애니메이션상",
+    "editions": [
+      {
+        "awardYear": 2026,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "803796", "title": "케이팝 데몬 헌터스", "year": 2025, "posterPath": "/5fqcLmrgVDicMuGLOa9PKErFP72.jpg", "won": true},
+          {"movieId": "1022787", "title": "엘리오", "year": 2025, "posterPath": "/ymd7E8ZRXOfOpJ418rgGtEdVmEN.jpg"},
+          {"movieId": "682012", "title": "리틀 아멜리", "year": 2025, "posterPath": "/17dfdVQO85YRD7kB8iBdny7nv32.jpg"},
+          {"movieId": "1175942", "title": "배드 가이즈 2", "year": 2025, "posterPath": "/1oG69MtmZGovhho0pPgRY9d1qrU.jpg"},
+          {"movieId": "1084242", "title": "주토피아 2", "year": 2025, "posterPath": "/ib6v6qUXzez1x2qIOLN7C0yJNPQ.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2025,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "1184918", "title": "와일드 로봇", "year": 2024, "posterPath": "/iA9NiygwSOBy8FjZjvdYOMxRUG0.jpg", "won": true},
+          {"movieId": "1022789", "title": "인사이드 아웃 2", "year": 2024, "posterPath": "/x2BHx02jMbvpKjMvbf8XxJkYwHJ.jpg"},
+          {"movieId": "1011985", "title": "쿵푸팬더 4", "year": 2024, "posterPath": "/fvtswV04JfLGxxrjxW4t4j8bPhx.jpg"},
+          {"movieId": "645757", "title": "그해 크리스마스에는", "year": 2024, "posterPath": "/p6O13TK2JzEZAvKFkjJisz1tkYl.jpg"},
+          {"movieId": "829402", "title": "울트라맨: 라이징", "year": 2024, "posterPath": "/x5HWKGh0gqc7NygC6zn1VSSVlgD.jpg"},
+          {"movieId": "929204", "title": "월레스와 그로밋: 복수의 날개", "year": 2024, "posterPath": "/yanJR527U6OOYR1r6RDa1RkUQGU.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2024,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "569094", "title": "스파이더맨: 어크로스 더 유니버스", "year": 2023, "posterPath": "/lMWTlGr9jVUC18T515hPRKym5QQ.jpg", "won": true},
+          {"movieId": "508883", "title": "그대들은 어떻게 살 것인가", "year": 2023, "posterPath": "/bzEpxah8vLNzPDrvswwgJ9rZQGX.jpg"},
+          {"movieId": "961323", "title": "니모나", "year": 2023, "posterPath": "/rnOpzbW776F6xgA2MrfyA2FxFxt.jpg"},
+          {"movieId": "916224", "title": "스즈메의 문단속", "year": 2022, "posterPath": "/95cnAy1nqjoEev1YkaXrSf0NDa1.jpg"},
+          {"movieId": "614930", "title": "닌자터틀: 뮤턴트 대소동", "year": 2023, "posterPath": "/6xORIhe6cP3iM5RYTHs7MTOH1qa.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2023,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "555604", "title": "기예르모 델토로의 피노키오", "year": 2022, "posterPath": "/6bdUtxydFXLtgcxHMMvlkNnRZWg.jpg", "won": true},
+          {"movieId": "315162", "title": "장화신은 고양이: 끝내주는 모험", "year": 2022, "posterPath": "/rKgvctIuPXyuqOzCQ16VGdnHxKx.jpg"},
+          {"movieId": "560057", "title": "씨 비스트", "year": 2022, "posterPath": "/axtQ6KM40hpwhcEJy0UNZ9rXOLV.jpg"},
+          {"movieId": "508947", "title": "메이의 새빨간 비밀", "year": 2022, "posterPath": "/94C3iked9vCmCxmXdQkV2oBubqt.jpg"},
+          {"movieId": "511817", "title": "웬델 & 와일드", "year": 2022, "posterPath": "/x1J03vBi0dxYJhGeR6fgf390q9R.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2022,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "501929", "title": "미첼 가족과 기계 전쟁", "year": 2021, "posterPath": "/4e7QytwEHQUGnWxOXdwjEQExvZH.jpg", "won": true},
+          {"movieId": "568124", "title": "엔칸토: 마법의 세계", "year": 2021, "posterPath": "/8xoP2YfCmhhVUZ0jfLjVl45oM2U.jpg"},
+          {"movieId": "508943", "title": "루카", "year": 2021, "posterPath": "/cgQMmwPtSInmIvoQLJhoByBelGA.jpg"},
+          {"movieId": "527774", "title": "라야와 마지막 드래곤", "year": 2021, "posterPath": "/oAlenJMD8DgsLNDRzWsdK6674e6.jpg"},
+          {"movieId": "438695", "title": "씽2게더", "year": 2021, "posterPath": "/xxpPSgWZ1D7S5ugMjGdHJpOjZIz.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2021,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "508442", "title": "소울", "year": 2020, "posterPath": "/qJiaB4RJMM5Oh6A4rqrEOHQUJbu.jpg", "won": true},
+          {"movieId": "529203", "title": "크루즈 패밀리: 뉴 에이지", "year": 2020, "posterPath": "/rwRh4fHnAWpQyOYTBHkOac0aSmP.jpg"},
+          {"movieId": "508439", "title": "온워드: 단 하루의 기적", "year": 2020, "posterPath": "/5yaqWb6PnJQuASGTe7c1ontBrUt.jpg"},
+          {"movieId": "446893", "title": "트롤: 월드 투어", "year": 2020, "posterPath": "/q9KF4CXgK6imiN0Obvg8D7IDRVz.jpg"},
+          {"movieId": "560044", "title": "윌러비 가족", "year": 2020, "posterPath": "/8FhBT8NUH7GjVhWxZAx2gfF26sJ.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2020,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "508965", "title": "클라우스", "year": 2019, "posterPath": "/AdcGUXl16jIgq7NZVpfNqhFyaRQ.jpg", "won": true},
+          {"movieId": "330457", "title": "겨울왕국 2", "year": 2019, "posterPath": "/lVcwSnzhSMWYXUQzyMilCztSE6I.jpg"},
+          {"movieId": "166428", "title": "드래곤 길들이기 3", "year": 2019, "posterPath": "/51HTWy1h5a2cbXC9gKYGOt2YQBV.jpg"},
+          {"movieId": "458253", "title": "잃어버린 세계를 찾아서", "year": 2019, "posterPath": "/yzvZNEVjmYINTvUF0l3Mp6JhMv4.jpg"},
+          {"movieId": "301528", "title": "토이 스토리 4", "year": 2019, "posterPath": "/9P8IX4UyH3QFLL4MV6GZyuOB7Ue.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2019,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "324857", "title": "스파이더맨: 뉴 유니버스", "year": 2018, "posterPath": "/d9V6Q9vpVpmaca7vwSUbCajtDb3.jpg", "won": true},
+          {"movieId": "387592", "title": "얼리맨", "year": 2018, "posterPath": "/mNZQV5K6h836JRP5lEfbsD0BjNc.jpg"},
+          {"movieId": "260513", "title": "인크레더블 2", "year": 2018, "posterPath": "/qGmgOmeN8AQX5LwrAVaatwWffDs.jpg"},
+          {"movieId": "399174", "title": "개들의 섬", "year": 2018, "posterPath": "/zxGNitTN22n5eVoCaR52zPV4zA5.jpg"},
+          {"movieId": "404368", "title": "주먹왕 랄프 2: 인터넷 속으로", "year": 2018, "posterPath": "/fJmy3PIX5ZRa1eXH9GSD6A9fTZw.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2018,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "354912", "title": "코코", "year": 2017, "posterPath": "/pQu93NuwR90AaCULzglVD5Ge4Ml.jpg", "won": true},
+          {"movieId": "295693", "title": "보스 베이비", "year": 2017, "posterPath": "/oh9s6RxoeX1Tr4wL1gQFbeH5X1r.jpg"},
+          {"movieId": "268531", "title": "캡틴 언더팬츠", "year": 2017, "posterPath": "/coFh699OYiZgKua3S1XMfhW1RDS.jpg"},
+          {"movieId": "260514", "title": "카 3: 새로운 도전", "year": 2017, "posterPath": "/3joH7aixEEJeQIov9AB2k04UQkW.jpg"},
+          {"movieId": "324852", "title": "슈퍼배드 3", "year": 2017, "posterPath": "/46l7xr5sjLjs8m8vwAJRXRzYfwj.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2017,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "269149", "title": "주토피아", "year": 2016, "posterPath": "/uitqZVbhvlQV5iLOdbk3itGoNNd.jpg", "won": true},
+          {"movieId": "127380", "title": "도리를 찾아서", "year": 2016, "posterPath": "/5t9p6Z2RCLPZlWgBnD31YrJXaCz.jpg"},
+          {"movieId": "313297", "title": "쿠보와 전설의 악기", "year": 2016, "posterPath": "/1XzvSRkeDknQOZNHvQ0v7Yo76IE.jpg"},
+          {"movieId": "140300", "title": "쿵푸팬더 3", "year": 2016, "posterPath": "/vMaqgPgMhO1XvwzoEAurUKVQJNV.jpg"},
+          {"movieId": "277834", "title": "모아나", "year": 2016, "posterPath": "/lizPdJnczPpusX8e1vbpeFSsese.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2016,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "150540", "title": "인사이드 아웃", "year": 2015, "posterPath": "/rMXHvHzpuYZXrJUhRVJ3TvDSwe5.jpg", "won": true},
+          {"movieId": "291270", "title": "아노말리사", "year": 2015, "posterPath": "/f8c6vL7bXfZHVje8xQ3FyvvSTLw.jpg"},
+          {"movieId": "105864", "title": "굿 다이노", "year": 2015, "posterPath": "/iQDzmEMyfQxPSjDShetDizhmKDI.jpg"},
+          {"movieId": "227973", "title": "스누피: 더 피너츠 무비", "year": 2015, "posterPath": "/7sLsRYxMLmTz0c7VDe98YerS0ds.jpg"},
+          {"movieId": "263109", "title": "숀더쉽", "year": 2015, "posterPath": "/k76rwIZKdg8oxfjEu92VATtuwF5.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2015,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "82702", "title": "드래곤 길들이기 2", "year": 2014, "posterPath": "/kSP4QmHMLnbySksUb2O9sGkoEQM.jpg", "won": true},
+          {"movieId": "177572", "title": "빅 히어로", "year": 2014, "posterPath": "/gLabmTVZpNOGa8LEiMvTi9hJPDe.jpg"},
+          {"movieId": "228326", "title": "마놀로와 마법의 책", "year": 2014, "posterPath": "/prU4Ff2qP0dvzLkYRMvNLDwVQVB.jpg"},
+          {"movieId": "170687", "title": "박스트롤", "year": 2014, "posterPath": "/12a5sNGDs4QA9I4bXFNJZuerjCB.jpg"},
+          {"movieId": "228692", "title": "Cheatin'", "year": 2014, "posterPath": "/uNIbEUvcm7z6PxtlbCm19YshkBF.jpg"},
+          {"movieId": "137106", "title": "레고 무비", "year": 2014, "posterPath": "/6jpIioQUPX0laOuaPP8uIl16lyi.jpg"},
+          {"movieId": "110416", "title": "바다의 노래: 벤과 셀키 요정의 비밀", "year": 2014, "posterPath": "/htBWifUf38Lvg7mSJdPXnqHe0xU.jpg"},
+          {"movieId": "149871", "title": "가구야공주 이야기", "year": 2013, "posterPath": "/zcm38w01bnAdRVptcOCuEuRoc3B.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2014,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "109445", "title": "겨울왕국", "year": 2013, "posterPath": "/lYceQKe3EsYn7VdDXGTy7dSwBLp.jpg", "won": true},
+          {"movieId": "49519", "title": "크루즈 패밀리", "year": 2013, "posterPath": "/xD2Tk413ltbWM5hzwmYczb2TQLU.jpg"},
+          {"movieId": "93456", "title": "슈퍼배드 2", "year": 2013, "posterPath": "/z20OdiTzgA7kh4mPKzwLZxymG7i.jpg"},
+          {"movieId": "126319", "title": "어네스트와 셀레스틴", "year": 2012, "posterPath": "/lTHjsBj8ByoKnWI2jgbrnxh9qAh.jpg"},
+          {"movieId": "100271", "title": "모모와 다락방의 수상한 요괴들", "year": 2012, "posterPath": "/yB71TFQzTmULS08g4RatAEHoL8J.jpg"},
+          {"movieId": "62211", "title": "몬스터 대학교", "year": 2013, "posterPath": "/7K5BqOlgDOs2DI2PKDUGlMtYheL.jpg"},
+          {"movieId": "149870", "title": "바람이 분다", "year": 2013, "posterPath": "/a4n8fxLubMAKcYfzT8k3MPg9ZbE.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2013,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "82690", "title": "주먹왕 랄프", "year": 2012, "posterPath": "/2wVcx484rbNsmP07SRCLdpGtOjM.jpg", "won": true},
+          {"movieId": "62177", "title": "메리다와 마법의 숲", "year": 2012, "posterPath": "/uzVUEQ6PPGGsETviLwVKSzS8OUG.jpg"},
+          {"movieId": "62214", "title": "프랑켄위니", "year": 2012, "posterPath": "/itimvfyvyNKuHGU8GOgVe1zTIVZ.jpg"},
+          {"movieId": "76492", "title": "몬스터 호텔", "year": 2012, "posterPath": "/nZapoab0MzOY11IcNEMIYJDoljF.jpg"},
+          {"movieId": "77174", "title": "파라노만", "year": 2012, "posterPath": "/1NPLsl3hVoN4ZCt2rThMHUihKME.jpg"},
+          {"movieId": "72197", "title": "허당 해적단", "year": 2012, "posterPath": "/bkLeXPDP6sramrTiF5W7TzUl4t0.jpg"},
+          {"movieId": "75491", "title": "The Rabbi's Cat", "year": 2011, "posterPath": "/pcjwhq6hF3z2Wir0ZcKHTxmtRsH.jpg"},
+          {"movieId": "81188", "title": "가디언즈", "year": 2012, "posterPath": "/vp2j5zuO5exDwK0TwhiOAvfDJKN.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2012,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "44896", "title": "랭고", "year": 2011, "posterPath": "/r03cVlmlKRPVAQxEqmhhPyYwfcr.jpg", "won": true},
+          {"movieId": "17578", "title": "틴틴: 유니콘호의 비밀", "year": 2011, "posterPath": "/lZnd4OO0ms773gqMGfAR0vkCr40.jpg"},
+          {"movieId": "51052", "title": "아더 크리스마스", "year": 2011, "posterPath": "/i9a6rrgzYjStVgGi1RMFOQ77Ito.jpg"},
+          {"movieId": "49013", "title": "카 2", "year": 2011, "posterPath": "/azNYfwYnrdCVB3uzZaRl0JIx4N0.jpg"},
+          {"movieId": "52264", "title": "파리의 도둑고양이", "year": 2010, "posterPath": "/jDrDjv57BpWijZ0kMdqG0y3uxrg.jpg"},
+          {"movieId": "63498", "title": "치코와 리타", "year": 2010, "posterPath": "/wHAUTDxe9joVuwz8UegbbzuIzf7.jpg"},
+          {"movieId": "49444", "title": "쿵푸팬더 2", "year": 2011, "posterPath": "/bPocc0TkmgENeBcreGSq3nNiEB7.jpg"},
+          {"movieId": "417859", "title": "장화신은 고양이", "year": 2011, "posterPath": "/GRbeIj59bZgDshwUETHLG6M6T7.jpg"},
+          {"movieId": "46195", "title": "리오", "year": 2011, "posterPath": "/hrtTiqucWzoTV1MXsHyrrxVAl6.jpg"},
+          {"movieId": "85444", "title": "노인들", "year": 2011, "posterPath": "/9aamZ9pJpWnPjYvQz68dsX15YwZ.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2011,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "10191", "title": "드래곤 길들이기", "year": 2010, "posterPath": "/5JtTkNwOeztwfCPv965e9bZi6G3.jpg", "won": true},
+          {"movieId": "20352", "title": "슈퍼배드", "year": 2010, "posterPath": "/avyPqGBGeeGsx4c89sIIDcfggjR.jpg"},
+          {"movieId": "41201", "title": "일루셔니스트", "year": 2010, "posterPath": "/z2Qvt9hNPOEkKgtunYh5tnF9bdi.jpg"},
+          {"movieId": "38757", "title": "라푼젤", "year": 2010, "posterPath": "/sT1vLH38iaezVgoFqmaiihbnTUy.jpg"},
+          {"movieId": "10193", "title": "토이 스토리 3", "year": 2010, "posterPath": "/hbUWahBLUon8RaIb9Tq7aWCBCtS.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2010,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "14160", "title": "업", "year": 2009, "posterPath": "/lL2WzkjLZP0RkPgUhybBjb9x9SL.jpg", "won": true},
+          {"movieId": "22794", "title": "하늘에서 음식이 내린다면", "year": 2009, "posterPath": "/2SYoJMDkWihYEgmOmcFPlPoCnhm.jpg"},
+          {"movieId": "14836", "title": "코렐라인: 비밀의 문", "year": 2009, "posterPath": "/lfso8HLSW5txux2FOv9dCEJCLNt.jpg"},
+          {"movieId": "10315", "title": "판타스틱 Mr. 폭스", "year": 2009, "posterPath": "/ekmuji8KJ7EmkqAX3HjmFpPEzNI.jpg"},
+          {"movieId": "10198", "title": "공주와 개구리", "year": 2009, "posterPath": "/rlDgcM2cLbnNCmUJRGByuyCl0yt.jpg"},
+          {"movieId": "26963", "title": "켈스의 비밀", "year": 2009, "posterPath": "/vBymyj7QsXiW4TICD2JC5pAuBHO.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2009,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "9502", "title": "쿵푸팬더", "year": 2008, "posterPath": "/c3Dzd3A3QE0LkKb5HMOHTzs2Fyg.jpg", "won": true},
+          {"movieId": "19311", "title": "$9.99", "year": 2009, "posterPath": "/nX4pmuluKq4MqgrmgfIpOr8Orgo.jpg"},
+          {"movieId": "13053", "title": "볼트", "year": 2008, "posterPath": "/xMs4BXEj1nCGPtrq5MrYcgbXfDB.jpg"},
+          {"movieId": "10681", "title": "월·E", "year": 2008, "posterPath": "/skTzymk67FfQSfGvwp4JSAqje4Z.jpg"},
+          {"movieId": "8885", "title": "바시르와 왈츠를", "year": 2008, "posterPath": "/4VWhpwPpD5LiRNMLTtarvi9NmmF.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2008,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "2062", "title": "라따뚜이", "year": 2007, "posterPath": "/zFah4LNeWw68y7RRGi20CQlGByY.jpg", "won": true},
+          {"movieId": "5559", "title": "꿀벌 대소동", "year": 2007, "posterPath": "/eLuN9mjREtGS7BtALDUSPMu0MsE.jpg"},
+          {"movieId": "2011", "title": "페르세폴리스", "year": 2007, "posterPath": "/lfmEJgTGE3jlLgUbxhMKEKOBTsr.jpg"},
+          {"movieId": "35", "title": "심슨 가족: 더 무비", "year": 2007, "posterPath": "/ibamiFS4ifL7jtMfi5yDoPERC6p.jpg"},
+          {"movieId": "9408", "title": "서핑 업", "year": 2007, "posterPath": "/eTAhDBrWM692Sq4zrymFY7VPyzt.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2007,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "920", "title": "카", "year": 2006, "posterPath": "/uwQMfpTRXQUHvGKtnHGdQE7nZWv.jpg", "won": true},
+          {"movieId": "9836", "title": "해피 피트", "year": 2006, "posterPath": "/hwwnlAkrvuZzchZoZKesliP8XgB.jpg"},
+          {"movieId": "9297", "title": "몬스터 하우스", "year": 2006, "posterPath": "/lDBrptdOkJ2ZEoGa3KT0jOWbrZY.jpg"},
+          {"movieId": "7484", "title": "부그와 엘리엇", "year": 2006, "posterPath": "/llN3K88ZK54aIgz1EUyWfrpIHYA.jpg"},
+          {"movieId": "7518", "title": "헷지", "year": 2006, "posterPath": "/13IvM1GUhzRk20mz36TCfcVkfU0.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2006,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "533", "title": "월래스와 그로밋: 거대 토끼의 저주", "year": 2005, "posterPath": "/klkv3oo4wIZKKbqD90txI9K2s3N.jpg", "won": true},
+          {"movieId": "9982", "title": "치킨 리틀", "year": 2005, "posterPath": "/yIdL6t5buYFIhQeZAo7nAMs0qdd.jpg"},
+          {"movieId": "3933", "title": "유령 신부", "year": 2005, "posterPath": "/dNFskiyB2AGpKJCsh6qviPN03NQ.jpg"},
+          {"movieId": "4935", "title": "하울의 움직이는 성", "year": 2004, "posterPath": "/xiz6TiSduvR1U3VLfWVlBEdT9fO.jpg"},
+          {"movieId": "953", "title": "마다가스카", "year": 2005, "posterPath": "/7BeMHBgS6nUaxj6w0hGhsiK827c.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2005,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "9806", "title": "인크레더블", "year": 2004, "posterPath": "/11Byg6rHkKIvSehlW3R4pcUj8J.jpg", "won": true},
+          {"movieId": "12140", "title": "이노센스", "year": 2004, "posterPath": "/ver96zqifBL2jWpCyQlkCbuowpw.jpg"},
+          {"movieId": "809", "title": "슈렉 2", "year": 2004, "posterPath": "/2yYP0PQjG8zVqturh1BAqu2Tixl.jpg"},
+          {"movieId": "11836", "title": "보글보글 스폰지밥", "year": 2004, "posterPath": "/A2G5gYXMwg10sKpRUTq371TooVu.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2004,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "12", "title": "니모를 찾아서", "year": 2003, "posterPath": "/9ViCYfZ0whpwtKbM2WJP5PfsG2x.jpg", "won": true},
+          {"movieId": "10009", "title": "브라더 베어", "year": 2003, "posterPath": "/t10hxh2ZfacHdpSJ7mSXRESGWQw.jpg"},
+          {"movieId": "10715", "title": "루니 툰: 백 인 액션", "year": 2003, "posterPath": "/soAXOi1Io1LkULTbq17AKOg9y9N.jpg"},
+          {"movieId": "33320", "title": "천년여우", "year": 2002, "posterPath": "/oD2DqPTRjNCcfNqCEGNPJf4DGXe.jpg"},
+          {"movieId": "9662", "title": "벨빌의 세 쌍둥이", "year": 2003, "posterPath": "/og5MkLuWBDl2cg0mi3edZQJnius.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2003,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "129", "title": "센과 치히로의 행방불명", "year": 2001, "posterPath": "/u1L4qxIu5sC2P082uMHYt7Ifvnj.jpg", "won": true},
+          {"movieId": "425", "title": "아이스 에이지", "year": 2002, "posterPath": "/biwqSbuyxjrZMvVcb8Lsv3GyQbw.jpg"},
+          {"movieId": "11544", "title": "릴로 & 스티치", "year": 2002, "posterPath": "/3Ila1FBT3IUeSvD1PCuxMJphHt0.jpg"},
+          {"movieId": "585", "title": "몬스터 주식회사", "year": 2001, "posterPath": "/fnDLrtEoIrxTCWUvuurMzOzQGpQ.jpg"},
+          {"movieId": "9023", "title": "스피릿", "year": 2002, "posterPath": "/v2TReCFWTTJyJ1tLvAAh53DLW7E.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2001,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "808", "title": "슈렉", "year": 2001, "posterPath": "/hABnmgdAU3u6Nu61b9GUGaOseVl.jpg", "won": true},
+          {"movieId": "919", "title": "블러드: 더 라스트 뱀파이어", "year": 2000, "posterPath": "/uRwR5lcl55n5JSaTiYPwp5KjP6A.jpg"},
+          {"movieId": "11688", "title": "쿠스코? 쿠스코!", "year": 2000, "posterPath": "/2eDgsCJlSuyZ0BQoAR4ISiGjKEi.jpg"},
+          {"movieId": "12610", "title": "오스모시스 존스", "year": 2001, "posterPath": "/foZpSG88IQUCEBJE3unc5QzO6bQ.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2000,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "863", "title": "토이 스토리 2", "year": 1999, "posterPath": "/gXUNsdIIn6NiEBvh8Mq6gjgVPm0.jpg", "won": true},
+          {"movieId": "7443", "title": "치킨 런", "year": 2000, "posterPath": "/i2MuPz4ny0X3ERjJ6TgnIq1aMe6.jpg"},
+          {"movieId": "49948", "title": "환타지아 2000", "year": 2000, "posterPath": "/94Rf61RnozmTmCu8ArHUDrAK7ka.jpg"},
+          {"movieId": "10501", "title": "황금의 도시 엘도라도", "year": 2000, "posterPath": "/BfSc5v4ktzGEsEC2r2IN2XpLbS.jpg"},
+          {"movieId": "7450", "title": "타이탄 A.E.", "year": 2000, "posterPath": "/el2iHk3LTJWfEnwrvcRkvWY501G.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1999,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "10386", "title": "아이언 자이언트", "year": 1999, "posterPath": "/x0MfHab2xBq57gzvZVioCdYZ5nQ.jpg", "won": true},
+          {"movieId": "9487", "title": "벅스 라이프", "year": 1998, "posterPath": "/5NmKSyeIL3qb9XvBLz0b6Vv8Ba3.jpg"},
+          {"movieId": "9837", "title": "이집트 왕자", "year": 1998, "posterPath": "/58T9BmzbqXRKbdn0Fr6FasKxvWy.jpg"},
+          {"movieId": "9473", "title": "사우스 파크", "year": 1999, "posterPath": "/tS0PedvA2mFO9VCHYwQpaU1K36U.jpg"},
+          {"movieId": "37135", "title": "타잔", "year": 1999, "posterPath": "/4pD0KkfKtWFluKMA7NInFfqRzFK.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1998,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "10674", "title": "뮬란", "year": 1998, "posterPath": "/uC1ce8VHvMRhBWEBAzlfdRev16O.jpg", "won": true},
+          {"movieId": "9444", "title": "아나스타샤", "year": 1997, "posterPath": "/nVyAhXWZMyYCJEUCOhpenEiGdVl.jpg"},
+          {"movieId": "18937", "title": "매직 스워드", "year": 1998, "posterPath": "/pLfFEQ9HTw0HRvBkW3nI9RUze03.jpg"},
+          {"movieId": "51942", "title": "난 이상한 사람과 결혼했다", "year": 1998, "posterPath": "/dyP1Zlj1lbhBHeO5veF5L7uqdsb.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1997,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "24662", "title": "Cats Don't Dance", "year": 1997, "posterPath": "/6CrgfB0dNUsanaMWHTv0Y6AFeNd.jpg", "won": true},
+          {"movieId": "11970", "title": "헤라클레스", "year": 1997, "posterPath": "/b1qxxjws8UPcZ12B6Heg1CEWpnR.jpg"},
+          {"movieId": "2300", "title": "스페이스 잼", "year": 1996, "posterPath": "/4RN5El3Pj2W4gpwgiAGLVfSJv2g.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1996,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "862", "title": "토이 스토리", "year": 1995, "posterPath": "/vbyG1nMCI5QnaW5JEGtuTTuNcI3.jpg", "won": true},
+          {"movieId": "21032", "title": "발토", "year": 1995, "posterPath": "/dCVcdb5oxDizqFLz0F7TE60NoC9.jpg"},
+          {"movieId": "9323", "title": "공각기동대", "year": 1995, "posterPath": "/piOTBFKd67p3ASodBjq5eOT8c4I.jpg"},
+          {"movieId": "10545", "title": "노틀담의 꼽추", "year": 1996, "posterPath": "/ywa2tsh37i5Sv1Am8Hf3OFadica.jpg"},
+          {"movieId": "10539", "title": "제임스와 거대한 복숭아", "year": 1996, "posterPath": "/vNEGobe23vW43mSPYVaVaBLP6qV.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1995,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "10530", "title": "포카혼타스", "year": 1995, "posterPath": "/tME6TSafIE2B3pjPqHAfxyBtTNz.jpg", "won": true},
+          {"movieId": "15789", "title": "구피 무비 오리지널", "year": 1995, "posterPath": "/oY4pih52G7JExk0lOqmA7dv625S.jpg"},
+          {"movieId": "22586", "title": "백조공주", "year": 1994, "posterPath": "/bu0gz7l4WlI1F8JgghGR3FZHc9S.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1994,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "8587", "title": "라이온 킹", "year": 1994, "posterPath": "/9Y048zYw66TWvpUtsiNK0uReiVX.jpg", "won": true},
+          {"movieId": "14919", "title": "배트맨: 유령의 마스크", "year": 1993, "posterPath": "/hT4ehUteagUrhUOHAtmYiY7mp5l.jpg"},
+          {"movieId": "9479", "title": "팀 버튼의 크리스마스 악몽", "year": 1993, "posterPath": "/hZpeftLIA5XaO8cRmv1QWiCpUHx.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1993,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "812", "title": "알라딘", "year": 1992, "posterPath": "/dNqpfCTQjUDRDGsaaAP6kdVAS8M.jpg", "won": true},
+          {"movieId": "22611", "title": "리틀 네모", "year": 1989, "posterPath": "/uVyqRtRaIGrHJvfxImrHHFaQNxM.jpg"},
+          {"movieId": "33539", "title": "Once Upon a Forest", "year": 1993, "posterPath": "/aGmed955Bv1ok2YBjjhAA71b7OF.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1992,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature",
+        "items": [
+          {"movieId": "10020", "title": "미녀와 야수", "year": 1991, "posterPath": "/xN8yuKcIIQEJo1Cuk6RuZpV64Uh.jpg", "won": true},
+          {"movieId": "36616", "title": "Bebe's Kids", "year": 1992, "posterPath": "/uuUHtdsxLqr79QlCCnJNwPkOTTB.jpg"},
+          {"movieId": "13225", "title": "요정 크리스타", "year": 1992, "posterPath": "/xkJxdeaibcrcsi1XHvT0IuOjdzB.jpg"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "annie-independent",
+    "label": "독립 장편 애니메이션상",
+    "editions": [
+      {
+        "awardYear": 2026,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "804370", "title": "아르코", "year": 2025, "posterPath": "/452fi4x08vqfaFpIEI9fsK7Zs4D.jpg", "won": true},
+          {"movieId": "1119090", "title": "나는 프랑켈다", "year": 2025, "posterPath": "/uaqDBPmUM2TOrf1RWThVh5MEOc6.jpg"},
+          {"movieId": "840873", "title": "마르셀의 멋진 인생", "year": 2025, "posterPath": "/mnYryuWqCGPBggGDNHeY6dI6AWQ.jpg"},
+          {"movieId": "1165642", "title": "이 별에 필요한", "year": 2025, "posterPath": "/rVtwjG89FnHcvcIm9odmFtxTnNA.jpg"},
+          {"movieId": "1406657", "title": "끝이 없는 스칼렛", "year": 2025, "posterPath": "/mR48K3Wj6uw4T5GM10SE7moI600.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2025,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "823219", "title": "플로우", "year": 2024, "posterPath": "/iEDrRE5TWjKrWO2MtkCBR5aH7pT.jpg", "won": true},
+          {"movieId": "589026", "title": "치킨 포 린다!", "year": 2023, "posterPath": "/zi0ywrS2804eP3RD3sow0KN7xIp.jpg"},
+          {"movieId": "587563", "title": "켄즈케 왕국", "year": 2023, "posterPath": "/cYUaKfIFqnhhoWsF1AX4cgcvotM.jpg"},
+          {"movieId": "1244492", "title": "룩백", "year": 2024, "posterPath": "/ehl2Du38qbg9M2cqfoVPUKgVDTy.jpg"},
+          {"movieId": "586810", "title": "화성특급", "year": 2023, "posterPath": "/9fLzMuKu5NEX2RFbpHeAtgBpmPK.jpg"},
+          {"movieId": "1064486", "title": "달팽이의 회고록", "year": 2024, "posterPath": "/3KcdpigleJPQu1Z0Y0RlspayHlQ.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2024,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "838240", "title": "로봇 드림", "year": 2023, "posterPath": "/3TfgJPOx7lzuopbXimsvYGq4vn6.jpg", "won": true},
+          {"movieId": "947219", "title": "Ernest & Celestine: A Trip to Gibberitia", "year": 2022, "posterPath": "/2E8SU5J6pk5BheYPJLjGyVPsrv7.jpg"},
+          {"movieId": "680314", "title": "Four Souls of Coyote", "year": 2023, "posterPath": "/oJTAsQzfdxjZqj2B4hT0ThzYnVw.jpg"},
+          {"movieId": "676727", "title": "The Inventor", "year": 2023, "posterPath": "/2OZMoQ2qr0G9SehiOzJxKn3kud9.jpg"},
+          {"movieId": "587384", "title": "화이트 플라스틱 스카이", "year": 2023, "posterPath": "/qLQh0vlLZSR5VmFlO3AIuuaekei.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2023,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "869626", "title": "마르셀, 신발 신은 조개", "year": 2022, "posterPath": "/jaYmP4Ct8YLnxWAW2oYkUjeXtzm.jpg", "won": true},
+          {"movieId": "844135", "title": "샬롯", "year": 2022, "posterPath": "/goUoo1DiQen9TT6sBT6o4LW5cQs.jpg"},
+          {"movieId": "642538", "title": "견왕: 이누오", "year": 2022, "posterPath": "/pkKPud6sNOatFCW2B3vv06Pkk8J.jpg"},
+          {"movieId": "893366", "title": "꼬마 니콜라", "year": 2022, "posterPath": "/yTsaoXtBndypAQJj5C16d3Zmfxf.jpg"},
+          {"movieId": "560052", "title": "엘머의 모험", "year": 2022, "posterPath": "/6hgEe1w0An5fKi3ZqIUBwOyIN2y.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2022,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "680813", "title": "나의 집은 어디인가", "year": 2021, "posterPath": "/cdZWnvEuG9diAmOD1j7C4Hm88GZ.jpg", "won": true},
+          {"movieId": "776305", "title": "용과 주근깨 공주", "year": 2021, "posterPath": "/lN9cobJaHHLy3jojZf4YKEMTZWy.jpg"},
+          {"movieId": "781816", "title": "항구의 니쿠코짱!", "year": 2021, "posterPath": "/xgofmFzP2KpZvLqNngfNwVdvLmQ.jpg"},
+          {"movieId": "678458", "title": "영화 너무 좋아 폼포씨", "year": 2021, "posterPath": "/tGcPqDLE2LkSKrTmFWvvtRongHb.jpg"},
+          {"movieId": "712454", "title": "신들의 봉우리", "year": 2021, "posterPath": "/uzvwwdsTXIUweKYhp8Eo7uidzr5.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2021,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "441130", "title": "'울프워커스' - Wolfwalkers", "year": 2020, "posterPath": "/fmnHVG8P6LCwUCVOsHP2DjrSr2j.jpg", "won": true},
+          {"movieId": "422803", "title": "숀더쉽 더 무비: 꼬마 외계인 룰라!", "year": 2019, "posterPath": "/oUvRqxUmxNXMndQ1tTKDttVz3z1.jpg"},
+          {"movieId": "587311", "title": "캘러미티 제인", "year": 2020, "posterPath": "/trAkC9cpGWB6Vr5Lmrs47Ts8zif.jpg"},
+          {"movieId": "626767", "title": "음악", "year": 2020, "posterPath": "/t4OBnV20gACJZMhvzZB5eXOtegp.jpg"},
+          {"movieId": "530079", "title": "너와 파도를 탈 수 있다면", "year": 2019, "posterPath": "/zGdzOnE0J7iwJ05rxCq5lchXnVa.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2020,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "586940", "title": "내 몸이 사라졌다", "year": 2019, "posterPath": "/5jyBWyqTWkcv5YcRenBZKN75g9s.jpg", "won": true},
+          {"movieId": "510318", "title": "부뉴엘 인 더 라비린스 오브 더 터틀스", "year": 2019, "posterPath": "/oHYRYgEcpjD6tXRxMr5xisjJCU4.jpg"},
+          {"movieId": "521296", "title": "옷코는 초등학생 사장님!", "year": 2018, "posterPath": "/gysHP3Omn9AvRtyOadv34CFvI5q.jpg"},
+          {"movieId": "553600", "title": "프로메어", "year": 2019, "posterPath": "/6QQjquBHiKyVowrv2ClfefXM0A9.jpg"},
+          {"movieId": "568160", "title": "날씨의 아이", "year": 2019, "posterPath": "/t6r33klGbbZZjbEkHqsfZ9yahRy.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2019,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "475215", "title": "미래의 미라이", "year": 2018, "posterPath": "/9EQNvSZTvAw8GBfenKmLhbnDLD5.jpg", "won": true},
+          {"movieId": "543033", "title": "미션 임파서블: 루벤", "year": 2018, "posterPath": "/5BZbJVkvBLmThr7CGNALdniwsj4.jpg"},
+          {"movieId": "461615", "title": "무타푸카즈", "year": 2018, "posterPath": "/oSMIKsznGYzGfdl611kgEJF889.jpg"},
+          {"movieId": "518747", "title": "멋진 케이크!", "year": 2018, "posterPath": "/8zc7VOgCFKjZrwDtoVtF4Hx0e2r.jpg"},
+          {"movieId": "528112", "title": "티토와 새", "year": 2019, "posterPath": "/jlvQDVCIOHhNsq2lrSLhx3Qvt8E.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2018,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "435129", "title": "파르바나: 아프가니스탄의 눈물", "year": 2017, "posterPath": "/6BbX8vvG7Yj8cQZObzMEIuSr5jN.jpg", "won": true},
+          {"movieId": "453191", "title": "빅 배드 폭스", "year": 2017, "posterPath": "/7LYOK6dF8uMAQBv6V4VQaKEun56.jpg"},
+          {"movieId": "378108", "title": "이 세상의 한구석에", "year": 2016, "posterPath": "/cdWF79irhIWraG8SakS4Pm9geSp.jpg"},
+          {"movieId": "428288", "title": "낮잠 공주: 모르는 나의 이야기", "year": 2017, "posterPath": "/3JrMABBTTSVxyfL6JyJ6WKm4khd.jpg"},
+          {"movieId": "339877", "title": "러빙 빈센트", "year": 2017, "posterPath": "/nARhbiv3N2W0E0iAHpoqFSNJokz.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2017,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "337703", "title": "붉은 거북", "year": 2016, "posterPath": "/7wYXcpXpmkGdYk871lxWk5bB3pQ.jpg", "won": true},
+          {"movieId": "345775", "title": "사샤의 북극 대모험", "year": 2015, "posterPath": "/wZlVrsLPEBsqfjLmaTgewvGLWVW.jpg"},
+          {"movieId": "267970", "title": "백일홍: 미스 호쿠사이", "year": 2015, "posterPath": "/21botnUdVFVeg2nb8j5SHfupWD9.jpg"},
+          {"movieId": "372058", "title": "너의 이름은.", "year": 2016, "posterPath": "/2DJCufz3Oa703PbLjNX1pM6MCG2.jpg"},
+          {"movieId": "393559", "title": "내 이름은 꾸제트", "year": 2016, "posterPath": "/850kHyZYKW6G3JDirZDl3LqpmFM.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2016,
+        "source": "https://en.wikipedia.org/wiki/Annie_Award_for_Best_Animated_Feature_%E2%80%93_Independent",
+        "items": [
+          {"movieId": "223706", "title": "보이 앤 더 월드", "year": 2014, "posterPath": "/3jj7YrkEYiVo2mUHOfpWSIQLb1S.jpg", "won": true},
+          {"movieId": "283161", "title": "칼릴 지브란의 예언자", "year": 2014, "posterPath": "/yyo18AlEEMEgmb9Bc7YI8KJWhkO.jpg"},
+          {"movieId": "315465", "title": "괴물의 아이", "year": 2015, "posterPath": "/knZlJ5kC1nUdRCwhE1l5IYtVHTF.jpg"},
+          {"movieId": "242828", "title": "추억의 마니", "year": 2014, "posterPath": "/wwGfpFhMqFSiQAWdPX80X1uOf3s.jpg"}
+        ]
+      }
+    ]
+  }
+]

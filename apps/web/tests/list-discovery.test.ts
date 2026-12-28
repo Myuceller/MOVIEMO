@@ -120,13 +120,41 @@ test("작품상과 각색상을 따로 저장하고 둘러보기에는 영화상
   await discovery.setSaved("reader", "oscars", true);
   await discovery.setSaved("reader", "oscars-adapted", true);
   const overview = await discovery.overview("reader");
-  assert.equal(overview.curated.filter(list => list.kind === "award").length, 6);
+  assert.equal(overview.curated.filter(list => list.kind === "award").length, 14);
   assert.deepEqual(overview.saved.map(list => [list.id, list.watchedCount]), [
     ["oscars-adapted", 1], ["oscars", 0],
   ]);
   assert.equal((await discovery.detail("reader", "oscars-adapted")).watchedCount, 1);
   await discovery.setSaved("reader", "oscars", false);
   assert.deepEqual((await discovery.overview("reader")).saved.map(list => list.id), ["oscars-adapted"]);
+});
+
+test("선댄스 관객상 수상작만 봤으면 심사위원대상 목록은 저장해도 관람 편수가 그대로다", async t => {
+  const { db, pool } = await createCleanupDatabase(t);
+  const discovery = createDiscoveryRepository(curatedLists, () => pool);
+  const audience = await discovery.detail(null, "sundance-audience");
+  const winner = audience.items.find(item => item.awardYear === 2025);
+  assert.ok(winner);
+  assert.equal(winner.movie.title, "트윈리스");
+  await db.exec("INSERT INTO moviemo.archive_owners(user_id) VALUES ('viewer')");
+  await db.query(
+    `INSERT INTO moviemo.archive_movies(user_id, movie_id, position, metadata)
+     VALUES ('viewer', $1, 0, jsonb_build_object('id', $1::text))`,
+    [winner.movie.id],
+  );
+  await db.query(
+    `INSERT INTO moviemo.viewing_logs
+     (user_id, id, movie_id, position, rating_tenths, review, spoiler, created_at)
+     VALUES ('viewer', 'watched', $1, 0, 45, '', false, '2026-01-01')`,
+    [winner.movie.id],
+  );
+  await discovery.setSaved("viewer", "sundance", true);
+  await discovery.setSaved("viewer", "sundance-audience", true);
+  const overview = await discovery.overview("viewer");
+  assert.deepEqual(overview.saved.map(list => [list.id, list.watchedCount]), [
+    ["sundance-audience", 1], ["sundance", 0],
+  ]);
+  assert.equal(overview.curated.some(list => list.id === "sundance-audience"), false);
 });
 
 test("전체 공개 한정으로 소유자가 발견에 동의해야 하며 비공개 전환·차단·제재를 반영한다", async t => {
