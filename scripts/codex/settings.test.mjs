@@ -73,14 +73,18 @@ test("작업 폴더 초기화와 실행 버튼의 명령·파일 경로를 실�
   const { scripts } = JSON.parse(read("package.json"));
   assert.equal(environment.version, 1);
   assert.ok(environment.actions.length > 0);
-  // 초기화와 서버 실행은 버튼에서 npm 또는 Node를 거쳐 호출된다.
-  for (const name of ["codex:setup", "dev:web", "dev:mobile"]) {
+  // 버튼이 npm을 거쳐 호출하는 명령도 실제 실행 전에 확인한다.
+  const tools = ["codex:setup", "codex:review", "codex:usage", "test:focus"];
+  for (const name of [...tools, "dev:web", "dev:mobile"]) {
     checkText(scripts[name], "npm 스크립트 누락 " + name);
     execFileSync("sh", ["-n", "-c", scripts[name]]);
   }
-  const setupFile = /\bnode\s+(\S+\.mjs)\b/.exec(scripts["codex:setup"])?.[1];
-  assert.ok(setupFile && existsSync(setupFile), "초기화 파일 누락 " + setupFile);
-  execFileSync(process.execPath, ["--check", setupFile]);
+  for (const name of tools) {
+    const script = /\bnode\s+(\S+\.mjs)\b/.exec(scripts[name])?.[1];
+    assert.ok(script && existsSync(script), name + " 실행 파일 누락 " + script);
+    execFileSync(process.execPath, ["--check", script]);
+  }
+  assert.equal(scripts["codex:review"], "node scripts/codex/review.mjs");
 
   const names = new Set();
   const commands = [environment.setup.script];
@@ -88,6 +92,7 @@ test("작업 폴더 초기화와 실행 버튼의 명령·파일 경로를 실�
     checkText(action.name, "버튼 이름");
     assert.ok(!names.has(action.name), "중복된 버튼 " + action.name);
     names.add(action.name);
+    assert.doesNotMatch(action.command, /codex:review\b.*--run\b/, "버튼은 리뷰 범위만 확인합니다.");
     commands.push(action.command);
   }
   execFileSync("sh", ["-n", ".codex/with-node.sh"]);

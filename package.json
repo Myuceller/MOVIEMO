@@ -9,6 +9,9 @@
   "scripts": {
     "codex:setup": "npm ci --prefer-offline --no-audit --no-fund && node scripts/codex/setup-worktree.mjs",
     "codex:check": "node --test scripts/codex/*.test.mjs",
+    "codex:usage": "node scripts/codex/usage.mjs",
+    "codex:review": "node scripts/codex/review.mjs",
+    "test:focus": "node scripts/codex/focus.mjs",
     "dev": "npm run dev --workspace @moviemo/web --",
     "dev:web": "npm run dev --workspace @moviemo/web --",
     "dev:mobile": "npm run start --workspace @moviemo/mobile --",

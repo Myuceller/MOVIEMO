@@ -23,6 +23,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - 대상 파일부터 검사한 뒤 영향에 따라 `npm run lint`, `npm run typecheck`, `npm test`로 넓힌다. 새 검사와 기존 검사, 기대한 동작과 실제 결과, 실행하지 못한 범위를 구분해 보고한다.
 - [실행 버튼](.codex/environments/environment.toml)과 [저장소 스킬](.agents/skills/)은 이 폴더를 Codex 프로젝트로 열어 사용한다. PR 준비·출시 점검 요청만으로 푸시, 병합, 마이그레이션, 배포를 실행하지 않는다.
+- [기능별 검사와 인수인계](docs/codex-workflow.md)를 활용한다. 그룹 주소·탈퇴·기기 백업·리스트는 `npm run test:focus -- 이름`으로 해당 동작부터 검사한다. `codex:review`의 `--run`은 사용자가 CLI 모델 리뷰를 요청했을 때만 사용한다.
 
 ## 병렬 작업
 
