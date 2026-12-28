@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// 빌드마다 파일 이름이 달라지므로 검색 입력의 접근성 이름과 캐릭터 로더 경로로 코드를 구분한다.
+// 빌드마다 파일 이름이 달라지므로 접근성 이름과 리소스 경로로 탭 코드를 구분한다.
 export async function checkTabCodeLoading(page, base) {
   const scripts = [];
   function collectScript(response) {
@@ -26,6 +26,16 @@ export async function checkTabCodeLoading(page, base) {
     await page.locator('nav a[href="#discover"]').click();
     await page.waitForSelector("main button[aria-controls][aria-expanded=false]", { visible: true });
     assert.equal(await countScriptsContaining(figureLoader), 1, "Switching to discovery loads the character once");
+    assert.equal(await countScriptsContaining("data-appearance-picker"), 0, "Appearance controls stay on settings");
+
+    const publicFeedPath = "/api/public/social";
+    assert.equal(await countScriptsContaining(publicFeedPath), 0, "Discovery does not load the public feed");
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === publicFeedPath),
+      page.locator('nav a[href="#friends"]').click(),
+    ]);
+    await page.waitForSelector('.public-community:not(:has([role="status"], [role="alert"]))');
+    assert.equal(await countScriptsContaining(publicFeedPath), 1, "Friends loads one copy of the public feed");
     await page.locator('nav a[href="#collection"]').click();
     await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });
     assert.equal(await countScriptsContaining(accessibleName), 1, "Returning to collection reuses its code");

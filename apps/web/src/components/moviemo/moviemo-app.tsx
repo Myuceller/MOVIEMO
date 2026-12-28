@@ -12,7 +12,7 @@ type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
 // 저장된 세션이 있으면 인증 확인과 본문 다운로드를 겹친다.
 // 비회원은 첫 화면과 메뉴가 준비된 뒤 본문과 현재 탭을 함께 요청한다.
 const hasSavedSession = typeof document !== "undefined" && !!document.querySelector("script[data-saved-session]");
-const initialWorkspace = hasSavedSession ? loadWorkspace() : null;
+const initialWorkspace = hasSavedSession ? loadWorkspace({ hasSavedSession }) : null;
 if (initialWorkspace) {
   // 실제 오류는 아래 렌더 경계에 전달한다.
   void initialWorkspace.catch(() => undefined);
@@ -82,7 +82,8 @@ export function MoviemoApp() {
   if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   if (loadError) throw loadError;
   if (session.loading || !workspace) {
-    return <WorkspaceLoading isMember={session.loading ? undefined : !!session.user} />;
+    // 로그인 상태가 예상과 같으면 세션 확인만으로 로딩 화면을 다시 그리지 않는다.
+    return <WorkspaceLoading isMember={session.loading ? hasSavedSession : !!session.user} />;
   }
   const { Workspace, entryTab } = workspace;
   return <Workspace key={session.user?.id} user={session.user} entryTab={entryTab} />;

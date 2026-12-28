@@ -5,15 +5,20 @@ import { readView } from "./workspace-navigation";
 export const loadWorkspaceModule = () => import("./cloud-workspace");
 export const loadListDiscovery = () => import("./list-discovery");
 export const loadTasteHero = () => import("./taste-hero");
+export const loadPublicCommunity = () => import("@/components/public/public-community");
 export const loadPrintRoom = () => import("./print-room");
 export const loadCollectionViews = () => import("./collection-views");
 
 // 해시는 서버에 전달되지 않는다. 본문이 준비되기 전에 주소가 가리키는 탭의 코드만 함께 받는다.
-function loadEntryTab() {
+function loadEntryTab(hasSavedSession: boolean) {
   if (readListLocation(location.hash)) return loadListDiscovery();
   switch (readView()) {
     case "discover":
       return loadTasteHero();
+    case "friends":
+      // 회원 메뉴는 공통 본문에 유지하고 비회원의 공개 피드만 별도로 받는다.
+      if (!hasSavedSession) return loadPublicCommunity();
+      break;
     case "print":
       return loadPrintRoom();
     case "collection": {
@@ -26,15 +31,16 @@ function loadEntryTab() {
 
 export interface EntryTab {
   TasteHero?: typeof import("./taste-hero").TasteHero;
+  PublicCommunity?: typeof import("@/components/public/public-community").PublicCommunity;
   PrintRoom?: typeof import("./print-room").PrintRoom;
   VhsArchive?: typeof import("./collection-views").VhsArchive;
   ListBrowser?: typeof import("./list-discovery").ListBrowser;
 }
 
-export async function loadWorkspace() {
+export async function loadWorkspace({ hasSavedSession = false } = {}) {
   let entryTab: EntryTab = {};
   // 이미 받은 화면은 다시 로딩 UI를 거치지 않는다. 느리거나 실패한 탭은 기존 지연 로더가 처리한다.
-  void loadEntryTab()?.then(module => {
+  void loadEntryTab(hasSavedSession)?.then(module => {
     entryTab = module;
   }).catch(() => undefined);
   const { Workspace } = await loadWorkspaceModule();

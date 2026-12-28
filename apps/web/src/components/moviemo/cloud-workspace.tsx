@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
 import { FriendsTab } from "@/components/social/friends-tab";
-import { PublicCommunity } from "@/components/public/public-community";
+import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
@@ -37,7 +37,9 @@ import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkel
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
 import { DiscoveryHeroSkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
-import { loadCollectionViews, loadListDiscovery, loadPrintRoom, loadTasteHero, type EntryTab } from "./workspace-tab-modules";
+import {
+  loadCollectionViews, loadListDiscovery, loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
+} from "./workspace-tab-modules";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { FilmCalendar, DayRecords } from "./film-calendar";
 import { buildMonthSummary } from "@/lib/month-summary";
@@ -51,9 +53,12 @@ import { useSocialSummary } from "@/hooks/use-social-summary";
 
 // 탭별 로딩 화면과 본문이 같은 달력, 검색 필터, 친구 목록 코드를 공유한다.
 export { ArchivePlaceholder } from "./archive-placeholder";
-export { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
+export { PublicCommunitySkeleton };
 export { FriendsTabSkeleton } from "@/components/social/friends-tab-skeleton";
 
+const DeferredPublicCommunity = dynamic(() => loadPublicCommunity().then(module => module.PublicCommunity), {
+  loading: () => <PublicCommunitySkeleton />,
+});
 const DeferredTasteHero = dynamic(() => loadTasteHero().then(module => module.TasteHero), {
   loading: DiscoveryHeroSkeleton,
 });
@@ -126,6 +131,7 @@ function recordDialogKey(movieId: string, hasEntry: boolean) {
 
 function MoviemoWorkspace({ store, user, entryTab }: { store: WorkspaceStore; user: User | null; entryTab: EntryTab }) {
   const {
+    PublicCommunity = DeferredPublicCommunity,
     TasteHero = DeferredTasteHero,
     PrintRoom = DeferredPrintRoom,
     VhsArchive = DeferredVhsArchive,

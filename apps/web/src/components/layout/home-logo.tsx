@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HomeLogoMark } from "./home-logo-mark";
 import styles from "./home-logo.module.css";
 
 export function HomeLogo({ className }: { className?: string }) {
@@ -9,10 +10,7 @@ export function HomeLogo({ className }: { className?: string }) {
       className={[styles.logo, className].filter(Boolean).join(" ")}
       aria-label="무비모 홈"
     >
-      <span className={styles.mark} aria-hidden="true">
-        <i /><i /><i /><i />
-      </span>
-      무비모
+      <HomeLogoMark />
     </Link>
   );
 }
