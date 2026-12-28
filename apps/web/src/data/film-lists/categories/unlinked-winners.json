@@ -1,0 +1,99 @@
+{
+  "blue-dragon-directing": [
+    {
+      "title": "소장수",
+      "awardYear": 1972,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=9"
+    }
+  ],
+  "blue-dragon-screenplay": [
+    {
+      "title": "나와 나",
+      "awardYear": 1973,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=10"
+    },
+    {
+      "title": "여창",
+      "awardYear": 1972,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=9"
+    },
+    {
+      "title": "필녀",
+      "awardYear": 1971,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=8"
+    }
+  ],
+  "blue-dragon-debut": [
+    {
+      "title": "나와 나",
+      "awardYear": 1973,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=10"
+    },
+    {
+      "title": "여자가 화장을 지울 때",
+      "awardYear": 1971,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=8"
+    },
+    {
+      "title": "규방",
+      "awardYear": 1969,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=6"
+    },
+    {
+      "title": "얄개전",
+      "awardYear": 1965,
+      "source": "https://www.blueaward.co.kr/bbs/board.php?bo_table=blue_2021_awards&history_no=3"
+    }
+  ],
+  "baeksang-directing": [
+    {
+      "title": "필녀",
+      "awardYear": 1971,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C7%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    }
+  ],
+  "baeksang-screenplay": [
+    {
+      "title": "진아의 편지",
+      "awardYear": 1975,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C11%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    },
+    {
+      "title": "판사 부인",
+      "awardYear": 1973,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C9%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    },
+    {
+      "title": "특공대와 돌아오지 않는 해병",
+      "awardYear": 1971,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C7%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    }
+  ],
+  "baeksang-debut": [
+    {
+      "title": "밀크 초콜릿 1950-1990",
+      "awardYear": 1991,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C27%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    },
+    {
+      "title": "가슴을 펴라",
+      "awardYear": 1987,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C23%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    },
+    {
+      "title": "아가다",
+      "awardYear": 1985,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C21%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    },
+    {
+      "title": "연인들",
+      "awardYear": 1976,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C12%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    },
+    {
+      "title": "봄 여름 가을 그리고 겨울",
+      "awardYear": 1972,
+      "source": "https://ko.wikipedia.org/wiki/%EC%A0%9C8%ED%9A%8C_%EB%B0%B1%EC%83%81%EC%98%88%EC%88%A0%EB%8C%80%EC%83%81"
+    }
+  ]
+}

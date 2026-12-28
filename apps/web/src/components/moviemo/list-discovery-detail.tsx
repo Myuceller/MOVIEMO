@@ -7,6 +7,7 @@ import { SafetyActions } from "@/components/social/safety-actions";
 import { fetchDiscoveryList } from "@/lib/api/list-discovery";
 import type { DiscoveryListItem } from "@/types/list-discovery";
 import { DiscoveryPlaceholder } from "./list-discovery-loading";
+import { AwardCategories, UnlinkedWinners } from "./list-award-categories";
 import { AwardCompetitionButton } from "./list-award-competition";
 import { ListPages } from "./list-pages";
 import {
@@ -28,9 +29,12 @@ interface MovieTileProps extends Pick<BrowserProps, "watchlist" | "onOpen"> {
   showPosters: boolean;
   listTitle: string;
   listId: string;
+  competitionLabel?: "후보작" | "경쟁작";
 }
 
-function MovieTile({ item, watchlist, onOpen, showPosters, listTitle, listId }: MovieTileProps) {
+function MovieTile({
+  item, watchlist, onOpen, showPosters, listTitle, listId, competitionLabel,
+}: MovieTileProps) {
   const { movie, watched, rating, note, awardYear } = item;
   const saved = watchlist.isSaved(movie.id);
   const watchLabel = saved ? "보고 싶은 영화에서 빼기" : "보고 싶은 영화에 담기";
@@ -62,8 +66,14 @@ function MovieTile({ item, watchlist, onOpen, showPosters, listTitle, listId }: 
         </span>}
       </button>
       {item.competitionKey && item.awardYear && (
-        <AwardCompetitionButton winner={item} listTitle={listTitle} listId={listId}
-          competitionKey={item.competitionKey} onOpen={onOpen} />
+        <AwardCompetitionButton
+          winner={item}
+          listTitle={listTitle}
+          listId={listId}
+          label={competitionLabel}
+          competitionKey={item.competitionKey}
+          onOpen={onOpen}
+        />
       )}
       {awardYear && !item.competitionKey && <span className={styles.winnerOnly}>수상작만 확인</span>}
       {rating !== null && (
@@ -97,7 +107,7 @@ function emptyFilterMessage(decade: number, filter: Filter) {
 }
 
 export function ListDetail({
-  userId, listId, onOpen, onLogin, watchedRatings, watchlist, showPosters, onShowPosters,
+  userId, listId, saved, onOpen, onLogin, watchedRatings, watchlist, showPosters, onShowPosters,
 }: DetailProps) {
   const load = useCallback((signal: AbortSignal) => fetchDiscoveryList(userId, listId, signal), [userId, listId]);
   const { result: list, ratingsChanged, error, refresh } = useListResource(load, true, watchedRatings);
@@ -120,6 +130,8 @@ export function ListDetail({
   const watched = items.filter(item => item.watched);
   const unseen = items.filter(item => !item.watched);
   const isAward = list.kind === "award";
+  const award = list.award;
+  const category = award?.categories.find(category => category.id === listId);
   const decades = Array.from(new Set(items.map(getDecade).filter(year => year !== null))).sort((a, b) => b - a);
   const groups = { all: items, watched, unseen };
   const visible = groups[filter].filter(item => !decade || getDecade(item) === decade);
@@ -129,16 +141,22 @@ export function ListDetail({
   return (
     <section data-list-detail className={styles.detail}>
       <div className={styles.heading}>
-        <h1>{list.title}</h1>
+        <h1>{award?.name ?? list.title}</h1>
         <SaveListButton list={list} userId={userId} onLogin={onLogin} />
       </div>
+      {award && <AwardCategories award={award} listId={listId} saved={saved} />}
       <div className={styles.byline}>
-        <span>{list.ownerName} · {isAward && "수상작 "}{items.length}편</span>
+        {category ? (
+          <span>{category.label} 수상작 {items.length}편 · {items.at(-1)?.awardYear}–{items[0]?.awardYear}년</span>
+        ) : (
+          <span>{list.ownerName} · {items.length}편</span>
+        )}
         {list.ownerId && <SafetyActions viewerId={userId ?? undefined} label={list.ownerName + " 회원"}
           target={{ targetType: "profile", targetUserId: list.ownerId }}
           onBlocked={() => setBlocked(true)} />}
       </div>
       {list.description && <p className={styles.description}>{list.description}</p>}
+      {list.unlinkedWinners && <UnlinkedWinners winners={list.unlinkedWinners} />}
       <ListProgress watched={userId ? watched.length : null} total={items.length} onLogin={onLogin} />
       {userId && (
         <div className={styles.toolbar}>
@@ -183,8 +201,16 @@ export function ListDetail({
             )}
             <div className={showPosters ? styles.movies : styles.rows}>
               {pageItems.map(item => (
-                <MovieTile key={item.movie.id} item={item} onOpen={onOpen} watchlist={watchlist} showPosters={showPosters}
-                  listTitle={list.title} listId={list.id} />
+                <MovieTile
+                  key={item.movie.id}
+                  item={item}
+                  listTitle={list.title}
+                  listId={list.id}
+                  competitionLabel={award?.competitionLabel}
+                  watchlist={watchlist}
+                  showPosters={showPosters}
+                  onOpen={onOpen}
+                />
               ))}
             </div>
           </>

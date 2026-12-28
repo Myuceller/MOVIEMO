@@ -97,6 +97,38 @@ test("관람 진행률은 재관람을 한 번만 세고 미평가와 0점을 �
   assert.equal((await discovery.overview("viewer")).saved.length, 0);
 });
 
+test("작품상과 각색상을 따로 저장하고 둘러보기에는 영화상 대표 카드만 표시한다", async t => {
+  const { db, pool } = await createCleanupDatabase(t);
+  const discovery = createDiscoveryRepository(curatedLists, () => pool);
+  const adapted = await discovery.detail(null, "oscars-adapted");
+  const winner = adapted.items.find(item => item.awardYear === 2023);
+  assert.ok(winner);
+  assert.equal(winner.movie.title, "위민 토킹");
+  assert.doesNotMatch(JSON.stringify(adapted), /"editions"|"posterPath"/);
+  await db.exec("INSERT INTO moviemo.archive_owners(user_id) VALUES ('reader')");
+  await db.query(
+    `INSERT INTO moviemo.archive_movies(user_id, movie_id, position, metadata)
+     VALUES ('reader', $1, 0, jsonb_build_object('id', $1::text))`,
+    [winner.movie.id],
+  );
+  await db.query(
+    `INSERT INTO moviemo.viewing_logs
+     (user_id, id, movie_id, position, rating_tenths, review, spoiler, created_at)
+     VALUES ('reader', 'watched', $1, 0, 40, '', false, '2026-01-01')`,
+    [winner.movie.id],
+  );
+  await discovery.setSaved("reader", "oscars", true);
+  await discovery.setSaved("reader", "oscars-adapted", true);
+  const overview = await discovery.overview("reader");
+  assert.equal(overview.curated.filter(list => list.kind === "award").length, 6);
+  assert.deepEqual(overview.saved.map(list => [list.id, list.watchedCount]), [
+    ["oscars-adapted", 1], ["oscars", 0],
+  ]);
+  assert.equal((await discovery.detail("reader", "oscars-adapted")).watchedCount, 1);
+  await discovery.setSaved("reader", "oscars", false);
+  assert.deepEqual((await discovery.overview("reader")).saved.map(list => list.id), ["oscars-adapted"]);
+});
+
 test("전체 공개 한정으로 소유자가 발견에 동의해야 하며 비공개 전환·차단·제재를 반영한다", async t => {
   const { db, pool } = await createCleanupDatabase(t);
   const discovery = createDiscoveryRepository(curatedLists, () => pool);
@@ -167,7 +199,8 @@ test("비회원은 DB 연결 없이 선정작을 보고 인증 없는 쓰기와 
   });
   const overview = await unavailable.overview(null);
   assert.equal(overview.membersUnavailable, true);
-  assert.deepEqual(overview.curated.map(list => list.id), curatedLists.map(list => list.id));
+  const primary = curatedLists.filter(list => !list.award || list.award.primaryId === list.id);
+  assert.deepEqual(overview.curated.map(list => list.id), primary.map(list => list.id));
   await assert.rejects(unavailable.overview("reader"), { status: 503 });
   const context = { params: Promise.resolve({ id: director.id }) };
   const request = new Request("http://localhost/api/list-discovery");
