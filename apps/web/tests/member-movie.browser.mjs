@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+
+const token = "member-movie-fixture-only";
+const user = {
+  id: "00000000-0000-4000-8000-000000000001", email: "viewer@example.invalid",
+  created_at: "2026-01-01T00:00:00Z", app_metadata: {}, user_metadata: {},
+};
+const unseen = {
+  id: "157336", title: "인터스텔라", originalTitle: "Interstellar", year: 2014, source: "tmdb",
+  genres: ["SF"], poster: "/images/poster-placeholder.svg", description: "", rating: 4.2,
+};
+const watched = { ...unseen, id: "496243", title: "기생충", originalTitle: "Parasite", year: 2019 };
+const storedMovie = { ...watched, director: "봉준호", runtime: 132, detailLoaded: true };
+const comparisonMovie = { ...storedMovie, id: "1255", title: "괴물" };
+const logs = [1, 2].map(day => ({
+  id: `log-${day}`, movieId: watched.id, rating: 3 + day, watchedOn: `2026-04-0${day}`,
+  createdAt: `2026-04-0${day}T12:00:00Z`, review: `${day}번째 관람 후기`, spoiler: false, themes: {},
+}));
+
+function createFixture(origin) {
+  const headers = { "access-control-allow-origin": origin, "cache-control": "no-store" };
+  const archiveReads = [];
+  const detailReads = [];
+  const writes = [];
+  const recordWrites = [];
+  const movieLogs = [...logs];
+  let revision = 7;
+  let watchlist = [];
+  let failFirstRecordRead = true;
+  function intercept(request) {
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+    const { authorization, cookie } = request.headers();
+    const reject = () => request.abort("blockedbyclient");
+    const json = (body, status = 200) => request.respond({
+      status, headers, contentType: "application/json", body: JSON.stringify(body),
+    });
+    if (cookie || (authorization && authorization !== "Bearer " + token)) return reject();
+    if (url.href === "http://127.0.0.1:4628/auth/v1/user") {
+      if (method === "OPTIONS") return request.respond({ status: 204, headers: {
+        ...headers, "access-control-allow-methods": "GET",
+        "access-control-allow-headers": "authorization, apikey, x-client-info, x-supabase-api-version",
+      } });
+      if (method === "GET" && authorization) return json(user);
+    }
+    if (url.origin !== origin) return reject();
+    if (!path.startsWith("/api/")) {
+      return method === "GET" && !authorization ? request.continue() : reject();
+    }
+
+    // 인증·쓰기 요청은 테스트 서버에도 전달하지 않는다.
+    if (path.startsWith("/api/archive") && !authorization) return reject();
+    if (method !== "GET") {
+      const body = JSON.parse(request.postData() || "null");
+      if (method === "PUT" && path === "/api/archive/log") {
+        recordWrites.push(body);
+        const index = movieLogs.findIndex(log => log.id === body.log.id);
+        // 다른 기기에서 변경한 직후 첫 재관람 저장만 충돌시킨다.
+        if (recordWrites.length === 2) revision += 1;
+        if (body.revision !== revision) return json({ error: { message: "기록 버전 불일치" } }, 409);
+        if (index < 0) movieLogs.push(body.log);
+        else movieLogs[index] = body.log;
+        revision += 1;
+        return json({ ...body, revision });
+      }
+      writes.push({ method, path, saved: body.saved, revision: body.revision, movieId: body.movie?.id ?? body.movieId });
+      if (method !== "PUT" || path !== "/api/archive/watchlist") return reject();
+      if (body.revision !== revision) return json({ error: { message: "기록 버전 불일치" } }, 409);
+      revision += 1;
+      watchlist = body.saved ? [unseen.id] : [];
+      return json({ revision, movieId: unseen.id, saved: body.saved, removedMovie: !body.saved, movie: body.movie });
+    }
+    if (path.startsWith("/api/archive")) archiveReads.push(path + url.search);
+    switch (path) {
+      case "/api/profile":
+        return json({ id: user.id, displayName: "검사 관객", avatarUrl: null, collectionVisibility: "private" });
+      case "/api/social":
+        return json({ incomingRequests: 0, incomingGroupInvitations: 0 });
+      case "/api/archive/discovery":
+        return json({
+          revision, watchedRatings: [[watched.id, 5], [comparisonMovie.id, 4]], watchlistIds: watchlist, reviewCount: 2,
+          firstWatchedMovies: [watched], hero: { cards: [], ratedCount: 1, monthlyCount: 0, monthPosters: [] },
+        });
+      case "/api/archive/log":
+        if (url.searchParams.get("movieId") !== watched.id) return reject();
+        if (failFirstRecordRead) {
+          failFirstRecordRead = false;
+          return json({ error: { message: "관람 기록을 불러오지 못했어요." } }, 503);
+        }
+        return json({ revision, archive: { catalog: [storedMovie], logs: movieLogs, watchlist: [] } });
+      case "/api/archive/rating-peers":
+        return json({ peers: [{ movie: comparisonMovie, log: { ...logs[0], id: "peer", review: "비교할 감상" } }] });
+      case "/api/archive":
+        // 충돌 후 첫 전체 조회는 테스트가 입력 잠금을 확인한 다음 실패시킨다.
+        if (archiveReads.filter(path => path === "/api/archive").length === 1) return;
+        return json({ revision, archive: { catalog: [storedMovie, unseen], logs: movieLogs, watchlist } });
+      case "/api/movies":
+        return json({ data: [unseen, watched], pagination: { page: 1, totalPages: 1, totalResults: 2 } });
+      case `/api/movies/${watched.id}`:
+      case `/api/movies/${unseen.id}`:
+        detailReads.push(path);
+        // 첫 상세 응답은 창을 닫은 다음에 전달한다.
+        if (detailReads.length === 1 && path.endsWith("/" + unseen.id)) return;
+        return json({ data: { ...unseen, director: "크리스토퍼 놀란", runtime: 169 } });
+      case "/api/list-discovery":
+        return json({ lists: [] });
+      default:
+        if (path.endsWith("/watch-providers")) {
+          return json({ subscriptions: [], rentals: [], purchases: [], free: [], withAds: [], sourceUrl: null });
+        }
+        return reject();
+    }
+  }
+  return { intercept, archiveReads, detailReads, writes, recordWrites, movieLogs };
+}
+
+async function activate(page, selector) {
+  const element = await page.waitForSelector(selector, { visible: true });
+  await element.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  if (page.viewport().hasTouch) await element.tap();
+  else await element.click();
+}
+
+async function closeMovie(page) {
+  await activate(page, 'dialog[open] button[aria-label="닫기"]');
+  await page.waitForFunction(() => !document.querySelector("dialog[open]") && !history.state?.moviemoMovie);
+}
+
+export async function checkMemberMovie(browser, base, viewport) {
+  const { origin, hostname } = new URL(base);
+  assert.ok(["localhost", "127.0.0.1"].includes(hostname), "Use the local test app");
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await page.setViewport(viewport);
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await page.setBypassServiceWorker(true);
+    await page.setCacheEnabled(false);
+    await page.setRequestInterception(true);
+    const fixture = createFixture(origin);
+    page.on("request", fixture.intercept);
+    await page.evaluateOnNewDocument(({ origin, token, user }) => {
+      if (location.origin !== origin || window !== window.top) return;
+      localStorage.setItem("sb-127-auth-token", JSON.stringify({
+        access_token: token, refresh_token: "unused", token_type: "bearer", user,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+      }));
+    }, { origin, token, user });
+    await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+
+    const openUnseen = 'article button[aria-label="인터스텔라 기록 열기"]';
+    const detailPath = "/api/movies/" + unseen.id;
+    const [pending] = await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === detailPath),
+      activate(page, openUnseen),
+    ]);
+    await closeMovie(page);
+    await pending.respond({ contentType: "application/json", body: JSON.stringify({
+      data: { ...unseen, director: "늦은 응답", runtime: 169 },
+    }) });
+    await activate(page, openUnseen);
+    await page.waitForSelector('dialog[open] textarea[aria-label="리뷰"]', { visible: true });
+    assert.match(await page.$eval("dialog[open]", dialog => dialog.innerText), /크리스토퍼 놀란/);
+    await closeMovie(page);
+
+    const bookmark = 'article button[aria-label^="인터스텔라 보고 싶은 영화"]';
+    for (const saved of [true, false, true]) {
+      await activate(page, bookmark);
+      await page.waitForSelector(bookmark + `[aria-pressed="${saved}"][aria-disabled="false"]`);
+    }
+    assert.deepEqual(fixture.writes, [true, false, true].map((saved, index) => ({
+      method: "PUT", path: "/api/archive/watchlist", movieId: unseen.id, saved, revision: 7 + index,
+    })));
+
+    const openWatched = 'article button[aria-label="기생충 기록 열기"]';
+    await activate(page, openWatched);
+    await page.waitForFunction(() => document.body.innerText.includes("관람 기록을 불러오지 못했어요") &&
+      !document.querySelector("dialog[open]") && !history.state?.moviemoMovie);
+    await activate(page, openWatched);
+    await page.waitForSelector('dialog[open] button[aria-current="true"]');
+    const historyText = await page.$eval("dialog[open]", dialog => dialog.innerText);
+    assert.match(historyText, /봉준호/);
+    assert.match(historyText, /2번째 관람 후기/);
+    await activate(page, 'dialog[open] button[aria-current="true"] + button');
+    await page.waitForFunction(() => document.querySelector("dialog[open]").innerText.includes("1번째 관람 후기"));
+    assert.deepEqual(fixture.detailReads, [detailPath, detailPath], "Stored details do not need a TMDB lookup");
+    const movieHistory = "/api/archive/log?movieId=" + watched.id;
+    assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery", movieHistory, movieHistory]);
+
+    // 오래된 회차를 수정해도 최신 회차와 원래 생성일을 유지한다.
+    const review = 'dialog[open] textarea[aria-label="리뷰"]';
+    const submit = 'dialog[open] button[type="submit"]';
+    await activate(page, 'dialog[open] ::-p-aria([name="수정하기"][role="button"])');
+    await activate(page, 'button[aria-label="괴물 4.0점 감상 비교"]');
+    await page.waitForFunction(() => document.querySelector("dialog[open]").innerText.includes("비교할 감상"));
+    await page.$eval(review, field => field.select());
+    await page.keyboard.sendCharacter("첫 관람 수정");
+    await activate(page, submit);
+    await page.waitForFunction(() => !document.querySelector("dialog[open]") && !history.state?.moviemoMovie);
+    assert.deepEqual(fixture.movieLogs, [{ ...logs[0], review: "첫 관람 수정" }, logs[1]]);
+    assert.equal(fixture.archiveReads.at(-1), "/api/archive/discovery");
+    assert.equal(fixture.archiveReads.includes("/api/archive"), false);
+
+    await activate(page, openWatched);
+    await activate(page, 'dialog[open] ::-p-aria([name="재관람 기록"][role="button"])');
+    await page.waitForSelector(review);
+    assert.equal(await page.$eval(review, field => field.value), "");
+    await page.focus('dialog[open] [role="slider"][aria-label="내 별점"]');
+    await page.keyboard.press("End");
+    await page.focus(review);
+    await page.keyboard.sendCharacter("재관람 초안");
+    await activate(page, submit);
+    await page.waitForFunction(() => document.querySelector("dialog[open]").innerText.includes("최신 기록 불러오기"));
+    assert.equal(fixture.archiveReads.includes("/api/archive"), false);
+    const [refreshRequest] = await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === "/api/archive"),
+      activate(page, submit),
+    ]);
+    await page.waitForSelector(submit + ":disabled");
+    assert.equal(await page.$eval(review, field => field.form.inert), true);
+    await refreshRequest.respond({
+      status: 503, contentType: "application/json", body: JSON.stringify({ error: { message: "최신본 조회 실패" } }),
+    });
+    await page.waitForFunction(() => document.querySelector("dialog[open]").innerText.includes("최신본 조회 실패"));
+    assert.match(await page.$eval(submit, button => button.innerText), /최신 기록 불러오기/);
+    await activate(page, submit);
+    await page.waitForFunction(() => document.querySelector("dialog[open]").innerText.includes("최신 기록을 불러왔어요"));
+    assert.equal(await page.$eval(review, field => field.value), "재관람 초안");
+    assert.equal(fixture.recordWrites.length, 2, "Do not resubmit the draft without confirmation");
+    await activate(page, submit);
+    await page.waitForSelector("dialog[open]", { hidden: true });
+    assert.deepEqual(fixture.recordWrites.map(body => body.revision), [10, 11, 12]);
+    assert.equal(fixture.movieLogs.length, 3);
+    assert.equal(fixture.movieLogs[2].review, "재관람 초안");
+    assert.equal(fixture.archiveReads.filter(path => path === "/api/archive").length, 2);
+  } finally {
+    await context.close();
+  }
+}

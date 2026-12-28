@@ -11,12 +11,14 @@ import { getWorkspaceArchiveMode } from "@/lib/workspace-archive";
 
 import type { TasteCardFilmTitle } from "@/lib/taste-card-details";
 import type { DiscoveryOverview } from "@/types/discovery";
+import type { ArchiveResponse } from "@/types/archive";
 
 type ArchiveSession = {
   key: string;
   controller: AbortController;
   discoveryRequested?: boolean;
   fullRequest?: Promise<SceneState | null>;
+  summaryWrite?: Promise<void>;
 };
 type Snapshot = { state: SceneState; revision: number; key: string };
 export function useCloudArchive(user: User) {
@@ -25,6 +27,7 @@ export function useCloudArchive(user: User) {
   const key = `${userId}:${attempt}`;
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [discovery, setDiscovery] = useState<{ key: string; overview: DiscoveryOverview } | null>(null);
+  const overview = discovery?.key === key && snapshot?.key !== key ? discovery.overview : undefined;
   const currentSnapshotRef = useRef<Snapshot | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string; conflict?: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -36,6 +39,11 @@ export function useCloudArchive(user: User) {
   const loadFullArchive = useCallback(async (): Promise<SceneState | null> => {
     const session = sessionRef.current;
     if (!session || session.key !== key || session.controller.signal.aborted) return null;
+    // 찜 또는 기록을 저장하는 도중 다른 탭을 열어도 저장 전의 전체 응답이 뒤늦게 반영되지 않게 한다.
+    if (session.summaryWrite) {
+      await session.summaryWrite.catch(() => undefined);
+      if (session.controller.signal.aborted) return null;
+    }
     const snapshot = currentSnapshotRef.current;
     if (snapshot?.key === key) return snapshot.state;
     if (session.fullRequest) return session.fullRequest;
@@ -53,12 +61,35 @@ export function useCloudArchive(user: User) {
         return next.state;
       })
       .catch((error: unknown) => {
-        if (!signal.aborted) setFailure({ key, message: error instanceof Error ? error.message : "개인 기록을 불러오지 못했습니다." });
+        if (!signal.aborted) {
+          setFailure(previous => ({
+            key,
+            conflict: previous?.key === key && previous.conflict,
+            message: error instanceof Error ? error.message : "개인 기록을 불러오지 못했습니다.",
+          }));
+        }
         return null;
       })
       .finally(() => { session.fullRequest = undefined; });
     return session.fullRequest;
   }, [userId, key]);
+
+  async function loadMovieHistory(movieId: string, signal: AbortSignal) {
+    function canReuseFullArchive() {
+      return !!sessionRef.current?.fullRequest || currentSnapshotRef.current?.key === key;
+    }
+    if (!overview || canReuseFullArchive()) return loadFullArchive();
+    const path = `/api/archive/log?movieId=${encodeURIComponent(movieId)}`;
+    const result = await requestArchiveResource<ArchiveResponse>(path, userId, signal);
+    if (signal.aborted) return null;
+    // 다른 기기가 수정한 회차를 이전 요약의 버전으로 편집하지 않는다.
+    if (result.revision !== overview.revision || canReuseFullArchive()) return loadFullArchive();
+    return {
+      revision: result.revision,
+      catalog: result.archive.catalog,
+      logs: result.archive.logs.map(log => ({ ...log, userId })),
+    };
+  }
 
   const refreshDiscovery = useCallback(async (signal: AbortSignal) => {
     const overview = await requestArchiveResource<DiscoveryOverview>("/api/archive/discovery", userId, signal);
@@ -123,6 +154,7 @@ export function useCloudArchive(user: User) {
 
   async function applyArchiveChange(
     change: (previous: Snapshot, signal: AbortSignal) => Promise<Snapshot>,
+    changeFromOverview?: (previous: DiscoveryOverview, signal: AbortSignal) => Promise<void>,
   ): Promise<boolean> {
     const session = sessionRef.current;
     if (!session || session.key !== key || session.controller.signal.aborted || isWriteInFlightRef.current) {
@@ -133,16 +165,23 @@ export function useCloudArchive(user: User) {
     const controller = new AbortController();
     pendingRequestControllersRef.current.add(controller);
     try {
-      // A summary is read-only. Mutations always start from the complete, revisioned snapshot.
-      await loadFullArchive();
-      const previous = currentSnapshotRef.current;
-      if (controller.signal.aborted || previous?.key !== key) return false;
-      const next = await change(previous, controller.signal);
-      if (controller.signal.aborted) {
-        return false;
+      // 요약만 있을 때는 버전을 검증하는 단건 PUT만 허용한다. 부분 기록은 전체 저장에 사용하지 않는다.
+      if (overview && changeFromOverview && !session.fullRequest && currentSnapshotRef.current?.key !== key) {
+        session.summaryWrite = changeFromOverview(overview, controller.signal);
+        await session.summaryWrite;
+        if (controller.signal.aborted) return false;
+      } else {
+        await loadFullArchive();
+        const previous = currentSnapshotRef.current;
+        if (controller.signal.aborted || previous?.key !== key) return false;
+        if (overview && changeFromOverview && previous.revision !== overview.revision) {
+          throw new ArchiveRequestError(409, "다른 곳에서 기록이 변경됐어요. 최신 기록을 확인해 주세요.");
+        }
+        const next = await change(previous, controller.signal);
+        if (controller.signal.aborted) return false;
+        currentSnapshotRef.current = next;
+        setSnapshot(next);
       }
-      currentSnapshotRef.current = next;
-      setSnapshot(next);
       setFailure(null);
       return true;
     } catch (error) {
@@ -158,6 +197,7 @@ export function useCloudArchive(user: User) {
       }
       return false;
     } finally {
+      session.summaryWrite = undefined;
       isWriteInFlightRef.current = false;
       pendingRequestControllersRef.current.delete(controller);
       if (!controller.signal.aborted) {
@@ -169,6 +209,8 @@ export function useCloudArchive(user: User) {
   async function refreshAfterConflict(): Promise<SceneState | null> {
     // 일반 reload는 편집창까지 해제한다. 같은 세션에서 서버가 관리하는 데이터만 교체한다.
     const refreshed = await applyArchiveChange(async (previous, signal) => {
+      // 요약에서 시작했다면 applyArchiveChange가 방금 전체 기록을 읽었다.
+      if (overview) return previous;
       const { archive, revision } = await requestArchive(userId, signal);
       const { logs, catalog, watchlist } = fromPersonalArchive(userId, archive);
       return { key, revision, state: { ...previous.state, logs, catalog, watchlist } };
@@ -198,32 +240,51 @@ export function useCloudArchive(user: User) {
       return { state: fromPersonalArchive(userId, result.archive), revision: result.revision, key };
     });
   }
-  async function saveRecord(movie: ArchiveMovie, entry: FilmLog): Promise<boolean> {
-    return applyArchiveChange(async (previous, signal) => {
+  async function saveRecord(movie: ArchiveMovie, entry: FilmLog, historyRevision?: number): Promise<boolean> {
+    function writeRecord(revision: number, signal: AbortSignal, storedMovie?: ArchiveMovie) {
       if (entry.userId !== userId) {
         throw new Error("로그인한 계정은 변경할 수 없습니다.");
       }
+      // 편집 도중 다른 탭의 전체 조회가 끝나도 이전 초안에 새 버전을 붙여 저장하지 않는다.
+      if (historyRevision !== undefined && revision !== historyRevision) {
+        throw new ArchiveRequestError(409, "다른 곳에서 기록이 변경됐어요. 최신 기록을 확인해 주세요.");
+      }
       const { userId: owner, ...log } = entry;
       void owner;
-      const storedMovie = previous.state.catalog?.find(item => item.id === movie.id);
-      const result = await requestRecord(userId, signal, {
+      return requestRecord(userId, signal, {
         movie: mergeArchiveMovie(storedMovie, movie),
         log,
-        revision: previous.revision,
+        revision,
       });
+    }
+    return applyArchiveChange(async (previous, signal) => {
+      const storedMovie = previous.state.catalog?.find(item => item.id === movie.id);
+      const result = await writeRecord(previous.revision, signal, storedMovie);
       return { state: applyRecord(previous.state, result), revision: result.revision, key };
+    }, async (previous, signal) => {
+      await writeRecord(previous.revision, signal);
+      if (signal.aborted) return;
+      // 재관람 순서, 취향 분석과 첫 페이지는 서버가 계산한다. 저장 성공 후 요약 실패는 읽기만 재시도한다.
+      try {
+        await refreshDiscovery(signal);
+      } catch {
+        if (!signal.aborted) setAttempt(value => value + 1);
+      }
     });
   }
   async function saveWatchlist(movie: ArchiveMovie, saved: boolean): Promise<boolean> {
-    return applyArchiveChange(async (previous, signal) => {
-      const storedMovie = previous.state.catalog?.find(item => item.id === movie.id);
-      const result = await requestWatchlist(
+    function writeWatchlist(revision: number, signal: AbortSignal, storedMovie?: ArchiveMovie) {
+      return requestWatchlist(
         userId,
         signal,
         saved
-          ? { saved: true, movie: mergeArchiveMovie(storedMovie, movie), revision: previous.revision }
-          : { saved: false, movieId: movie.id, revision: previous.revision },
+          ? { saved: true, movie: mergeArchiveMovie(storedMovie, movie), revision }
+          : { saved: false, movieId: movie.id, revision },
       );
+    }
+    return applyArchiveChange(async (previous, signal) => {
+      const storedMovie = previous.state.catalog?.find(item => item.id === movie.id);
+      const result = await writeWatchlist(previous.revision, signal, storedMovie);
       const state = previous.state;
       const watchlist = state.watchlist.filter(
         (item) => item.userId !== userId || item.movieId !== result.movieId,
@@ -253,11 +314,22 @@ export function useCloudArchive(user: User) {
           watchlist: nextWatchlist,
         },
       };
+    }, async (previous, signal) => {
+      const result = await writeWatchlist(previous.revision, signal);
+      if (signal.aborted) return;
+      const ids = new Set(previous.watchlistIds);
+      if (result.saved) ids.add(result.movieId);
+      else ids.delete(result.movieId);
+      const updated = { ...previous, revision: result.revision, watchlistIds: [...ids] };
+      setDiscovery(current => current?.key === key && current.overview.revision <= result.revision
+        ? { key, overview: updated }
+        : current);
     });
   }
   return {
     state: snapshot?.key === key ? snapshot.state : null,
-    overview: discovery?.key === key && snapshot?.key !== key ? discovery.overview : undefined,
+    overview,
+    loadMovieHistory,
     loadDiscoveryOverview,
     loadFullArchive,
     loadRemainingTopFilms,

@@ -69,6 +69,7 @@ function TierMenu({ value, onChange }: { value: Tier | ""; onChange: (value: Tie
 export type RecordEditorProps = {
   movie: Movie;
   movies: Movie[];
+  watchedRatings?: ReadonlyMap<string, number | null>;
   personal?: boolean;
   saving?: boolean;
   saveError?: string | null;
@@ -113,7 +114,7 @@ function RecordRefreshNotice({ refresh }: { refresh: RecordRefresh }) {
 }
 
 function RecordForm({
-  movie, movies, personal = false, saving = false, saveError, entry: originalEntry,
+  movie, movies, watchedRatings, personal = false, saving = false, saveError, entry: originalEntry,
   initialDate, state, onSave, onRefreshArchive, onRewatch, onComment, dirtyRef,
 }: GuardedEditorProps) {
   const formId = useId();
@@ -222,6 +223,7 @@ function RecordForm({
       <RatingComparison
         movies={movies}
         logs={state.logs}
+        watchedRatings={watchedRatings}
         user={state.userId}
         movieId={movie.id}
         rating={unrated ? null : rating}

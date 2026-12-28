@@ -73,14 +73,26 @@ const discoveryFilters = [
 ] as const;
 type DiscoveryFilter = (typeof discoveryFilters)[number]["id"];
 
+interface SelectedRecord {
+  movie: Movie;
+  entry?: FilmLog;
+  date?: string;
+  // 이 영화의 회차는 편집창에서만 사용한다. 빈 배열은 미관람이 확인된 경우다.
+  movieLogs?: FilmLog[];
+  historyRevision?: number;
+}
+
 type WorkspaceStore = {
   state: SceneState | null;
   overview?: DiscoveryOverview;
   loadDiscoveryOverview?: () => void;
   loadFullArchive?: () => Promise<SceneState | null>;
+  loadMovieHistory?: (movieId: string, signal: AbortSignal) => Promise<
+    (Pick<SceneState, "catalog" | "logs"> & { revision?: number }) | null
+  >;
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
   update: (fn: (state: SceneState) => SceneState) => Promise<boolean>;
-  saveRecord: (movie: Movie, log: FilmLog) => Promise<boolean>;
+  saveRecord: (movie: Movie, log: FilmLog, historyRevision?: number) => Promise<boolean>;
   saveWatchlist: (movie: Movie, saved: boolean) => Promise<boolean>;
   storageError?: boolean;
   saving?: boolean;
@@ -152,7 +164,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   if (!isViewingWatchlist && retainedWatchlistMovies) setRetainedWatchlistMovies(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [selectedRecord, setSelectedRecord] = useState<{ movie: Movie; entry?: FilmLog; date?: string } | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<SelectedRecord | null>(null);
   const [picker, setPicker] = useState(false);
   const [pickerDate, setPickerDate] = useState<string | undefined>();
   const [month, setMonth] = useState(() => {
@@ -251,7 +263,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     }).catch(() => { if (!controller.signal.aborted) setToast("영화 상세를 불러오지 못했어요. 다시 검색해 주세요."); });
     return () => controller.abort();
   }, [isGuest]);
-  const isRecordVisible = !!selectedRecord && (!user || !!fullState) && loginPrompt !== "record-link";
+  const isRecordVisible = !!selectedRecord && (!user || !!fullState || selectedRecord.movieLogs !== undefined)
+    && loginPrompt !== "record-link";
   const isDetailReady = isRecordVisible && (
     selectedRecord.movie.source !== "tmdb" || !!selectedRecord.movie.detailLoaded
   );
@@ -321,7 +334,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     if (!isShowingLists) return [];
     return movies.filter((movie) => latestLogByMovieId.has(movie.id));
   }, [isShowingLists, movies, latestLogByMovieId]);
-  const watchedRatings = useMemo(() => new Map(overview?.watchedRatings ?? myLogs.map(log => [log.movieId, log.rating] as const)), [overview, myLogs]);
+  const watchedRatings = useMemo(() => new Map(overview?.watchedRatings ?? myLogs.map(log => [log.movieId, log.rating] as const)), [overview?.watchedRatings, myLogs]);
   const watchlistIds = useMemo(() => new Set(
     overview?.watchlistIds ?? savedMovies?.filter(saved => saved.userId === accountId).map(saved => saved.movieId),
   ), [overview, savedMovies, accountId]);
@@ -439,27 +452,42 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }
   async function openMovie(movieOrId: Movie | string, entry?: FilmLog, isNewRecord = false, initialDate?: string) {
     detailRequest.current?.abort();
+    setOpeningRecord(null);
     const controller = new AbortController();
     detailRequest.current = controller;
     const movieId = typeof movieOrId === "string" ? movieOrId : movieOrId.id;
     let movie = typeof movieOrId === "string" ? movies.find(item => item.id === movieId) : movieOrId;
     let selectedEntry = entry ?? latestLogByMovieId.get(movieId);
-    if (!fullState && loadFullArchive) {
-      const hasRecord = !!selectedEntry || watchedRatings.has(movieId);
+    let movieLogs: FilmLog[] | undefined;
+    let historyRevision: number | undefined;
+    const hasRecord = !!selectedEntry || watchedRatings.has(movieId);
+    const needsHistory = hasRecord || watchlistIds.has(movieId) || typeof movieOrId === "string";
+    if (overview && !needsHistory) {
+      movieLogs = [];
+    } else if (!fullState && store.loadMovieHistory) {
       setOpeningRecord({ movieId, movie, showSavedRecord: !isNewRecord && hasRecord });
-      const archive = await loadFullArchive();
+      const history = await store.loadMovieHistory(movieId, controller.signal).catch(() => null);
       if (controller.signal.aborted) return;
       setOpeningRecord(null);
-      if (!archive) return;
-      const storedMovie = archive.catalog?.find(item => item.id === movieId);
+      if (!history) {
+        notify("관람 기록을 불러오지 못했어요. 다시 시도해 주세요.");
+        return;
+      }
+      movieLogs = history.logs.filter(log => log.movieId === movieId);
+      if (movieLogs.length > 0) historyRevision = history.revision;
+      const storedMovie = history.catalog?.find(item => item.id === movieId);
       if (storedMovie?.detailLoaded || (storedMovie && !movie?.detailLoaded)) movie = storedMovie;
-      selectedEntry = entry ?? getLatestLogsByMovie(archive.logs, archive.userId).find(log => log.movieId === movieId);
+      selectedEntry = getLatestLogsByMovie(movieLogs, accountId ?? "")[0];
+      if (hasRecord && !selectedEntry) {
+        notify("이 영화의 관람 기록을 찾을 수 없어요.");
+        return;
+      }
     }
     if (!movie || (typeof movieOrId === "string" && !selectedEntry)) {
       notify("이 영화의 관람 기록을 찾을 수 없어요.");
       return;
     }
-    setSelectedRecord({ movie, entry: isNewRecord ? undefined : selectedEntry, date: initialDate });
+    setSelectedRecord({ movie, entry: isNewRecord ? undefined : selectedEntry, date: initialDate, movieLogs, historyRevision });
 
     if (movie.source !== "tmdb" || movie.detailLoaded) return;
     try {
@@ -515,10 +543,15 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     if (requireLogin()) return;
     const movie = selectedRecord?.movie.id === log.movieId ? selectedRecord.movie : movies.find(movie => movie.id === log.movieId);
     if (!movie) return;
-    const success = await saveRecord(movie, log);
+    const success = await saveRecord(movie, log, selectedRecord?.historyRevision);
     if (!success) return;
     trackFeature("record_saved");
     closeRecord(); notify("기록을 저장했어요.");
+  }
+  async function refreshRecordHistory() {
+    const latest = await store.refreshAfterConflict?.();
+    if (latest) setSelectedRecord(current => current && { ...current, historyRevision: undefined });
+    return latest ?? null;
   }
   async function downloadBackup() {
     if (requireLogin()) return;
@@ -805,13 +838,14 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
         personal
         saving={saving}
         saveError={error}
-        onRefreshArchive={store.refreshAfterConflict}
+        onRefreshArchive={store.refreshAfterConflict && refreshRecordHistory}
         entry={selectedRecord.entry}
         initialDate={selectedRecord.date}
-        state={state}
+        state={!fullState && selectedRecord.movieLogs ? { ...state, logs: selectedRecord.movieLogs } : state}
+        watchedRatings={overview ? watchedRatings : undefined}
         onSave={saveLog}
         onRecommend={() => navigate("friends")}
-        onRewatch={() => setSelectedRecord({ movie: selectedRecord.movie, date: getTodayInSeoul() })}
+        onRewatch={() => setSelectedRecord({ ...selectedRecord, entry: undefined, date: getTodayInSeoul() })}
         onComment={(body, spoiler) => update(archive => ({
           ...archive,
           comments: [...archive.comments, {

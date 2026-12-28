@@ -10,6 +10,7 @@ import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.brows
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
 import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
+import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
 import { checkTierMobile } from '../../apps/web/tests/tier-mobile.browser.mjs';
@@ -403,6 +404,8 @@ try {
     if (options['member-fixture']) {
       const mobile = device === 'mobile';
       const viewport = { width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile };
+      await checkMemberMovie(browser, base, viewport);
+      console.log('PASS', device, 'Member movie details, watchlist updates and viewing history without a full archive read');
       await checkListDiscovery(browser, base, viewport);
       await checkMemberListDiscovery(browser, base, viewport);
       await checkWithdrawnList(browser, base, viewport);

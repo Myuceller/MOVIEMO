@@ -1,12 +1,34 @@
 import "server-only";
-import { errorResponse } from "@/server/http/errors";
+import { ApiError, errorResponse } from "@/server/http/errors";
 import { ServerTiming } from "@/server/http/server-timing";
-import { readArchiveBody, readRecordBody, readWatchlistBody } from "./schema";
+import { movie as archiveMovieSchema, readArchiveBody, readRecordBody, readWatchlistBody } from "./schema";
 import type { ArchiveResponse, ArchiveWrite, RecordResponse, RecordWrite, WatchlistWrite, WatchlistResponse } from "@/types/archive";
 
 interface Dependencies {
   authenticate: (request: Request) => Promise<{ id: string }>;
   repository: { read: (id: string, timing?: ServerTiming) => Promise<ArchiveResponse>; write: (id: string, body: ArchiveWrite) => Promise<ArchiveResponse> };
+}
+
+export function createMovieArchiveHandler({ authenticate, repository }: {
+  authenticate: Dependencies["authenticate"];
+  repository: { readMovie: (userId: string, movieId: string) => Promise<ArchiveResponse> };
+}) {
+  return async (request: Request) => {
+    try {
+      const user = await authenticate(request);
+      const movieIds = new URL(request.url).searchParams.getAll("movieId");
+      const movieId = archiveMovieSchema.shape.id.safeParse(movieIds[0]);
+      if (movieIds.length !== 1 || !movieId.success) {
+        throw new ApiError(400, "INVALID_MOVIE_ID", "영화 ID를 확인해 주세요.");
+      }
+      const snapshot = await repository.readMovie(user.id, movieId.data);
+      return Response.json(snapshot, {
+        headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
+      });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
 }
 
 export function createRecordHandler({ authenticate, repository }: {

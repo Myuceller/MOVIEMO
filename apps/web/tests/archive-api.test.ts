@@ -6,7 +6,8 @@ import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
 import { AuthApiError, type User } from "@supabase/supabase-js";
 import { createAuthenticator } from "../src/server/auth/authenticate";
-import { createArchiveHandlers, createRecordHandler } from "../src/server/archive/handlers";
+import { createArchiveHandlers, createMovieArchiveHandler, createRecordHandler } from "../src/server/archive/handlers";
+import { GET as getMovieArchive } from "../src/app/api/archive/log/route";
 import { createWatchedPageHandler, createWatchedPageReader } from "../src/server/archive/watched-page";
 import { createArchiveRepository } from "../src/server/archive/repository";
 import { MAX_ARCHIVE_BYTES, MAX_RECORD_BYTES, writeSchema } from "../src/server/archive/schema";
@@ -123,6 +124,74 @@ test("기록의 사용자 ID는 토큰에서만 가져오며 다른 사용자의
 test("새 계정은 예시 기록 없이 빈 아카이브로 시작", async (t) => {
   const { db } = await memoryDb(t);
   assert.deepEqual(await createArchiveRepository(() => db).read("new-user"), { archive: emptyArchive(), revision: 0 });
+});
+
+test("작품별 조회는 인증과 영화 ID 하나를 요구한다", async () => {
+  const url = "http://localhost/api/archive/log";
+  assert.equal((await getMovieArchive(new Request(url + "?movieId=157336"))).status, 401);
+  const read = createMovieArchiveHandler({
+    authenticate: async () => ({ id: "viewer" }),
+    repository: { readMovie: async () => assert.fail("잘못된 ID는 조회하지 않는다") },
+  });
+  for (const query of ["", "movieId=", "movieId=a/b", "movieId=a&movieId=b", "movieId=" + "a".repeat(129)]) {
+    const response = await read(new Request(url + "?" + query));
+    assert.equal(response.status, 400, query);
+  }
+});
+
+test("작품별 조회는 내 관람 회차·찜·영화 정보와 현재 버전만 한 번에 읽는다", async t => {
+  const { db, engine } = await memoryDb(t);
+  const repository = createArchiveRepository(() => db);
+  const read = createMovieArchiveHandler({ authenticate: async () => ({ id: "viewer" }), repository });
+  const get = (movieId: string) =>
+    read(new Request(`http://localhost/api/archive/log?movieId=${movieId}&userId=other`));
+  const { movie, log } = recordBody();
+  const otherMovie = { ...normalizeMovie(movies[1]), id: "12345" };
+  const rewatch = { ...log, id: "rewatch", rating: null, review: "두 번째 감상", tier: "S" as const };
+  await repository.write("other", body());
+  await repository.write("viewer", {
+    archive: {
+      catalog: [movie, otherMovie],
+      logs: [log, { ...log, movieId: otherMovie.id, id: "another-movie" }, rewatch],
+      watchlist: [movie.id, otherMovie.id],
+    },
+    revision: 0,
+  });
+  const query = t.mock.method(engine, "query");
+  const response = await get(movie.id);
+  assert.equal(query.mock.callCount(), 1);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(response.headers.get("vary"), "Authorization");
+  assert.deepEqual(await response.json(), {
+    archive: { catalog: [movie], logs: [log, rewatch], watchlist: [movie.id] },
+    revision: 1,
+  });
+  assert.deepEqual(await (await get("missing")).json(), { archive: emptyArchive(), revision: 1 });
+  assert.deepEqual(await repository.readMovie("new", movie.id), { archive: emptyArchive(), revision: 0 });
+
+  // 다른 영화의 잘못된 메타데이터를 함께 읽어 선택한 영화까지 실패시키지 않는다.
+  await engine.query(
+    "UPDATE moviemo.archive_movies SET metadata = metadata - 'title' WHERE user_id = $1 AND movie_id = $2",
+    ["viewer", otherMovie.id],
+  );
+  assert.equal((await get(movie.id)).status, 200);
+  assert.equal((await get(otherMovie.id)).status, 500);
+});
+
+test("요약에서 기록을 저장해도 기존 상세 정보와 줄거리를 응답과 DB에 보존한다", async t => {
+  const { db } = await memoryDb(t);
+  const repository = createArchiveRepository(() => db);
+  const { movie, log } = recordBody();
+  const storedMovie = { ...movie, runtime: 169 };
+  await repository.writeWatchlist("viewer", { movie: storedMovie, saved: true, revision: 0 });
+  const preview = { ...movie, description: "", director: null, runtime: null, detailLoaded: false };
+  const saved = await repository.writeLog("viewer", { movie: preview, log, revision: 1 });
+  assert.deepEqual(saved, { movie: storedMovie, log, revision: 2 });
+  assert.deepEqual(await repository.readMovie("viewer", movie.id), {
+    archive: { catalog: [storedMovie], watchlist: [], logs: [log] },
+    revision: 2,
+  });
 });
 
 test("307편 중 한 건 수정은 해당 행만 갱신하고 나머지 기록·순서·타 계정을 보존", async (t) => {
