@@ -1,0 +1,70 @@
+version = 1
+name = "무비모"
+
+[setup]
+script = "sh .codex/with-node.sh npm run codex:setup"
+
+[[actions]]
+name = "웹 실행"
+icon = "run"
+command = "sh .codex/with-node.sh node scripts/codex/start.mjs web"
+
+[[actions]]
+name = "앱 실행"
+icon = "run"
+command = "sh .codex/with-node.sh node scripts/codex/start.mjs mobile"
+
+[[actions]]
+name = "그룹 주소 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run test:focus -- group"
+
+[[actions]]
+name = "탈퇴 응답 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run test:focus -- account"
+
+[[actions]]
+name = "기기 백업 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run test:focus -- backup"
+
+[[actions]]
+name = "리스트 공개 범위 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run test:focus -- lists"
+
+[[actions]]
+name = "린트"
+icon = "test"
+command = "sh .codex/with-node.sh npm run lint"
+
+[[actions]]
+name = "타입 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run typecheck"
+
+[[actions]]
+name = "전체 테스트"
+icon = "test"
+command = "sh .codex/with-node.sh npm test"
+
+[[actions]]
+name = "앱 번들 생성"
+icon = "run"
+command = "sh .codex/with-node.sh npm run build:mobile"
+
+[[actions]]
+name = "출시 설정 검사"
+icon = "test"
+command = "sh .codex/with-node.sh npm run launch:check"
+
+[[actions]]
+name = "리뷰 범위 미리보기"
+icon = "run"
+command = "sh .codex/with-node.sh npm run codex:review"
+
+[[actions]]
+name = "작업 시간·토큰 비교"
+icon = "run"
+command = "sh .codex/with-node.sh npm run codex:usage"

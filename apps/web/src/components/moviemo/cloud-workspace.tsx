@@ -652,8 +652,8 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
           <span><strong>{averageRating}</strong>나의 평균 별점</span>
           <span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span>
         </div>
-        <ListPreview key={state.userId} userId={user?.id ?? null} directoryRef={listDirectory}
-          onLogin={requireLogin} watchedRatings={watchedRatings} />
+        <ListPreview key={`list-preview:${state.userId}`} userId={user?.id ?? null}
+          directoryRef={listDirectory} watchedRatings={watchedRatings} />
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>

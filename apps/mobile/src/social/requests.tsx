@@ -6,7 +6,7 @@ import { useIsFocused } from "@react-navigation/native";
 import { Alert, AppState, Text, View } from "react-native";
 import { ApiError, requestJson } from "../native-api";
 import type { SocialScreenProps } from "./model";
-import { Action, Loading, styles } from "./ui";
+import { Action, Loading, useSocialStyles } from "./ui";
 
 const SocialRefreshContext = createContext<{ revision: number; refresh: () => void } | null>(null);
 
@@ -70,6 +70,7 @@ export function Resource<T>(props: ResourceProps<T>) {
 }
 
 function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourceProps<T> & { onRetry: () => void }) {
+  const styles = useSocialStyles();
   const { origin, token } = useAccount();
   const [result, setResult] = useState<ResponseState<T>>({ status: "loading" });
   const focused = useIsFocused();
@@ -83,6 +84,7 @@ function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourcePr
       if (loading || signal.aborted) return;
       loading = true;
       try {
+        // 공개 피드도 로그인한 회원은 차단 관계를 적용해야 한다.
         const data = await requestJson<T>(origin, path, token, { signal });
         if (!signal.aborted) setResult({ status: "ready", data });
       } catch (error) {

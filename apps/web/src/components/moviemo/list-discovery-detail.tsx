@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Bookmark, Check, Star } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { SafetyActions } from "@/components/social/safety-actions";
 import { fetchDiscoveryList } from "@/lib/api/list-discovery";
 import type { DiscoveryListItem } from "@/types/list-discovery";
@@ -11,7 +11,7 @@ import { AwardCategories, UnlinkedWinners } from "./list-award-categories";
 import { AwardCompetitionButton } from "./list-award-competition";
 import { ListPages } from "./list-pages";
 import {
-  ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, SaveListButton, useListResource,
+  AwardName, ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, SaveListButton, useListResource,
   type BrowserProps, type ListLayoutProps,
 } from "./list-discovery-shared";
 import styles from "./list-discovery.module.css";
@@ -50,7 +50,9 @@ function MovieTile({
           <>
             <span className={styles.rowYear}>
               {awardYear ?? movie.year ?? "—"}
-              {awardYear && <span className="sr-only">년 수상</span>}
+              {awardYear && (
+                <span><span className="sr-only">년 </span>수상</span>
+              )}
             </span>
             <ListPosterThumbnail poster={movie.poster} />
           </>
@@ -58,7 +60,7 @@ function MovieTile({
         <strong>
           {movie.title}
           {!showPosters && awardYear && movie.year && movie.year !== awardYear && (
-            <small>({movie.year})</small>
+            <small>{movie.year}년 개봉</small>
           )}
         </strong>
         {showPosters && <span className={styles.year}>
@@ -117,47 +119,53 @@ export function ListDetail({
   const [page, setPage] = useState(1);
   const [blocked, setBlocked] = useState(false);
 
+  const { items, groups, decades, visible } = useMemo(() => {
+    // 서버 응답을 기다리는 동안 방금 수정한 관람 기록을 먼저 반영한다.
+    const source = list?.items ?? [];
+    const items = ratingsChanged ? source.map(item => ({
+      ...item,
+      watched: watchedRatings.has(item.movie.id),
+      rating: watchedRatings.get(item.movie.id) ?? null,
+    })) : source;
+    const groups = {
+      all: items,
+      watched: items.filter(item => item.watched),
+      unseen: items.filter(item => !item.watched),
+    };
+    const availableDecades = new Set(items.map(getDecade).filter(year => year !== null));
+    const decades = Array.from(availableDecades).sort((a, b) => b - a);
+    const visible = groups[filter].filter(item => !decade || getDecade(item) === decade);
+    if (order === "year") visible.sort((a, b) => (b.movie.year ?? 0) - (a.movie.year ?? 0));
+    if (order === "rating") visible.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    return { items, groups, decades, visible };
+  }, [list, ratingsChanged, watchedRatings, filter, decade, order]);
+
   if (blocked) return <p role="status">작성자를 차단해 이 리스트를 숨겼어요.</p>;
   if (error) return <LoadError message={error} retry={refresh} />;
   if (!list) return <DiscoveryPlaceholder />;
 
-  // 방금 수정한 기록은 즉시 보여 주고, 새 응답이 오면 다른 기기에서 갱신한 기록도 반영한다.
-  const items = ratingsChanged ? list.items.map(item => ({
-    ...item,
-    watched: watchedRatings.has(item.movie.id),
-    rating: watchedRatings.get(item.movie.id) ?? null,
-  })) : [...list.items];
-  const watched = items.filter(item => item.watched);
-  const unseen = items.filter(item => !item.watched);
   const isAward = list.kind === "award";
   const award = list.award;
-  const category = award?.categories.find(category => category.id === listId);
-  const decades = Array.from(new Set(items.map(getDecade).filter(year => year !== null))).sort((a, b) => b - a);
-  const groups = { all: items, watched, unseen };
-  const visible = groups[filter].filter(item => !decade || getDecade(item) === decade);
-  if (order === "year") visible.sort((a, b) => (b.movie.year ?? 0) - (a.movie.year ?? 0));
-  if (order === "rating") visible.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
 
   return (
     <section data-list-detail className={styles.detail}>
       <div className={styles.heading}>
-        <h1>{award?.name ?? list.title}</h1>
+        <h1>{award ? <AwardName name={award.name} /> : list.title}</h1>
         <SaveListButton list={list} userId={userId} onLogin={onLogin} />
       </div>
-      {award && <AwardCategories award={award} listId={listId} saved={saved} />}
-      <div className={styles.byline}>
-        {category ? (
-          <span>{category.label} 수상작 {items.length}편 · {items.at(-1)?.awardYear}–{items[0]?.awardYear}년</span>
-        ) : (
+      {award ? (
+        <AwardCategories award={award} items={items} listId={listId} saved={saved} />
+      ) : (
+        <div className={styles.byline}>
           <span>{list.ownerName} · {items.length}편</span>
-        )}
-        {list.ownerId && <SafetyActions viewerId={userId ?? undefined} label={list.ownerName + " 회원"}
-          target={{ targetType: "profile", targetUserId: list.ownerId }}
-          onBlocked={() => setBlocked(true)} />}
-      </div>
+          {list.ownerId && <SafetyActions viewerId={userId ?? undefined} label={list.ownerName + " 회원"}
+            target={{ targetType: "profile", targetUserId: list.ownerId }}
+            onBlocked={() => setBlocked(true)} />}
+        </div>
+      )}
       {list.description && <p className={styles.description}>{list.description}</p>}
       {list.unlinkedWinners && <UnlinkedWinners winners={list.unlinkedWinners} />}
-      <ListProgress watched={userId ? watched.length : null} total={items.length} onLogin={onLogin} />
+      <ListProgress watched={userId ? groups.watched.length : null} total={items.length} onLogin={onLogin} />
       {userId && (
         <div className={styles.toolbar}>
           <div role="group" aria-label="리스트 관람 여부">
@@ -195,25 +203,20 @@ export function ListDetail({
       </div>
       <ListPages items={visible} label="영화 목록" unit="편" page={page} onPageChange={setPage}>
         {pageItems => (
-          <>
-            {!showPosters && isAward && (
-              <p className={styles.legend}>수상 연도 · 영화 제목 <span>(개봉 연도)</span></p>
-            )}
-            <div className={showPosters ? styles.movies : styles.rows}>
-              {pageItems.map(item => (
-                <MovieTile
-                  key={item.movie.id}
-                  item={item}
-                  listTitle={list.title}
-                  listId={list.id}
-                  competitionLabel={award?.competitionLabel}
-                  watchlist={watchlist}
-                  showPosters={showPosters}
-                  onOpen={onOpen}
-                />
-              ))}
-            </div>
-          </>
+          <div className={showPosters ? styles.movies : styles.rows}>
+            {pageItems.map(item => (
+              <MovieTile
+                key={item.movie.id}
+                item={item}
+                listTitle={list.title}
+                listId={list.id}
+                competitionLabel={award?.competitionLabel}
+                watchlist={watchlist}
+                showPosters={showPosters}
+                onOpen={onOpen}
+              />
+            ))}
+          </div>
         )}
       </ListPages>
       {!visible.length && <p className={styles.empty}>{emptyFilterMessage(decade, filter)}</p>}

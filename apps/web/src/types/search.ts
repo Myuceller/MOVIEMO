@@ -1,5 +1,4 @@
-import type { Movie } from "./movie";
-import type { SocialProfile } from "./social";
+import type { Movie, SocialProfile } from "@moviemo/types";
 
 export type SearchCategory = "all" | "movie" | "person" | "user";
 export interface PersonSearchResult {

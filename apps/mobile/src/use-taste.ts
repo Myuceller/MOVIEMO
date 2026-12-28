@@ -9,10 +9,12 @@ export function useTaste() {
   const { session } = useAuth();
   const userId = session?.user.id ?? "";
   const { archive } = useArchive();
-  return useMemo(() => {
+  const latest = useMemo(() => {
     const entries = archive.logs.map(log => ({ ...log, userId }));
-    const latest = getLatestLogsByMovie(entries, userId);
+    return getLatestLogsByMovie(entries, userId);
+  }, [archive.logs, userId]);
+  return useMemo(() => {
     const analysis = buildTasteInsightsFromLatestLogs(archive.catalog, latest);
     return { ...analysis, latest };
-  }, [archive, userId]);
+  }, [archive.catalog, latest]);
 }

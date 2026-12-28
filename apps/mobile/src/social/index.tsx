@@ -5,25 +5,25 @@ import { Text, View } from "react-native";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
-import { ServiceInfo, Withdrawal } from "../auth/account-settings";
 import type { AppRoutes } from "../navigation";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
-import type { SocialScreenProps } from "./model";
+import { socialViewer, type SocialScreenProps } from "./model";
 import { SafetySettings } from "./safety";
 import { ProfileEditor } from "./profile";
 import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
-import { Action, Choices, confirmAction, Loading, Page, styles } from "./ui";
+import { Action, Choices, confirmAction, Loading, Page, useSocialStyles } from "./ui";
 
-function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: SocialScreenProps & { children: ReactNode }) {
+export function AccountBoundary({
+  origin, onMovie, onOpenList, onOpenTier, children,
+}: SocialScreenProps & { children: ReactNode }) {
   const { session, loading } = useAuth();
   if (loading) return <Loading />;
-  const member = session && !session.user.is_anonymous ? session : null;
-  const userId = member?.user.id ?? null;
+  const { userId, token } = socialViewer(session);
   return (
     <SocialContext.Provider
       key={origin + "/" + (userId ?? "visitor")}
-      value={{ origin, onMovie, onOpenList, onOpenTier, userId, token: member?.access_token }}
+      value={{ origin, onMovie, onOpenList, onOpenTier, userId, token }}
     >
       {children}
     </SocialContext.Provider>
@@ -31,6 +31,7 @@ function AccountBoundary({ origin, onMovie, onOpenList, onOpenTier, children }: 
 }
 
 function ConnectForFriends() {
+  const styles = useSocialStyles();
   const { openLogin } = useAuth();
   const { saving } = useArchive();
   return (
@@ -42,20 +43,40 @@ function ConnectForFriends() {
   );
 }
 
-type ProfileProps = SocialScreenProps & { showAchievements?: boolean };
+interface ProfileActions {
+  showAchievements?: boolean;
+  onSettings: () => void;
+  onCollection: () => void;
+}
+
+type ProfileProps = SocialScreenProps & ProfileActions;
 
 export function ProfileScreen(props: ProfileProps) {
   return (
     <AccountBoundary {...props}>
-      <MyProfile showAchievements={props.showAchievements} />
+      <MyProfile {...props} />
     </AccountBoundary>
   );
 }
 
-function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
-  const { userId, origin } = useAccount();
+function MyProfile({ showAchievements, onSettings, onCollection }: ProfileActions) {
+  const styles = useSocialStyles();
+  const { userId } = useAccount();
   const { session, signOut } = useAuth();
-  if (!userId || !session) return <Page><ConnectForFriends /><ServiceInfo origin={origin} /></Page>;
+  const shortcuts = (
+    <View style={styles.wrap}>
+      <Action label="내 컬렉션" onPress={onCollection} />
+      <Action label={userId ? "설정 · 회원 탈퇴" : "설정"} onPress={onSettings} />
+    </View>
+  );
+  if (!userId) {
+    return (
+      <Page>
+        {shortcuts}
+        <ConnectForFriends />
+      </Page>
+    );
+  }
   const providers = session?.user.identities?.map(identity => identity.provider) ?? [];
   const methods = [];
   if (providers.includes("apple")) methods.push("Apple");
@@ -64,6 +85,7 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
   if (providers.includes("email")) methods.push("이메일");
   return (
     <Page>
+      {shortcuts}
       <Resource<OwnProfile> path="/api/profile">
         {profile => <ProfileEditor profile={profile} showAchievements={showAchievements} />}
       </Resource>
@@ -76,8 +98,6 @@ function MyProfile({ showAchievements }: { showAchievements?: boolean }) {
         </Text>
       </View>
       <SafetySettings />
-      <ServiceInfo origin={origin} />
-      <Withdrawal origin={origin} member={session} onExit={signOut} />
       <Action
         label="이 기기에서 로그아웃"
         onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}
@@ -113,30 +133,28 @@ export function GroupScreen(props: SocialScreenProps & { groupId: string; onLeav
   );
 }
 
-type Tab = "news" | "friends" | "groups" | "public";
-type InitialSelection = { initialTab?: Tab };
+type Tab = "friends" | "groups" | "public";
+interface InitialSelection {
+  initialTab?: Tab;
+  onSettings?: () => void;
+}
 
 export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome initialTab={props.initialTab} />
+      <FriendsHome initialTab={props.initialTab} onSettings={props.onSettings} />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab }: InitialSelection) {
+function FriendsHome({ initialTab, onSettings }: InitialSelection) {
+  const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { userId } = useAccount();
-  const [tab, setTab] = useState<Tab>(initialTab ?? "news");
-  const [directory, setDirectory] = useState<"friends" | "discover" | "incoming">("friends");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(count => count + 1);
   const community = !userId || tab === "public";
-
-  function openDirectory(section: typeof directory) {
-    setTab("friends");
-    setDirectory(section);
-  }
 
   // 목록을 교체하지 않고 상세 화면을 쌓아 검색어, 페이지, 스크롤 위치를 유지한다.
   function openProfile(id: string) {
@@ -152,31 +170,29 @@ function FriendsHome({ initialTab }: InitialSelection) {
             <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
           )}
         </View>
+        {onSettings && <Action label="설정" onPress={onSettings} />}
         <Action label="새로고침" onPress={refresh} />
       </View>
       {userId && (
-        <>
-          <Choices
-            labels={{ news: "소식", groups: "그룹", friends: "친구", public: "공개" }}
-            selected={tab}
-            onSelect={item => {
-              if (item === "friends") openDirectory("friends");
-              else setTab(item);
-            }}
-          />
-          <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible>
-            {summary => (
-              <>
-                {summary.incomingRequests > 0 && tab !== "friends" && (
-                  <Action label={"받은 요청 " + summary.incomingRequests} onPress={() => openDirectory("incoming")} />
-                )}
-                {summary.incomingGroupInvitations > 0 && tab !== "groups" && (
-                  <Action label={"그룹 초대 " + summary.incomingGroupInvitations} onPress={() => setTab("groups")} />
-                )}
-              </>
-            )}
-          </Resource>
-        </>
+        <Choices
+          labels={{ groups: "그룹", friends: "친구", public: "공개" }}
+          selected={tab}
+          onSelect={setTab}
+        />
+      )}
+      {userId && tab !== "friends" && (
+        <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible>
+          {summary => (
+            <>
+              {summary.incomingRequests > 0 && (
+                <Action label={"받은 친구 요청 " + summary.incomingRequests} onPress={() => setTab("friends")} />
+              )}
+              {tab !== "groups" && summary.incomingGroupInvitations > 0 && (
+                <Action label={"받은 그룹 초대 " + summary.incomingGroupInvitations} onPress={() => setTab("groups")} />
+              )}
+            </>
+          )}
+        </Resource>
       )}
       {!userId && tab !== "public" && <ConnectForFriends />}
       {community && <Community key={revision} onProfile={openProfile} />}
@@ -187,14 +203,11 @@ function FriendsHome({ initialTab }: InitialSelection) {
           onOpen={id => navigation.push("Group", { id })}
         />
       )}
-      {userId && (tab === "news" || tab === "friends") && (
+      {userId && tab === "friends" && (
         <FriendDirectory
-          key={directory}
-          initialDirectory={directory}
-          news={tab === "news"}
           onProfile={openProfile}
           onChange={refresh}
-          onFindFriends={() => openDirectory("discover")}
+          onOpenGroups={() => setTab("groups")}
           revision={revision}
         />
       )}

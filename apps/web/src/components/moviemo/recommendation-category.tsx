@@ -6,11 +6,10 @@ import { Plus, RefreshCw } from "lucide-react";
 import { useRecommendations, type ViewingHistory } from "@/hooks/use-recommendations";
 import { josa } from "@/lib/korean";
 import {
-  CREW_ROLE_BY_CATEGORY, ROLE_PERSON_NAMES, chooseCategorySeeds, directionParticle, takePage,
+  CREW_ROLE_BY_CATEGORY, ROLE_PERSON_NAMES, directionParticle, takePage,
   type CategorySummary,
-} from "@/lib/movie-recommendation";
-import type { FilmLog, ThemeKey } from "@/lib/scene-model";
-import type { Movie } from "@/types/movie";
+} from "@moviemo/domain/movie-recommendation";
+import type { Movie } from "@moviemo/types";
 import { LoadState, RecommendationRow, type WatchlistControls } from "./recommendation-items";
 import styles from "./recommendation-page.module.css";
 
@@ -20,27 +19,14 @@ const RANKING_PREVIEW_COUNT = 5;
 interface CategoryProps {
   category: CategorySummary;
   history: ViewingHistory;
-  /** The latest record of each movie. */
-  logs: FilmLog[];
   onOpenMovie: (movie: Movie) => void;
   onRecord: () => void;
 }
 
-/** The films the user rated in this category, best first. */
-function rankFilms(logs: FilmLog[], category: ThemeKey, history: ViewingHistory) {
-  return logs
-    .flatMap(log => {
-      const movie = history.movieById.get(log.movieId);
-      const score = log.themes[category];
-      return movie && score !== undefined ? [{ movie, score }] : [];
-    })
-    .sort((a, b) => b.score - a.score || a.movie.title.localeCompare(b.movie.title));
-}
-
 /** Title, average and rated films of one category, shown where the combined tab has its top pick. */
-export function CategoryTop({ category, history, logs, onOpenMovie, onRecord }: CategoryProps) {
-  const films = rankFilms(logs, category.key, history);
-  const canRecommend = chooseCategorySeeds(logs, category.key, history.canFollow).length > 0;
+export function CategoryTop({ category, history, onOpenMovie, onRecord }: CategoryProps) {
+  const films = history.rankCategoryFilms(category.key);
+  const canRecommend = history.getSeeds(category.key).length > 0;
   const person = ROLE_PERSON_NAMES[CREW_ROLE_BY_CATEGORY[category.key]];
 
   return <>
@@ -75,15 +61,15 @@ export function CategoryTop({ category, history, logs, onOpenMovie, onRecord }: 
 }
 
 /** Recommendations and the full ranking of one category, shown under the tabs. */
-export function CategoryLists({ category, history, logs, watchlist, onOpenMovie, onRecord }: CategoryProps & {
+export function CategoryLists({ category, history, watchlist, onOpenMovie, onRecord }: CategoryProps & {
   watchlist: WatchlistControls;
 }) {
   const [page, setPage] = useState(0);
   const [isRankingExpanded, setIsRankingExpanded] = useState(false);
-  const seeds = chooseCategorySeeds(logs, category.key, history.canFollow);
+  const seeds = history.getSeeds(category.key);
   const { recommendations, failed, retry } = useRecommendations(seeds, history);
   const shown = takePage(recommendations ?? [], page, CATEGORY_COUNT);
-  const films = rankFilms(logs, category.key, history);
+  const films = history.rankCategoryFilms(category.key);
 
   return <>
     <section>

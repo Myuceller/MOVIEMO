@@ -10,3 +10,4 @@ export * from "./group-watchers";
 
 export * from "./film-log";
 export * from "./tmdb-genres";
+export * from "./personal-archive";

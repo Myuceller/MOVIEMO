@@ -1,20 +1,8 @@
+import { signupCodeLength } from "@moviemo/domain/signup-code";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authMessage } from "./auth-errors";
 
-export const signupCodeLength = 6;
-const resendDelayMs = 60_000;
-
-export function createSignupCooldown(email: string, sentAtMs = Date.now()) {
-  return { email: email.toLowerCase(), availableAtMs: sentAtMs + resendDelayMs };
-}
-
-export function normalizeSignupCode(input: string): string {
-  return input.normalize("NFKC").replace(/[\s-]/g, "");
-}
-
-export function getResendSeconds(availableAtMs: number, nowMs: number): number {
-  return Math.max(0, Math.ceil((availableAtMs - nowMs) / 1000));
-}
+export * from "@moviemo/domain/signup-code";
 
 type VerificationResult = { verified: true } | { verified: false; message: string };
 

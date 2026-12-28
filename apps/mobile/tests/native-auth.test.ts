@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
+import { resendEmailChallenge, verifyEmailCode } from "../src/auth/email";
 import { createAccount } from "../src/auth/account";
 import { loadPublicConfig } from "../src/auth/config";
 import { openSocialLogin, type LoginRequest } from "../src/social-login";
@@ -25,6 +26,8 @@ function fixture({ guestEnabled = true, sameId = false } = {}) {
   const guest = accountResponse("guest", true);
   const member = accountResponse(sameId ? "guest" : "member", false);
   const merges: Headers[] = [];
+  const verifications: { email: string; token: string; type: string }[] = [];
+  const resends: Request[] = [];
   const challenges: URL[] = [];
   const exchanges: { code_verifier: string; auth_code: string }[] = [];
   let signups = 0;
@@ -52,6 +55,12 @@ function fixture({ guestEnabled = true, sameId = false } = {}) {
         });
         return Response.json({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + query });
       }
+      case "/auth/v1/resend":
+        resends.push(incoming);
+        return Response.json({});
+      case "/auth/v1/verify":
+        verifications.push(await incoming.json());
+        return Response.json(member);
       case "/auth/v1/token":
         exchanges.push(await incoming.json());
         return Response.json(member);
@@ -81,7 +90,7 @@ function fixture({ guestEnabled = true, sameId = false } = {}) {
   }
 
   return {
-    start, consent, merges, challenges, exchanges, guest, member,
+    start, consent, merges, challenges, exchanges, verifications, resends, guest, member,
     get signups() { return signups; },
     setInterrupted(value: boolean) { interruptMerge = value; },
   };
@@ -173,4 +182,45 @@ test("HTTP 사설 주소와 비공개 키로 인증을 시작하지 않는다", 
     if (previousUrl !== undefined) process.env.EXPO_PUBLIC_SUPABASE_URL = previousUrl;
     if (previousKey !== undefined) process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = previousKey;
   }
+});
+
+test("이메일 가입은 숫자 여섯 자리만 email 인증으로 보내고 비밀번호 복구와 구분한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const email = "owner@example.com";
+  const challenge = { email, client: account.createCandidate(), state, purpose: "signup" as const };
+  for (const invalid of ["12345", "1234567", "12345a"]) {
+    await assert.rejects(verifyEmailCode(challenge, invalid), { code: "invalid_signup_code" });
+  }
+  assert.deepEqual(scenario.verifications, []);
+  const member = await verifyEmailCode(challenge, "１２３- 456");
+  assert.equal(member.user.id, "member");
+  await verifyEmailCode({ ...challenge, purpose: "recovery" }, "12345678");
+  assert.deepEqual(scenario.verifications.map(({ email, token, type }) => ({ email, token, type })), [
+    { email, token: "123456", type: "email" },
+    { email, token: "12345678", type: "recovery" },
+  ]);
+  assert.equal((await account.auth.getSession()).data.session, null);
+});
+
+test("인증번호를 다시 받을 때 대기 시간과 주소를 지키고 새 콜백에만 기존 동의 선택을 유지한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const email = "signup@example.com";
+  const agreements = { ageConfirmed: true, termsAccepted: true, privacyAcknowledged: true };
+  const challenge = { email, client: account.createCandidate(), state, purpose: "signup" as const, agreements };
+  const nextState = "abcdef0123456789abcdef0123456789";
+  const waiting = await resendEmailChallenge(challenge, origin, nextState, Date.now() + 60_000);
+  assert.equal(waiting, undefined);
+  assert.equal(scenario.resends.length, 0);
+  const resent = await resendEmailChallenge(challenge, origin, nextState, Date.now() - 1);
+  assert.equal(resent?.state, nextState);
+  assert.deepEqual(resent?.agreements, agreements);
+  assert.equal(scenario.resends.length, 1);
+  const request = scenario.resends[0];
+  assert.equal(new URL(request.url).searchParams.get("redirect_to"), origin + "/auth/callback#app_state=" + nextState);
+  const body = await request.json();
+  assert.equal(body.type, "signup");
+  assert.equal(body.email, email);
+  assert.equal("agreements" in body, false);
 });

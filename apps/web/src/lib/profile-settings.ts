@@ -1,4 +1,4 @@
-import type { OwnProfile } from "@/types/social";
+import type { OwnProfile } from "@moviemo/types";
 
 type ProfileSettings = Pick<OwnProfile, "displayName" | "collectionVisibility">;
 

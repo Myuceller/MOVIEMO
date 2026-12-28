@@ -6,7 +6,7 @@ import { Modal } from "@/components/moviemo/ui";
 import { useOwnProfile } from "@/hooks/use-own-profile";
 import { notifyProfileUpdated } from "@/lib/api/profile";
 import { requestSocial } from "@/lib/api/social";
-import type { CollectionVisibility, OwnProfile } from "@/types/social";
+import type { CollectionVisibility, OwnProfile } from "@moviemo/types";
 import { VisibilityLineSkeleton } from "./friends-tab-skeleton";
 import styles from "./visibility-line.module.css";
 

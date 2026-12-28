@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { UserCheck, UserPlus } from "lucide-react";
 import { trackFeature } from "@/lib/analytics/events";
-import type { FriendshipAction, SocialProfile } from "@/types/social";
+import type { FriendshipAction, SocialProfile } from "@moviemo/types";
 import { publishSocialUpdate, requestSocial } from "@/lib/api/social";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import styles from "./friends-tab.module.css";

@@ -4,7 +4,7 @@ import {
 } from "react-native";
 import { themes } from "@moviemo/domain";
 import { useArchive } from "./archive";
-import { Action, Chip, Empty, LoadNotice, Poster, accent, uiStyles } from "./archive/components";
+import { Action, Chip, Empty, LoadNotice, Poster, accent, useUiStyles } from "./archive/components";
 import { printItems, printPage, type Edition, type PrintItem, type PrintTheme } from "./print-items";
 import { shareImage } from "./share-image";
 
@@ -45,6 +45,7 @@ function FilmRow({ item, rank, onReady }: {
 }
 
 function Receipt({ sheet, title, edition, theme, total, turnPage }: ReceiptProps) {
+  const uiStyles = useUiStyles();
   const paper = useRef<ComponentRef<typeof View>>(null);
   const [slide] = useState(() => new Animated.Value(0));
   const [printing, setPrinting] = useState(true);
@@ -144,6 +145,7 @@ function Receipt({ sheet, title, edition, theme, total, turnPage }: ReceiptProps
 }
 
 export function PrintScreen() {
+  const uiStyles = useUiStyles();
   const { archive, ready, loading, refresh, error } = useArchive();
   const [edition, setEdition] = useState<Edition>("rating");
   const [theme, setTheme] = useState<PrintTheme>("overall");

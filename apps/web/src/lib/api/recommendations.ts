@@ -1,5 +1,5 @@
 import type { ApiErrorResponse } from "@/types/api";
-import type { CrewRole, CrewWorks } from "@/types/recommendation";
+import type { CrewRole, CrewWorks } from "@moviemo/types";
 
 export async function fetchCrewWorks(movieId: string, roles: CrewRole[], signal: AbortSignal): Promise<CrewWorks[]> {
   const params = new URLSearchParams({ roles: roles.join(",") });

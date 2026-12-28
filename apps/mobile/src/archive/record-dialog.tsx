@@ -1,3 +1,4 @@
+import { createThemedStyles, useAppearance } from "../appearance";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -20,9 +21,10 @@ import { personalTiers, themes } from "@moviemo/domain";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
 import type { ArchiveStore } from "./store";
 import { Calendar } from "./calendar";
-import { accent, Action, Chip, LoadNotice, Poster, uiStyles } from "./components";
+import { accent, Action, Chip, LoadNotice, Poster, useUiStyles } from "./components";
 import { isSameLog, seoulDate, validViewingDate } from "./model";
 import { Rating } from "./rating";
+import { RatingComparison } from "./rating-comparison";
 
 interface RecordDialogProps {
   origin: string;
@@ -49,6 +51,9 @@ function makeDraft(movieId: string, date: string): ArchiveLog {
 }
 
 function ViewingDay({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const styles = useStyles();
+  const uiStyles = useUiStyles();
+  const { colors } = useAppearance();
   const today = seoulDate();
   const [month, setMonth] = useState<string | null>(null);
   const yesterday = seoulDate(-1);
@@ -71,7 +76,7 @@ function ViewingDay({ value, onChange }: { value: string; onChange: (value: stri
         onPress={() => setMonth(month ? null : (value || today).slice(0, 7))}
       >
         <Text style={styles.date}>{value || "날짜 직접 선택"}</Text>
-        <Ionicons name="calendar-outline" color="#161616" size={18} />
+        <Ionicons name="calendar-outline" color={colors.text} size={18} />
       </Pressable>
       {month && <Calendar month={month} onMonth={setMonth} selected={value} onDay={select} />}
     </View>
@@ -79,6 +84,8 @@ function ViewingDay({ value, onChange }: { value: string; onChange: (value: stri
 }
 
 function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (changes: Partial<ArchiveLog>) => void }) {
+  const styles = useStyles();
+  const uiStyles = useUiStyles();
   function changeScore(key: ArchiveThemeKey, score?: number) {
     const next = { ...draft.themes };
     if (score === undefined) delete next[key];
@@ -118,8 +125,11 @@ interface EditorProps extends RecordDialogProps {
 }
 
 function RecordEditor({
-  movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty,
+  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty,
 }: EditorProps) {
+  const styles = useStyles();
+  const uiStyles = useUiStyles();
+  const { colors } = useAppearance();
   // 새로고침이나 저장 재시도에도 새 기록의 ID와 편집을 시작한 시점의 원본은 바뀌지 않는다.
   const [original] = useState(entry);
   const [initial] = useState(() => entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
@@ -147,6 +157,9 @@ function RecordEditor({
           <Chip label="미평가" selected={draft.rating === null} onPress={() => update({ rating: null })} />
         </View>
         <Rating label="나의 별점" value={draft.rating} onChange={rating => update({ rating })} />
+        {draft.rating !== null && (
+          <RatingComparison origin={origin} archive={snapshot.archive} movieId={movie.id} rating={draft.rating} />
+        )}
       </View>
       <ViewingDay value={draft.watchedOn} onChange={watchedOn => update({ watchedOn })} />
       {!validDate && <Text style={uiStyles.error}>오늘까지의 날짜를 골라 주세요.</Text>}
@@ -169,7 +182,7 @@ function RecordEditor({
           value={draft.review}
           onChangeText={review => update({ review })}
           placeholder="어떤 장면이 오래 남았나요?"
-          placeholderTextColor="#777"
+          placeholderTextColor={colors.muted}
           style={[uiStyles.input, styles.review]}
         />
         <View style={uiStyles.between}>
@@ -221,6 +234,9 @@ function RecordEditor({
 }
 
 export function RecordDialog(props: RecordDialogProps) {
+  const uiStyles = useUiStyles();
+  const styles = useStyles();
+  const { colors } = useAppearance();
   const { origin, movie, snapshot, store, onClose, onDetails } = props;
   const { archive, revision, saving } = snapshot;
   const [details, setDetails] = useState<MovieDetail | null>(null);
@@ -280,7 +296,7 @@ export function RecordDialog(props: RecordDialogProps) {
               disabled={saving} accessibilityRole="button" accessibilityLabel="기록 창 닫기"
               onPress={() => confirmDiscard(onClose)} hitSlop={12}
             >
-              <Ionicons name="close" size={28} color="#161616" />
+              <Ionicons name="close" size={28} color={colors.text} />
             </Pressable>
           </View>
           <ScrollView
@@ -328,16 +344,16 @@ export function RecordDialog(props: RecordDialogProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: "#fff", borderBottomWidth: 1, borderColor: "#ededeb" },
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border },
   form: { gap: 24 },
   summary: { flexDirection: "row", gap: 16, alignItems: "center" },
   poster: { width: 92, borderRadius: 12 },
   facts: { flex: 1, gap: 9 },
   field: { gap: 10 },
-  themeLabel: { color: "#222", fontSize: 15, fontWeight: "600" },
-  date: { color: "#161616", fontSize: 15, fontWeight: "600" },
+  themeLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  date: { color: colors.text, fontSize: 15, fontWeight: "600" },
   review: { minHeight: 110, textAlignVertical: "top", lineHeight: 24 },
-  previous: { padding: 12, gap: 5, borderRadius: 12, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e2e2df" },
-  activeEntry: { backgroundColor: "#fff1eb", borderColor: "#ffd2bd" },
-});
+  previous: { padding: 12, gap: 5, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  activeEntry: { backgroundColor: colors.tint, borderColor: colors.tint },
+}));

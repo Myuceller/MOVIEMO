@@ -5,7 +5,7 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmListContent } from "@/types/film-list";
 import type { TierListContent } from "@/types/tier-list";
 import type { GroupAction } from "@/types/group";
-import type { SocialRecord } from "@/types/social";
+import type { SocialRecord } from "@moviemo/types";
 
 function hasFilteredText(value: string) {
   if (containsProhibitedText(value)) return true;

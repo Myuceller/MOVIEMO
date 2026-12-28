@@ -1,7 +1,8 @@
+import { createThemedStyles, useAppearance } from "../appearance";
 import { type ReactNode, useMemo, useState } from "react";
 import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useArchive } from "./context";
-import { ArchiveRow, Chip, Empty, LoadNotice, uiStyles } from "./components";
+import { ArchiveRow, Chip, Empty, LoadNotice, useUiStyles } from "./components";
 import { collectionRows, matchesQuery, sortLabels, type SortOrder } from "./model";
 
 const filters = {
@@ -19,6 +20,9 @@ const emptyHints: Record<Filter, string> = {
 };
 
 export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
+  const uiStyles = useUiStyles();
+  const styles = useStyles();
+  const { colors } = useAppearance();
   const { origin, archive, error, ready, loading, refresh, openMovie } = useArchive();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -79,7 +83,7 @@ export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
                 onChangeText={setQuery}
                 accessibilityLabel="영화 기록 검색"
                 placeholder="영화 제목, 장르, 감상 검색"
-                placeholderTextColor="#737373"
+                placeholderTextColor={colors.muted}
                 clearButtonMode="while-editing"
                 returnKeyType="search"
                 style={uiStyles.input}
@@ -110,12 +114,12 @@ export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   content: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 18, paddingBottom: 54 },
   header: { gap: 16, marginBottom: 4 },
-  strip: { backgroundColor: "#161616", borderRadius: 20, paddingVertical: 22, flexDirection: "row" },
+  strip: { backgroundColor: colors.action, borderRadius: 20, paddingVertical: 22, flexDirection: "row" },
   metric: { flex: 1, alignItems: "center", gap: 7 },
   number: { fontSize: 25, color: "white", fontWeight: "800", letterSpacing: -0.8 },
-  label: { fontSize: 12, color: "#ddd", fontWeight: "600" },
+  label: { fontSize: 12, color: "#e3e3e6", fontWeight: "600" },
   order: { flexDirection: "row", gap: 7 },
-});
+}));

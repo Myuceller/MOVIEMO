@@ -1,4 +1,4 @@
-import type { SocialTab } from "@/types/social";
+import type { SocialTab } from "@moviemo/types";
 import { AvatarPlaceholder, LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import styles from "./friends-tab.module.css";
 

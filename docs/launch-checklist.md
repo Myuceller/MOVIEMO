@@ -50,6 +50,8 @@
 
 ## 앱 마켓 제출 전
 
+[앱 출시까지 남은 일](mobile-launch-checklist.md)에서 최신 웹과의 차이, 운영 API 확인 결과, iPhone·Android 실기기별 검사 결과를 관리한다.
+
 - [x] 모바일에서 만 14세 이상 확인·가입 동의, 미완료 계정 정리, 계정 백업과 직접 탈퇴를 제공한다. 비회원도 약관·개인정보·문의·웹 탈퇴 안내를 연다.
 - [x] 앱 내 회원·감상 기록·그룹 공유 글의 신고, 차단·해제와 내 신고 상태 확인을 제공한다. 카메라·마이크 등 사용하지 않는 권한을 제외했다.
 - [ ] 사진·그룹 활동을 포함한 신고 경로, 필터 누락과 오탐, 운영자의 처리·통지·이의 절차를 실제 앱에서 점검한다. [Apple 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content)와 [Google Play 사용자 제작 콘텐츠](https://support.google.com/googleplay/android-developer/answer/9876937?hl=ko)를 확인한다.

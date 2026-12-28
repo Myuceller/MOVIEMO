@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  chooseNewGenres, chooseSeeds, describeBasis, describeReason, describeShortReason, directionParticle, isReadableName,
-  mixRecommendationsForDay, rankRecommendations, summarizeCategories, takePage, toCrewRequests,
-} from "../src/lib/movie-recommendation";
-import type { FilmLog } from "../src/lib/scene-model";
-import type { Movie } from "../src/types/movie";
-import type { CrewWorks } from "../src/types/recommendation";
+  buildRecommendationHistory, chooseNewGenres, chooseSeeds, describeBasis, describeReason,
+  describeShortReason, directionParticle, getGenreOffset, isReadableName, mixRecommendationsForDay,
+  rankRecommendations, selectGenrePicks, summarizeCategories, takePage, toCrewRequests,
+} from "@moviemo/domain/movie-recommendation";
+import type { FilmLog } from "@moviemo/domain";
+import type { CrewWorks, Movie } from "@moviemo/types";
 
 const log = (movieId: string, rating: number | null, themes: FilmLog["themes"] = {}): FilmLog => ({
   id: movieId, userId: "viewer", movieId, rating, themes, watchedOn: "2026-12-01", review: "", spoiler: false,
@@ -115,4 +115,55 @@ test("pages through the list and wraps around", () => {
 
 test("names written only in another script are not shown", () => {
   assert.deepEqual(["크리스토퍼 놀란", "Céline Song", "J.J. Abrams", "Θίμιος Μπακατάκης", "是枝裕和"].map(isReadableName), [true, true, true, false, false]);
+});
+
+test("테마 순위에는 평가 전체가 보이고 3.5점 이상인 실제 영화만 제작진 추천에 쓴다", () => {
+  const latest = [
+    log("example", 5, { visual: 5 }),
+    log("1", 3.5, { visual: 3.5 }),
+    log("2", 2, { visual: 2 }),
+    log("3", 5),
+  ];
+  const history = buildRecommendationHistory(latest.map(entry => movie(entry.movieId)), latest);
+  assert.deepEqual(history.getSeeds("visual").map(item => item.movieId), ["1"]);
+  assert.deepEqual(history.rankCategoryFilms("visual").map(item => item.score), [5, 3.5, 2]);
+  assert.ok(history.isSeen({ ...movie("1"), id: "duplicate" }));
+  assert.equal(history.isSeen({ ...movie("1"), id: "remake", year: 2025 }), false);
+});
+
+test("새 장르 목록은 이미 봤거나 포스터가 없거나 다른 추천에 나온 영화를 빼고 하루 한 편씩 바꾼다", () => {
+  const groups = [
+    { genre: "SF", movies: [movie("1"), movie("2"), { ...movie("3"), poster: null }, movie("4"), movie("5")] },
+    { genre: "스릴러", movies: [movie("4"), movie("6")] },
+  ];
+  const isSeen = (item: Movie) => item.id === "1";
+  const options = { groups, isSeen, avoidRepeatsWith: ["2"] };
+  const picks = selectGenrePicks({ ...options, offset: 0 });
+  assert.deepEqual(picks.map(item => item.movie.id), ["4", "6"]);
+  assert.equal(selectGenrePicks({ ...options, offset: 1 })[0].movie.id, "5");
+  const independent = selectGenrePicks({ groups, isSeen, offset: 0 });
+  assert.deepEqual(independent.map(item => item.movie.id), ["2", "4"]);
+});
+
+test("테마 동점은 제목순으로 정렬하고 0점과 기록 원본을 유지한다", () => {
+  const latest = [log("2", 3, { story: 5 }), log("1", 3, { story: 5 }), log("3", null, { story: 0 })];
+  const history = buildRecommendationHistory([movie("1"), movie("2"), movie("3")], latest);
+  const films = history.rankCategoryFilms("story");
+  assert.deepEqual(films.map(item => item.movie.id), ["1", "2", "3"]);
+  assert.equal(films[2].log, latest[2]);
+  assert.equal(films[2].score, 0);
+  assert.deepEqual(history.rankCategoryFilms("ost"), []);
+});
+
+test("종합 추천은 이미 본 작품을 제외하고 날짜별 순서를 정한 뒤 페이지를 나눈다", () => {
+  const catalog = logs.map(entry => movie(entry.movieId));
+  const history = buildRecommendationHistory([...catalog, movie("seen")], [...logs, log("seen", null)]);
+  const seeds = history.getSeeds("overall");
+  for (const dayKey of ["2026-12-31", "2027-01-01"]) {
+    const expected = mixRecommendationsForDay(rank(), dayKey);
+    const actual = history.recommendForDay(seeds, worksByMovie, dayKey);
+    assert.deepEqual(actual, expected);
+    assert.deepEqual(takePage(actual, 1, 3), takePage(expected, 1, 3));
+  }
+  assert.equal(getGenreOffset("2026-12-31", 1), getGenreOffset("2027-01-01", 0));
 });

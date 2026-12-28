@@ -1,13 +1,6 @@
-export const appearanceModes = ["system", "light", "dark"] as const;
-export type AppearanceMode = (typeof appearanceModes)[number];
+import { appearanceModes, appearanceStorageKey, defaultAppearance } from "@moviemo/domain/appearance";
 
-export const appearanceStorageKey = "moviemo:appearance:v1";
-export const defaultAppearance: AppearanceMode = "system";
-
-export function parseAppearanceMode(value: string | null | undefined): AppearanceMode {
-  if (value === "light" || value === "dark") return value;
-  return defaultAppearance;
-}
+export * from "@moviemo/domain/appearance";
 
 // Runs in the document head, before the saved appearance could flash during hydration.
 export const appearanceInitializationScript = `(() => {

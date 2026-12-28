@@ -4,7 +4,7 @@ export const guideSteps = [
   {
     id: "search",
     title: "최근에 본 영화가 있나요?",
-    description: "‘＋ 기록’을 눌러 영화를 찾아보세요.\n상세 화면에서 ‘별점·감상 기록하기’를 선택해요.",
+    description: "‘＋ 영화 기록하기’를 눌러 영화를 찾아보세요.\n상세 화면에서 ‘별점·감상 기록하기’를 선택해요.",
   },
   {
     id: "rate",
@@ -29,7 +29,7 @@ export function shouldShowGuide(openMarker: () => GuideMarker) {
   try {
     return !openMarker().exists;
   } catch {
-    // 기기가 잠겨 있어도 앱을 시작할 수 있고, 사용법은 홈에서 다시 열 수 있다.
+    // 기기가 잠겨 있어도 앱을 시작할 수 있고, 사용법은 설정에서 다시 열 수 있다.
     return false;
   }
 }

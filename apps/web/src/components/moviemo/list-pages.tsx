@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getListPage } from "@/lib/list-pagination";
+import { Modal } from "./ui";
 import styles from "./list-discovery.module.css";
 
 interface ListPagesProps<T> {
@@ -14,47 +15,124 @@ interface ListPagesProps<T> {
   children: (pageItems: T[]) => ReactNode;
 }
 
+interface PageControlsProps {
+  label: string;
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+}
+
+interface PageJumpProps {
+  totalPages: number;
+  onClose: () => void;
+  onJump: (page: number) => void;
+}
+
+function PageJump({ totalPages, onClose, onJump }: PageJumpProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState("");
+  const page = Number(draft);
+  const isValid = /^\d+$/.test(draft) && page >= 1 && page <= totalPages;
+  const showError = draft !== "" && !isValid;
+
+  function submitPage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isValid) onJump(page);
+  }
+
+  return (
+    <Modal title="페이지 이동" initialFocusRef={input} onClose={onClose}>
+      <form className={styles.pageJump} onSubmit={submitPage}>
+        <input
+          ref={input}
+          aria-label="이동할 페이지 번호"
+          aria-invalid={showError}
+          placeholder={`1–${totalPages}`}
+          inputMode="numeric"
+          enterKeyHint="go"
+          autoComplete="off"
+          value={draft}
+          onChange={event => setDraft(event.target.value)}
+        />
+        <button type="submit" disabled={!isValid}>이동</button>
+        {showError && <p role="alert">1부터 {totalPages}까지의 정수를 입력해 주세요.</p>}
+      </form>
+    </Modal>
+  );
+}
+
+function PageControls({ label, currentPage, totalPages, onPageChange }: PageControlsProps) {
+  const [isJumpOpen, setJumpOpen] = useState(false);
+
+  function jumpToPage(page: number) {
+    setJumpOpen(false);
+    if (page !== currentPage) onPageChange(page);
+  }
+
+  return (
+    <>
+      <nav className={styles.pagination} aria-label={label}>
+        <button type="button" aria-label="이전 페이지" disabled={currentPage === 1}
+          onClick={() => onPageChange(currentPage - 1)}>
+          <ChevronLeft size={20} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={styles.pagePosition}
+          aria-label={`전체 ${totalPages}페이지 중 ${currentPage}페이지, 페이지 이동`}
+          aria-haspopup="dialog"
+          title="페이지 번호 입력"
+          onClick={() => setJumpOpen(true)}
+        >
+          <strong>{currentPage}</strong> / {totalPages}
+        </button>
+        <button type="button" aria-label="다음 페이지" disabled={currentPage === totalPages}
+          onClick={() => onPageChange(currentPage + 1)}>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
+      </nav>
+      {isJumpOpen && (
+        <PageJump totalPages={totalPages} onClose={() => setJumpOpen(false)} onJump={jumpToPage} />
+      )}
+    </>
+  );
+}
+
 export function ListPages<T>({ items, label, unit, page, onPageChange, children }: ListPagesProps<T>) {
-  const { currentPage, totalPages, start, pageItems, pageNumbers } = getListPage(items, page);
+  const { currentPage, totalPages, start, pageItems } = getListPage(items, page);
   const pageSummary = useRef<HTMLDivElement>(null);
 
-  function changePage(next: number) {
+  function changePageFromBottom(next: number) {
     onPageChange(next);
-    pageSummary.current?.focus({ preventScroll: true });
-    pageSummary.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    // 페이지 이동 창이 닫히고 새 목록이 그려지면 상단으로 초점을 옮긴다.
+    requestAnimationFrame(() => {
+      pageSummary.current?.focus({ preventScroll: true });
+      pageSummary.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
   }
 
   if (totalPages === 1) return children(pageItems);
   return (
     <>
       <div className={styles.pageSummary} tabIndex={-1} ref={pageSummary}>
-        <span aria-live="polite" aria-atomic="true">
-          전체 {items.length}{unit} 중 <strong>{start + 1}–{start + pageItems.length}{unit}</strong>
+        <span className={styles.pageRange} aria-live="polite" aria-atomic="true">
+          <strong>{start + 1}–{start + pageItems.length}{unit}</strong>
+          <span>총 {items.length}{unit}</span>
         </span>
-        <select aria-label={label + " 페이지 바로가기"} value={currentPage}
-          onChange={event => changePage(Number(event.target.value))}>
-          {Array.from({ length: totalPages }, (_, index) => (
-            <option key={index} value={index + 1}>{index + 1} / {totalPages} 페이지</option>
-          ))}
-        </select>
+        <PageControls
+          label={label + " 페이지 바로가기"}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+        />
       </div>
       {children(pageItems)}
-      <nav className={styles.pagination} aria-label={label + " 페이지"}>
-        <button type="button" aria-label="이전 페이지" disabled={currentPage === 1}
-          onClick={() => changePage(currentPage - 1)}>
-          <ChevronLeft size={21} />
-        </button>
-        {pageNumbers.map(number => (
-          <button type="button" key={number} aria-label={number + "페이지"}
-            aria-current={number === currentPage ? "page" : undefined} onClick={() => changePage(number)}>
-            {number}
-          </button>
-        ))}
-        <button type="button" aria-label="다음 페이지" disabled={currentPage === totalPages}
-          onClick={() => changePage(currentPage + 1)}>
-          <ChevronRight size={21} />
-        </button>
-      </nav>
+      <PageControls
+        label={label + " 페이지"}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={changePageFromBottom}
+      />
     </>
   );
 }

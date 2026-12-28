@@ -1,8 +1,9 @@
+import { createThemedStyles, useAppearance } from "../appearance";
 import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { calendarCells, seoulDate, shiftMonth } from "./model";
-import { accent, uiStyles } from "./components";
+import { accent, useUiStyles } from "./components";
 
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -13,6 +14,9 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
   onDay: (date: string) => void;
   posterForDay?: (date: string) => ReactNode;
 }) {
+  const styles = useStyles();
+  const uiStyles = useUiStyles();
+  const { colors } = useAppearance();
   const today = seoulDate();
   const firstMonth = month === "0001-01";
   const latestMonth = month >= today.slice(0, 7);
@@ -23,7 +27,7 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
           accessibilityRole="button" accessibilityLabel="이전 달" style={styles.monthControl}
           disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}
         >
-          <Ionicons name="chevron-back" size={22} color={firstMonth ? "#ccc" : "#161616"} />
+          <Ionicons name="chevron-back" size={22} color={firstMonth ? colors.border : colors.text} />
         </Pressable>
         <Pressable accessibilityLabel="이번 달로 돌아가기" accessibilityRole="button" onPress={() => onMonth(today.slice(0, 7))}>
           <Text style={uiStyles.heading}>{month.slice(0, 4)}년 {Number(month.slice(5))}월</Text>
@@ -32,7 +36,7 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
           accessibilityRole="button" accessibilityLabel="다음 달" style={styles.monthControl}
           disabled={latestMonth} onPress={() => onMonth(shiftMonth(month, 1))}
         >
-          <Ionicons name="chevron-forward" size={22} color={latestMonth ? "#ccc" : "#161616"} />
+          <Ionicons name="chevron-forward" size={22} color={latestMonth ? colors.border : colors.text} />
         </Pressable>
       </View>
       <View style={styles.grid}>
@@ -67,26 +71,26 @@ export function Calendar({ month, onMonth, selected, onDay, posterForDay }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   board: { gap: 12 },
   monthControl: { padding: 10 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   column: { width: "14.2857%" },
-  weekday: { textAlign: "center", fontSize: 12, color: "#737373", paddingBottom: 8 },
+  weekday: { textAlign: "center", fontSize: 12, color: colors.muted, paddingBottom: 8 },
   day: { aspectRatio: 1, padding: 1.5 },
   tall: { aspectRatio: 2 / 3 },
   tile: {
-    flex: 1, borderRadius: 8, backgroundColor: "#f5f5f2", alignItems: "center",
+    flex: 1, borderRadius: 8, backgroundColor: colors.subtle, alignItems: "center",
     justifyContent: "center", borderColor: "transparent", borderWidth: 1.5, overflow: "hidden",
   },
-  number: { fontSize: 13, fontWeight: "500", color: "#454545", fontVariant: ["tabular-nums"] },
+  number: { fontSize: 13, fontWeight: "500", color: colors.secondary, fontVariant: ["tabular-nums"] },
   overlay: {
     position: "absolute", bottom: 2, right: 2, backgroundColor: "#161616b5", color: "white", fontSize: 11,
     paddingHorizontal: 4, paddingVertical: 1, borderRadius: 5, overflow: "hidden",
   },
   today: { borderColor: "#ff9678" },
-  bold: { color: "#a12e0d", fontWeight: "800" },
+  bold: { color: colors.accent, fontWeight: "800" },
   selected: { borderColor: accent, backgroundColor: accent },
   highlight: { color: "white", fontWeight: "800", backgroundColor: accent },
-  disabled: { color: "#b0b0ae" },
-});
+  disabled: { color: colors.border },
+}));

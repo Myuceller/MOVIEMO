@@ -1,3 +1,4 @@
+import { createThemedStyles } from "./appearance";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View,
@@ -7,17 +8,22 @@ import { useIsFocused, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { randomUUID } from "expo-crypto";
 import { listVisibilityLabels, type FilmListSummary, type ListVisibility, type Movie, type TierListSummary } from "@moviemo/types";
+import { useSocialRefresh } from "./social/requests";
 import { useAuth } from "./auth";
 import { useArchive } from "./archive";
 import { Action, Chip, Poster } from "./archive/components";
 import { toArchiveMovie } from "./archive/model";
 import { MoviePicker } from "./catalog";
 import { ApiError, requestJson } from "./native-api";
-import { defaultBoard, listContent, makeDraft, removeRank, reorder, type BoardDraft, type SavedBoard } from "./list-model";
+import { ListDiscovery, ListExposure } from "./list-discovery";
+import { canManageExposure } from "./list-discovery-model";
+import { defaultBoard, listContent, makeDraft, makeGuestTier, removeRank, reorder, type BoardDraft, type SavedBoard } from "./list-model";
 import type { AppRoutes } from "./navigation";
 import { shareImage } from "./share-image";
 
-type Props = NativeStackScreenProps<AppRoutes, "Lists">;
+type Props = NativeStackScreenProps<AppRoutes, "Lists"> & {
+  onConnectForTier: (draft: BoardDraft) => void;
+};
 type Summary = FilmListSummary | TierListSummary;
 
 function failureMessage(error: unknown) {
@@ -25,11 +31,21 @@ function failureMessage(error: unknown) {
 }
 
 export function ListsScreen(props: Props) {
+  const styles = useStyles();
   const { session, openLogin, loading } = useAuth();
-  const { saving } = useArchive();
-  const { kind, id } = props.route.params;
+  const { saving, ready } = useArchive();
+  const { kind, id, discoveryId } = props.route.params;
   const token = session && !session.user.is_anonymous ? session.access_token : undefined;
-  const requiresMember = !id || id === "new";
+  if (kind === "lists" && !id) {
+    return (
+      <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
+        <ListDiscovery navigation={props.navigation} discoveryId={discoveryId}>
+          <Directory {...props} token={token} />
+        </ListDiscovery>
+      </SafeAreaView>
+    );
+  }
+  const requiresMember = !id || (id === "new" && kind === "lists");
   if (!token && requiresMember) {
     const collection = kind === "lists" ? "리스트" : "티어표";
     return (
@@ -37,9 +53,15 @@ export function ListsScreen(props: Props) {
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={styles.heading}>나만의 {collection} 만들기</Text>
           <Text style={styles.muted}>
-            계정을 연결하면 {collection}를 만들고 친구와 공유할 수 있어요. 관람 기록과 찜은 지금도 남길 수 있어요.
+            {kind === "tier-lists"
+              ? "별점으로 티어표를 만들고 영화와 등급을 바꿔 보세요. 저장하고 공유할 때 계정을 연결해요."
+              : "계정을 연결하면 리스트를 만들고 친구와 공유할 수 있어요. 관람 기록과 찜은 지금도 남길 수 있어요."}
           </Text>
-          <Action label="계정 연결하기" disabled={loading || saving} onPress={openLogin} />
+          {kind === "tier-lists" && (
+            <Action label="계정 없이 티어표 만들기" disabled={!ready || saving}
+              onPress={() => props.navigation.push("Lists", { kind, id: "new" })} />
+          )}
+          <Action secondary={kind === "tier-lists"} label="계정 연결하기" disabled={loading || saving} onPress={openLogin} />
         </ScrollView>
       </SafeAreaView>
     );
@@ -52,6 +74,7 @@ export function ListsScreen(props: Props) {
 }
 
 function Directory({ route, navigation, token }: Props & { token?: string }) {
+  const styles = useStyles();
   const { kind } = route.params;
   const { origin, archive, ready } = useArchive();
   const [boards, setBoards] = useState<Summary[]>();
@@ -117,7 +140,8 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
   );
 }
 
-function Board({ route, navigation, token }: Props & { token?: string }) {
+function Board({ route, navigation, token, onConnectForTier }: Props & { token?: string }) {
+  const styles = useStyles();
   const { origin, archive } = useArchive();
   const { session } = useAuth();
   const { kind, id } = route.params;
@@ -125,9 +149,18 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
   const tiers = kind === "tier-lists";
   const root = "/api/" + kind;
   const endpoint = isNew ? root : root + "/" + encodeURIComponent(id ?? "");
-  const [board, setBoard] = useState<SavedBoard>();
-  const [draft, setDraft] = useState<BoardDraft>(() => makeDraft());
-  const [dirty, setDirty] = useState(false);
+  const { revision: socialRevision } = useSocialRefresh();
+  const [loaded, setLoaded] = useState<{ board: SavedBoard; socialRevision: number }>();
+  // 회원 차단 뒤 타인의 공유 내용은 재확인한다. 내가 편집 중인 초안은 유지한다.
+  const ownBoard = session && session.user.id === loaded?.board.ownerId;
+  const board = ownBoard || loaded?.socialRevision === socialRevision ? loaded?.board : undefined;
+  const guestEditing = !token && tiers && isNew;
+  const resumedTier = isNew && tiers ? route.params.guestTier : undefined;
+  const [draft, setDraft] = useState<BoardDraft>(() => {
+    if (resumedTier) return resumedTier;
+    return guestEditing ? makeGuestTier(archive) : makeDraft();
+  });
+  const [dirty, setDirty] = useState(Boolean(resumedTier));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -136,7 +169,7 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
   const [selectedId, setSelectedId] = useState<string>();
   const sheet = useRef<ComponentRef<typeof View>>(null);
   const canWrite = Boolean(token && (isNew || session?.user.id === board?.ownerId));
-  const editable = editing && canWrite && !saving;
+  const editable = editing && (canWrite || guestEditing) && !saving;
 
   usePreventRemove(dirty || saving, ({ data }) => {
     if (saving) return;
@@ -153,14 +186,14 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
     requestJson<SavedBoard>(origin, endpoint, token, { signal: controller.signal })
       .then(response => {
         if (controller.signal.aborted) return;
-        setBoard(response);
+        setLoaded({ board: response, socialRevision });
         setDraft(makeDraft(response));
       })
       .catch(reason => {
         if (!controller.signal.aborted) setError(failureMessage(reason));
       });
     return () => controller.abort();
-  }, [isNew, board, origin, endpoint, token, attempt]);
+  }, [isNew, board, origin, endpoint, token, attempt, socialRevision]);
 
   function update(changes: Partial<BoardDraft>) {
     if (saving) return;
@@ -174,6 +207,10 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
       return;
     }
     Keyboard.dismiss();
+    if (!token) {
+      if (guestEditing) onConnectForTier(draft);
+      return;
+    }
     setSaving(true);
     try {
       const content = listContent(kind, draft);
@@ -183,9 +220,9 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
       setDirty(false);
       setEditing(false);
       setPicking(false);
-      setBoard(saved);
+      setLoaded({ board: saved, socialRevision });
       setDraft(makeDraft(saved));
-      if (isNew) navigation.setParams({ id: saved.id });
+      if (isNew) navigation.setParams({ id: saved.id, guestTier: undefined });
     } catch (reason) {
       Alert.alert("저장하지 못했어요", failureMessage(reason));
     } finally {
@@ -237,12 +274,13 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
               onPress={() => update({ visibility: value })} />
           ))}
         </View>
-        <Action disabled={saving} label={saving ? "저장 중" : "저장하기"} onPress={save} />
+        {guestEditing && <Text style={styles.muted}>아직 저장되지 않은 초안이에요. 계정을 연결하고 저장하기를 눌러 주세요.</Text>}
+        <Action disabled={saving} label={guestEditing ? "계정 연결하고 계속 편집" : saving ? "저장 중" : "저장하기"} onPress={save} />
         <Action secondary disabled={saving} label={picking ? "영화 선택 마치기" : "＋ 영화 추가"} onPress={() => setPicking(!picking)} />
         {picking && editable && <MoviePicker onAdd={add} exclude={new Set(draft.items.map(entry => entry.movie.id))} />}
       </> : (
         <View style={styles.row}>
-          {canWrite && <Chip label="편집" onPress={() => setEditing(true)} />}
+          {canWrite && !saving && <Chip label="편집" onPress={() => setEditing(true)} />}
           {board && board.visibility !== "private" && (
             <Chip label="링크 공유" onPress={() => {
               void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => Alert.alert("링크를 공유하지 못했어요."));
@@ -252,6 +290,15 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
             void shareImage(sheet).catch(() => Alert.alert("이미지를 공유하지 못했어요."));
           }} />
         </View>
+      )}
+      {!editing && token && board && canManageExposure(board, session?.user.id) && (
+        <ListExposure
+          key={board.id + ":" + board.revision}
+          list={board}
+          token={token}
+          saving={saving}
+          onSavingChange={setSaving}
+        />
       )}
       {editable && tiers && (
         <View style={styles.card}>
@@ -317,20 +364,20 @@ function Board({ route, navigation, token }: Props & { token?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles(colors => StyleSheet.create({
   page: { flex: 1 },
   flex: { flex: 1 },
   content: { padding: 18, gap: 14, paddingBottom: 44 },
-  heading: { fontSize: 21, fontWeight: "800", color: "#161616", lineHeight: 27 },
-  label: { fontSize: 12, fontWeight: "800", color: "#c33410", letterSpacing: 1.2 },
-  muted: { fontSize: 14, lineHeight: 21, color: "#626262" },
-  card: { borderRadius: 18, backgroundColor: "white", padding: 16, gap: 12 },
-  input: { minHeight: 48, fontSize: 16, padding: 12, borderRadius: 12, borderColor: "#ccc", borderWidth: 1, color: "#161616", backgroundColor: "#fff" },
+  heading: { fontSize: 21, fontWeight: "800", color: colors.text, lineHeight: 27 },
+  label: { fontSize: 12, fontWeight: "800", color: colors.accent, letterSpacing: 1.2 },
+  muted: { fontSize: 14, lineHeight: 21, color: colors.muted },
+  card: { borderRadius: 18, backgroundColor: colors.card, padding: 16, gap: 12 },
+  input: { minHeight: 48, fontSize: 16, padding: 12, borderRadius: 12, borderColor: colors.border, borderWidth: 1, color: colors.text, backgroundColor: colors.card },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  line: { gap: 8, borderTopWidth: 1, paddingTop: 12, borderColor: "#eee" },
-  rank: { fontSize: 18, fontWeight: "800", color: "#c33410" },
+  line: { gap: 8, borderTopWidth: 1, paddingTop: 12, borderColor: colors.border },
+  rank: { fontSize: 18, fontWeight: "800", color: colors.accent },
   tile: { width: 68, gap: 5 },
   film: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12 },
   poster: { width: 66, borderRadius: 8 },
-  name: { fontSize: 14, color: "#151515", fontWeight: "700" },
-});
+  name: { fontSize: 14, color: colors.text, fontWeight: "700" },
+}));

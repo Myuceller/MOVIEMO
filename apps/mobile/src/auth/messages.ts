@@ -24,6 +24,8 @@ const messages: Record<string, string> = {
   same_password: "이전과 다른 비밀번호를 사용해 주세요.",
   over_request_rate_limit: "요청이 많아요. 잠시 뒤 다시 시도해 주세요.",
   over_email_send_rate_limit: "이메일을 여러 번 보냈어요. 잠시 뒤 다시 시도해 주세요.",
+  invalid_signup_code: "메일에 있는 숫자 6자리를 입력해 주세요.",
+  validation_failed: "번호가 틀렸거나 만료됐어요. 최근 메일을 확인해 주세요.",
   otp_expired: "인증번호나 링크를 확인하고 만료됐다면 다시 요청해 주세요.",
   oauth_failed: "인증을 완료하지 못했어요. 다시 시도해 주세요.",
   unsupported: "소셜 계정 연결은 기기에 설치한 무비모 앱에서 이용할 수 있어요.",

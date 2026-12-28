@@ -1,3 +1,4 @@
+import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text } from "react-native";
 import { useArchive } from "../archive";
@@ -7,12 +8,14 @@ import { authMessage } from "./messages";
 
 // 인증 서버가 복구되어 이전 세션이 돌아와도 따로 작성한 기기 기록은 동의 없이 올리지 않는다.
 export function DeviceBackupNotice() {
+  const styles = useStyles();
   const { session, deviceArchive, project } = useAuth();
   const { saving, refresh } = useArchive();
   const [revision, setRevision] = useState<number>();
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
+    if (!session || session.user.is_anonymous) return;
     let active = true;
     void deviceArchive.read().then(snapshot => {
       if (active && hasDeviceRecords(snapshot)) setRevision(snapshot.revision);
@@ -20,7 +23,7 @@ export function DeviceBackupNotice() {
       if (active) Alert.alert("기기 기록을 확인하지 못했어요", "잠금과 저장 공간을 확인한 뒤 앱을 다시 열어 주세요.");
     });
     return () => { active = false; };
-  }, [deviceArchive]);
+  }, [deviceArchive, session]);
 
   if (!session || session.user.is_anonymous || !project || revision === undefined) return null;
   const target = { project, userId: session.user.id, accessToken: session.access_token };
@@ -54,7 +57,7 @@ export function DeviceBackupNotice() {
   );
 }
 
-const styles = StyleSheet.create({
-  notice: { backgroundColor: "#fff0ea", padding: 14 },
-  text: { fontWeight: "700", fontSize: 14, textAlign: "center", color: "#9b330f" },
-});
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  notice: { backgroundColor: colors.tint, padding: 14 },
+  text: { fontWeight: "700", fontSize: 14, textAlign: "center", color: colors.accent },
+}));

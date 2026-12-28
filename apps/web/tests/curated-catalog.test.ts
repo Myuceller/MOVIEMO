@@ -14,12 +14,16 @@ import type { DiscoverySourceItem } from "../src/types/list-discovery";
 
 const directoryLists = curatedLists.filter(list => !list.award || list.award.primaryId === list.id);
 const listsById = new Map(curatedLists.map(list => [list.id, list]));
+const primaryArchives = new Set(awardCategories.filter(category => category.primaryId === category.id)
+  .map(category => category.id));
 
 test("수상작과 감독별 원본 목록은 검수한 순서를 지키고 찜 가능한 영화 정보를 갖는다", () => {
   const counts = Object.fromEntries(directoryLists.map(list => [list.id, list.items.length]));
   assert.equal(listsById.size, curatedLists.length, "리스트 ID는 고유해야 한다");
   assert.deepEqual(counts, {
     oscars: 98, cannes: 79, venice: 70, berlin: 86, "blue-dragon": 47, baeksang: 63,
+    "golden-globes": 75, bafta: 80, "japan-academy": 49, buil: 35,
+    annie: 34, sundance: 45, biff: 2, bifan: 30,
     "bong-joon-ho": 8, "park-chan-wook": 12, "christopher-nolan": 13,
     "hayao-miyazaki": 12, "steven-spielberg": 35, "wong-kar-wai": 10,
     "na-hong-jin": 4, "wes-anderson": 12, "greta-gerwig": 3,
@@ -41,7 +45,9 @@ test("수상작과 감독별 원본 목록은 검수한 순서를 지키고 찜 
       const { movie } = item;
       movieSchema.parse(movie);
       assert.match(movie.id, /^[1-9]\d*$/);
-      if (directoryLists.includes(list)) {
+      if (primaryArchives.has(list.id)) {
+        assert.match(movie.poster, /^https:\/\/image\.tmdb\.org\/t\/p\/w500\//, movie.title);
+      } else if (directoryLists.includes(list)) {
         assert.ok(Object.hasOwn(posterIndex, movie.id), movie.title + " 포스터 색인");
       }
       assert.ok(!movieIds.has(movie.id), list.id + " 중복 " + movie.id);
@@ -69,12 +75,14 @@ test("기생충 한 편의 기록이 국내외 수상작과 감독 목록에 모
   const previews = curatedLists.map(list => previewSource({ ...list, ownerName: "무비모" }));
   const overview = discoveryOverview(previews, [], { ratings: new Map([["496243", null]]), savedIds: new Set() });
   const watched = overview.curated.filter(list => list.watchedCount === 1);
-  assert.deepEqual(watched.map(list => list.id).sort(), ["baeksang", "blue-dragon", "bong-joon-ho", "cannes", "oscars"]);
+  assert.deepEqual(watched.map(list => list.id).sort(), ["baeksang", "blue-dragon", "bong-joon-ho", "buil", "cannes", "oscars"]);
 });
 
 test("대표 부문의 모든 회차에 수상작을 한 번씩 연결하고 후보 목록과 포스터는 별도로 불러온다", () => {
   const expectedEditions: Record<string, number> = {
     oscars: 98, cannes: 70, venice: 65, berlin: 75, "blue-dragon": 37, baeksang: 22,
+    "golden-globes": 72, bafta: 78, "japan-academy": 49, buil: 14,
+    annie: 34, sundance: 20, biff: 2, bifan: 30,
   };
   for (const list of directoryLists) {
     const editionKeys = new Set<string>();
@@ -86,9 +94,13 @@ test("대표 부문의 모든 회차에 수상작을 한 번씩 연결하고 후
       }
       assert.ok(awardYear);
       const onlyWinnerKnown = (list.id === "blue-dragon" && awardYear < 1990) ||
-        (list.id === "baeksang" && awardYear < 2005);
+        (list.id === "baeksang" && awardYear < 2005) ||
+        (list.id === "golden-globes" && awardYear >= 1954 && awardYear <= 1956) ||
+        (list.id === "buil" && ((awardYear < 2013 && awardYear !== 2008) || awardYear === 2015)) ||
+        (list.id === "sundance" && awardYear < 2007);
       if (onlyWinnerKnown) {
         assert.equal(competitionKey, undefined);
+        assert.equal(getAwardCompetition(list.id, String(awardYear)), null);
         continue;
       }
       assert.ok(competitionKey, list.id + " " + awardYear);
@@ -117,12 +129,18 @@ test("대표 부문의 모든 회차에 수상작을 한 번씩 연결하고 후
 
 test("영화상별 부문에는 연기상 없이 수상한 영화만 표시하고 후보는 회차별로 구분한다", () => {
   const awards = directoryLists.filter(list => list.kind === "award");
-  assert.equal(awards.length, 6);
+  assert.equal(awards.length, 14);
+  const specialCategories: Record<string, string[]> = {
+    annie: ["장편 애니메이션상", "독립 장편 애니메이션상"],
+    biff: ["감독상", "뉴 커런츠상"],
+    bifan: ["감독상", "관객상"],
+    sundance: ["미국 극영화 관객상", "월드 다큐멘터리 심사위원대상"],
+  };
   for (const list of awards) {
     const categories = list.award?.categories;
     assert.ok(categories);
     assert.equal(categories[0].id, list.id);
-    for (const label of ["감독상", "각본상"]) {
+    for (const label of specialCategories[list.id] ?? ["감독상", "각본상"]) {
       assert.ok(categories.some(category => category.label === label), list.id + " " + label);
     }
     for (const category of categories) {
@@ -168,6 +186,35 @@ test("영화상별 부문에는 연기상 없이 수상한 영화만 표시하�
   }
 });
 
+test("골든글로브 작품상은 장르에 따라 후보가 다르고 선댄스 관객상은 같은 경쟁작 중 수상작이 바뀐다", () => {
+  const drama = getAwardCompetition("golden-globes", "2026");
+  const comedy = getAwardCompetition("golden-globes-comedy", "2026");
+  assert.ok(drama && comedy);
+  assert.equal(drama.items[0].title, "햄넷");
+  assert.equal(comedy.items[0].title, "원 배틀 애프터 어나더");
+  assert.ok(!drama.items.some(movie => movie.movieId === comedy.items[0].movieId));
+
+  const jury = getAwardCompetition("sundance", "2025");
+  const audience = getAwardCompetition("sundance-audience", "2025");
+  assert.ok(jury && audience);
+  assert.deepEqual(jury.items.map(item => item.movieId).sort(), audience.items.map(item => item.movieId).sort());
+  assert.deepEqual(jury.items.filter(movie => movie.won).map(movie => movie.title), ["아트로피아"]);
+  assert.deepEqual(audience.items.filter(movie => movie.won).map(movie => movie.title), ["트윈리스"]);
+  assert.equal(getAwardCompetition("sundance-audience", "2026")?.items[0].movieId,
+    getAwardCompetition("sundance", "2026")?.items[0].movieId);
+});
+
+test("부산 뉴 커런츠상은 대상과 별도로 첫 회부터 제공하고 장편 애니메이션은 시상 연도를 쓴다", () => {
+  assert.equal(getAwardCompetition("biff", "2024"), null);
+  assert.ok(getAwardCompetition("biff-new-currents", "1996"));
+  assert.equal(getAwardCompetition("biff-new-currents", "2026"), null);
+  assert.equal(getAwardCompetition("biff", "2026")?.items.length, 13);
+  const animation = getAwardCompetition("annie", "2026");
+  assert.equal(animation?.items[0].movieId, "803796");
+  assert.equal(animation?.items[0].year, 2025);
+  assert.equal(getAwardCompetition("annie-independent", "2026")?.items[0].movieId, "804370");
+});
+
 test("본경쟁 작품은 같아도 각본상과 황금종려상은 각각 다른 영화에 수상을 표시한다", () => {
   const screenplay = getAwardCompetition("cannes-screenplay", "2023");
   const primary = getAwardCompetition("cannes", "2023");
@@ -186,7 +233,8 @@ test("본경쟁 작품은 같아도 각본상과 황금종려상은 각각 다�
 
 test("영화 ID가 확인되지 않은 과거 수상 기록은 해당 부문에서만 출처와 함께 보여 준다", () => {
   const unlinked = curatedLists.flatMap(list => list.unlinkedWinners ?? []);
-  assert.equal(unlinked.length, 17);
+  assert.equal(unlinked.length, 18);
+  assert.equal(listsById.get("buil-directing")?.unlinkedWinners?.[0].title, "잊혀진 여인");
   for (const record of unlinked) {
     assert.ok(record.title.trim());
     assert.equal(new URL(record.source).protocol, "https:");

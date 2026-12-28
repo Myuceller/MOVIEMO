@@ -4,10 +4,9 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useNewGenreMovies } from "@/hooks/use-new-genre-movies";
 import { useRecommendations, useViewingHistory, type ViewingHistory } from "@/hooks/use-recommendations";
-import { chooseNewGenres, chooseSeeds, takePage } from "@/lib/movie-recommendation";
-import { getTodayInSeoul, type FilmLog, type ThemeKey } from "@/lib/scene-model";
-import type { ArchiveMovie } from "@/lib/archive-movies";
-import type { Movie } from "@/types/movie";
+import { chooseNewGenres, getGenreOffset, selectGenrePicks, takePage } from "@moviemo/domain/movie-recommendation";
+import type { FilmLog, ThemeKey } from "@moviemo/domain";
+import type { ArchiveMovie, Movie } from "@moviemo/types";
 import { CategoryLists, CategoryTop } from "./recommendation-category";
 import {
   Basis, LoadState, NewGenrePicks, RecommendationHero, RecommendationRow, type WatchlistControls,
@@ -16,7 +15,6 @@ import { CategoryTabs, RecommendationHeader, RecommendationHeroSkeleton, Recomme
 import styles from "./recommendation-page.module.css";
 
 const COMBINED_COUNT = 5;
-const ONE_DAY_MS = 86_400_000;
 
 interface RecommendationPageProps {
   movies: ArchiveMovie[];
@@ -36,19 +34,16 @@ function RefreshButton({ onClick }: { onClick: () => void }) {
 }
 
 /** The recommendation that weighs every category, plus films from genres not watched yet. */
-function useCombinedPicks(history: ViewingHistory, logs: FilmLog[]) {
+function useCombinedPicks(history: ViewingHistory) {
   const [page, setPage] = useState(0);
-  const [today] = useState(() => Math.floor(Date.parse(getTodayInSeoul()) / ONE_DAY_MS));
-  const seeds = chooseSeeds(logs, history.canFollow);
-  const { recommendations, failed, retry } = useRecommendations(seeds, history);
+  const seeds = history.getSeeds("overall");
+  const { recommendations, dayKey, failed, retry } = useRecommendations(seeds, history);
   const [hero, ...rest] = takePage(recommendations ?? [], page, COMBINED_COUNT);
 
-  const newGenres = chooseNewGenres(history.recordedGenres, today + page);
+  const offset = getGenreOffset(dayKey, page);
+  const newGenres = chooseNewGenres(history.recordedGenres, offset);
   const genreMovies = useNewGenreMovies(newGenres);
-  const newPicks = genreMovies.flatMap(({ genre, movies }) => {
-    const unseen = movies.filter(movie => movie.poster && !history.isSeen(movie)).slice(0, 10);
-    return unseen.length ? [{ genre, movie: unseen[(today + page) % unseen.length] }] : [];
-  });
+  const newPicks = selectGenrePicks({ groups: genreMovies, offset, isSeen: history.isSeen });
 
   return {
     hasSeeds: seeds.length > 0,
@@ -106,15 +101,15 @@ function CombinedLists({ picks, watchlist, onOpenMovie }: CombinedProps) {
   </>;
 }
 
-function RecommendationTabsView({ history, logs, watchlist, onOpenMovie, onRecord }: Omit<RecommendationPageProps, "movies"> & {
+function RecommendationTabsView({ history, watchlist, onOpenMovie, onRecord }: Omit<RecommendationPageProps, "movies" | "logs"> & {
   history: ViewingHistory;
 }) {
   /** A null key is the combined tab. The direction is the side the new tab slides in from. */
   const [selection, setSelection] = useState<{ key: ThemeKey | null; direction?: "forward" | "back" }>({ key: null });
   const selectedKey = selection.key;
-  const picks = useCombinedPicks(history, logs);
+  const picks = useCombinedPicks(history);
   const selected = history.categories.find(category => category.key === selectedKey);
-  const categoryProps = { history, logs, onOpenMovie, onRecord };
+  const categoryProps = { history, onOpenMovie, onRecord };
   const tabKeys = [null, ...history.categories.map(category => category.key)];
   const selectedIndex = tabKeys.indexOf(selectedKey);
 
@@ -156,6 +151,6 @@ export function RecommendationPage({ movies, logs, watchlist, onOpenMovie, onRec
   const history = useViewingHistory(movies, logs);
 
   return <div className={styles.page}>
-    <RecommendationTabsView history={history} logs={logs} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} />
+    <RecommendationTabsView history={history} watchlist={watchlist} onOpenMovie={onOpenMovie} onRecord={onRecord} />
   </div>;
 }

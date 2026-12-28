@@ -1,0 +1,613 @@
+[
+  {
+    "id": "biff",
+    "label": "부산 어워드 대상",
+    "editions": [
+      {
+        "awardYear": 2026,
+        "source": "https://www.biff.kr/kor/addon/10000001/page.asp?page_num=10778",
+        "items": [
+          {"movieId": "1759177", "title": "빵과 책", "year": 2026, "posterPath": "/lBbCi71qH8vsozzuozCoxH9K19B.jpg", "won": true},
+          {"movieId": "1738677", "title": "그날의 태주", "year": 2026, "posterPath": "/9FGc7rTsnsHj0y3rYdsDYD9HOnl.jpg"},
+          {"movieId": "1660754", "title": "비트윈 투 러버스", "year": 2026, "posterPath": "/734bx47eNXsztG3O7tlQl1kyi5i.jpg"},
+          {"movieId": "1746633", "title": "일요일 다음날", "year": 2026, "posterPath": "/zOFKk6TLygjL4hyjQOz6Be696ZC.jpg"},
+          {"movieId": "1404395", "title": "처음 만난 외로움", "year": 2026, "posterPath": "/sHmJXs3zyqJkBMeyr9iVabvo6O9.jpg"},
+          {"movieId": "1759196", "title": "힐롤", "year": 2026, "posterPath": "/3wJl1LTBzAEhZ31kz2VJfQFse7W.jpg"},
+          {"movieId": "1590909", "title": "마이 마더", "year": 2026, "posterPath": "/soRyCdy5uuGmWA7G9b7gbJTLD2T.jpg"},
+          {"movieId": "1619996", "title": "긴긴밤", "year": 2026, "posterPath": "/9UT3G7Dxfvd08UVJJ9QkHD7Grv8.jpg"},
+          {"movieId": "1690296", "title": "사토코는 언제나", "year": 2026, "posterPath": "/quCGiEKwMdk5q4OF7PHuSU1XzPY.jpg"},
+          {"movieId": "1590723", "title": "바다에 새겨진 이름", "year": 2026, "posterPath": "/ygEegTiwevAngiKlFf5G3ebGmAU.jpg"},
+          {"movieId": "1620963", "title": "면도", "year": 2026, "posterPath": "/l0ATP4s7DhdYQCrDTGmz8YKkcdf.jpg"},
+          {"movieId": "1759179", "title": "실버 익스프레스", "year": 2026, "posterPath": "/anJzruk62khfoHm8HIV61Dcas4i.jpg"},
+          {"movieId": "1383091", "title": "평범하기 위하여", "year": 2026, "posterPath": "/7PzIijmYgLuFgCb9jNtNadz0V1Y.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2025,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2025",
+        "items": [
+          {"movieId": "1535886", "title": "루오무의 황혼", "year": 2025, "posterPath": "/vscGzT8s2C6yPoyOA6rNv9O1znN.jpg", "won": true},
+          {"movieId": "1466302", "title": "어리석은 자는 누구인가", "year": 2025, "posterPath": "/iPYDcJ3IstCMtpv7nmyWEkuMf4m.jpg"},
+          {"movieId": "1535376", "title": "다른 이름으로", "year": 2025, "posterPath": "/mto6aPJWKOo3HlbIEvl7WhP7YvN.jpg"},
+          {"movieId": "1511292", "title": "지우러 가는 길", "year": 2026, "posterPath": "/AYcXYulGwfrp1uY2zxP7KXwL8q.jpg"},
+          {"movieId": "1535918", "title": "허락되지 않은", "year": 2025, "posterPath": "/2Mv3IneMyE6oRxvbUI4wlqZzePc.jpg"},
+          {"movieId": "1357759", "title": "소녀", "year": 2025, "posterPath": "/ntCbuPFFBO6rRcOktSPTmeX0iuf.jpg"},
+          {"movieId": "878608", "title": "광야시대", "year": 2025, "posterPath": "/bcRK1CIG07LoRlHPSbnXem8IMDa.jpg"},
+          {"movieId": "1513178", "title": "스파이 스타", "year": 2026, "posterPath": "/c0bPt69xTpEEROC6pQgOmxvidw6.jpg"},
+          {"movieId": "1294380", "title": "실연당한 사람들을 위한 일곱 시 조찬모임", "year": 2026, "posterPath": "/oujBpMDvIG1sF2kvtblSd0ds96S.jpg"},
+          {"movieId": "1535944", "title": "고양이를 놓아줘", "year": 2026, "posterPath": "/4dS74FTvHkBzjCdZZSwfjwt4UQZ.jpg"},
+          {"movieId": "1535941", "title": "또 다른 탄생", "year": 2025, "posterPath": "/dZVeOrMMi8svzLUcYseZGSdzDgu.jpg"},
+          {"movieId": "1419076", "title": "충충충", "year": 2026, "posterPath": "/xmecS6M88e3bFvuSQmuwwKSirsI.jpg"},
+          {"movieId": "1462735", "title": "여행과 나날", "year": 2025, "posterPath": "/2cDSPuO0zlZdZRCMfWjbllmGah0.jpg"},
+          {"movieId": "999075", "title": "왼손잡이 소녀", "year": 2025, "posterPath": "/t5R2HYxaA22z8UKQQERewFlnN2Y.jpg"}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "biff-directing",
+    "label": "감독상",
+    "sharedCompetitionId": "biff",
+    "editions": [
+      {
+        "awardYear": 2026,
+        "source": "https://www.biff.kr/kor/addon/10000001/page.asp?page_num=10778",
+        "items": [
+          {"movieId": "1383091", "title": "평범하기 위하여", "year": 2026, "posterPath": "/7PzIijmYgLuFgCb9jNtNadz0V1Y.jpg", "won": true}
+        ]
+      },
+      {
+        "awardYear": 2025,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2025",
+        "items": [
+          {"movieId": "1357759", "title": "소녀", "year": 2025, "posterPath": "/ntCbuPFFBO6rRcOktSPTmeX0iuf.jpg", "won": true}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "biff-jury",
+    "label": "심사위원 특별상",
+    "sharedCompetitionId": "biff",
+    "editions": [
+      {
+        "awardYear": 2026,
+        "source": "https://www.biff.kr/kor/addon/10000001/page.asp?page_num=10778",
+        "items": [
+          {"movieId": "1590909", "title": "마이 마더", "year": 2026, "posterPath": "/soRyCdy5uuGmWA7G9b7gbJTLD2T.jpg", "won": true}
+        ]
+      },
+      {
+        "awardYear": 2025,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2025",
+        "items": [
+          {"movieId": "1419076", "title": "충충충", "year": 2026, "posterPath": "/xmecS6M88e3bFvuSQmuwwKSirsI.jpg", "won": true}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "biff-new-currents",
+    "label": "뉴 커런츠상",
+    "editions": [
+      {
+        "awardYear": 2026,
+        "source": "https://www.biff.kr/kor/addon/10000001/page.asp?page_num=10778",
+        "items": [
+          {"movieId": "1754760", "title": "어둠 속의 새들", "year": 2026, "posterPath": "/24vTLddJjt0K8g4CHiGxYKkcsTe.jpg", "won": true}
+        ]
+      },
+      {
+        "awardYear": 2025,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2025",
+        "items": [
+          {"movieId": "1511292", "title": "지우러 가는 길", "year": 2026, "posterPath": "/AYcXYulGwfrp1uY2zxP7KXwL8q.jpg", "won": true}
+        ]
+      },
+      {
+        "awardYear": 2024,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2024",
+        "items": [
+          {"movieId": "1265338", "title": "침묵의 외침", "year": 2024, "posterPath": "/7aIJ5LVhvROrP4Gdp6O3zutsalN.jpg", "won": true},
+          {"movieId": "1339592", "title": "아침바다 갈매기는", "year": 2024, "posterPath": "/2Ux1MOpHRIn6v0GDKmdxvfxFUoO.jpg", "won": true},
+          {"movieId": "1339604", "title": "코코넛 나무의 높이", "year": 2026, "posterPath": "/vCyLm5PN4lkfl89hRn1oeX595En.jpg"},
+          {"movieId": "878604", "title": "현대 모성에 관한 몽타주", "year": 2025, "posterPath": "/hvgj9DEsRbpnzNlgq3YlGNz8SAm.jpg"},
+          {"movieId": "1339611", "title": "가네코의 영치품 매점", "year": 2025, "posterPath": "/kzZfdfhcyZ0SapoywExsOznEutt.jpg"},
+          {"movieId": "1291649", "title": "아벨", "year": 2026, "posterPath": "/xnKGrGlxUt9QpcQpFT72eHxUuev.jpg"},
+          {"movieId": "1339613", "title": "라나를 위하여", "year": 2024, "posterPath": "/494GB3EXWdKFC1PAm95VrOAQZ3b.jpg"},
+          {"movieId": "1339594", "title": "수연의 선율", "year": 2025, "posterPath": "/bylKqJwmffcjjGs7C0ZLaWgzoSN.jpg"},
+          {"movieId": "1259501", "title": "생존자의 땅", "year": 2024, "posterPath": "/oaRwwv25HsUEa2GiQOi3U10BLOr.jpg"},
+          {"movieId": "1339597", "title": "동쪽으로 흐르는 강", "year": 2026, "posterPath": "/bmOvYoG2lbrZWI3S7uhRaaf2jOH.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2023,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2023",
+        "items": [
+          {"movieId": "1171628", "title": "더 레슬러", "year": 2023, "posterPath": "/9dWmvfkPMW7JJi57Hg03lz9iq66.jpg", "won": true},
+          {"movieId": "1155235", "title": "1923년 9월", "year": 2023, "posterPath": "/30r4PxUThBGX8KXz50xRqvPZ9ZD.jpg", "won": true},
+          {"movieId": "1171631", "title": "그 여름날의 거짓말", "year": 2023, "posterPath": "/v3DiSwSP3btjVuPmWVshdNwAUdF.jpg"},
+          {"movieId": "1171525", "title": "빌려온 시간", "year": 2023, "posterPath": "/wuRpejZqQxtXZHrgfkIyCv8LQE7.jpg"},
+          {"movieId": "1078559", "title": "지금, 오아시스", "year": 2023, "posterPath": "/w7Om6nOjhMeVApDtpCRI5MSdb3l.jpg"},
+          {"movieId": "1171630", "title": "부모 바보", "year": 2023, "posterPath": "/9hjBEv1m3KFv2PbHqhh6x2u7owv.jpg"},
+          {"movieId": "1171558", "title": "열병을 앓고 난 뒤", "year": 2023, "posterPath": "/n550MPi8eNzqRfbJbzfDz7nVSIi.jpg"},
+          {"movieId": "1150728", "title": "솔리드 바이 더 씨", "year": 2023, "posterPath": "/5vxeAnCApSYe8mlrgEMR58dzZWx.jpg"},
+          {"movieId": "1171629", "title": "스트레인저", "year": 2023, "posterPath": "/owPDRPqKO2eeU0VhXef0oGaMgF6.jpg"},
+          {"movieId": "1150730", "title": "스파크", "year": 2023, "posterPath": "/w43jJExUB0C0MZfvFyyAbQ51oIF.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2022,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2022",
+        "items": [
+          {"movieId": "1019809", "title": "괴인", "year": 2023, "posterPath": "/AmT8f1yFvv5C6JMHWu7mQtk5RfC.jpg", "won": true},
+          {"movieId": "1019830", "title": "그 여자, 쉬밤마", "year": 2022, "posterPath": "/lhAXK42fwDWezOalbI59GCkwo7S.jpg", "won": true},
+          {"movieId": "1019810", "title": "지옥만세", "year": 2023, "posterPath": "/9WWXSHt9wSvRMNeCHkcOTgYK4oc.jpg"},
+          {"movieId": "1019816", "title": "천야일야", "year": 2022, "posterPath": "/im5pW6LsHgJkLuyyBzpa0dqxgZQ.jpg"},
+          {"movieId": "1019828", "title": "침묵의 장소", "year": 2022, "posterPath": "/5vZZCcK1Vi6Vv7tBKkeO2WU7AfM.jpg"},
+          {"movieId": "1019813", "title": "그 겨울", "year": 2022, "posterPath": "/ur8cy5YXudzSu3VC3iDrRkltZz.jpg"},
+          {"movieId": "958937", "title": "아줌마", "year": 2022, "posterPath": "/stg68STX02Cwtpgj5PDqfQhb3dc.jpg"},
+          {"movieId": "1019821", "title": "노 엔드", "year": 2022, "posterPath": "/rSxg7XWMhyQutspsINYX0HnBUoK.jpg"},
+          {"movieId": "1019811", "title": "다시 찾은 블루", "year": 2022, "posterPath": "/wKUjAwV8iw2EF29rjnCkHjTEjFE.jpg"},
+          {"movieId": "1019812", "title": "메멘토 모리: 어스", "year": 2022, "posterPath": "/8yBhwsfNY6KRJRgifJImLAJ3heL.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2021,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2021",
+        "items": [
+          {"movieId": "874200", "title": "같은 속옷을 입는 두 여자", "year": 2022, "posterPath": "/svxPEBreaT0QWnsVMVKvKtrseht.jpg", "won": true},
+          {"movieId": "874479", "title": "안녕, 내 고향", "year": 2021, "posterPath": "/wvQV0i1mtONbKQUd7Ji1MjXs8er.jpg", "won": true},
+          {"movieId": "873976", "title": "감독은 부재중", "year": 2021, "posterPath": "/uwA7S257Xj1pNSiCHyPPUMwWack.jpg"},
+          {"movieId": "874442", "title": "기억의 땅", "year": 2023, "posterPath": "/5bimb1SaEtz5OmMV1CJskIoKldi.jpg"},
+          {"movieId": "858815", "title": "복사기", "year": 2021, "posterPath": "/wjNNm0eZKNZ40Fqlc9QewDxy0by.jpg"},
+          {"movieId": "874448", "title": "붉은 석류", "year": 2021, "posterPath": "/eujpk3tgvJQq5mxlpYH72Prxtg.jpg"},
+          {"movieId": "874537", "title": "세이레", "year": 2021, "posterPath": "/ibROAk0X1rvaucD6Gvg6pHMYVrz.jpg"},
+          {"movieId": "874427", "title": "소행성", "year": 2021, "posterPath": "/sIB5sxZzAMqBfhHIuzP0VSHo1uY.jpg"},
+          {"movieId": "864609", "title": "시간의 집", "year": 2021, "posterPath": "/aiC5y1riTWvM2pzRPB5nM6qkCCY.jpg"},
+          {"movieId": "874476", "title": "실종", "year": 2022, "posterPath": "/eR26BRl4zu36xeIzWdYgtvRVH2d.jpg"},
+          {"movieId": "872748", "title": "페드로", "year": 2021, "posterPath": "/mObztE9ZpD4ZQI2hCbq4rONrGRk.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2020,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2020",
+        "items": [
+          {"movieId": "743483", "title": "쓰리", "year": 2020, "posterPath": "/eXgD4dyMQXgGbjXrawA5WTsmNoi.jpg", "won": true},
+          {"movieId": "741648", "title": "유코의 평형추", "year": 2020, "posterPath": "/dqwz62r3vLJRfjEuHSa5WNTPfLB.jpg", "won": true},
+          {"movieId": "743492", "title": "개와 정승 사이", "year": 2023, "posterPath": "/m02FJqV6qt1UgcEFcsWIuBbAy2P.jpg"},
+          {"movieId": "743469", "title": "언덕 위의 소녀", "year": 2020, "posterPath": "/r1DvGKiKa2EexGJooqx3IVXwiMv.jpg"},
+          {"movieId": "743466", "title": "유리창의 나비", "year": 2020, "posterPath": "/enhsw5kB7Mz1snSfofeVaz7aZPv.jpg"},
+          {"movieId": "668704", "title": "최선의 삶", "year": 2021, "posterPath": "/ew1dQZ8ErlOz7tVTrmVJJm61FOC.jpg"},
+          {"movieId": "741397", "title": "하라미", "year": 2021, "posterPath": "/bIBaqQMjBbtyp2RbjIGP8kQDnuZ.jpg"},
+          {"movieId": "743217", "title": "함정도시", "year": 2020, "posterPath": "/fscIYCT9ZM68czplT90wcwrVlGe.jpg"},
+          {"movieId": "743475", "title": "휴가", "year": 2021, "posterPath": "/nwepdB3Ox02wPQufJHoRfypNsvg.jpg"},
+          {"movieId": "743478", "title": "희미한 여름", "year": 2020, "posterPath": "/kWlLu9tXzr2zGnHMyhqiTX6XpF8.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2019,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2019",
+        "items": [
+          {"movieId": "637997", "title": "롬", "year": 2020, "posterPath": "/a3mFE5h1THftDfa6RjzMvsyticc.jpg", "won": true},
+          {"movieId": "635129", "title": "하이파 거리", "year": 2019, "posterPath": "/zSQjxZlP4zcW9Rb6oOpAW4M0OPp.jpg", "won": true},
+          {"movieId": "614381", "title": "# 존 덴버", "year": 2019, "posterPath": "/biEgKcojpcxcdO6Vm6tGUOQf3Ve.jpg"},
+          {"movieId": "638423", "title": "69세", "year": 2020, "posterPath": "/vtSsZlzpUb935NpkAVlW8YtOX1q.jpg"},
+          {"movieId": "638671", "title": "그냥 그대로", "year": 2019, "posterPath": "/heX75K1NyhW539Gz0jqPEp8yUMr.jpg"},
+          {"movieId": "576910", "title": "나의 정체성", "year": 2019, "posterPath": "/1g8GefO7peLXrr9dGfi7EOASz7o.jpg"},
+          {"movieId": "644704", "title": "노마드 선생", "year": 2019, "posterPath": "/299SZPHu6GyhOtUBud2hjDjtFVE.jpg"},
+          {"movieId": "638772", "title": "달려라 소년", "year": 2019, "posterPath": "/7AzKl97Gm2bhpsltK4dPaS86R8y.jpg"},
+          {"movieId": "644709", "title": "디아파종", "year": 2019, "posterPath": "/jsLgR2QEj1aP9WAGP8BICewmERw.jpg"},
+          {"movieId": "638000", "title": "럭키 몬스터", "year": 2020, "posterPath": "/dy7jR1KLjo9Wrw8jslt4MjA6yv1.jpg"},
+          {"movieId": "640286", "title": "봄봄", "year": 2020, "posterPath": "/1nDe5b3szO8nZlS6HJSde2kj5CI.jpg"},
+          {"movieId": "644711", "title": "소년과 바다", "year": 2019, "posterPath": "/qiHR6XEvHEyxYxkJEGGph8m44s8.jpg"},
+          {"movieId": "638427", "title": "에듀케이션", "year": 2020, "posterPath": "/1jLX0JR4W0lZ6DSD6d1ax8H0S5T.jpg"},
+          {"movieId": "633214", "title": "잭푸르트", "year": 2019, "posterPath": "/i7HxEdtdnSDPkDIW87vx0A598fC.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2018,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2018",
+        "items": [
+          {"movieId": "591051", "title": "폭설", "year": 2019, "posterPath": "/yD5iDtYwAJ2maLZ91qC3jYaLpL4.jpg", "won": true},
+          {"movieId": "547397", "title": "호흡", "year": 2019, "posterPath": "/5yULWC04FSVLFoXsF61pkYKIMpf.jpg", "won": true},
+          {"movieId": "577312", "title": "골드 러너", "year": 2019, "posterPath": "/eTu1ZBPkwbCrGI1xXSoIF1FaYuy.jpg"},
+          {"movieId": "545563", "title": "내 아버지들의 집", "year": 2018, "posterPath": "/xcaK4eue0n0ezYRbaPApp0z0hvO.jpg"},
+          {"movieId": "547404", "title": "벌새", "year": 2019, "posterPath": "/dWqvNwMkxTWUqClUdR2Xr30Xla4.jpg"},
+          {"movieId": "562900", "title": "붉은 남근", "year": 2019, "posterPath": "/9TNiePAvNtpfxhfKYKIfvMgoqAI.jpg"},
+          {"movieId": "505398", "title": "사라지는 날들", "year": 2019, "posterPath": "/bbvk9fJaiO522zGsGi1tA9UHeNW.jpg"},
+          {"movieId": "547403", "title": "선희와 슬기", "year": 2019, "posterPath": "/gI0oaorZ8FuHmyOyRQnMPgFrMl9.jpg"},
+          {"movieId": "546462", "title": "여명", "year": 2019, "posterPath": "/m2BwX2rBrGhNEAWMawxniv5GUMG.jpg"},
+          {"movieId": "551381", "title": "호텔 오로라", "year": 2018, "posterPath": "/jHVTIHyKpXtsaJqhqZSB7PlyTG9.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2017,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2017",
+        "items": [
+          {"movieId": "483539", "title": "죄 많은 소녀", "year": 2018, "posterPath": "/iRq94MzpctCyj0X44bT8Hkwxb9p.jpg", "won": true},
+          {"movieId": "439000", "title": "폐색", "year": 2017, "posterPath": "/vDCrDLckPSgn8KiFEg26zzQP1u1.jpg", "won": true},
+          {"movieId": "449080", "title": "마지막 구절", "year": 2017, "posterPath": "/pO4zhaxsRnjQTsAuT5DS9J7sOdW.jpg"},
+          {"movieId": "1590135", "title": "물속에서 숨 쉬는 법", "year": 2017, "posterPath": "/kMnRMcUHf5EEt7ks2UgYXoXh6Oe.jpg"},
+          {"movieId": "499646", "title": "살아남은 아이", "year": 2018, "posterPath": "/tKarxPD0jvXxzSTvkSuuW8tj0fj.jpg"},
+          {"movieId": "499299", "title": "선창에서 보낸 하룻밤", "year": 2017, "posterPath": "/lRnMpz6mcWx3I1wTASrqHS1asDX.jpg"},
+          {"movieId": "485172", "title": "아슈와타마-말이 울부짖을 때", "year": 2017, "posterPath": "/7iZNmFqoSsZARBdzUzZSujgRL0F.jpg"},
+          {"movieId": "491815", "title": "여름의 끝", "year": 2017, "posterPath": "/A9l6siwTxhRhEysSa6dswiFd0Ki.jpg"},
+          {"movieId": "484365", "title": "쪽빛 하늘", "year": 2018, "posterPath": "/77ylwYlEocjJXAhq3YOiZlpuj5c.jpg"},
+          {"movieId": "482154", "title": "할머니", "year": 2017, "posterPath": "/phifLaxIJWttqPM3wcgeHiVDtD.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2016,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2016",
+        "items": [
+          {"movieId": "426734", "title": "깨끗한 물속의 칼", "year": 2018, "posterPath": "/cY9lByJqj6gqlkqEuJ6SHIzWjfz.jpg", "won": true},
+          {"movieId": "425334", "title": "아버지의 마지막 선택", "year": 2016, "posterPath": "/8hnI2E6VLf6YBBsy5VjemD23kZH.jpg", "won": true},
+          {"movieId": "518804", "title": "그녀의 어머니", "year": 2017, "posterPath": "/bijFCBBo7xV7bSvWBoeCSMCTkbi.jpg"},
+          {"movieId": "422135", "title": "만 마디를 대신하는 말 한 마디", "year": 2016, "posterPath": "/roXid6fXRF2zT4HNYsfHPzXKyo2.jpg"},
+          {"movieId": "428014", "title": "메리 크리스마스 미스터 모", "year": 2017, "posterPath": "/pi6a5w17Up0OFVyauUzCUgUxwFc.jpg"},
+          {"movieId": "413773", "title": "백만개의 컬러 이야기", "year": 2017, "posterPath": "/ha98Em36CtXRWRe5eV2tWH8ahPm.jpg"},
+          {"movieId": "432800", "title": "불타는 새", "year": 2016, "posterPath": "/lHj3w5IH4j6n15LvtwK1gaM0tch.jpg"},
+          {"movieId": "415091", "title": "이별", "year": 2016, "posterPath": "/kq59w84vVgkoAM3u3hRksMkL3Vw.jpg"},
+          {"movieId": "420687", "title": "하얀 개미", "year": 2017, "posterPath": "/k19H2VpHqi0AbbHnHEdPJCv2AfH.jpg"},
+          {"movieId": "423594", "title": "호숫가 사람들", "year": 2016, "posterPath": "/5y85NVsga658CrSCjznZTObxxhE.jpg"},
+          {"movieId": "418426", "title": "환절기", "year": 2018, "posterPath": "/bcivjKlvN3cOXKTKpRSqgzFtqA7.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2015,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2015",
+        "items": [
+          {"movieId": "362743", "title": "아야즈의 통곡", "year": 2015, "posterPath": "/cvOc1Vv61brvPzrSDgesXp5m2ok.jpg", "won": true},
+          {"movieId": "420335", "title": "호두나무", "year": 2015, "posterPath": "/kIO6KgyTS9KOb012gAm59PYOtFK.jpg", "won": true},
+          {"movieId": "699731", "title": "검은 말의 기억", "year": 2015, "posterPath": "/zdB309SWXZ74KAn1ozQ1N8fFkxP.jpg"},
+          {"movieId": "404374", "title": "귀향", "year": 2016, "posterPath": "/jNUPGNp0Nwfj7bYkpi9Mnh0XHzq.jpg"},
+          {"movieId": "378229", "title": "라디오", "year": 2015, "posterPath": "/7Z4Ae1Bp6vUSSSYsqwy4ihn4t1O.jpg"},
+          {"movieId": "448419", "title": "서북서", "year": 2018, "posterPath": "/bYyqFETFKvHn4BWXzhe0c9etJmL.jpg"},
+          {"movieId": "381189", "title": "소통과 거짓말", "year": 2017, "posterPath": "/7FKPU345zCt3q4Lltvps1YcBEbH.jpg"},
+          {"movieId": "362639", "title": "천당의 밤과 안개", "year": 2018, "posterPath": "/mjChEAPnBNh4yOkVQHcFp0wTViw.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2014,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2014",
+        "items": [
+          {"movieId": "263825", "title": "13", "year": 2014, "posterPath": "/Ammyc0A8xZHMDTBcQGdDgqXEjp.jpg", "won": true},
+          {"movieId": "297740", "title": "철원기행", "year": 2014, "posterPath": "/5YhXngmX5Qh7S1BaK7zHTOg1b72.jpg", "won": true},
+          {"movieId": "223566", "title": "가디", "year": 2013, "posterPath": "/2ralmlcznuZeQKJZ0VJNlBCLnLF.jpg"},
+          {"movieId": "367338", "title": "그들이 죽었다", "year": 2014, "posterPath": "/18ebKMRge06upW7x0v6dlbgDii1.jpg"},
+          {"movieId": "298660", "title": "당신의 세상은 지금 몇 시?", "year": 2015, "posterPath": "/pV34rGuzcP0WGw6APEZHC751PqZ.jpg"},
+          {"movieId": "285310", "title": "마리키나", "year": 2014, "posterPath": "/6SaA3YQH9k0gC9RFjC08gykq8c4.jpg"},
+          {"movieId": "617311", "title": "마지막 응원", "year": 2019, "posterPath": "/1DMPf9MR2EP7HgQeLisyco97swA.jpg"},
+          {"movieId": "296125", "title": "섹스 어필", "year": 2014, "posterPath": "/6JxPqnqN1ljIBy9OeKgNseTm0cx.jpg"},
+          {"movieId": "355953", "title": "소녀 나타", "year": 2014, "posterPath": "/fnJ7cMrMDnQXOUuxHs1nw0W1f8P.jpg"},
+          {"movieId": "617321", "title": "유골의 얼굴", "year": 2014, "posterPath": "/6gOkvPvniN0vOvyKjejIb1Nr8QX.jpg"},
+          {"movieId": "328930", "title": "일출", "year": 2014, "posterPath": "/i5swrfkeyxbb8O5CXEfhThHlZcx.jpg"},
+          {"movieId": "361154", "title": "잘랄의 이야기", "year": 2014, "posterPath": "/laB0RjOMw71tAUVOOikLylyj3vk.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2013,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2013",
+        "items": [
+          {"movieId": "249950", "title": "리모트 콘트롤", "year": 2013, "posterPath": "/mTnzWIpNqpwTSJv2nZ65s3rNEkj.jpg", "won": true},
+          {"movieId": "303654", "title": "파스카", "year": 2015, "posterPath": "/86plld1RCKyZe9JxmdL6EPytHAB.jpg", "won": true},
+          {"movieId": "244046", "title": "10분", "year": 2014, "posterPath": "/5Ak7VNaV2GVLrvwswF1639UXKho.jpg"},
+          {"movieId": "210979", "title": "경유", "year": 2013, "posterPath": "/sn0BlqyHYxgLbDpA8lxT30UGBlu.jpg"},
+          {"movieId": "374914", "title": "늙은 여인의 이야기", "year": 2013, "posterPath": "/zWvRpkWpgDGtwMSEPBbfZiBoL6p.jpg"},
+          {"movieId": "285937", "title": "물", "year": 2013, "posterPath": "/OFWT8XZN7D7Q5y6J4kG9gWkwNu.jpg"},
+          {"movieId": "230722", "title": "소녀", "year": 2013, "posterPath": "/bOtXXOoswsdEWZiMTRQfFPbpPS9.jpg"},
+          {"movieId": "269350", "title": "어게인", "year": 2013, "posterPath": "/g8WZPeSPLX0O5l13sXuZyMVOy6W.jpg"},
+          {"movieId": "232504", "title": "이스트무스", "year": 2013, "posterPath": "/zq6MtwGOynAqb8eeamNNF2EBSsO.jpg"},
+          {"movieId": "249682", "title": "콘크리트 클라우드", "year": 2013, "posterPath": "/rJMMyRU3mGxNyzDEufGP6IuifAl.jpg"},
+          {"movieId": "1591455", "title": "해바라기", "year": 2013, "posterPath": null},
+          {"movieId": "534493", "title": "화장실 블루스", "year": 2014, "posterPath": "/2lzImIH64BcDrMXCygz9HOu1SUG.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2012,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2012",
+        "items": [
+          {"movieId": "138191", "title": "36", "year": 2012, "posterPath": "/3cFXpor9coscozs0tlCIehk1cFN.jpg", "won": true},
+          {"movieId": "157027", "title": "카얀", "year": 2013, "posterPath": null, "won": true},
+          {"movieId": "197713", "title": "111명의 여인들", "year": 2012, "posterPath": "/5FPLc8biTncdWVyWUEiMOepiQpy.jpg"},
+          {"movieId": "203996", "title": "17세의 꿈", "year": 2012, "posterPath": "/pSUhyB2uDzpcmzJjJmpLEgSeQnf.jpg"},
+          {"movieId": "147535", "title": "가시꽃", "year": 2013, "posterPath": "/pGFK42CebCGpwJvWbdKvPb1bc5q.jpg"},
+          {"movieId": "169632", "title": "고래마을", "year": 2012, "posterPath": "/wxuUu3Et9hymWyMYfYdiNKqBe7D.jpg"},
+          {"movieId": "790039", "title": "누구나 제 명에 죽고싶다", "year": 2013, "posterPath": "/guI1Y1IDy8TKNhCeFGHMPUsRhOS.jpg"},
+          {"movieId": "134990", "title": "빛의 손길", "year": 2012, "posterPath": "/mwbPTPR9xfzPblf0ocfTyt3etu6.jpg"},
+          {"movieId": "161064", "title": "시네마", "year": 2014, "posterPath": "/2WpoYfif0kxQE9ibeXnLKIYCAn6.jpg"},
+          {"movieId": "131839", "title": "유령", "year": 2012, "posterPath": "/v7E8Bx7drYG6jwRTLUOzcgPkqj5.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2011,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2011",
+        "items": [
+          {"movieId": "216955", "title": "니뇨", "year": 2011, "posterPath": "/t9VtLHqYbucGCOYD9PQ85jTY7yJ.jpg", "won": true},
+          {"movieId": "105017", "title": "소리없는 여행", "year": 2011, "posterPath": "/A1gyprFAByvi9TN6INprPVSPYZI.jpg", "won": true},
+          {"movieId": "763723", "title": "8월에 내리는 이슬비", "year": 2011, "posterPath": "/sWoBiDWQe9Ot1T9hkmfrRiVSFzm.jpg"},
+          {"movieId": "99391", "title": "가시", "year": 2011, "posterPath": "/sIeRQoM9CSo8GsM1OMZ8l4XiP7d.jpg"},
+          {"movieId": "501724", "title": "거울은 거짓말 하지 않는다", "year": 2011, "posterPath": "/wfUUzCG91yplvImyEIofncjGSFP.jpg"},
+          {"movieId": "1434952", "title": "댐 라이프", "year": 2011, "posterPath": null},
+          {"movieId": "469153", "title": "동학, 수운 최제우", "year": 2012, "posterPath": "/3anhgxoIJsu8CCzX3rLjyXvpNdo.jpg"},
+          {"movieId": "539311", "title": "바다에서 돌아온 남자", "year": 2011, "posterPath": "/Any9wxIvz3MiyCECcBJ4OLR4cON.jpg"},
+          {"movieId": "103276", "title": "버마로의 귀환", "year": 2011, "posterPath": "/sp3L6dqeEmHNbC5DtE6VpLbWnMV.jpg"},
+          {"movieId": "85878", "title": "별이 빛나는 밤", "year": 2011, "posterPath": "/9DEDG5QcktqifgQwO4rW9BLWdEO.jpg"},
+          {"movieId": "550556", "title": "산 속에서 길을 잃다", "year": 2011, "posterPath": "/zI7QyFMmUbfxXND07zrXHnnumzS.jpg"},
+          {"movieId": "1263060", "title": "인디안 서커스", "year": 2011, "posterPath": null},
+          {"movieId": "137081", "title": "집으로 데려다 줄게요", "year": 2011, "posterPath": "/k2nTH1KcEMThDqLIMQ1HkkuvDaV.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2010,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2010",
+        "items": [
+          {"movieId": "81635", "title": "무산일기", "year": 2011, "posterPath": "/cJUrN3t7HSh2yYovOi8S1jH5S18.jpg", "won": true},
+          {"movieId": "74092", "title": "파수꾼", "year": 2011, "posterPath": "/pIyFkHsRdUgnsXPYhNGu3HnItc4.jpg", "won": true},
+          {"movieId": null, "title": "까마귀와 허수아비", "year": 2010, "posterPath": null},
+          {"movieId": "596442", "title": "늙은 당나귀", "year": 2010, "posterPath": "/dDelckLldcNiqXDEserTYBFIM8P.jpg"},
+          {"movieId": "60084", "title": "떠도는 삶", "year": 2010, "posterPath": "/i7hbqvowvBwo2OA4b9PiBz3l2vm.jpg"},
+          {"movieId": "844861", "title": "맹인영화관", "year": 2010, "posterPath": "/xRJii5Z5J038PNodjpxDDJ6fhXj.jpg"},
+          {"movieId": "262239", "title": "바다로 가는 길", "year": 2010, "posterPath": "/66MWugO7jzUn3fyja9Wc8UpFlUx.jpg"},
+          {"movieId": "60788", "title": "사랑의 화법", "year": 2010, "posterPath": "/9MeNVbxBPDeFZyJPAoO9PB909gW.jpg"},
+          {"movieId": "391894", "title": "삼파기타", "year": 2010, "posterPath": "/xlrH79KtJ9cWEghK8umL2awJTi3.jpg"},
+          {"movieId": "275665", "title": "스트로베리 클리프", "year": 2011, "posterPath": "/6ihFJvlnO2DgSr6JtXv8C4OCO2x.jpg"},
+          {"movieId": "98157", "title": "아들의 연인", "year": 2011, "posterPath": "/pHCghTIRYBvy7hfAQ6VnAO9w9EP.jpg"},
+          {"movieId": "183692", "title": "영원", "year": 2011, "posterPath": "/7MmVjdQhpTh3mrhkNDtQFQSWMCl.jpg"},
+          {"movieId": "272431", "title": "창피해", "year": 2010, "posterPath": "/ol1ecl1QNAde5ejmuMJNcFWY3Kx.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2009,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2009",
+        "items": [
+          {"movieId": "569191", "title": "나는 곤경에 처했다!", "year": 2009, "posterPath": "/vsVDVrqWZCcoFgDZa773dwliTA7.jpg", "won": true},
+          {"movieId": "44312", "title": "킥 오프", "year": 2009, "posterPath": "/45BAztCRcx4xmdeawtRqWEUhnDe.jpg", "won": true},
+          {"movieId": "254683", "title": "도쿄의 실락원", "year": 2010, "posterPath": "/qElR9RWCVkhIsNi9yFlTQIcLzhj.jpg"},
+          {"movieId": "79127", "title": "마닐라의 청춘, 빛과 그림자", "year": 2009, "posterPath": "/vP9GGCEKnSxns9lQyMFbAauvNth.jpg"},
+          {"movieId": "527274", "title": "만성중독", "year": 2009, "posterPath": "/i1hgzgpvwbZT3Re5chyvngw2VXh.jpg"},
+          {"movieId": "208132", "title": "미장원집 딸", "year": 2009, "posterPath": "/3vkhgCiik8VMQkv7dFNhJmi08pl.jpg"},
+          {"movieId": "112025", "title": "안녕 할아버지", "year": 2009, "posterPath": "/rnGmkmuo7ScUouxbo1j45c9mTb4.jpg"},
+          {"movieId": "158492", "title": "우물", "year": 2009, "posterPath": "/gXqxDroLzNkQ1RqSbhzBZICwjnB.jpg"},
+          {"movieId": "139388", "title": "우주의 역사", "year": 2009, "posterPath": "/rJyD80MIMfx5uwD5bSMFWFj8Vfq.jpg"},
+          {"movieId": "326352", "title": "윗마을 아랫마을, 그리고 국경선", "year": 2009, "posterPath": null},
+          {"movieId": "360299", "title": "체리를 먹은 남자", "year": 2009, "posterPath": "/aV2078rTYSZu3AVbakeAkgRx5Wv.jpg"},
+          {"movieId": "36329", "title": "파주", "year": 2009, "posterPath": "/ajLsBmfeOCTq9u8JQN7WjjOSmmq.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2008,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2008",
+        "items": [
+          {"movieId": "115573", "title": "무방비", "year": 2008, "posterPath": "/6OfW1wPo1MtjtkVMXrvEOTyjQGm.jpg", "won": true},
+          {"movieId": "169792", "title": "허수아비들의 땅", "year": 2009, "posterPath": "/2xKxE4cyjOYZOppfrM04TDQfdD9.jpg", "won": true},
+          {"movieId": "292279", "title": "100", "year": 2008, "posterPath": "/26Yliybh37PBuvj5LFgnDDigWSb.jpg"},
+          {"movieId": "44371", "title": "6월 이야기", "year": 2009, "posterPath": "/A5RMlR6MgZEIcfcGuXe4JGs71G0.jpg"},
+          {"movieId": "256130", "title": "국경일", "year": 2008, "posterPath": "/sG7TZ5pP17nHGP61NWM9MiJs9qo.jpg"},
+          {"movieId": "178543", "title": "날고 싶은 눈 먼 돼지", "year": 2008, "posterPath": "/jhhLMNAXE5dhgE3CtQGbc0kEImm.jpg"},
+          {"movieId": "260512", "title": "노인의 바다", "year": 2009, "posterPath": "/5yC8yvkZmTVeMtkd9pUNP2IaClq.jpg"},
+          {"movieId": "1164312", "title": "도서관 할아버지", "year": 2008, "posterPath": "/iwJ7D8tayvfBe2xBOKDklh6YE3m.jpg"},
+          {"movieId": "172159", "title": "독", "year": 2009, "posterPath": "/6qdlJr6nnmgwWpPs3UcfpNGTHJL.jpg"},
+          {"movieId": "773311", "title": "빈 의자", "year": 2008, "posterPath": "/pZ2Z4DZrHuh59EriFLhMFQdgwzL.jpg"},
+          {"movieId": "293305", "title": "안개속의 불빛", "year": 2008, "posterPath": null},
+          {"movieId": "184571", "title": "얼동", "year": 2008, "posterPath": "/atTV4AhTMQ6TqRrgSmhIHH0IEjZ.jpg"},
+          {"movieId": "261435", "title": "잘라이누르", "year": 2008, "posterPath": null},
+          {"movieId": "371380", "title": "장례식의 멤버", "year": 2008, "posterPath": "/lqSl6mlV9gZg9gL6JFoZsNWfVrJ.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2007,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2007",
+        "items": [
+          {"movieId": "335304", "title": "궤도", "year": 2007, "posterPath": "/f6UlS3mjGeXgaSIz9XZbms3zdBd.jpg", "won": true},
+          {"movieId": "37285", "title": "원더풀 타운", "year": 2007, "posterPath": "/vjEK439jikdkjc1qAJqPIVxiE9o.jpg", "won": true},
+          {"movieId": "69120", "title": "주머니 속의 꽃", "year": 2007, "posterPath": "/k5NQuj9J6IkITYJJVZ2E24VGi8E.jpg", "won": true},
+          {"movieId": "86674", "title": "공원과 러브호텔", "year": 2007, "posterPath": "/8KAgoOwi3KVtp8pwnmtsfoQSkEh.jpg"},
+          {"movieId": null, "title": "끝없는 밤", "year": 2007, "posterPath": null},
+          {"movieId": "664813", "title": "나의 노래는", "year": 2008, "posterPath": "/ofKJgxqGsBciZAzi7lq5Dv021Zt.jpg"},
+          {"movieId": "302168", "title": "빨간 콤바인", "year": 2007, "posterPath": "/qasKl6hVgfH0aSec6u48ra3YOwd.jpg"},
+          {"movieId": "74769", "title": "신 인간 개", "year": 2007, "posterPath": "/t9NE30EiiRkuMOnJlJqMN5WzuUf.jpg"},
+          {"movieId": "260280", "title": "아 바오 아 쿠", "year": 2007, "posterPath": "/u7mOIJ85ugmmUriCzIEL0qzoKdO.jpg"},
+          {"movieId": "108823", "title": "은하해방전선", "year": 2007, "posterPath": "/34PVdGJraPxEDvVhDCa5QSKp6gA.jpg"},
+          {"movieId": "185283", "title": "톤도 사람들", "year": 2007, "posterPath": "/dAa19DnqQjWSOoDPNEqQ8nrN1DB.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2006,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2006",
+        "items": [
+          {"movieId": "148728", "title": "빈랑", "year": 2006, "posterPath": "/wmECgmab4AXnd8IDWJRanXan6DV.jpg", "won": true},
+          {"movieId": "213440", "title": "사랑은 이긴다", "year": 2006, "posterPath": "/wKRKaT1qctglqjQWJWYNgrmV2yZ.jpg", "won": true},
+          {"movieId": "357204", "title": "가시고기의 여름", "year": 2006, "posterPath": null},
+          {"movieId": "108805", "title": "경의선", "year": 2007, "posterPath": "/g3ihAdDeDyZxe4gd0uKmnwIS3xm.jpg"},
+          {"movieId": "208574", "title": "락스타 젯", "year": 2006, "posterPath": "/qruxqAbbSNjn2HD2uaZFa7BKwJF.jpg"},
+          {"movieId": "126529", "title": "럭셔리 카", "year": 2006, "posterPath": "/qG6W5MyefceGv0SVjguTHoF5Kx8.jpg"},
+          {"movieId": "138614", "title": "아내의 애인을 만나다", "year": 2007, "posterPath": "/wofAFZBI3kZdSK0E5x3B85p6W9T.jpg"},
+          {"movieId": "57005", "title": "영원한 여름", "year": 2006, "posterPath": "/l8uLKtlvhhCIArwiLhf8Yz7uFeF.jpg"},
+          {"movieId": "45205", "title": "울 100%", "year": 2006, "posterPath": "/nd0zXRGCf19MW2lnZXrf8OexgFR.jpg"},
+          {"movieId": null, "title": "주밍, 도시로 가다", "year": 2006, "posterPath": null},
+          {"movieId": "68401", "title": "하얀 아오자이", "year": 2006, "posterPath": "/wX5WaGQbhn6vyQUftclRbZQHIAn.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2005,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2005",
+        "items": [
+          {"movieId": "118189", "title": "망종", "year": 2005, "posterPath": "/5CGD02G7pmi0bTLTca1flndqBsl.jpg", "won": true},
+          {"movieId": "940462", "title": "그대와 함께 한 여름", "year": 2005, "posterPath": "/7EtvVnqzXhubLBZBeu2FjaB1kAx.jpg"},
+          {"movieId": "101808", "title": "땅 위에 쓴 글", "year": 2005, "posterPath": null},
+          {"movieId": "306988", "title": "빅 리버", "year": 2006, "posterPath": "/bwP8jl1KzbjwNF83THfNFs2cy1f.jpg"},
+          {"movieId": "304678", "title": "성스러운 돌", "year": 2005, "posterPath": "/kM0lKajDJS3KcNNZwgLUJs5I33A.jpg"},
+          {"movieId": "126440", "title": "썬데이 서울", "year": 2006, "posterPath": "/q5B7fvCPzjS4stMqbP22aDCT0ht.jpg"},
+          {"movieId": "182633", "title": "용서받지 못한 자", "year": 2005, "posterPath": "/gmZK6TfolWlxMPJSwz0WU1w8QD1.jpg"},
+          {"movieId": "104509", "title": "인어공주와 구두", "year": 2005, "posterPath": "/xaopw2W8oXt8wyEuDurZ6p8Yhhd.jpg"},
+          {"movieId": null, "title": "정적에 이르는 방법", "year": 2005, "posterPath": null},
+          {"movieId": "615970", "title": "청소부 시인", "year": 2005, "posterPath": "/1yrviTS5t4bv17CiltUsuMTDbob.jpg"},
+          {"movieId": "48111", "title": "피터팬의 공식", "year": 2006, "posterPath": "/f1ZYh3bBYcdR8Njfvd4pi73xcUU.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2004,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2004",
+        "items": [
+          {"movieId": "68442", "title": "여자, 정혜", "year": 2005, "posterPath": "/ud6tX3kGJSrHDvlYcySKwcxsGYH.jpg", "won": true},
+          {"movieId": "165780", "title": "개와 고양이", "year": 2004, "posterPath": "/kulRCTB6iDzncqsbhfCVGnbsfLn.jpg"},
+          {"movieId": "294943", "title": "귀여워", "year": 2004, "posterPath": "/lrfKEgjoRRmFcgWRbFczzJHRzMR.jpg"},
+          {"movieId": "225595", "title": "레인메이커", "year": 2004, "posterPath": "/2LM0qkWkgVE5kckrHgIo2BYDSuP.jpg"},
+          {"movieId": "456053", "title": "마이 제네레이션", "year": 2004, "posterPath": "/1BuWhCYXNvXivICRaP1hQKyXFrc.jpg"},
+          {"movieId": "1529050", "title": "비누극", "year": 2004, "posterPath": "/hDf8br8KNpIKexRnhgOGB3fLHhg.jpg"},
+          {"movieId": "16133", "title": "서바이브 스타일 5+", "year": 2004, "posterPath": "/plk0CXzSH9SeWCnbj2hoQEJJmy4.jpg"},
+          {"movieId": "575530", "title": "안식처", "year": 2004, "posterPath": "/bSMbWRDzTIGZC0xeVinrZyQmy1C.jpg"},
+          {"movieId": "75185", "title": "친구와 연인 사이", "year": 2005, "posterPath": "/gyAUJlnQikSNkZUHUB0VxV4itQl.jpg"},
+          {"movieId": "317374", "title": "하난", "year": 2004, "posterPath": "/2Mjw8khpAs79Vumu8Wr49QhIAi7.jpg"},
+          {"movieId": "335542", "title": "하와이의 꿈", "year": 2004, "posterPath": "/sOiqfUSeD90p7yd1hxmiHhYMzlP.jpg"},
+          {"movieId": null, "title": "할리우드의 고양이", "year": 2004, "posterPath": null}
+        ]
+      },
+      {
+        "awardYear": 2003,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2003",
+        "items": [
+          {"movieId": "409888", "title": "광산에 내리는 진눈깨비", "year": 2003, "posterPath": "/i4l5CuYqhb7pAILuvppURCuvkOL.jpg", "won": true},
+          {"movieId": "63914", "title": "불견", "year": 2003, "posterPath": "/osuGZoDeU5lqT2zXQHNOyopeeTT.jpg", "won": true},
+          {"movieId": "27748", "title": "15", "year": 2003, "posterPath": "/b4M87pCg8BXF09HqF8VqaSXD3cz.jpg"},
+          {"movieId": "648132", "title": "강", "year": 2003, "posterPath": "/uqQet4Wjg8jxU7HmgcQPiMzVKDA.jpg"},
+          {"movieId": "95728", "title": "꿈꾸는 풍경", "year": 2003, "posterPath": "/zCKaHGHw6Ct1joTZhnnLrBMOtlm.jpg"},
+          {"movieId": "127763", "title": "마트루부미: 여성이 존재하지 않는 땅", "year": 2003, "posterPath": "/5cBn5q6mt3wiKM2Etafx6Qn23nY.jpg"},
+          {"movieId": "33329", "title": "방직성경찰", "year": 2003, "posterPath": "/t5djMJCzMhRKc3KT3hsGlTJjh2s.jpg"},
+          {"movieId": "199650", "title": "백생천당", "year": 2002, "posterPath": "/rezgY1NgrehCWqxoLYdxV2aKme3.jpg"},
+          {"movieId": "89066", "title": "사막의 춤", "year": 2004, "posterPath": "/kSZw6wSAkOqCx4rdS9ULDeEQ4iF.jpg"},
+          {"movieId": "934857", "title": "산청수수", "year": 2003, "posterPath": "/7lgCnYCSWpehfYjJAOz0yeIUtJq.jpg"},
+          {"movieId": "208878", "title": "선택", "year": 2003, "posterPath": "/rBQPnxHLHIn5ph45eMeZrrKD0Uv.jpg"},
+          {"movieId": "14757", "title": "오사마", "year": 2003, "posterPath": "/pOKz4zpccIjdib2pfDRkg69Ojej.jpg"},
+          {"movieId": "230920", "title": "하룻밤의 남편", "year": 2003, "posterPath": "/tGH8PHKMynAZhrxlbqfY9pgkfXR.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2002,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2002",
+        "items": [
+          {"movieId": "211909", "title": "의례… 열정", "year": 2002, "posterPath": "/p4b04vWfkhFUHaXV99OibaLm7u6.jpg", "won": true},
+          {"movieId": "140613", "title": "질투는 나의 힘", "year": 2003, "posterPath": "/4D2SH3btSGS3yFZn1eGJNnEBG8H.jpg", "won": true},
+          {"movieId": "71117", "title": "물의 여인", "year": 2002, "posterPath": "/aD2e3DBcAirkISr9dcrjihSAmGe.jpg"},
+          {"movieId": "5252", "title": "밀애", "year": 2002, "posterPath": "/3OXOTR1MvCkcedcAbvY6yDxv7HY.jpg"},
+          {"movieId": "314995", "title": "방아쇠", "year": 2002, "posterPath": "/24I9CPk20hq9wPRJ56hvTZWYikO.jpg"},
+          {"movieId": "54410", "title": "보더 라인", "year": 2003, "posterPath": "/p3YPJ3n0MbvJl3zPKkitTWg95Rn.jpg"},
+          {"movieId": "83277", "title": "사라진 총", "year": 2002, "posterPath": "/rG14eUFqiJUmKv5L1kdljPgVFkV.jpg"},
+          {"movieId": "300955", "title": "엘리아나, 엘리아나", "year": 2002, "posterPath": "/pY9ZnVQFnaBN3V0Aoe92SeQG0Qj.jpg"},
+          {"movieId": "292533", "title": "여성교도소", "year": 2002, "posterPath": "/fTWpsDZchjFeWUt1IMR9UJBa41i.jpg"},
+          {"movieId": "256443", "title": "죽어도 좋아", "year": 2002, "posterPath": "/11K19sZIpIZ03f0NYpdIgfQBP9t.jpg"},
+          {"movieId": "821113", "title": "함두장", "year": 2002, "posterPath": "/cFCZvUyXH2KppJX72XknuolFgbs.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2001,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2001",
+        "items": [
+          {"movieId": "200989", "title": "꽃섬", "year": 2001, "posterPath": "/h4w4jNrfpVTd3i4NqInSjIFDiuJ.jpg", "won": true},
+          {"movieId": "37288", "title": "고양이를 부탁해", "year": 2001, "posterPath": "/shfJHf75bhAIpQyZSkoOzvheMHi.jpg"},
+          {"movieId": "478017", "title": "끝나지 않은 노래", "year": 2001, "posterPath": "/hUOEcdhjZDDx3Y5xbOq6dhITico.jpg"},
+          {"movieId": null, "title": "데자뷔", "year": 2001, "posterPath": null},
+          {"movieId": "310546", "title": "동사변형", "year": 2001, "posterPath": "/dNKlBla7sBwqZlCFx5x5rLsG3ax.jpg"},
+          {"movieId": "234562", "title": "마야", "year": 2001, "posterPath": "/c7SZTbIXu2iIjDsbO5LqmfR0xjY.jpg"},
+          {"movieId": "396103", "title": "모래의 속삭임", "year": 2001, "posterPath": "/gI2W4LNc0sHvI8IHZx0cblk5WwX.jpg"},
+          {"movieId": "104891", "title": "욕조에 빠져 익사하다", "year": 2001, "posterPath": "/thaPOqvgMqWeQO0uorEgBc68mJ1.jpg"},
+          {"movieId": "33333", "title": "우울한 청춘", "year": 2001, "posterPath": "/hfK1bvYf9l9S75ZW7E4GjGmT2fW.jpg"},
+          {"movieId": "535522", "title": "통과", "year": 2001, "posterPath": "/oJ70jj6WhUo8ecL807m8RfrKUK2.jpg"},
+          {"movieId": "374586", "title": "해선", "year": 2001, "posterPath": "/3H83p9yBgQF2GKtJENiTrWkqrAM.jpg"}
+        ]
+      },
+      {
+        "awardYear": 2000,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=2000",
+        "items": [
+          {"movieId": "44069", "title": "내가 여자가 된 날", "year": 2000, "posterPath": "/iB9Ky0Vr4edWA9eXdqGxfdGt2l1.jpg", "won": true},
+          {"movieId": "45488", "title": "십이야", "year": 2000, "posterPath": "/95NqaYyBQ8PjKkb2yxWITvjAQpD.jpg"},
+          {"movieId": "255526", "title": "아버지", "year": 2000, "posterPath": "/oYXI3bpBJUO9uFrACXP3NdAGq89.jpg"},
+          {"movieId": "203927", "title": "인터뷰", "year": 2000, "posterPath": "/jMScU1UMgmwP2v99xCt2pM16QwG.jpg"},
+          {"movieId": "239324", "title": "잊혀지지 않는 사람들", "year": 2000, "posterPath": null},
+          {"movieId": "47161", "title": "조메", "year": 2000, "posterPath": "/z6abeHmE7StRSDJAYCd28bu4vaS.jpg"},
+          {"movieId": "612917", "title": "종이", "year": 2023, "posterPath": "/5AcaIDPSOONSYgFrMl8QIlYM5Ng.jpg"},
+          {"movieId": "118170", "title": "죽거나 혹은 나쁘거나", "year": 2000, "posterPath": "/2S08jsy4FkEWiUMmYTfFinNM22P.jpg"},
+          {"movieId": "258814", "title": "금지된 속삭임", "year": 2000, "posterPath": "/87PDNPoflbweSwLkQaNXU9YyGSG.jpg"},
+          {"movieId": "305528", "title": "플라피 랩소디", "year": 2000, "posterPath": "/qK6m1sDIGyFBSQPmAhqlmjjDZWQ.jpg"},
+          {"movieId": "307233", "title": "해바라기", "year": 2000, "posterPath": "/uwDK8LmN09sq6R6dHQ7cqQv6sIS.jpg"},
+          {"movieId": null, "title": "범일동 블루스", "year": 2000, "posterPath": null}
+        ]
+      },
+      {
+        "awardYear": 1999,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=1999",
+        "items": [
+          {"movieId": "487540", "title": "영원한 멜로디", "year": 2000, "posterPath": "/pwFj9uoMWQVZZX57KnMhPw7Gdtp.jpg", "won": true},
+          {"movieId": "1008923", "title": "가을국화", "year": 1999, "posterPath": "/pFyr1lLohAh3huIPk1dKTsYYEKZ.jpg"},
+          {"movieId": "349295", "title": "구멍", "year": 2000, "posterPath": "/shFrM4rlBVpMjeniwRx2EsOwLjJ.jpg"},
+          {"movieId": "63623", "title": "남남여여", "year": 1999, "posterPath": "/wWD1gce7LhHHSMsfN2uRYgkZx9y.jpg"},
+          {"movieId": "176081", "title": "사좌 死座", "year": 1999, "posterPath": "/jvUUxjv9w3nJ8YHHAc5gCkZw64P.jpg"},
+          {"movieId": "415921", "title": "새는 폐곡선을 그린다", "year": 2002, "posterPath": "/iwraKZQCdTputS8qY5usz5ITEl2.jpg"},
+          {"movieId": "341474", "title": "스리", "year": 1999, "posterPath": "/etUSIyQR186FNDB9lGpN9TWke91.jpg"},
+          {"movieId": "632070", "title": "엽서", "year": 1999, "posterPath": "/xFLKJoMrAKVd9CdOygtJv881jJ0.jpg"},
+          {"movieId": "46791", "title": "천상인간", "year": 1999, "posterPath": "/2Cp14OysiUKHPuDBAHPvWP6RQZ6.jpg"},
+          {"movieId": "178566", "title": "추방자", "year": 1998, "posterPath": "/dR6KtMXTfBlMkF4tG7Y4P0WbjSb.jpg"},
+          {"movieId": "14521", "title": "컵", "year": 1999, "posterPath": "/gyWdTg8Zjos9mxHFETbFL0c0hv9.jpg"},
+          {"movieId": "65284", "title": "O-네가티브", "year": 1998, "posterPath": "/pTAHamVdkJHGlCIFdWXpbVhauFl.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1998,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=1998",
+        "items": [
+          {"movieId": "52103", "title": "소무", "year": 1997, "posterPath": "/cAhJeNYIARl0T6mHISxfiWThvIT.jpg", "won": true},
+          {"movieId": "476776", "title": "낙원", "year": 1998, "posterPath": "/usAHPhtPEnOP1uZ7KhpSskrCu4k.jpg"},
+          {"movieId": "112649", "title": "넘버원이 되는 법", "year": 1997, "posterPath": "/r90JNveEs13qp4rWAQjvnVCnXea.jpg"},
+          {"movieId": "235242", "title": "달리는 사나이", "year": 1997, "posterPath": "/6Sr7Tb7hQxUOFVamUwv4t8rgvNM.jpg"},
+          {"movieId": "308703", "title": "당신은 변함없는 나의 영웅입니다", "year": 1997, "posterPath": "/mViyLvZiol5M2jVsAkrXGYxy0LI.jpg"},
+          {"movieId": "267237", "title": "둘 하나 섹스", "year": 2002, "posterPath": "/vFu2XXUCjjTjbOlNIxlnDgOjK9G.jpg"},
+          {"movieId": "337155", "title": "목화솜의 무게", "year": 1997, "posterPath": "/8sHNBt1RgA6SE5FVtZKCk3lWiJV.jpg"},
+          {"movieId": "17962", "title": "사후 (원더풀 라이프)", "year": 1998, "posterPath": "/tVzjKNysBJHfwI19HsrOk4wHDvY.jpg"},
+          {"movieId": "510652", "title": "생명의 나무", "year": 1998, "posterPath": "/shUgh9sXs7DlBddIXFROqGWMCNY.jpg"},
+          {"movieId": "96538", "title": "자살관광버스", "year": 1998, "posterPath": "/6l0eYosnX1uwqdfKy7aWZXiP4FY.jpg"},
+          {"movieId": "216027", "title": "처녀들의 저녁식사", "year": 1998, "posterPath": "/hopWDhp8DEYbKq0EBa51SmLqxbv.jpg"},
+          {"movieId": "349212", "title": "하.우.등", "year": 1999, "posterPath": "/NpbB8eC13xcdSEmCHfYWHIO2M3.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1997,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=1997",
+        "items": [
+          {"movieId": "153423", "title": "모텔 선인장", "year": 1997, "posterPath": "/w27XeiHtRaBjrHTsREjUxE9ff6H.jpg", "won": true},
+          {"movieId": "1013864", "title": "가면초인", "year": 1997, "posterPath": null},
+          {"movieId": "349253", "title": "내안에 우는 바람 (3부작)", "year": 1997, "posterPath": "/gknZe2rbxaK97rHG7jxXCjRfE11.jpg"},
+          {"movieId": "460332", "title": "또 다른 하루", "year": 1998, "posterPath": "/xQRrblZtZIQTjKTqD9Jo3PwBdpZ.jpg"},
+          {"movieId": "26005", "title": "메이드 인 홍콩", "year": 1997, "posterPath": "/gWuB0NcEyZu2oz1ppdIwNGUpZJe.jpg"},
+          {"movieId": "123788", "title": "비밀의 화원", "year": 1997, "posterPath": "/vztjYr0G4aKtSgUTW6ZY2NEBL91.jpg"},
+          {"movieId": "584413", "title": "종이비행기", "year": 1997, "posterPath": "/2eLzksEURjct2DGvRCzcgBUEVVu.jpg"},
+          {"movieId": "95482", "title": "초록 물고기", "year": 1997, "posterPath": "/zM4l4k6rTrMjuRfg43qd8lKg4mG.jpg"},
+          {"movieId": "565212", "title": "초승달 이후", "year": 1997, "posterPath": "/ohvTuR2WA4wILu2cYGGMs7l4Sxn.jpg"},
+          {"movieId": "64796", "title": "펀 바 가라오케", "year": 1997, "posterPath": "/5u65esbBfvCT0pTK1Vn7CvOl4T6.jpg"},
+          {"movieId": "740045", "title": "픽션", "year": 1996, "posterPath": "/7InH4LLJxAeQjeKHbKgf63sLocW.jpg"}
+        ]
+      },
+      {
+        "awardYear": 1996,
+        "source": "https://www.biff.kr/kor/html/archive/arc_history.asp?page_name=award&pyear=1996",
+        "items": [
+          {"movieId": "124841", "title": "무산의 비구름", "year": 1996, "posterPath": "/vlNRMdz6dDcdRWpjNrqamjTXZ95.jpg", "won": true},
+          {"movieId": "197835", "title": "4월 19일", "year": 1994, "posterPath": "/iOZZ3M6QHONSJJA2iTm99bAKB6f.jpg"},
+          {"movieId": "410568", "title": "영혼의 어두운 밤", "year": 1996, "posterPath": "/ojCgmry9pVhny43CmzxItuMLcS7.jpg"},
+          {"movieId": "239328", "title": "오카에리", "year": 1995, "posterPath": "/A1H9NbaLZ5PK9IjCc8SM4vo9E4D.jpg"},
+          {"movieId": "376051", "title": "유리", "year": 1996, "posterPath": "/ytQO6qc1G7NTVCKcz3UEIHK2h3s.jpg"},
+          {"movieId": "1271169", "title": "조용한 마을", "year": 1995, "posterPath": "/3jRZR2wKHRQe45SS8uyZY6cQyHz.jpg"},
+          {"movieId": "46785", "title": "하얀 풍선", "year": 1995, "posterPath": "/bamJR4MwtQDMdWkjVAPojfwOjY4.jpg"},
+          {"movieId": "135283", "title": "면로", "year": 1996, "posterPath": "/xPfFVK1ImZQCywmbKkoPHfbjIul.jpg"},
+          {"movieId": "841085", "title": "비천", "year": 1995, "posterPath": "/w9q0oOfnXmxdYNjByR1b3E3COH7.jpg"},
+          {"movieId": "349256", "title": "세 친구", "year": 1996, "posterPath": "/xSXKwd0cHtbvUFLkZ9SsDtbSHuG.jpg"},
+          {"movieId": "349291", "title": "시간은 오래 지속된다", "year": 1997, "posterPath": "/1HCii3k2wbQ021osCDjUZUM8nCo.jpg"},
+          {"movieId": "124674", "title": "아청", "year": 1996, "posterPath": "/Q4wdJFETrN7vv89h8LGS9hVgo6.jpg"},
+          {"movieId": null, "title": "알 수 없는 상황", "year": 1995, "posterPath": null}
+        ]
+      }
+    ]
+  }
+]
