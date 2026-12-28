@@ -96,6 +96,15 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
       assert.equal(await tab.page.$$eval("main input[required]:not(:checked)", inputs => inputs.length), 3);
       assert.equal(await tab.page.$('nav[aria-label="주 메뉴"]'), null);
     }
+    // 저장된 세션이 있어도 가입 동의 전에는 회원 전용 조회를 시작하지 않는다.
+    const restored = await context.newPage();
+    await restored.setViewport(viewport);
+    await restored.setCacheEnabled(false);
+    await restored.setRequestInterception(true);
+    restored.on("request", intercept);
+    await restored.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await restored.waitForSelector('main input[name="termsAccepted"]', { visible: true });
+    assert.equal(await restored.$('nav[aria-label="주 메뉴"]'), null);
     assert.equal(signInCount, 1);
     assert.deepEqual(privateRequests, [], "No member API should run before signup consent");
   } finally {

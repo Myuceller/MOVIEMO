@@ -19,10 +19,11 @@ import { MainNav } from "./main-nav";
 import { workspaceViews as views, type View } from "./workspace-navigation";
 import styles from "./workspace-shell.module.css";
 
-const AuthControls = dynamic(() => import("@/components/auth/auth-controls").then(module => module.AuthControls), {
+const loadMemberHeader = () => import("./member-header-controls");
+const AuthControls = dynamic(() => loadMemberHeader().then(module => module.AuthControls), {
   loading: () => <LoadingIndicator compact label="계정 확인 중…" />,
 });
-const GlobalSearch = dynamic(() => import("@/components/search/global-search").then(module => module.GlobalSearch), {
+const GlobalSearch = dynamic(() => loadMemberHeader().then(module => module.GlobalSearch), {
   loading: MovieSearchLink,
 });
 

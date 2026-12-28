@@ -3,20 +3,13 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
-import { loadWorkspace } from "./workspace-tab-modules";
+import { loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
 import { discoveryPosterAttributes, WorkspaceLoading } from "./workspace-skeleton";
 
 type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
+type MemberModule = Awaited<ReturnType<typeof loadMemberModule>>;
 
-// 저장된 세션이 있으면 인증 확인과 본문 다운로드를 겹친다.
-// 비회원은 첫 화면과 메뉴가 준비된 뒤 본문과 현재 탭을 함께 요청한다.
 const hasSavedSession = typeof document !== "undefined" && !!document.querySelector("script[data-saved-session]");
-const initialWorkspace = hasSavedSession ? loadWorkspace({ hasSavedSession }) : null;
-if (initialWorkspace) {
-  // 실제 오류는 아래 렌더 경계에 전달한다.
-  void initialWorkspace.catch(() => undefined);
-  void import("@/lib/supabase/client").catch(() => undefined);
-}
 
 const SignupCompletion = dynamic(() => import("@/components/auth/signup-completion").then(module => module.SignupCompletion), {
   loading: () => <WorkspaceLoading />,
@@ -68,9 +61,22 @@ function waitForDiscoveryPaint(signal: AbortSignal) {
 }
 
 export function MoviemoApp() {
-  const session = useSupabaseUser({ deferGuestAuth: true });
+  const [canCheckSession, setCanCheckSession] = useState(!hasSavedSession);
+  const session = useSupabaseUser({ deferGuestAuth: true, enabled: canCheckSession });
+  const isMember = !!session.user;
   const [workspace, setWorkspace] = useState<WorkspaceModule | null>(null);
+  const [memberModule, setMemberModule] = useState<MemberModule | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    if (!isMember) return;
+    let active = true;
+    loadMemberModule().then(
+      loadedModule => { if (active) setMemberModule(loadedModule); },
+      error => { if (active) setLoadError(error); },
+    );
+    return () => { active = false; };
+  }, [isMember]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -81,7 +87,13 @@ export function MoviemoApp() {
       if (showPoster) await waitForDiscoveryPaint(controller.signal);
       if (controller.signal.aborted) return;
 
-      const workspaceModule = await (initialWorkspace ?? loadWorkspace());
+      if (hasSavedSession) {
+        // 세션 힌트로는 코드만 미리 받는다. 개인 기록은 인증과 가입 동의 확인 후 조회한다.
+        void import("@/lib/supabase/client").catch(() => undefined);
+        void loadMemberModule().catch(() => undefined);
+        setCanCheckSession(true);
+      }
+      const workspaceModule = await loadWorkspace({ hasSavedSession });
       if (controller.signal.aborted) return;
       if (showPoster) startTransition(() => setWorkspace(workspaceModule));
       else setWorkspace(workspaceModule);
@@ -110,10 +122,20 @@ export function MoviemoApp() {
 
   if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   if (loadError) throw loadError;
-  if (session.loading || !workspace) {
-    // 로그인 상태가 예상과 같으면 세션 확인만으로 로딩 화면을 다시 그리지 않는다.
-    return <WorkspaceLoading isMember={session.loading ? hasSavedSession : !!session.user} />;
+  if (session.loading) return <WorkspaceLoading isMember={hasSavedSession} />;
+  if (!session.user) {
+    if (!workspace) return <WorkspaceLoading isMember={false} />;
+    return <workspace.Workspace entryTab={workspace.entryTab} />;
   }
-  const { Workspace, entryTab } = workspace;
-  return <Workspace key={session.user?.id} user={session.user} entryTab={entryTab} />;
+
+  if (!memberModule) return <WorkspaceLoading isMember />;
+  const { MemberWorkspace } = memberModule;
+  // 같은 회원의 조회 상태를 유지한 채 로딩 화면만 실제 본문으로 교체한다.
+  return (
+    <MemberWorkspace key={session.user.id} user={session.user}>
+      {member => workspace
+        ? <workspace.Workspace member={member} entryTab={workspace.entryTab} />
+        : <WorkspaceLoading isMember />}
+    </MemberWorkspace>
+  );
 }

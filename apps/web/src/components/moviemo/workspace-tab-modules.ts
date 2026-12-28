@@ -32,7 +32,6 @@ function loadEntryTab(hasSavedSession: boolean) {
 }
 
 export interface EntryTab {
-  MemberWorkspace?: typeof import("./workspace-member").MemberWorkspace;
   GuestTasteHero?: typeof import("./taste-hero-frame").GuestTasteHero;
   TasteHero?: typeof import("./taste-hero").TasteHero;
   PublicCommunity?: typeof import("@/components/public/public-community").PublicCommunity;
@@ -47,13 +46,6 @@ export async function loadWorkspace({ hasSavedSession = false } = {}) {
   void loadEntryTab(hasSavedSession)?.then(module => {
     entryTab = module;
   }).catch(() => undefined);
-  // 회원 화면도 미리 받은 모듈을 바로 렌더링한다. 개인 정보 조회는 인증이 끝나야 시작한다.
-  let memberWorkspace: EntryTab["MemberWorkspace"];
-  if (hasSavedSession) {
-    void loadMemberModule().then(module => {
-      memberWorkspace = module.MemberWorkspace;
-    }).catch(() => undefined);
-  }
   const { Workspace } = await loadWorkspaceModule();
-  return { Workspace, entryTab: { ...entryTab, MemberWorkspace: memberWorkspace } };
+  return { Workspace, entryTab };
 }

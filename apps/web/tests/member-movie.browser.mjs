@@ -132,6 +132,56 @@ async function closeMovie(page) {
   await page.waitForFunction(() => !document.querySelector("dialog[open]") && !history.state?.moviemoMovie);
 }
 
+// 첫 방문에서 현재 빌드의 본문 파일을 찾고 회원 헤더의 두 버튼을 직접 사용한다.
+async function checkMemberHeader(page, origin) {
+  const fixture = createFixture(origin);
+  const scripts = [];
+  function collectScript(response) {
+    if (response.request().resourceType() === "script" && response.url().startsWith(origin + "/_next/")) {
+      scripts.push(response);
+    }
+  }
+  page.on("request", fixture.intercept);
+  page.on("response", collectScript);
+  try {
+    await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await activate(page, 'button[aria-label="통합 검색 열기"]');
+    await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
+    await activate(page, 'button[aria-label="검색 닫기"]');
+    await activate(page, 'button[aria-label="내 프로필 열기"]');
+    await page.waitForSelector('dialog[open] [role="tabpanel"]:not([hidden])', { visible: true });
+    assert.match(await page.$eval("dialog[open]", dialog => dialog.innerText), /검사 관객/);
+    await activate(page, 'dialog[open] button[aria-label="닫기"]');
+    await page.waitForSelector("dialog[open]", { hidden: true });
+    assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"]);
+
+    const sources = await Promise.all(scripts.map(response => response.text()));
+    const workspace = scripts.find((_, index) => sources[index].includes("discover-title"));
+    assert.ok(workspace, "The workspace script contains the discovery heading ID");
+    return workspace.url();
+  } finally {
+    page.off("response", collectScript);
+    await page.goto("about:blank");
+    page.off("request", fixture.intercept);
+  }
+}
+
+async function openMemberDiscovery(page, origin, fixture, workspaceUrl) {
+  page.on("request", request => {
+    if (request.url() === workspaceUrl) return;
+    return fixture.intercept(request);
+  });
+  // 본문 코드 요청을 보류해도 인증된 회원의 요약은 먼저 도착해야 한다.
+  const [workspaceRequest, overview] = await Promise.all([
+    page.waitForRequest(workspaceUrl),
+    page.waitForResponse(origin + "/api/archive/discovery"),
+    page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" }),
+  ]);
+  assert.ok(overview.ok());
+  assert.ok(await page.$('main[aria-busy="true"]'), "The workspace is still loading");
+  await fixture.intercept(workspaceRequest);
+}
+
 async function checkMemberEarlyRatings(page) {
   const trigger = 'main section[aria-label="나의 영화 취향 분석"] button[aria-controls][aria-expanded="false"]';
   await activate(page, trigger);
@@ -159,8 +209,6 @@ export async function checkMemberMovie(browser, base, viewport) {
     await page.setBypassServiceWorker(true);
     await page.setCacheEnabled(false);
     await page.setRequestInterception(true);
-    const fixture = createFixture(origin);
-    page.on("request", fixture.intercept);
     await page.evaluateOnNewDocument(({ origin, token, user }) => {
       if (location.origin !== origin || window !== window.top) return;
       localStorage.setItem("sb-127-auth-token", JSON.stringify({
@@ -168,8 +216,11 @@ export async function checkMemberMovie(browser, base, viewport) {
         expires_at: Math.floor(Date.now() / 1000) + 3600,
       }));
     }, { origin, token, user });
-    await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    const workspaceUrl = await checkMemberHeader(page, origin);
+    const fixture = createFixture(origin);
+    await openMemberDiscovery(page, origin, fixture, workspaceUrl);
     await checkMemberEarlyRatings(page);
+    assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"], "Rendering reuses the member overview");
 
     const openUnseen = 'article button[aria-label="인터스텔라 기록 열기"]';
     const detailPath = "/api/movies/" + unseen.id;

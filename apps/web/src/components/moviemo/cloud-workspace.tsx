@@ -34,10 +34,10 @@ import { DiaryPage } from "./diary-page";
 import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
-import { DiscoveryHeroSkeleton, WorkspaceLoading, WorkspaceSkeleton } from "./workspace-skeleton";
+import { DiscoveryHeroSkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
 import type { WorkspaceMember } from "./workspace-member";
 import {
-  loadCollectionViews, loadGuestTasteHero, loadListDiscovery, loadMemberModule,
+  loadCollectionViews, loadGuestTasteHero, loadListDiscovery,
   loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
 } from "./workspace-tab-modules";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
@@ -46,16 +46,12 @@ import { buildMonthSummary } from "@/lib/month-summary";
 import { CatalogMode, CatalogFeedback, CatalogPagination, type LibraryMode } from "./catalog-controls";
 import { DiscoveryPageFrame } from "./discovery-page-frame";
 import styles from "./moviemo.module.css";
-import type { User } from "@supabase/supabase-js";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 
 // 탭별 로딩 화면과 본문이 같은 달력과 목록 레이아웃을 공유한다.
 export { ArchivePlaceholder } from "./archive-placeholder";
 export { DiscoveryPlaceholder, PublicCommunitySkeleton };
 
-const DeferredMemberWorkspace = dynamic(() => loadMemberModule().then(module => module.MemberWorkspace), {
-  loading: () => <WorkspaceLoading isMember />,
-});
 const DeferredPublicCommunity = dynamic(() => loadPublicCommunity().then(module => module.PublicCommunity), {
   loading: () => <PublicCommunitySkeleton />,
 });
@@ -119,22 +115,12 @@ const guestState: SceneState = { version: 1, userId: "", logs: [], catalog: [], 
 const guestStore: WorkspaceStore = { state: guestState, update: async () => false, saveRecord: async () => false, saveWatchlist: async () => false };
 const guestSummary = { incomingRequests: 0, incomingGroupInvitations: 0, isSummaryPending: false };
 
-export function Workspace({ user, entryTab }: { user: User | null; entryTab: EntryTab }) {
-  if (!user) return <MoviemoWorkspace entryTab={entryTab} />;
-  const MemberWorkspace = entryTab.MemberWorkspace ?? DeferredMemberWorkspace;
-  return (
-    <MemberWorkspace user={user}>
-      {member => <MoviemoWorkspace member={member} entryTab={entryTab} />}
-    </MemberWorkspace>
-  );
-}
-
 // Loading and ready share a dialog. Starting a rewatch opens a fresh form at the top.
 function recordDialogKey(movieId: string, hasEntry: boolean) {
   return `${movieId}-${hasEntry ? "saved" : "new"}`;
 }
 
-function MoviemoWorkspace({ member, entryTab }: { member?: WorkspaceMember; entryTab: EntryTab }) {
+export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entryTab: EntryTab }) {
   const user = member?.user ?? null;
   const store: WorkspaceStore = member?.store ?? guestStore;
   const {
