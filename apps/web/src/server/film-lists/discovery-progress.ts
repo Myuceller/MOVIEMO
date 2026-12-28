@@ -6,9 +6,10 @@ const LIKED_RATING = 4;
 const MIN_LIKED_COUNT = 2;
 const RECOMMENDATION_COUNT = 3;
 
-type ListInfo = Pick<DiscoveryList, "id" | "kind" | "ownerName" | "title" | "description">;
+type ListInfo = Pick<DiscoveryList, "id" | "kind" | "ownerName" | "title" | "description" | "award">;
 export interface DiscoverySource extends ListInfo {
   ownerId?: string;
+  unlinkedWinners?: DiscoveryListDetail["unlinkedWinners"];
   items: DiscoverySourceItem[];
 }
 
@@ -49,6 +50,7 @@ function summarize(list: DiscoveryPreview, viewer: ViewerProgress): DiscoveryLis
     ownerName: list.ownerName,
     title: list.title,
     description: list.description,
+    award: list.award,
     itemCount: list.movieIds.length,
     posters: list.posters,
     watchedCount,
@@ -64,6 +66,7 @@ export function discoveryDetail(
   return {
     ...summarize(previewSource(list), viewer),
     ...(list.ownerId && { ownerId: list.ownerId }),
+    unlinkedWinners: list.unlinkedWinners,
     items: list.items.map(item => ({
       ...item,
       watched: viewer.ratings.has(item.movie.id),
@@ -81,9 +84,17 @@ export function discoveryOverview(
   memberPreviews: (DiscoveryPreview & { recent: boolean })[],
   viewer: ViewerProgress,
 ): DiscoveryOverview {
-  const curated = curatedPreviews.map(list => summarize(list, viewer));
+  // 둘러보기에는 대표 부문만 노출하고 개별 부문은 저장한 순서대로 따로 보여 준다.
+  const curated: DiscoveryList[] = [];
+  const byId = new Map<string, DiscoveryList>();
+  for (const preview of curatedPreviews) {
+    const isCategory = preview.award && preview.award.primaryId !== preview.id;
+    if (isCategory && !viewer.savedIds.has(preview.id)) continue;
+    const list = summarize(preview, viewer);
+    byId.set(list.id, list);
+    if (!isCategory) curated.push(list);
+  }
   const members: DiscoveryList[] = [];
-  const byId = new Map(curated.map(list => [list.id, list]));
   for (const preview of memberPreviews) {
     const summary = summarize(preview, viewer);
     byId.set(summary.id, summary);

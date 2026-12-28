@@ -6,13 +6,18 @@ import { workspaceAuthReturnPath } from "../src/lib/supabase/auth-return-path";
 import { getAwardCompetition } from "../src/server/film-lists/competitions";
 import { GET as getEditionResponse } from "../src/app/api/list-discovery/[id]/competitions/[edition]/route";
 import { curatedLists } from "../src/server/film-lists/curated";
+import { awardCategories, getEditionKey } from "../src/server/film-lists/award-categories";
 import posterIndex from "../src/data/film-lists/posters.json";
 import { movie as movieSchema } from "../src/server/archive/schema";
 import { discoveryDetail, discoveryOverview, previewSource } from "../src/server/film-lists/discovery-progress";
+import type { DiscoverySourceItem } from "../src/types/list-discovery";
+
+const directoryLists = curatedLists.filter(list => !list.award || list.award.primaryId === list.id);
+const listsById = new Map(curatedLists.map(list => [list.id, list]));
 
 test("수상작과 감독별 원본 목록은 검수한 순서를 지키고 찜 가능한 영화 정보를 갖는다", () => {
-  const counts = Object.fromEntries(curatedLists.map(list => [list.id, list.items.length]));
-  assert.equal(Object.keys(counts).length, curatedLists.length, "리스트 ID는 고유해야 한다");
+  const counts = Object.fromEntries(directoryLists.map(list => [list.id, list.items.length]));
+  assert.equal(listsById.size, curatedLists.length, "리스트 ID는 고유해야 한다");
   assert.deepEqual(counts, {
     oscars: 98, cannes: 79, venice: 70, berlin: 86, "blue-dragon": 47, baeksang: 63,
     "bong-joon-ho": 8, "park-chan-wook": 12, "christopher-nolan": 13,
@@ -28,14 +33,17 @@ test("수상작과 감독별 원본 목록은 검수한 순서를 지키고 찜 
   });
   for (const list of curatedLists) {
     assert.equal(readListLocation("#lists/" + list.id)?.listId, list.id);
-    assert.ok(list.title.trim() && list.description.trim());
+    assert.ok(list.title.trim());
+    if (directoryLists.includes(list)) assert.ok(list.description.trim());
     const movieIds = new Set<string>();
     let previousYear = Infinity;
     for (const item of list.items) {
       const { movie } = item;
       movieSchema.parse(movie);
       assert.match(movie.id, /^[1-9]\d*$/);
-      assert.ok(Object.hasOwn(posterIndex, movie.id), movie.title + " 포스터 색인");
+      if (directoryLists.includes(list)) {
+        assert.ok(Object.hasOwn(posterIndex, movie.id), movie.title + " 포스터 색인");
+      }
       assert.ok(!movieIds.has(movie.id), list.id + " 중복 " + movie.id);
       movieIds.add(movie.id);
       const year = list.kind === "award" ? item.awardYear : movie.year;
@@ -64,11 +72,11 @@ test("기생충 한 편의 기록이 국내외 수상작과 감독 목록에 모
   assert.deepEqual(watched.map(list => list.id).sort(), ["baeksang", "blue-dragon", "bong-joon-ho", "cannes", "oscars"]);
 });
 
-test("모든 회차에 수상작을 한 번씩 연결하고 후보 목록과 포스터는 별도로 불러온다", () => {
+test("대표 부문의 모든 회차에 수상작을 한 번씩 연결하고 후보 목록과 포스터는 별도로 불러온다", () => {
   const expectedEditions: Record<string, number> = {
     oscars: 98, cannes: 70, venice: 65, berlin: 75, "blue-dragon": 37, baeksang: 22,
   };
-  for (const list of curatedLists) {
+  for (const list of directoryLists) {
     const editionKeys = new Set<string>();
     for (const winner of list.items) {
       const { competitionKey, awardYear } = winner;
@@ -105,6 +113,93 @@ test("모든 회차에 수상작을 한 번씩 연결하고 후보 목록과 포
     }
     assert.equal(editionKeys.size, expectedEditions[list.id] ?? 0);
   }
+});
+
+test("영화상별 부문에는 연기상 없이 수상한 영화만 표시하고 후보는 회차별로 구분한다", () => {
+  const awards = directoryLists.filter(list => list.kind === "award");
+  assert.equal(awards.length, 6);
+  for (const list of awards) {
+    const categories = list.award?.categories;
+    assert.ok(categories);
+    assert.equal(categories[0].id, list.id);
+    for (const label of ["감독상", "각본상"]) {
+      assert.ok(categories.some(category => category.label === label), list.id + " " + label);
+    }
+    for (const category of categories) {
+      assert.doesNotMatch(category.label, /연기|여우|남우|배우|주연|조연/);
+      const detail = listsById.get(category.id);
+      assert.ok(detail && detail.items.length > 0);
+      assert.equal(detail.items.length, category.itemCount);
+      assert.deepEqual(detail.award, list.award);
+    }
+  }
+  for (const category of awardCategories) {
+    const list = listsById.get(category.id);
+    assert.ok(list);
+    const keys = new Set<string>();
+    for (const edition of category.editions) {
+      const key = getEditionKey(edition);
+      const context = category.id + " " + key;
+      assert.ok(!keys.has(key), context);
+      keys.add(key);
+      assert.equal(new URL(edition.source).protocol, "https:");
+      const winners = edition.items.filter(movie => movie.won).map(movie => movie.movieId).sort();
+      assert.ok(winners.length, context);
+      const rows: DiscoverySourceItem[] = list.items.filter(item =>
+        item.awardYear === edition.awardYear && item.awardEdition === edition.awardEdition
+      );
+      assert.deepEqual(rows.map(row => row.movie.id).sort(), winners, context);
+      const competition = getAwardCompetition(category.id, key);
+      if (!competition) {
+        assert.ok(rows.every(row => row.competitionKey === undefined), context);
+        assert.ok(edition.items.every(movie => movie.won), context);
+        continue;
+      }
+      assert.ok(rows.every(row => row.competitionKey === key), context);
+      const marked = competition.items.filter(movie => movie.won);
+      assert.deepEqual(marked.map(movie => movie.movieId).sort(), winners, context);
+      const ids = competition.items.map(movie => movie.movieId).filter(Boolean);
+      assert.equal(ids.length, new Set(ids).size, context);
+      for (const movie of competition.items) {
+        assert.ok(movie.title.trim(), context);
+        if (movie.posterPath) assert.match(movie.posterPath, /^\/[\w-]+\.(jpg|jpeg|webp|png)$/);
+      }
+    }
+  }
+});
+
+test("본경쟁 작품은 같아도 각본상과 황금종려상은 각각 다른 영화에 수상을 표시한다", () => {
+  const screenplay = getAwardCompetition("cannes-screenplay", "2023");
+  const primary = getAwardCompetition("cannes", "2023");
+  assert.ok(screenplay && primary);
+  assert.equal(screenplay.items.length, primary.items.length);
+  assert.deepEqual(screenplay.items.filter(movie => movie.won).map(movie => movie.title), ["괴물"]);
+  assert.deepEqual(primary.items.filter(movie => movie.won).map(movie => movie.title), ["추락의 해부"]);
+  const shared = getAwardCompetition("cannes-directing", "2026");
+  assert.equal(shared?.items.filter(movie => movie.won).length, 2);
+  assert.equal(getAwardCompetition("oscars-directing", "1930"), null);
+  assert.notDeepEqual(
+    getAwardCompetition("oscars-directing", "1930-2")?.items,
+    getAwardCompetition("oscars-directing", "1930-3")?.items,
+  );
+});
+
+test("영화 ID가 확인되지 않은 과거 수상 기록은 해당 부문에서만 출처와 함께 보여 준다", () => {
+  const unlinked = curatedLists.flatMap(list => list.unlinkedWinners ?? []);
+  assert.equal(unlinked.length, 17);
+  for (const record of unlinked) {
+    assert.ok(record.title.trim());
+    assert.equal(new URL(record.source).protocol, "https:");
+  }
+  const award = listsById.get("blue-dragon-directing");
+  assert.ok(award);
+  const detail = discoveryDetail(
+    { ...award, ownerName: "무비모" },
+    { ratings: new Map(), savedIds: new Set() },
+  );
+  assert.equal(detail.unlinkedWinners?.[0].title, "소장수");
+  assert.equal(detail.itemCount, 46);
+  assert.equal(detail.items.some(item => item.movie.title === "소장수"), false);
 });
 
 test("두 번 열린 1930년 시상식은 구분하고 2023년 아카데미와 국내 두 작품상 후보를 복원한다", () => {

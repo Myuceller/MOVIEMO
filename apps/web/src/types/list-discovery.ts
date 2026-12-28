@@ -1,5 +1,12 @@
 import type { FilmListItem, FilmListPoster } from "./film-list";
 
+export interface AwardSeries {
+  name: string;
+  primaryId: string;
+  competitionLabel: "후보작" | "경쟁작";
+  categories: { id: string; label: string; itemCount: number }[];
+}
+
 export interface DiscoveryList {
   id: string;
   kind: "award" | "director" | "member";
@@ -11,11 +18,13 @@ export interface DiscoveryList {
   watchedCount: number;
   likedCount: number;
   saved: boolean;
+  award?: AwardSeries;
 }
 
 export interface CompetitionMovie {
   movieId: string | null;
   title: string;
+  year?: number | null;
   posterPath: string | null;
   won?: boolean;
   secondPart?: CompetitionMovie;
@@ -37,8 +46,15 @@ export interface DiscoveryListItem extends DiscoverySourceItem {
   rating: number | null;
 }
 
+export interface UnlinkedWinner {
+  title: string;
+  awardYear: number;
+  source: string;
+}
+
 export interface DiscoveryListDetail extends DiscoveryList {
   ownerId?: string;
+  unlinkedWinners?: UnlinkedWinner[];
   items: DiscoveryListItem[];
 }
 

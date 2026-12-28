@@ -1,0 +1,1735 @@
+[
+  {
+    "id": "cannes-directing",
+    "label": "감독상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.festival-cannes.com/en/press/press-releases/the-79th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1422041", "title": "라 볼라 네그라", "year": 2026, "posterPath": "/fbMdcemhmAed9jkKTzUKYoSpSnl.jpg", "won": true},
+        {"movieId": "1437696", "title": "파더랜드", "year": 2026, "posterPath": "/rRf5c8zMvRjJpwCkvzOIC4tfRhB.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.festival-cannes.com/en/press/press-releases/the-78th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1220564", "title": "시크릿 에이전트", "year": 2025, "posterPath": "/fNanAWyc4SQrQBeWPuYI3tc31i4.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.festival-cannes.com/en/press/press-releases/the-77th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1098709", "title": "그랜드 투어", "year": 2024, "posterPath": "/7brW8yNYA9wKV4g0JRplrFC9GDx.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "964960", "title": "프렌치 수프", "year": 2023, "posterPath": "/AkIZaXwB5JqBVT4ZVAkPBZKzs68.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "705996", "title": "헤어질 결심", "year": 2022, "posterPath": "/rXEJ28XDQsogIGqwVEgwM2oDdpl.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "424277", "title": "아네트", "year": 2021, "posterPath": "/1m1ZGxB1ZWUUPTe4iCJgdpqpzOq.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "522373", "title": "소년 아메드", "year": 2019, "posterPath": "/tSXi6Bkg1AKBzcgu1run1rhGXgv.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "440298", "title": "콜드 워", "year": 2018, "posterPath": "/pzQ5FrqzQqBYlSUdU46A9vHr4dV.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "399019", "title": "매혹당한 사람들", "year": 2017, "posterPath": "/mOX8Axb2ZqpJal8Iy8XEJdT9J82.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "340676", "title": "퍼스널 쇼퍼", "year": 2016, "posterPath": "/rshzUa8pilaFN5CnEABHYaWbzqN.jpg", "won": true},
+        {"movieId": "374458", "title": "엘리자의 내일", "year": 2016, "posterPath": "/h4eQnJEWczYQggwk8OFvNrTGq2m.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "253450", "title": "자객 섭은낭", "year": 2015, "posterPath": "/iRTcRVjB3cLglALPV6Tp4RpULcc.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "87492", "title": "폭스캐처", "year": 2014, "posterPath": "/rqCUrWRkE7DhhUn49qWVDbQsl5l.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "186935", "title": "헬리", "year": 2013, "posterPath": "/zAgSi1yMi4OxsWFFY05amkG7OY0.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "103689", "title": "어둠 뒤에 빛이 있으라", "year": 2012, "posterPath": "/pz4WlHkAEyhuNLFIKxk2bLuC46e.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "64690", "title": "드라이브", "year": 2011, "posterPath": "/ukDRwCEnVwBVSJ13xpzSzegIi1u.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "41273", "title": "온 투어", "year": 2010, "posterPath": "/kSSGm5yutowdem1KJDH9ahQO6SB.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "64450", "title": "도살", "year": 2009, "posterPath": "/86d6Ssio0w7D5jxVL7RB4h8dKZ9.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "8905", "title": "쓰리 몽키스", "year": 2008, "posterPath": "/ko0H3J85MHQ2YNd2tMUjkAxYRHM.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "2013", "title": "잠수종과 나비", "year": 2007, "posterPath": "/zt2TvBqL3498AyTOz3pY6bRSfY6.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "1164", "title": "바벨", "year": 2006, "posterPath": "/gz6KVcEa7KhR3PoybauLTJxdnmh.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "445", "title": "히든", "year": 2005, "posterPath": "/7aomyqMWVZ5sbCSzy1Q5VDUhbH9.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "18497", "title": "추방된 사람들", "year": 2004, "posterPath": "/Td5FRVcYTy5xEHoPxWp2vK7mfl.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "1807", "title": "엘리펀트", "year": 2003, "posterPath": "/tJnpBuMmlYdZtywqHJCrBvhLZ1J.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "8051", "title": "펀치 드렁크 러브", "year": 2002, "posterPath": "/eVcSKOuPnhGbzOU2B8qliq8XXNZ.jpg", "won": true},
+        {"movieId": "18302", "title": "취화선", "year": 2002, "posterPath": "/a81j423GyorQudM02ZtFg4PAFx3.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "10778", "title": "그 남자는 거기 없었다", "year": 2001, "posterPath": "/sYJwOZJ0VEEHlyq9aMeJrtmkBj9.jpg", "won": true},
+        {"movieId": "1018", "title": "멀홀랜드 드라이브", "year": 2001, "posterPath": "/e7eIq8wTxGX00cX47cDFwVvhH5M.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "25538", "title": "하나 그리고 둘", "year": 2000, "posterPath": "/qdx6yQJ8WLLyBnwLcdxMznIg4bB.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "99", "title": "내 어머니의 모든 것", "year": 1999, "posterPath": "/yM1469hQDHrV9wNBn6sxhfAS4J6.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "16885", "title": "장군", "year": 1998, "posterPath": "/3UUR2Evm2JtC2odd2UMYgs9Yi1x.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "18329", "title": "해피 투게더", "year": 1997, "posterPath": "/64fpHUJY7HIEPoObN9dyylQHNZo.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "275", "title": "파고", "year": 1996, "posterPath": "/n2FgrPZwQaQXj4rcG8TyosGDyqo.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "406", "title": "증오", "year": 1995, "posterPath": "/gfdhSzPyAWtAizqs4ytc0MwOlQg.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "25403", "title": "나의 즐거운 일기", "year": 1993, "posterPath": "/8vypz2w3wAKchxp6xe6C2ReXADV.jpg", "won": true}
+      ]},
+      {"awardYear": 1993, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "21450", "title": "네이키드", "year": 1993, "posterPath": "/xMYP4uaNeyPmX4FQ2xxWk2eIN6K.jpg", "won": true}
+      ]},
+      {"awardYear": 1992, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "10403", "title": "플레이어", "year": 1992, "posterPath": "/tZ3kDut2dhFVGkWNEn9xoCHCNAx.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "290", "title": "바톤 핑크", "year": 1991, "posterPath": "/uDTiiE29I2wqyu1jLk963o94fTZ.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "41842", "title": "택시 블루스", "year": 1990, "posterPath": "/dR6r6dtTovSoR6clvMb6gVuxW25.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "20123", "title": "집시의 시간", "year": 1988, "posterPath": "/lNHkAXswML1EPDqofqsPhCUFp3x.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "46770", "title": "남쪽", "year": 1988, "posterPath": "/xyOeNv5YturVNqxBFQ5DQAKjp3E.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "144", "title": "베를린 천사의 시", "year": 1987, "posterPath": "/yN2CfkDyOyncwKw5G1BIVXN3fxf.jpg", "won": true}
+      ]},
+      {"awardYear": 1986, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "10843", "title": "특근", "year": 1985, "posterPath": "/8upjM945SVY99tu2Z8OG27Jd4m6.jpg", "won": true}
+      ]},
+      {"awardYear": 1985, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "34093", "title": "랑데부", "year": 1985, "posterPath": "/llh5BsCp89xUb9pgqCiBnNR6IfN.jpg", "won": true}
+      ]},
+      {"awardYear": 1984, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "42102", "title": "시골의 어느 하루", "year": 1984, "posterPath": "/4yjN04H09hGenIsedVZ3JaoQyf5.jpg", "won": true}
+      ]},
+      {"awardYear": 1983, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "42112", "title": "돈", "year": 1983, "posterPath": "/7KPq52V27rCukeQUjCflX8DSsZ9.jpg", "won": true},
+        {"movieId": "1394", "title": "노스텔지아", "year": 1983, "posterPath": "/kkTdijJeGXt2wFbKnvvoZOmouIo.jpg", "won": true}
+      ]},
+      {"awardYear": 1982, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "9343", "title": "위대한 피츠카랄도", "year": 1982, "posterPath": "/onNQxcZVqV9DvaSaDSd0viljvUb.jpg", "won": true}
+      ]},
+      {"awardYear": 1979, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "16642", "title": "천국의 나날들", "year": 1978, "posterPath": "/rwxTYjOZmX2rGhz7avLe1qsjNqe.jpg", "won": true}
+      ]},
+      {"awardYear": 1978, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "49096", "title": "열정의 제국", "year": 1978, "posterPath": "/qTgOw4xZ06om9Pnxo6FhGCq42Ub.jpg", "won": true}
+      ]},
+      {"awardYear": 1976, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "19413", "title": "추하고 더럽고 미천한", "year": 1976, "posterPath": "/xXHQd37PJnFNWmlpLVcKVpfaw9n.jpg", "won": true}
+      ]},
+      {"awardYear": 1975, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "69765", "title": "공적 명령", "year": 1974, "posterPath": "/yzoAUXQckxDC3OlHTq7rFE4fBbx.jpg", "won": true},
+        {"movieId": "79921", "title": "Special Section", "year": 1975, "posterPath": "/rRko0kzrm3Z3o7saQA9kFo4fVo7.jpg", "won": true}
+      ]},
+      {"awardYear": 1972, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "86732", "title": "붉은 시편", "year": 1972, "posterPath": "/zPnUnJDC26brcSpDCEit1OeSx6s.jpg", "won": true}
+      ]},
+      {"awardYear": 1970, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "77333", "title": "Leo the Last", "year": 1970, "posterPath": "/n00wxf5fDcYVgpJySih5A3Q9FiK.jpg", "won": true}
+      ]},
+      {"awardYear": 1969, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "74349", "title": "안토니오 다스 모르테스", "year": 1969, "posterPath": "/oojFooNbPvFZ7BywsUfKh2Jxoqr.jpg", "won": true},
+        {"movieId": "46659", "title": "모두 착한 사람들", "year": 1969, "posterPath": "/aHkGAz5LtLPIWWjc31M71VkFxZe.jpg", "won": true}
+      ]},
+      {"awardYear": 1967, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "198796", "title": "Ten Thousand Days", "year": 1967, "posterPath": "/7TAy4s2JV0V5Y5FsDEgsUXDE2F9.jpg", "won": true}
+      ]},
+      {"awardYear": 1966, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "198802", "title": "폴란드의 레닌", "year": 1966, "posterPath": "/ws7yRtphg4aypvfg4jki8Sno1j1.jpg", "won": true}
+      ]},
+      {"awardYear": 1965, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "118487", "title": "교수된 자들의 숲", "year": 1965, "posterPath": "/pRFflpigFD9vSoPCcESjwGg4cjz.jpg", "won": true}
+      ]},
+      {"awardYear": 1961, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "198902", "title": "Chronicle of Flaming Years", "year": 1961, "posterPath": "/aI785FoNtUB7WXTXKxwbxVkJc8O.jpg", "won": true}
+      ]},
+      {"awardYear": 1959, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "147", "title": "400번의 구타", "year": 1959, "posterPath": "/dhr6UkJugFMTvr1p51l0iHlo9lf.jpg", "won": true}
+      ]},
+      {"awardYear": 1958, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "60899", "title": "생명에 가까이", "year": 1958, "posterPath": "/6KV9p3IY9CzAsMJGCMnIURj3rIv.jpg", "won": true}
+      ]},
+      {"awardYear": 1957, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "15244", "title": "사형수 탈출하다", "year": 1956, "posterPath": "/dnO2vhjXstEjEJxDmT6R2lPBnFB.jpg", "won": true}
+      ]},
+      {"awardYear": 1956, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "46708", "title": "오델로", "year": 1955, "posterPath": "/bEwzlzkcfFZglY3AW1fUs2B3dJW.jpg", "won": true}
+      ]},
+      {"awardYear": 1955, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "934", "title": "리피피", "year": 1955, "posterPath": "/kVgmhA1eB0FlI4EctM7PWUoFj95.jpg", "won": true},
+        {"movieId": "199253", "title": "Heroes of Shipka", "year": 1955, "posterPath": "/vlpCtTNQqkGuDGlNOxaDO8PTFYx.jpg", "won": true}
+      ]},
+      {"awardYear": 1952, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "62547", "title": "정열의 기사", "year": 1952, "posterPath": "/l3brrnZeeSYxWAwAs71XCABeyLN.jpg", "won": true}
+      ]},
+      {"awardYear": 1951, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "800", "title": "잊혀진 사람들", "year": 1950, "posterPath": "/cDCvmYoyqFg4CuSMtGMvCpfOIEw.jpg", "won": true}
+      ]},
+      {"awardYear": 1949, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Director", "items": [
+        {"movieId": "65718", "title": "말라파가의 성벽", "year": 1949, "posterPath": "/iwiLJb8xzbh4JSwMxg990Rm7D3A.jpg", "won": true}
+      ]},
+      {"awardYear": 1946, "source": "https://www.festival-cannes.com/en/f/la-bataille-du-rail-3/", "items": [
+        {"movieId": "39142", "title": "철로변 전투", "year": 1946, "posterPath": "/olRrnwadx2JYgphNdSN6PQlQFvE.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "cannes-screenplay",
+    "label": "각본상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.festival-cannes.com/en/press/press-releases/the-79th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1318864", "title": "노트르 살뤼", "year": 2026, "posterPath": "/6nhUrNotsIM2c9ByoAeveh2N5WK.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.festival-cannes.com/en/press/press-releases/the-78th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1242015", "title": "엄마의 시간", "year": 2025, "posterPath": "/6rrn8cQrPDWBKdqjOi2lB27AWuq.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.festival-cannes.com/en/press/press-releases/the-77th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "933260", "title": "서브스턴스", "year": 2024, "posterPath": "/oUkeyrXvGUEylOQtlYMv9esNRiu.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "1050035", "title": "괴물", "year": 2023, "posterPath": "/7KEoTrMxLQILdhdcoQ2JGh8dilX.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "788977", "title": "보이 프롬 헤븐", "year": 2022, "posterPath": "/vE0pe6JHocdoLbhGvOdVhKMUdcw.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "758866", "title": "드라이브 마이 카", "year": 2021, "posterPath": "/orsuYI7Fiynj6wcwh95t2dZyi4l.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "531428", "title": "타오르는 여인의 초상", "year": 2019, "posterPath": "/M0mm1VGMZRa6eRzgoZmYW9zPd8.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "517731", "title": "3개의 얼굴들", "year": 2018, "posterPath": "/lmFBCTrYmCIDeHM3BCzkOlZRf3B.jpg", "won": true},
+        {"movieId": "481432", "title": "행복한 라짜로", "year": 2018, "posterPath": "/p52sARkb5Wd2b4JApC6iD9r2A7U.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "399057", "title": "킬링 디어", "year": 2017, "posterPath": "/9FNFqpzu0rKuzW394wVPaeJpFC3.jpg", "won": true},
+        {"movieId": "398181", "title": "너는 여기에 없었다", "year": 2017, "posterPath": "/gEoxu8K6UEqOhhheHp5Z9fjoSl4.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "375315", "title": "세일즈맨", "year": 2016, "posterPath": "/2MYsqQ9GlOTegCDEwJx1ANn1n9e.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "337104", "title": "크로닉", "year": 2015, "posterPath": "/zL9xMlRxvBVroo1IQAXdrSHYxZJ.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "265180", "title": "리바이어던", "year": 2014, "posterPath": "/mDdmQf4Gy4PNUfyPfwR0iv9NLg9.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "187022", "title": "천주정", "year": 2013, "posterPath": "/5G1EsQexLR3hDwnKPEHBEjRbLlK.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "103740", "title": "신의 소녀들", "year": 2012, "posterPath": "/s4aV5zXidCv1HkYBaqXm4XyJP8b.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "72551", "title": "꼬장꼬장 슈콜닉 교수의 남모를 비밀", "year": 2011, "posterPath": "/4fkCbLRIRgzptD3ln6GASLANev1.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "47909", "title": "시", "year": 2010, "posterPath": "/7sKXNd9WXzrncgMEGNpegl1Y2M8.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "117646", "title": "스프링 피버", "year": 2010, "posterPath": "/zsyPKvwVH3sHvQVceQyLwLxKz4q.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "8899", "title": "로나의 침묵", "year": 2008, "posterPath": "/nl1Z38PmmLhIZDP70FoVXRo5vDN.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "2014", "title": "천국의 가장자리", "year": 2007, "posterPath": "/gltZwQNjbpvr7V99wTCNTZ7VoCG.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "219", "title": "귀향", "year": 2006, "posterPath": "/sdqKZQxEYLSXOoto55oZ6uAMRD4.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "8053", "title": "토미 리 존스의 쓰리 베리얼", "year": 2005, "posterPath": "/qJ0WL951BC3Rgys1s4MCjkMjSzA.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "11399", "title": "룩 앳 미", "year": 2004, "posterPath": "/KvZSU9wERNQvmEMpfivViDKjSm.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "11042", "title": "야만적 침략", "year": 2003, "posterPath": "/fNNXhMitLAWrxTC6uEm9m6DymSt.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "1376", "title": "달콤한 열여섯", "year": 2002, "posterPath": "/p5h50WEZQ4pRFffnSULqL4cEuLp.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "8342", "title": "노 맨스 랜드", "year": 2001, "posterPath": "/dWBIY4hrBPQQKtQHdIv28wIEebu.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "10480", "title": "너스 베티", "year": 2000, "posterPath": "/7fRz2WZsCoLNGZn6b9O7rr0tK3A.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "55971", "title": "몰로취", "year": 1999, "posterPath": "/x2knrWaP4jpwKWeOvCwExhm1XWV.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "37410", "title": "바보 헨리", "year": 1998, "posterPath": "/1Uun13GJi5U0gs303e7BnER6SpG.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "68924", "title": "아이스 스톰", "year": 1997, "posterPath": "/3a6uLta7K8Dzojps4RoJAPHD0km.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "48580", "title": "위선적 영웅", "year": 1996, "posterPath": "/kq8aRQHSQyyFTEfGNgOjaTuxkQ5.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "64567", "title": "죽도록 피곤한", "year": 1994, "posterPath": "/aTe0UsF2dFW1TzpPI2R10ViW8m2.jpg", "won": true}
+      ]},
+      {"awardYear": 1984, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "47792", "title": "시테라 섬으로의 여행", "year": 1984, "posterPath": "/lq4AO2VjcOV5kT6SrFCuJkKeQWn.jpg", "won": true}
+      ]},
+      {"awardYear": 1982, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "42134", "title": "달빛 아래서", "year": 1982, "posterPath": "/bCYuIZAVCLVrjmTrSX6NETgIvUT.jpg", "won": true}
+      ]},
+      {"awardYear": 1981, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "11911", "title": "메피스토", "year": 1981, "posterPath": "/fH2nXgW1KiwWglY1gYCRhHNrami.jpg", "won": true}
+      ]},
+      {"awardYear": 1980, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "77334", "title": "테라스", "year": 1980, "posterPath": "/9VQpe6Olw355r0PmxmgBBs5BFSk.jpg", "won": true}
+      ]},
+      {"awardYear": 1974, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "5121", "title": "슈가랜드 특급", "year": 1974, "posterPath": "/csahjHhtJ9NzFKcxVcw7S4Pyfj.jpg", "won": true}
+      ]},
+      {"awardYear": 1967, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "78815", "title": "The Killing Game", "year": 1967, "posterPath": "/9ZVkS63sHKVgpNEdkgC6IFiNAqA.jpg", "won": true},
+        {"movieId": "80441", "title": "시칠리아의 음모", "year": 1967, "posterPath": "/pLGcVhuZ7trUMVblGzNrepAl7eR.jpg", "won": true}
+      ]},
+      {"awardYear": 1965, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "24395", "title": "더 힐", "year": 1965, "posterPath": "/cmBpImAjHJnuHXMVByzqnxtDcae.jpg", "won": true},
+        {"movieId": "31344", "title": "더 317 플래툰", "year": 1965, "posterPath": "/ewatR5iZ3aEJXRErzhDSUlZfkTf.jpg", "won": true}
+      ]},
+      {"awardYear": 1963, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "198835", "title": "Codine", "year": 1963, "posterPath": "/o4uCSH90j1Gkt0CpUDbHSHFcB3K.jpg", "won": true}
+      ]},
+      {"awardYear": 1958, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "199184", "title": "Young Husbands", "year": 1958, "posterPath": "/d8j5CwCQPOYyBqUZBCDhLfEsIi7.jpg", "won": true}
+      ]},
+      {"awardYear": 1952, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "45099", "title": "Cops and Robbers", "year": 1951, "posterPath": "/udsIKaw4kbLifKwVXuhct9yrh0d.jpg", "won": true}
+      ]},
+      {"awardYear": 1951, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "39946", "title": "브라우닝 버전", "year": 1951, "posterPath": "/fRlXkYgQc6QfwYMAlv2neKhRswl.jpg", "won": true}
+      ]},
+      {"awardYear": 1949, "source": "https://en.wikipedia.org/wiki/Cannes_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "113237", "title": "Lost Boundaries", "year": 1949, "posterPath": "/g2SsOErhrmOBtAbKIFEJQeQuFOj.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "cannes-grand-prix",
+    "label": "그랑프리",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.festival-cannes.com/en/press/press-releases/the-79th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "848700", "title": "미노타우로스", "year": 2026, "posterPath": "/7XH2vaVsishBS0GuCgO3bOXfCaB.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.festival-cannes.com/en/press/press-releases/the-78th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1124566", "title": "센티멘탈 밸류", "year": 2025, "posterPath": "/fyB2DHwhMjNbngMQvCGjtfJJRLG.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.festival-cannes.com/en/press/press-releases/the-77th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "927547", "title": "우리가 빛이라 상상하는 모든 것", "year": 2024, "posterPath": "/vWmd8HHzOBAXQl7jS5W5IEbxYVA.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "467244", "title": "존 오브 인터레스트", "year": 2023, "posterPath": "/8xpUyTT6X3W8lxFOB8ZDC21qU8X.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "901563", "title": "클로즈", "year": 2022, "posterPath": "/5liEuB1xAcqdVE5z4MpqDHKAZWq.jpg", "won": true},
+        {"movieId": "603204", "title": "정오의 별", "year": 2022, "posterPath": "/3IuIzhuA9TBGdyVqDsRX1rGTRe.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "588182", "title": "6번 칸", "year": 2021, "posterPath": "/xRzoEljnd9pmTJpXctVtjvUH2tV.jpg", "won": true},
+        {"movieId": "672208", "title": "어떤 영웅", "year": 2021, "posterPath": "/tn5GBJ4RS3tXl2SLW22doRvkKUJ.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "496967", "title": "애틀랜틱스", "year": 2019, "posterPath": "/6re5NBRLemS5Ysvc60mGUGHz8C6.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "487558", "title": "블랙클랜스맨", "year": 2018, "posterPath": "/8BizqjMs67sXBTPyzd3kvWTT81g.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "451945", "title": "BPM (Beats per Minute)", "year": 2017, "posterPath": "/l8Xh6TcKS1CmaB2saT6wh7U7s35.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "338189", "title": "단지 세상의 끝", "year": 2016, "posterPath": "/rhTo7nuESAHhV9EDTkak6cfCon4.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "336050", "title": "사울의 아들", "year": 2015, "posterPath": "/dh7Be5MXHhlyfyEGbiGgc2jQari.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "265226", "title": "더 원더스", "year": 2014, "posterPath": "/5D6bxZNaedcZ7qwgGsMuflxvQzy.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "86829", "title": "인사이드 르윈", "year": 2013, "posterPath": "/1XKbrWUobAyHjET7W2ousaDCOA3.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "103758", "title": "리얼리티: 꿈의 미로", "year": 2012, "posterPath": "/ivjwakTGbYiKebLcuYPPIP7K11I.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "63831", "title": "자전거 탄 소년", "year": 2011, "posterPath": "/fSLb3YcDxhONNv6hDQIoU7UyT3z.jpg", "won": true},
+        {"movieId": "74879", "title": "원스 어폰 어 타임 인 아나톨리아", "year": 2011, "posterPath": "/tWZgd5cQmVhYlvWPV46ljBoWLDT.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "46332", "title": "신과 인간", "year": 2010, "posterPath": "/g2MwFq3htJm55jkAOnm2VGaD8qK.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "21575", "title": "예언자", "year": 2009, "posterPath": "/aPeZsD2RhFLKIVvdlb4zp4vB0Mp.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "8882", "title": "고모라", "year": 2008, "posterPath": "/17TsPWnFoLOqzBkee5We1f1X1XX.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "2010", "title": "너를 보내는 숲", "year": 2007, "posterPath": "/uO0Xze08bptOF26Rr3RTd2w79nT.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "36143", "title": "플랑드르", "year": 2006, "posterPath": "/58Gb9fC9Gp6l9QWzPEVgS3cidSm.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "308", "title": "브로큰 플라워", "year": 2005, "posterPath": "/3SL6lwGsKNt2IKZKMusX4D7Q3Cd.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "670", "title": "올드보이", "year": 2003, "posterPath": "/xpa9ybm6tYGna5LseqSXvKpSSJn.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "31026", "title": "우작", "year": 2002, "posterPath": "/q1pV2d19T9MQR4C38gXusD0OqmT.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "7294", "title": "과거가 없는 남자", "year": 2002, "posterPath": "/49CjOsRxWMrWj13SS2DsUJzJ63N.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "1791", "title": "피아니스트", "year": 2001, "posterPath": "/hx0RQpS262xCtc7qgVA3ynJ9Qmk.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "25838", "title": "귀신이 온다", "year": 2001, "posterPath": "/1dsMeUKO6bcIUQX4FSKi8ReY83E.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "65296", "title": "휴머니티", "year": 1999, "posterPath": "/AeI53cU8aTXGp5SGMNUGvKslTIR.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "637", "title": "인생은 아름다워", "year": 1997, "posterPath": "/iyQ8pmCpmnPrGtaHMfmSvQLv8Fy.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "10217", "title": "달콤한 후세", "year": 1997, "posterPath": "/gJy7LMq4b5qO5fsSUSoBgm24BHf.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "145", "title": "브레이킹 더 웨이브", "year": 1996, "posterPath": "/7TjyaJGfTsIony7j21VkzON4yPM.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "22549", "title": "율리시즈의 시선", "year": 1995, "posterPath": "/yweuiVqvKzaRBCpCFcUsxIjf5af.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "50797", "title": "위선의 태양", "year": 1994, "posterPath": "/ikdeIV7UtJ54EMAENsGZkXkUcMQ.jpg", "won": true},
+        {"movieId": "31439", "title": "인생", "year": 1994, "posterPath": "/orcM5Wqc8RUf3ycz1pkJGvk5xNV.jpg", "won": true}
+      ]},
+      {"awardYear": 1993, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "10434", "title": "멀고도 가까운", "year": 1993, "posterPath": "/A2xn5NyWRr6c8WUZPbvjWsslfkb.jpg", "won": true}
+      ]},
+      {"awardYear": 1992, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "47714", "title": "어린이 도둑", "year": 1992, "posterPath": "/5wZNH5wcHZWK0rnWoVQLKQXU7Af.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "12627", "title": "누드 모델", "year": 1991, "posterPath": "/qW5sYfZbhPAEPn2YIBf6UuxIpdc.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "128775", "title": "죽음의 가시", "year": 1990, "posterPath": "/sU232Ui49kp4QOIPr8P5sbvtqTn.jpg", "won": true},
+        {"movieId": "65482", "title": "Tilaï", "year": 1990, "posterPath": "/lmprAWeFlaGGvljzhnbfBDiYOpJ.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "11216", "title": "시네마 천국", "year": 1988, "posterPath": "/2C3k44qqbaqJ0JfJyXVI6r7IWMr.jpg", "won": true},
+        {"movieId": "48524", "title": "내겐 너무 이쁜 당신", "year": 1989, "posterPath": "/ymp9OnOYywCbxzCVmbLh3KTRBgP.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "41949", "title": "월드 아파트", "year": 1988, "posterPath": "/rLo4PwbuT3C7k2VxAGbMQU1aINp.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "96920", "title": "후회", "year": 1987, "posterPath": "/jAhCwE5HhUv6qnvAtTN1YMU93Ii.jpg", "won": true}
+      ]},
+      {"awardYear": 1986, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "24657", "title": "희생", "year": 1986, "posterPath": "/jVKfdTwBM6TEuYkXIrQirNctSoP.jpg", "won": true}
+      ]},
+      {"awardYear": 1985, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "11296", "title": "버디", "year": 1984, "posterPath": "/weIn0Huxx4SQU8PB5ZggzA4PLIE.jpg", "won": true}
+      ]},
+      {"awardYear": 1984, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "84946", "title": "내 어린 날의 일기", "year": 1984, "posterPath": "/cZHjEIYrhU7ctt1eagcX7n0YoDp.jpg", "won": true}
+      ]},
+      {"awardYear": 1983, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "4543", "title": "몬티 파이튼의 삶의 의미", "year": 1983, "posterPath": "/9yavZ9WgEZIpWi2EbVW8At9RPdo.jpg", "won": true}
+      ]},
+      {"awardYear": 1982, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "42130", "title": "로렌조의 밤", "year": 1982, "posterPath": "/ekpjdlXBAS3fwnfUeQ3huUmpxOs.jpg", "won": true}
+      ]},
+      {"awardYear": 1981, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "101330", "title": "Light Years Away", "year": 1981, "posterPath": "/uqPE0lrBisYS6ooSPbgkLMLfhJT.jpg", "won": true}
+      ]},
+      {"awardYear": 1980, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "39543", "title": "내 미국 삼촌", "year": 1980, "posterPath": "/gPUpTZkMc27seFhdoJ2ZOhI249c.jpg", "won": true}
+      ]},
+      {"awardYear": 1979, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "68553", "title": "시베리에이드", "year": 1979, "posterPath": "/s3OAubZomyVfPi7JyD0ZOq49gQ7.jpg", "won": true}
+      ]},
+      {"awardYear": 1978, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "42200", "title": "바이 바이 몽키", "year": 1978, "posterPath": "/z4GPUT9qc2r4GPWR5CkgtlbsSlP.jpg", "won": true},
+        {"movieId": "48131", "title": "외침", "year": 1978, "posterPath": "/89SfSiIgUjyxPDaRe5SedgVRggV.jpg", "won": true}
+      ]},
+      {"awardYear": 1976, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "51857", "title": "까마귀 기르기", "year": 1976, "posterPath": "/kbe6KjerFbvXaQvLkwa8KCoUlDJ.jpg", "won": true},
+        {"movieId": "48205", "title": "O 후작 부인", "year": 1976, "posterPath": "/y6iV45UDUxyOWqgEDnNvFWQLJFK.jpg", "won": true}
+      ]},
+      {"awardYear": 1975, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "11710", "title": "하늘은 스스로 돕는 자를 돕지 않는다", "year": 1974, "posterPath": "/9pEBgvmK28fuVC08ak5jTPPvByn.jpg", "won": true}
+      ]},
+      {"awardYear": 1974, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "47406", "title": "아라비안 나이트", "year": 1974, "posterPath": "/w4f9hcKsrLtreP5GBJVgY3WRjD3.jpg", "won": true}
+      ]},
+      {"awardYear": 1973, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "48693", "title": "엄마와 창녀", "year": 1973, "posterPath": "/vTboNhuETaWuwGAIS2NRmOs8R55.jpg", "won": true}
+      ]},
+      {"awardYear": 1972, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "593", "title": "솔라리스", "year": 1972, "posterPath": "/xYN3dwytiL3vgcuynzYitIcKmKS.jpg", "won": true}
+      ]},
+      {"awardYear": 1971, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "16328", "title": "조니, 총을 얻다", "year": 1971, "posterPath": "/ryIY3FPmTtXu9g6W4I69qCdkxKj.jpg", "won": true},
+        {"movieId": "59881", "title": "탈의", "year": 1971, "posterPath": "/2UXNQy39AqER8Y5LjuZcA1pliwq.jpg", "won": true}
+      ]},
+      {"awardYear": 1970, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "26451", "title": "완전 범죄", "year": 1970, "posterPath": "/5eUBcyilUy0sy6AcqNpjgXQX4A4.jpg", "won": true}
+      ]},
+      {"awardYear": 1969, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "87208", "title": "아달렌 31", "year": 1969, "posterPath": "/e7e7jkWBhBj3HFhuPlwlucESeGO.jpg", "won": true}
+      ]},
+      {"awardYear": 1967, "source": "https://en.wikipedia.org/wiki/Grand_Prix_(Cannes_Film_Festival)", "items": [
+        {"movieId": "74544", "title": "사랑의 상처", "year": 1967, "posterPath": "/gttNRLWBDJXwOdoNCKQFgxSGUh8.jpg", "won": true},
+        {"movieId": "59088", "title": "해피 집시", "year": 1967, "posterPath": "/pwTzBxbza53Tbtslq19LxF19Vhg.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "cannes-jury",
+    "label": "심사위원상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.festival-cannes.com/en/press/press-releases/the-79th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1013822", "title": "꿈꾸던 모험", "year": 2026, "posterPath": "/7RHD1NhFz1FtkOVMmAlP0oBl8Ds.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.festival-cannes.com/en/press/press-releases/the-78th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "1151272", "title": "시라트", "year": 2025, "posterPath": "/dX1q7cjQlPsLxh1fD4mS5VKY3hu.jpg", "won": true},
+        {"movieId": "1221061", "title": "사운드 오브 폴링", "year": 2025, "posterPath": "/Asz26xXUzM4xh0U38UR1Y2a2Ql3.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.festival-cannes.com/en/press/press-releases/the-77th-festival-de-cannes-winners-list/", "items": [
+        {"movieId": "974950", "title": "에밀리아 페레즈", "year": 2024, "posterPath": "/gLWjwltZIMIaYLiB6FHVVUXAlxz.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "986280", "title": "사랑은 낙엽을 타고", "year": 2023, "posterPath": "/ritCxBjqm06uBZVOjdHPhA9jMUq.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "803700", "title": "여덟 개의 산", "year": 2022, "posterPath": "/9NzZQm5ouZaG05stFeaa9wS0BhL.jpg", "won": true},
+        {"movieId": "785398", "title": "당나귀 EO", "year": 2022, "posterPath": "/aY2MZdLZMMhBgbtrAMe9Qi1AX7n.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "662029", "title": "아헤드의 무릎", "year": 2021, "posterPath": "/w47jcw8ddtDNieq49ZaxwNxxGlp.jpg", "won": true},
+        {"movieId": "511819", "title": "메모리아", "year": 2021, "posterPath": "/qScbsj8ng1sHkW050NiPD07vpdH.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "446159", "title": "바쿠라우", "year": 2019, "posterPath": "/c0meribBn0HXdH2XL4NaxCGc4ow.jpg", "won": true},
+        {"movieId": "586863", "title": "레 미제라블", "year": 2019, "posterPath": "/6LrauUK9me70F37BLZwcxvMP9Hk.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "517814", "title": "가버나움", "year": 2018, "posterPath": "/oleotXPpilsHknpNUyitqKG6YLK.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "429174", "title": "러브리스", "year": 2017, "posterPath": "/1K41VBxfVxvkkPzZ1kHca6lPpiu.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "340485", "title": "아메리칸 허니: 방황하는 별의 노래", "year": 2016, "posterPath": "/k37JIBDgbuHvRzk22W7HTOdpaeg.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "254320", "title": "더 랍스터", "year": 2015, "posterPath": "/xzcgaz0GScYIUMT8XaRInaSb60c.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "114982", "title": "언어와의 작별", "year": 2014, "posterPath": "/thSouL5vRuIJSQHMDERcqdwlrY8.jpg", "won": true},
+        {"movieId": "265177", "title": "마미", "year": 2014, "posterPath": "/8AcQTHscYw8iUQ73GYlWKDPBxt7.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "177945", "title": "그렇게 아버지가 된다", "year": 2013, "posterPath": "/t8xXK4BfP73Ar07z3O5s9Og9o6O.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "103747", "title": "앤젤스 셰어: 천사를 위한 위스키", "year": 2012, "posterPath": "/xulBB4EyqwD8FccpNs5c82Y5UkB.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "71157", "title": "경찰들", "year": 2011, "posterPath": "/jt5iH1ffawf3NXX0YVgfSexQH8H.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "57602", "title": "절규하는 남자", "year": 2010, "posterPath": "/8flKj2r9f2VCfh5BumVsd9bDBzj.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "24469", "title": "피쉬 탱크", "year": 2009, "posterPath": "/rI3MKBDsWzQHi9PWDAMKkgmYcff.jpg", "won": true},
+        {"movieId": "22536", "title": "박쥐", "year": 2009, "posterPath": "/2CoIYuNwGmdhsV5CM8jRJ2sAZKe.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "8832", "title": "일 디보", "year": 2008, "posterPath": "/6Rb4Uel3gziuDEgJ71xfZelayVP.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "2011", "title": "페르세폴리스", "year": 2007, "posterPath": "/lfmEJgTGE3jlLgUbxhMKEKOBTsr.jpg", "won": true},
+        {"movieId": "2012", "title": "침묵의 빛", "year": 2007, "posterPath": "/4bpkqrC1XSwIBzVEFUajEH3oSm5.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "11705", "title": "붉은 거리", "year": 2006, "posterPath": "/o2SWtcm9bR7lqoCp3wsVp35fvmV.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "101908", "title": "청홍", "year": 2005, "posterPath": "/5AIYASWXNr2oCN9pQHaQIEN87gd.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "5516", "title": "레이디킬러", "year": 2004, "posterPath": "/yZmH4azPB6FcbzGEgd6TGALRckb.jpg", "won": true},
+        {"movieId": "11534", "title": "열대병", "year": 2004, "posterPath": "/fvz5r20IdxPCmMhNaoy4KpzJTMg.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "43969", "title": "오후 5시", "year": 2003, "posterPath": "/t0JQPWhOYMbKfpUmYGUUE4ySgYV.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "27744", "title": "신의 간섭", "year": 2002, "posterPath": "/pczspk2mTCVmG5eyErnB4BZD2HY.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "28988", "title": "칠판", "year": 2000, "posterPath": "/9FXrA70zkO21MZFjKGxeZt9doG.jpg", "won": true},
+        {"movieId": "34070", "title": "2층에서 들려오는 노래", "year": 2000, "posterPath": "/c9tiHGHjpBvkKom0iyQ25mMe1ZS.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "105448", "title": "The Letter", "year": 1999, "posterPath": "/s246lJtSiJYuJR9WLecB7ZglySB.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "309", "title": "셀레브레이션", "year": 1998, "posterPath": "/ibWzFsS6Z7cTEKJIE738URYS4Mo.jpg", "won": true},
+        {"movieId": "46817", "title": "겨울 학교", "year": 1998, "posterPath": "/dXvPwZEd4UuMkQQranGCRPhgDqM.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "39968", "title": "Western", "year": 1997, "posterPath": "/cqdWCeyVEzNbsFtBzJZ1YXJVArK.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "884", "title": "크래쉬", "year": 1996, "posterPath": "/87XUINhLeCdxqNpE7hYuBZC83XW.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "72368", "title": "Don't Forget You're Going to Die", "year": 1996, "posterPath": "/rylQhe0Z2KUKZQYhQLGrug0SV4i.jpg", "won": true},
+        {"movieId": "47018", "title": "캐링턴", "year": 1995, "posterPath": "/8NmeBTkC4UQa8XT2GGsBN2R8Bqo.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "10452", "title": "여왕 마고", "year": 1994, "posterPath": "/A6NIxzqSqSrSL4Ze8L4E9yeWDBV.jpg", "won": true}
+      ]},
+      {"awardYear": 1993, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "96712", "title": "희몽인생", "year": 1993, "posterPath": "/fcw9z38kyJ54zddfnhXR8sVpBjX.jpg", "won": true},
+        {"movieId": "62463", "title": "레이닝 스톤", "year": 1993, "posterPath": "/sL7BB2rqjH7csr4Szr46RKaz15R.jpg", "won": true}
+      ]},
+      {"awardYear": 1992, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "94706", "title": "햇빛 속의 모과나무", "year": 1992, "posterPath": "/4aHZwRxKEk0j9kzaQLSQpAM9Zy5.jpg", "won": true},
+        {"movieId": "196929", "title": "An Independent Life", "year": 1992, "posterPath": "/tdW2kiP8010nGmIPiuMzYdyOLHe.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "9065", "title": "유로파", "year": 1991, "posterPath": "/fxLHW93OLOsJKpe6pbO8VM9y2Ss.jpg", "won": true},
+        {"movieId": "66753", "title": "Out of Life", "year": 1991, "posterPath": "/jG3C2hyiJ0QLEu6EVXUaJMtpYsM.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "47869", "title": "숨겨진 계략", "year": 1990, "posterPath": "/ceaYwvuTMfgRu7XCrLHmeK1LDzN.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "4486", "title": "몬트리올 예수", "year": 1989, "posterPath": "/mck102AyLWw52UjrUhlmp5XHP6p.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "10754", "title": "살인에 관한 짧은 필름", "year": 1988, "posterPath": "/2J9rVIsNrLZc9mQqACUr0oWowm.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "198454", "title": "Shinran: Path to Purity", "year": 1987, "posterPath": "/bWxK8mEtNfPfP1BcZTnEzpOEO9F.jpg", "won": true},
+        {"movieId": "71329", "title": "밝음", "year": 1987, "posterPath": "/l92AuBmJkI1vDwBbTCbgbWqCr33.jpg", "won": true}
+      ]},
+      {"awardYear": 1986, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "42029", "title": "Thérèse", "year": 1986, "posterPath": "/qQYUTlhMJfN4mC6cDaN7dCPb0MV.jpg", "won": true}
+      ]},
+      {"awardYear": 1985, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "29471", "title": "레들 대령", "year": 1985, "posterPath": "/lxiDJU8KgH59rbG9ADnDz9MDEht.jpg", "won": true}
+      ]},
+      {"awardYear": 1983, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "133751", "title": "사건 종결", "year": 1982, "posterPath": "/dTZJNsc8irYbfpaRU4MTnJ0EHlI.jpg", "won": true}
+      ]},
+      {"awardYear": 1980, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "198500", "title": "The Constant Factor", "year": 1980, "posterPath": "/o2NOlNmpV2npCcWdxHOK4Ypanu9.jpg", "won": true}
+      ]},
+      {"awardYear": 1974, "source": "https://www.festival-cannes.com/en/f/la-prima-angelica/", "items": [
+        {"movieId": "54236", "title": "사촌 앙헬리카", "year": 1974, "posterPath": "/pJdOWXaKMl5EjYyBig2hpf9lOfG.jpg", "won": true}
+      ]},
+      {"awardYear": 1973, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "45698", "title": "모래시계 요양원", "year": 1973, "posterPath": "/5HmhN7E6v7TaLPZKn2LmupAVavu.jpg", "won": true},
+        {"movieId": "109815", "title": "The Invitation", "year": 1973, "posterPath": "/vhEY9G0BttOGTKHNybjeuh5q4e2.jpg", "won": true}
+      ]},
+      {"awardYear": 1972, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "24559", "title": "죽음의 순례자", "year": 1972, "posterPath": "/gM2q9pGW9x2zdEMPRsXLBgTDDFH.jpg", "won": true}
+      ]},
+      {"awardYear": 1971, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "74746", "title": "Joe Hill", "year": 1971, "posterPath": "/tguCZY7GtDSLgL6cJWFYexARqB3.jpg", "won": true},
+        {"movieId": "42516", "title": "러브", "year": 1971, "posterPath": "/olMyYBr97MDvn9hJM2se96XtZp6.jpg", "won": true}
+      ]},
+      {"awardYear": 1970, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "198659", "title": "The Falcons", "year": 1970, "posterPath": "/yHhmeim68Ak5C418cBFSmpJiWcM.jpg", "won": true},
+        {"movieId": "51956", "title": "The Strawberry Statement", "year": 1970, "posterPath": "/kKhzIkHWrg51jkTRxq6eAhBSIIl.jpg", "won": true}
+      ]},
+      {"awardYear": 1969, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "2721", "title": "제트", "year": 1969, "posterPath": "/cN7A9OODtSQpTgMxC31vFAN8ta.jpg", "won": true}
+      ]},
+      {"awardYear": 1966, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "15598", "title": "알피", "year": 1966, "posterPath": "/tPUqgfGMkZazRZ1UO41j2Fiib5C.jpg", "won": true}
+      ]},
+      {"awardYear": 1965, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "30959", "title": "괴담", "year": 1965, "posterPath": "/t3zYwM4RDuGb00l9gmJ9ndTRYcQ.jpg", "won": true}
+      ]},
+      {"awardYear": 1964, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "16672", "title": "모래의 여자", "year": 1964, "posterPath": "/8HXTSiDquKF9g88rSK5XHCcC1TJ.jpg", "won": true}
+      ]},
+      {"awardYear": 1963, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "47852", "title": "카산드라 고양이", "year": 1963, "posterPath": "/5u2Z5pu8hLEP1PHFzswPRyl70qP.jpg", "won": true},
+        {"movieId": "14537", "title": "하라키리", "year": 1962, "posterPath": "/6Cw2LJzt6jRALHystjzWazeB4Pg.jpg", "won": true}
+      ]},
+      {"awardYear": 1962, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "21135", "title": "태양은 외로워", "year": 1962, "posterPath": "/n83NynRNxcWOhkciIwctWgAb4r.jpg", "won": true},
+        {"movieId": "48764", "title": "잔 다르크의 재판", "year": 1963, "posterPath": "/7npMC94aDjkyN6pce2AS8YLAtVc.jpg", "won": true}
+      ]},
+      {"awardYear": 1961, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "113458", "title": "천사수녀 요안나", "year": 1961, "posterPath": "/xEHzExZixuMqe3vsB1OpVCpPQJT.jpg", "won": true}
+      ]},
+      {"awardYear": 1960, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "5165", "title": "정사", "year": 1960, "posterPath": "/c6hdG99CsskD9V0QDyS2l6gDOJa.jpg", "won": true},
+        {"movieId": "43095", "title": "열쇠", "year": 1959, "posterPath": "/kJ9JAz80KQmbXd3LLDERs2QDdPG.jpg", "won": true}
+      ]},
+      {"awardYear": 1959, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "199177", "title": "다윗의 별", "year": 1959, "posterPath": "/9LF08zUpTqXnOjlNES8dkqdBEwm.jpg", "won": true}
+      ]},
+      {"awardYear": 1958, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "427", "title": "나의 삼촌", "year": 1958, "posterPath": "/lPeZQNbemaoghFwjjn0YpqE3fNU.jpg", "won": true}
+      ]},
+      {"awardYear": 1957, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "29933", "title": "카날", "year": 1957, "posterPath": "/xQ8yk1V4Z2EwEtoAUdwOExCp02B.jpg", "won": true},
+        {"movieId": "490", "title": "제7의 봉인", "year": 1957, "posterPath": "/cGaEX4XfOWo6JvQjOG01iOHT9UP.jpg", "won": true}
+      ]},
+      {"awardYear": 1956, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "71822", "title": "피카소의 미스테리", "year": 1956, "posterPath": "/4oaaQWCvpaMhjHGklowwB5ednRL.jpg", "won": true}
+      ]},
+      {"awardYear": 1955, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "199249", "title": "Lost Continent", "year": 1955, "posterPath": "/bA2i2juruTLEP47rl3ZSElw2bX8.jpg", "won": true}
+      ]},
+      {"awardYear": 1954, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "163333", "title": "밀회", "year": 1954, "posterPath": "/qFEdeNTWEkfLozwc9Nd6xEMwf27.jpg", "won": true}
+      ]},
+      {"awardYear": 1952, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "199503", "title": "우리는 모두 살인자다", "year": 1952, "posterPath": "/cA0zWVlOJaHBKpxfiIgCRYR10cm.jpg", "won": true}
+      ]},
+      {"awardYear": 1951, "source": "https://en.wikipedia.org/wiki/Jury_Prize_(Cannes_Film_Festival)", "items": [
+        {"movieId": "705", "title": "이브의 모든 것", "year": 1950, "posterPath": "/blBzZaatPWVuWpXEnPscMA4Xp6m.jpg", "won": true}
+      ]},
+      {"awardYear": 1946, "source": "https://www.festival-cannes.com/en/f/la-bataille-du-rail-3/", "items": [
+        {"movieId": "39142", "title": "철로변 전투", "year": 1946, "posterPath": "/olRrnwadx2JYgphNdSN6PQlQFvE.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "venice-directing",
+    "label": "감독상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.labiennale.org/en/news/official-awards-83rd-venice-international-film-festival", "items": [
+        {"movieId": "1734147", "title": "다우", "year": 2026, "posterPath": "/vq90SdNXKg9fgWM0gXSvCV35qQE.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.labiennale.org/en/news/official-awards-82nd-venice-international-film-festival", "items": [
+        {"movieId": "760329", "title": "더 스매싱 머신", "year": 2025, "posterPath": "/4tKCmQXF6xTDZZN0hUWluKyjSgb.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.labiennale.org/en/news/official-awards-81st-venice-international-film-festival", "items": [
+        {"movieId": "549509", "title": "브루탈리스트", "year": 2024, "posterPath": "/bevMyKDaPWSWubHIfclFf1iy8lO.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "937746", "title": "이오 카피타노", "year": 2023, "posterPath": "/iqbQwNf5Ee2pKd6ersLAPBSgMH0.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "791177", "title": "본즈 앤 올", "year": 2022, "posterPath": "/j60Eb7TKqfv0QN8Zn1aKm2DMgbO.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "600583", "title": "파워 오브 도그", "year": 2021, "posterPath": "/fCoAzzfXniaYzz4JcFWT5yZmXh9.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "688301", "title": "스파이의 아내", "year": 2020, "posterPath": "/8MpwrceeDAoqr8Gm0ME1Ipd95sk.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "348672", "title": "끝없음에 관하여", "year": 2019, "posterPath": "/1GFjGaZEMXae7zBNSOXQOdSyNp2.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "440161", "title": "시스터스 브라더스", "year": 2018, "posterPath": "/xhYHkEAYDtgu7mlh70JSuaByfuQ.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "451657", "title": "아직 끝나지 않았다", "year": 2018, "posterPath": "/9uzOfytVjhXeX9qfvkctVjxNoQJ.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "387801", "title": "야생지대", "year": 2016, "posterPath": "/hh8MiiLxL1mfombmtCQeCQ7JIuS.jpg", "won": true},
+        {"movieId": "408539", "title": "파라다이스", "year": 2016, "posterPath": "/6luCXnzLIUoZdd87oNqXjSvWY2W.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "352161", "title": "클랜", "year": 2015, "posterPath": "/nG9TgFgCjLlmw44vFQOVD2q52fV.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "283703", "title": "더 포스트맨즈 화이트 나잇츠", "year": 2014, "posterPath": "/odN3BgXIBA2LzQWO2aWujBuO8DD.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "211052", "title": "은밀한 가족", "year": 2013, "posterPath": "/isuefUm3dr4DiNOCxjLxIPOrKwK.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "68722", "title": "마스터", "year": 2012, "posterPath": "/3AAAQSbCafBVGlLRMVS02rt3RAG.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "102869", "title": "인산인해", "year": 2012, "posterPath": "/pYKqPXvZOqSd8z3QcqK53j0lVKs.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "56812", "title": "광대를 위한 슬픈 발라드", "year": 2010, "posterPath": "/jmf0jSTGxms1Y8VnILoPBeCXnTb.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "44159", "title": "남자 없는 여자", "year": 2009, "posterPath": "/5Km47hAc1h6S3CJLZhZbOSiwIdY.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "12428", "title": "페이퍼 솔져", "year": 2008, "posterPath": "/a3P65lY4fEauaW5ekVC549UxRMJ.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "11600", "title": "리댁티드", "year": 2007, "posterPath": "/7DLNnGRpKhiQGLJvIpTNks62zGs.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "24170", "title": "마음", "year": 2006, "posterPath": "/evsNgYZVfhgvPBYLQ5V2aJuFyJk.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "45126", "title": "평범한 연인들", "year": 2005, "posterPath": "/1QhfMctptJxkjEa5GACfScS4CZs.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "1280", "title": "빈집", "year": 2004, "posterPath": "/oTuOzkKT3gkqvEbB6BrN8cv1gto.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "246", "title": "자토이치", "year": 2003, "posterPath": "/oaHyUZlrl44AfOP5bzSuXQyskAf.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "26955", "title": "오아시스", "year": 2002, "posterPath": "/pWKdRKC0QGieK5d3ju8tiQYwpKS.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "43772", "title": "비밀 투표", "year": 2001, "posterPath": "/nirVNVYtwxG3wkH7klpEYDq0Gvb.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "125727", "title": "Uttara", "year": 2000, "posterPath": "/4EMESn8zJbDhlkCbVvzTsEMoJ6O.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "41455", "title": "Seventeen Years", "year": 1999, "posterPath": "/2uIgjzO2Kz9BKaF6swZgSf6ty8d.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "1075", "title": "검은 고양이 흰 고양이", "year": 1998, "posterPath": "/7k4HqQFytLKGHu1PIDZUxzooTx9.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/52nd_Venice_International_Film_Festival", "items": [
+        {"movieId": "40154", "title": "In the Bleak Midwinter", "year": 1995, "posterPath": "/eUrv3E65orbuPnFikjpjso4TVBN.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/51st_Venice_International_Film_Festival", "items": [
+        {"movieId": "49133", "title": "라메리카", "year": 1994, "posterPath": "/1oeLiGLbjXi32ZPIrzTrYIsKFd5.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Silver_Lion", "items": [
+        {"movieId": "769", "title": "좋은 친구들", "year": 1990, "posterPath": "/9RyRfhvf6zQMiE1wWF5mxdx2yYR.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "venice-screenplay",
+    "label": "각본상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.labiennale.org/en/news/official-awards-83rd-venice-international-film-festival", "items": [
+        {"movieId": "1430815", "title": "모범 직원 카를라", "year": 2026, "posterPath": "/qB2CQasxpBJsooKTG0bDm3EjZ18.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.labiennale.org/en/news/official-awards-82nd-venice-international-film-festival", "items": [
+        {"movieId": "1430820", "title": "À pied d’œuvre", "year": 2026, "posterPath": "/iqeF5Yr65hPlEJojJGESjVclf6h.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.labiennale.org/en/news/official-awards-81st-venice-international-film-festival", "items": [
+        {"movieId": "1000837", "title": "아임 스틸 히어", "year": 2024, "posterPath": "/eBKnGrZhUDdIds6yehJErkn6kt1.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "991708", "title": "공작", "year": 2023, "posterPath": "/mBJzIACHkIMHWiTf7AArnII0c1D.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "674324", "title": "이니셰린의 밴시", "year": 2022, "posterPath": "/oxjM9l5senfyNOeba4wvUCVi8Ge.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "554230", "title": "로스트 도터", "year": 2021, "posterPath": "/zm3l0B3Fubgwpw7jRUnusjUxW2k.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "728116", "title": "수업시대", "year": 2020, "posterPath": "/ecESTxoNwnFNNknJrflxnMMzD7v.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "616020", "title": "7번가 이야기", "year": 2022, "posterPath": "/g8YvXcyBETjwX8M1hMfQpLVQ0p8.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "537996", "title": "카우보이의 노래", "year": 2018, "posterPath": "/w5KJSenemXOj9svoy2GWs0PsEd.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "359940", "title": "쓰리 빌보드", "year": 2017, "posterPath": "/5z6uHS30VhInm2MDkbVoa0SegLJ.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "376866", "title": "재키", "year": 2016, "posterPath": "/yIlmfZYiXB7UTYxUBTEhiWrOYJO.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "329809", "title": "사랑의 법정", "year": 2015, "posterPath": "/h5kptrGUrOgehQnp7GhbjOFw1r6.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "283607", "title": "테헤란의 낮과 밤", "year": 2014, "posterPath": "/3FxjL2vFBt86h4aKgGEKthW7VPC.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "205220", "title": "필로미나의 기적", "year": 2013, "posterPath": "/5frKZiUPc1a46FFyeaxBfnUiveO.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/69th_Venice_International_Film_Festival", "items": [
+        {"movieId": "122089", "title": "5월 이후", "year": 2012, "posterPath": "/1YI7myVSs239NqFFMjKNsSxkuAC.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/68th_Venice_International_Film_Festival", "items": [
+        {"movieId": "81857", "title": "알프스", "year": 2011, "posterPath": "/pblS3Z9xTMHDRPN2MCMmCo64HYF.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/67th_Venice_International_Film_Festival", "items": [
+        {"movieId": "56812", "title": "광대를 위한 슬픈 발라드", "year": 2010, "posterPath": "/jmf0jSTGxms1Y8VnILoPBeCXnTb.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/66th_Venice_International_Film_Festival", "items": [
+        {"movieId": "39800", "title": "라이프 듀어링 워타임", "year": 2010, "posterPath": "/qXCuzXPqd21orMT59JbGV01VRMT.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/65th_Venice_International_Film_Festival", "items": [
+        {"movieId": "12427", "title": "Teza", "year": 2008, "posterPath": "/qbliyrMVLqJ6SjGPaBcdwp1fNfz.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/64th_Venice_International_Film_Festival", "items": [
+        {"movieId": "7992", "title": "자유로운 세계", "year": 2007, "posterPath": "/29N1b4YuUAXl0Ng04Q8hxDEie8G.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/63rd_Venice_International_Film_Festival", "items": [
+        {"movieId": "1165", "title": "더 퀸", "year": 2006, "posterPath": "/AvD64jvqHYiASAoTH7evB8qVwFw.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/62nd_Venice_International_Film_Festival", "items": [
+        {"movieId": "3291", "title": "굿나잇 앤 굿럭", "year": 2005, "posterPath": "/jI1nQTXioXJ82GdsjquSHrqTRIW.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "1391", "title": "이 투 마마", "year": 2001, "posterPath": "/3QrDrNg0JPXjU03pgVCSa7GLaTy.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "29458", "title": "백번의 걸음", "year": 2000, "posterPath": "/pScb9QrLFeqlLsDGL9pXMWGiMz2.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/55th_Venice_International_Film_Festival", "items": [
+        {"movieId": "10239", "title": "가을 이야기", "year": 1998, "posterPath": "/2v9g8IVy70OqhWdO7IJ7N7uvkBk.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/54th_Venice_International_Film_Festival", "items": [
+        {"movieId": "6187", "title": "Dry Cleaning", "year": 1997, "posterPath": "/37TQCdHs8QeDkNuNqHXaQtxtJQs.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/53rd_Venice_International_Film_Festival", "items": [
+        {"movieId": "47007", "title": "짙은 선홍색", "year": 1996, "posterPath": "/rgjX0j65OS7xbM4Y8xNnrIiNnsM.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/52nd_Venice_International_Film_Festival", "items": [
+        {"movieId": "323909", "title": "Det Means Girl", "year": 1994, "posterPath": "/qkWJq66jCmG2039fZfBHkpa1GQa.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/51st_Venice_International_Film_Festival", "items": [
+        {"movieId": "13375", "title": "달과 꼭지", "year": 1994, "posterPath": "/hyUut0gpST6Vmn2IcNk13mNfOXO.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/48th_Venice_International_Film_Festival", "items": [
+        {"movieId": "41791", "title": "미시시피 마살라", "year": 1991, "posterPath": "/b2Gks4Stt98FRI5isaL6Wu1luhh.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "203979", "title": "Sirup", "year": 1990, "posterPath": "/4cqAQ8zEAb2xywxv660mdarXKjg.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/46th_Venice_International_Film_Festival", "items": [
+        {"movieId": "48200", "title": "집에 가고 싶어", "year": 1989, "posterPath": "/iQ4bRvvQfTTnI266GfsKeFW3kA7.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/45th_Venice_International_Film_Festival", "items": [
+        {"movieId": "4203", "title": "신경쇠약 직전의 여자", "year": 1988, "posterPath": "/A2c5XYOmgwgzvevmzNM7tOrXkno.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/44th_Venice_International_Film_Festival", "items": [
+        {"movieId": "26719", "title": "위험한 도박", "year": 1987, "posterPath": "/hTHpygIuDqmXBbm05FlTCIymRIS.jpg", "won": true}
+      ]},
+      {"awardYear": 1952, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "76229", "title": "Phone Call from a Stranger", "year": 1952, "posterPath": "/sMw7gMaG1wIdAX4BYuUHJ61Ml7w.jpg", "won": true}
+      ]},
+      {"awardYear": 1951, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "32961", "title": "라벤더 힐 몹", "year": 1951, "posterPath": "/u4mZyim3CwXHu0zVhXjfK8fqoN7.jpg", "won": true}
+      ]},
+      {"awardYear": 1950, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "50030", "title": "요정의 춤", "year": 1950, "posterPath": "/apOi5LddTtI2EPhLQjzIGsGoEqZ.jpg", "won": true}
+      ]},
+      {"awardYear": 1949, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "4595", "title": "축제일", "year": 1949, "posterPath": "/WYuJSD1lt4xXH1tdS3FT1d1gL.jpg", "won": true}
+      ]},
+      {"awardYear": 1948, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "21631", "title": "몰락한 우상", "year": 1948, "posterPath": "/sCcjmsYVgh0urTbLqQgEeskkmPt.jpg", "won": true}
+      ]},
+      {"awardYear": 1947, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "100638", "title": "Spring", "year": 1947, "posterPath": "/hAJg3x1wMSnE0UU2qCmFQOR9CDx.jpg", "won": true}
+      ]},
+      {"awardYear": 1937, "source": "https://en.wikipedia.org/wiki/Venice_Film_Festival_Award_for_Best_Screenplay", "items": [
+        {"movieId": "70090", "title": "진주 왕관", "year": 1937, "posterPath": "/gNVbuQcFHX1Kf77fVwiYsQ6phap.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "venice-grand-prix",
+    "label": "심사위원대상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.labiennale.org/en/news/official-awards-83rd-venice-international-film-festival", "items": [
+        {"movieId": "1483525", "title": "가능한 사랑", "year": 2026, "posterPath": "/x6jswQmB10lv3CEZhO4yCWoHhpp.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.labiennale.org/en/news/official-awards-82nd-venice-international-film-festival", "items": [
+        {"movieId": "1480382", "title": "힌드의 목소리", "year": 2025, "posterPath": "/rHYvGIEBHnAzkQsg1xiX5MJy7td.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.labiennale.org/en/news/official-awards-81st-venice-international-film-festival", "items": [
+        {"movieId": "1151244", "title": "베르밀리오", "year": 2024, "posterPath": "/6buo5I8pAEIXIa8r9oPna9viNZ3.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "1156125", "title": "악은 존재하지 않는다", "year": 2023, "posterPath": "/x2nILRm3KRke8srzOZjqEccRMYx.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "925943", "title": "생토메르", "year": 2022, "posterPath": "/k3hxlw19XHsC4o0VfhUUOliJFFe.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "722778", "title": "신의 손", "year": 2021, "posterPath": "/mHKrOiceS5juCWBeQlHxHXv1Dn.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "575446", "title": "뉴 오더", "year": 2020, "posterPath": "/iK6OpAKvZOLp0MUfmgMiACdHBDd.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "399121", "title": "장교와 스파이", "year": 2019, "posterPath": "/aYayjSQuDS9TdxOiUpgHAsPpWnF.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "375262", "title": "더 페이버릿: 여왕의 여자", "year": 2018, "posterPath": "/gRYzmzDAGrNhIiWtkih5OXsPB1i.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "444431", "title": "폭스트롯", "year": 2017, "posterPath": "/spYhwkNkkjjV8ViX8WLhFsoSfOq.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "340666", "title": "녹터널 애니멀스", "year": 2016, "posterPath": "/38ne9m6KHJLFAOyq8SHxmKP0aiz.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "291270", "title": "아노말리사", "year": 2015, "posterPath": "/f8c6vL7bXfZHVje8xQ3FyvvSTLw.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "267480", "title": "침묵의 시선", "year": 2014, "posterPath": "/elWa0AS4pvxqE0qvmEz6F8U4H8H.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "209840", "title": "떠돌이 개", "year": 2014, "posterPath": "/tXT66w0y3k9pfYtB1XxhLeNRKmh.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "129734", "title": "파라다이스: 신념", "year": 2013, "posterPath": "/nLigZPehBbe8RPe6gchsNOaMc8C.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "73872", "title": "테라페르마", "year": 2011, "posterPath": "/tr8gP3LOT4eNZQxENrKdZRiss1y.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "48243", "title": "이센셜 킬링", "year": 2010, "posterPath": "/gwLUPEqjHz55khkXeQB3hOYx1ao.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "31175", "title": "소울 키친", "year": 2009, "posterPath": "/qu49WgLAsAiBvw4uPKCvygWnHcg.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "12427", "title": "Teza", "year": 2008, "posterPath": "/qbliyrMVLqJ6SjGPaBcdwp1fNfz.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "3902", "title": "아임 낫 데어", "year": 2007, "posterPath": "/qGTNlHtG1hY4xYH3PpKmNAd4E74.jpg", "won": true},
+        {"movieId": "8280", "title": "생선 쿠스쿠스", "year": 2007, "posterPath": "/fqEJAEiFlo8flo5AQMeLLP5Rmno.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "24171", "title": "다라트", "year": 2006, "posterPath": "/1IVVcLMQn9Ur3hjerOF5EfWoNMC.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "64942", "title": "마리아", "year": 2005, "posterPath": "/h8BwKOM75G8AOd1Z4zL0AWfI0zS.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "1913", "title": "씨 인사이드", "year": 2004, "posterPath": "/c9L85gR0Ml1ND4FFsuX4sUHan9a.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "44086", "title": "The Kite", "year": 2004, "posterPath": "/sqKKR7peDlwySZgWVW1viYbP5ry.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "72996", "title": "하우스 오브 풀스", "year": 2002, "posterPath": "/4jpGDmOgHRbpCe36SIYZKi3TXiy.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "9025", "title": "개 같은 나날", "year": 2001, "posterPath": "/974ofb88jdVmyaafnZgVINn5Fqx.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "5001", "title": "비포 나잇 폴스", "year": 2000, "posterPath": "/4WD4RfjWO3DlwPyZbZryLKft7ZD.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "43423", "title": "바람이 우리를 데려다 주리라", "year": 1999, "posterPath": "/o6C2VWqqyfLwrh8tUiGXDCZKEN8.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "123707", "title": "Next Stop Paradise", "year": 1998, "posterPath": "/vaKLyqTtL9F03ZwR9b29yyzMmHS.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "48254", "title": "Hardboiled Egg", "year": 1997, "posterPath": "/hYi5SEE8HKBpdDvvxYxC0GL5MfB.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "48012", "title": "불한당들", "year": 1996, "posterPath": "/wWD2yOh2NSNlUu4k3qcB2UeV3aZ.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "49974", "title": "신의 코미디", "year": 1996, "posterPath": "/wgWlGMdmkuapaYCsOpxYbngeKOH.jpg", "won": true},
+        {"movieId": "37975", "title": "스타 메이커", "year": 1995, "posterPath": "/d7vLVVDIWo7F5OPRsxxy0QjLCgg.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "241", "title": "올리버 스톤의 킬러", "year": 1994, "posterPath": "/2Lg9UrAv6MBqtUOG7cvizUDYzfq.jpg", "won": true}
+      ]},
+      {"awardYear": 1993, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "14135", "title": "배드 보이 버비", "year": 1993, "posterPath": "/Ag1jvBqJmi0ND2s0f7T8y56e4oQ.jpg", "won": true}
+      ]},
+      {"awardYear": 1992, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "59577", "title": "Death of a Neapolitan Mathematician", "year": 1992, "posterPath": "/iHYyBxw4ATQ9QTyXCOm5V6H0IRT.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "104482", "title": "The Divine Comedy", "year": 1991, "posterPath": "/gLRWIn5f0gH9Z8h79CiBupJOJUy.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "2891", "title": "내 책상 위의 천사", "year": 1990, "posterPath": "/sDICHxQRDkS4TvIDcUgO9URJxu1.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "203986", "title": "And Then There Was Light", "year": 1989, "posterPath": "/4r1fj4sRWxGitGyAwd5WYxFeddy.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "103203", "title": "The Camp at Thiaroye", "year": 1988, "posterPath": "/fy6jGWYOgI2LxXuUboJke9lMEMI.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "128900", "title": "Hip Hip Hurrah!", "year": 1987, "posterPath": "/1JqARM4DsjezjIhTpnxKqu6a4OH.jpg", "won": true}
+      ]},
+      {"awardYear": 1986, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "204130", "title": "A Tale of Love", "year": 1986, "posterPath": "/szQcoc9tAW9xC2UDeFZGchLTd6k.jpg", "won": true},
+        {"movieId": "143119", "title": "Wild Pigeon", "year": 1986, "posterPath": "/2hYEwa8qnRtwvNiRlk5gvsd4z4y.jpg", "won": true}
+      ]},
+      {"awardYear": 1985, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "182469", "title": "가르델의 망명", "year": 1985, "posterPath": "/zQRi8YujjyglVuBiMjDOGjB5xFs.jpg", "won": true}
+      ]},
+      {"awardYear": 1984, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "47450", "title": "달의 애인들", "year": 1985, "posterPath": "/hai2rEua8ky9xenKKqYVjDQzxiP.jpg", "won": true}
+      ]},
+      {"awardYear": 1983, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "146398", "title": "Biquefarre", "year": 1984, "posterPath": "/jYcofdLhwPdqK8zifIrKSFT7pOi.jpg", "won": true}
+      ]},
+      {"awardYear": 1982, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "204164", "title": "Imperative", "year": 1982, "posterPath": "/bLtthm96G9RhJhJVEzjKXgkWUAc.jpg", "won": true}
+      ]},
+      {"awardYear": 1981, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "57967", "title": "좋은 꿈", "year": 1981, "posterPath": "/4TSmNeUdA1EtGyqKS7UH00i9kew.jpg", "won": true},
+        {"movieId": "203158", "title": "They Don't Wear Black Tie", "year": 1981, "posterPath": "/r0jXCh59NOJaFKtf9tqglIm3n7N.jpg", "won": true}
+      ]},
+      {"awardYear": 1968, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "59048", "title": "Our Lady of the Turks", "year": 1968, "posterPath": "/bJU0JR1rJErRZ7wm7Jh59VlfckA.jpg", "won": true},
+        {"movieId": "204172", "title": "Socrates", "year": 1968, "posterPath": null, "won": true}
+      ]},
+      {"awardYear": 1967, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "49783", "title": "중국은 가깝다", "year": 1967, "posterPath": "/dOT43wkiudczwiqQVaIsT4AZ7YR.jpg", "won": true},
+        {"movieId": "1629", "title": "중국 여인", "year": 1967, "posterPath": "/aQacTbz1S0EwTmrx4CxobALHlEr.jpg", "won": true}
+      ]},
+      {"awardYear": 1966, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "33382", "title": "Chappaqua", "year": 1966, "posterPath": "/6FVbQs0cG8Cp76Yoar173bhKFs2.jpg", "won": true},
+        {"movieId": "89785", "title": "Yesterday Girl", "year": 1967, "posterPath": "/6bYaY1vzN9pHdJvSCBQjKI23deq.jpg", "won": true}
+      ]},
+      {"awardYear": 1965, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "148782", "title": "I Am Twenty", "year": 1965, "posterPath": "/bSIdWdiHYhUsmEgSNdCdKmsGS6z.jpg", "won": true},
+        {"movieId": "204182", "title": "Modiga mindre män", "year": 1968, "posterPath": "/9Q9Lt2E7wqOUjPzKddQkFYIDPiu.jpg", "won": true},
+        {"movieId": "36265", "title": "사막의 시몬", "year": 1965, "posterPath": "/dCTLvPK8vcFPEOJJIIkHjlRxkfA.jpg", "won": true}
+      ]},
+      {"awardYear": 1964, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "24192", "title": "마태복음", "year": 1965, "posterPath": "/6hcxPxaAMfp0EMScEnj4OVrAYrk.jpg", "won": true},
+        {"movieId": "71317", "title": "햄릿", "year": 1964, "posterPath": "/iIrhO8vWNdE5EAgoqsojUcsTN8V.jpg", "won": true}
+      ]},
+      {"awardYear": 1963, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "2593", "title": "도깨비불", "year": 1963, "posterPath": "/t5bSRJptcGpwoiEUZhc8038xCSh.jpg", "won": true},
+        {"movieId": "204188", "title": "Introduction to Life", "year": 1962, "posterPath": "/e7cILbFsJ5egusgzUJr9SO5qOT4.jpg", "won": true}
+      ]},
+      {"awardYear": 1962, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "1626", "title": "비브르 사 비", "year": 1962, "posterPath": "/fWrfvFe0yaNOoB88RrsOSMOaxG5.jpg", "won": true}
+      ]},
+      {"awardYear": 1961, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "204194", "title": "Peace to Him Who Enters", "year": 1961, "posterPath": "/cVTPsBG3KkyRO8x4LPVWDCJrrgt.jpg", "won": true}
+      ]},
+      {"awardYear": 1960, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "8422", "title": "로코와 그의 형제들", "year": 1960, "posterPath": "/9O4pU1lyPdnLQOB7tHKgYV7Mno6.jpg", "won": true}
+      ]},
+      {"awardYear": 1959, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "29453", "title": "마술사", "year": 1958, "posterPath": "/z7NRRQjxFhOqsF1ADz4Ko20PCe4.jpg", "won": true}
+      ]},
+      {"awardYear": 1958, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "2574", "title": "연인들", "year": 1958, "posterPath": "/ybxDCCvbJMgonQ2Hes6Drnuqkup.jpg", "won": true},
+        {"movieId": "156135", "title": "도전", "year": 1958, "posterPath": "/oxO2gHT0xNHk2dGyd377NMaLSvu.jpg", "won": true}
+      ]},
+      {"awardYear": 1954, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "43336", "title": "이그젝티브 쉬트", "year": 1954, "posterPath": "/dQ5LdPOkRwlTTl3ocObuNGKB1of.jpg", "won": true}
+      ]},
+      {"awardYear": 1952, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "122946", "title": "La Bergère et le Ramoneur", "year": 1953, "posterPath": "/nHkCQlRDpSaXLja8G28MZdpKsAr.jpg", "won": true},
+        {"movieId": "47026", "title": "맨디", "year": 1952, "posterPath": "/8bwWXoxCjCUDJN6hKPCtUWUzPux.jpg", "won": true}
+      ]},
+      {"awardYear": 1951, "source": "https://en.wikipedia.org/wiki/Grand_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "702", "title": "욕망이라는 이름의 전차", "year": 1951, "posterPath": "/EDkKURyiL5HXAlAYrgwtah7AFF.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "venice-jury",
+    "label": "심사위원특별상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.labiennale.org/en/news/official-awards-83rd-venice-international-film-festival", "items": [
+        {"movieId": "1755291", "title": "나자", "year": 2026, "posterPath": "/AguwqW48n0hHonbZxm9HVJVB9Xy.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.labiennale.org/en/news/official-awards-82nd-venice-international-film-festival", "items": [
+        {"movieId": "1457188", "title": "구름 아래", "year": 2025, "posterPath": "/oTvjSvuo6slnnKO2q32eNXlQcPB.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.labiennale.org/en/news/official-awards-81st-venice-international-film-festival", "items": [
+        {"movieId": "1064021", "title": "4월", "year": 2025, "posterPath": "/hYzuvADKw6mJs9gbieSBubdzbig.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "1121956", "title": "푸른 장벽", "year": 2023, "posterPath": "/g6GVJuMuO77fgku9bu3suGqWhxu.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "974521", "title": "노 베어스", "year": 2022, "posterPath": "/6geakkVOATeZisGLmR872S7PcBE.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "660708", "title": "일 부코", "year": 2021, "posterPath": "/yQBROIACw3Tyk1h6TaGq8anJeEC.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "587609", "title": "친애하는 동지들!", "year": 2020, "posterPath": "/cSGuuDsKoU3R0HF0alWHvUjLqU3.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "618215", "title": "예전의 마피아가 아니다", "year": 2019, "posterPath": "/boh4U4nXIrbwVjYcD8IChDE0cKQ.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "400090", "title": "나이팅게일", "year": 2018, "posterPath": "/eGKlWG7ptGyHWP3TFQ7xMewyF8r.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "468210", "title": "스위트 컨트리", "year": 2018, "posterPath": "/szJdZCSiEIYybmPymoP2UTEvOUC.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "316154", "title": "버려진 자들의 땅", "year": 2017, "posterPath": "/7o14VaMphEIzPwzeW6FP3A6zb4W.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "352196", "title": "더 테러리스트", "year": 2015, "posterPath": "/o5CU0fWSJ1KtYvyIcYfBDSt2QXW.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "283706", "title": "시바스", "year": 2014, "posterPath": "/pEHGmYyCqXJTNpVHGAmN5rP21XM.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Special_Jury_Prize_(Venice_Film_Festival)", "items": [
+        {"movieId": "210228", "title": "경관의 아내", "year": 2013, "posterPath": "/ji0u8mpnzhIpbrJ2vot9TDFAsHn.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "berlin-directing",
+    "label": "감독상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.berlinale.de/media/download/preise-jurys/berlinale-preise-2026.pdf#page=4", "items": [
+        {"movieId": "1378791", "title": "내가 사랑한 빌 에반스", "year": 2026, "posterPath": "/zXZel9xntywX8PV7GgeP5fRYH33.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2025.pdf#page=5", "items": [
+        {"movieId": "1421153", "title": "생식지지", "year": 2025, "posterPath": "/enIDhMFB9Bs8UNZBI9Muo2XGDmL.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2024.pdf#page=5", "items": [
+        {"movieId": "1172241", "title": "페페", "year": 2024, "posterPath": "/kp48PDp0fdsBPYLXJ6VUiYBzJfV.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "920767", "title": "북두칠성", "year": 2023, "posterPath": "/qQOP4bvhLAg7Bq8NtYHh9YOx7z2.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "768757", "title": "칼날의 양면", "year": 2022, "posterPath": "/1Lek24wzCrFDtOLpNhVQkELFOt6.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "669661", "title": "내츄럴 라이트", "year": 2021, "posterPath": "/4C8aCicw2v8HnL0wBvtxNMW5ys6.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "662401", "title": "도망친 여자", "year": 2020, "posterPath": "/hLu9MoDJyKgkEV2avJMiyTjVzwF.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "500895", "title": "나는 집에 있었지만…", "year": 2019, "posterPath": "/mRYfg0OSWOvJuMvTfdBICkM43m.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "399174", "title": "개들의 섬", "year": 2018, "posterPath": "/zxGNitTN22n5eVoCaR52zPV4zA5.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "429199", "title": "희망의 건너편", "year": 2017, "posterPath": "/qtoUK90zIg1BsUr7phlxUp4bYSW.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "374465", "title": "다가오는 것들", "year": 2016, "posterPath": "/U0MftfwXK3pwt3golMcds1X9W6.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "319993", "title": "아페림!", "year": 2015, "posterPath": "/fQyRszfnlXPFqQSWlqvdDDo42Ze.jpg", "won": true},
+        {"movieId": "319999", "title": "바디", "year": 2015, "posterPath": "/JedrVBj4yM140rECdrfNFXsCVZ.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "85350", "title": "보이후드", "year": 2014, "posterPath": "/8sF4DESzpmkS3ed2nrzjBcr3u86.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "113148", "title": "프린스 아발란체", "year": 2013, "posterPath": "/kCfs93bW6FdLIZoYN5pYILysyx4.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "88284", "title": "바바라", "year": 2012, "posterPath": "/aL2nbBZwDZ7ng2XhKm8iDzy0nvc.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "70768", "title": "Sleeping Sickness", "year": 2011, "posterPath": "/f3ADST5k4qTkAlkJnvyAJ5kPvSN.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "11439", "title": "유령 작가", "year": 2010, "posterPath": "/iyteuJFvGy8a1WbHdKRKuO4QBYg.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "37181", "title": "어바웃 엘리", "year": 2009, "posterPath": "/lSNMCWXdWdt6Oh7OluHaJ3zCU2a.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "7345", "title": "데어 윌 비 블러드", "year": 2007, "posterPath": "/9TXTAEifsmTBFgxMPcr6CITaRxE.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "15048", "title": "보포트", "year": 2007, "posterPath": "/z5b8BKya5rtJqqPAvKe6YCTglOS.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "7872", "title": "관타나모로 가는 길", "year": 2006, "posterPath": "/7Gj62YEHMHdskXO8JP7NUePVgJc.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "2117", "title": "소피 숄의 마지막 날들", "year": 2005, "posterPath": "/2Q0Y9cr3tHPDoG664bSBddmAcx6.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "1279", "title": "사마리아", "year": 2004, "posterPath": "/tO5jMPnb7I25MafLUZKRBVPHCae.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "78208", "title": "그의 형제", "year": 2003, "posterPath": "/pkZH5lsNsaEGURUrvt8ge5H4AuK.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "49696", "title": "월요일 아침", "year": 2002, "posterPath": "/zVPVRDWsIc2N9s90CWLptvcJHaY.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "44704", "title": "Betelnut Beauty", "year": 2001, "posterPath": "/48JB4lNQmnLB1E52TbOS5QEp7CS.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "1850", "title": "맨 온 더 문", "year": 1999, "posterPath": "/msOZS07xRIFnapwp3fprGbKEAfT.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "1363", "title": "하이 로 컨츄리", "year": 1998, "posterPath": "/1bC63XzaUEWJArFUQFKwUy77lZS.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "22797", "title": "푸줏간 소년", "year": 1998, "posterPath": "/9KrClE5Ax6wzCAwgaGRhQI2Eolk.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "263164", "title": "Port Djema", "year": 1997, "posterPath": "/j1OralV7NdQ8vqQBCqJf4AnY22n.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "31174", "title": "리차드 3세", "year": 1995, "posterPath": "/cBg1AMH1ucPsDlNMfcHlrreQXQX.jpg", "won": true},
+        {"movieId": "256070", "title": "The Sun Has Ears", "year": 1996, "posterPath": "/9ZdMvplNFqQk8fN6EOxOlMvCJxb.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "76", "title": "비포 선라이즈", "year": 1995, "posterPath": "/o7mLGNdzY1z6w2bQv0NJNOoVKks.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "109", "title": "세 가지 색: 화이트", "year": 1994, "posterPath": "/fO7LSxFABZD7LZfaVjyE2CSdpPD.jpg", "won": true}
+      ]},
+      {"awardYear": 1993, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "14832", "title": "The Cement Garden", "year": 1993, "posterPath": "/dnEoE3tHBStCXZx2i9qsUYkwucu.jpg", "won": true}
+      ]},
+      {"awardYear": 1992, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "71721", "title": "더 캡틴", "year": 1991, "posterPath": "/sRDf7NI7MgTPbc4wmxWHTH5Mrs7.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "274", "title": "양들의 침묵", "year": 1991, "posterPath": "/hOr56UKAsB9waNDHhriOntCjHTJ.jpg", "won": true},
+        {"movieId": "59241", "title": "Ultrà", "year": 1991, "posterPath": "/dPXTyNFaj4hjC7VcRy5kTHzoXlc.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "4339", "title": "더 걸", "year": 1990, "posterPath": "/vIb7Dkzh1R8Ber8dXuIurz5XS4l.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "245184", "title": "I Love, You Love", "year": 1988, "posterPath": "/50isBItKAZatAX5qy770xZhhwWH.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "2039", "title": "문스트럭", "year": 1987, "posterPath": "/2mnVWpvsHEHHnfvLn1NXYVvBGl5.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "792", "title": "플래툰", "year": 1986, "posterPath": "/2yLt2UPs7ivdkbG1bosBuuQYTF1.jpg", "won": true}
+      ]},
+      {"awardYear": 1986, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "148786", "title": "The Journey of a Young Composer", "year": 1985, "posterPath": "/sJqNgoMSWGrOdCdlDk7C30HPEBv.jpg", "won": true}
+      ]},
+      {"awardYear": 1985, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "13681", "title": "마음의 고향", "year": 1984, "posterPath": "/qb3v6BErGE5aPxi3uTFHWVI4qiy.jpg", "won": true}
+      ]},
+      {"awardYear": 1984, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "60612", "title": "발랜도 발랜도", "year": 1983, "posterPath": "/cAWB2CFtLg2cKYlQqbaHPEA2vBF.jpg", "won": true}
+      ]},
+      {"awardYear": 1983, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "10293", "title": "해변의 폴린", "year": 1983, "posterPath": "/hC0qPbFxzecN7Mvmh6CJAtdtl7b.jpg", "won": true}
+      ]},
+      {"awardYear": 1982, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "32480", "title": "Il Marchese del Grillo", "year": 1981, "posterPath": "/ew6UD5tZhADSctIhkbN9RSoyBVv.jpg", "won": true}
+      ]},
+      {"awardYear": 1980, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "49139", "title": "신뢰", "year": 1980, "posterPath": "/ba8nzKYP4CclMTKwPRodyr55e4X.jpg", "won": true}
+      ]},
+      {"awardYear": 1979, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "160415", "title": "Winterborn", "year": 1978, "posterPath": "/dJFOqqGo2oQz5FfaQ1yXhUCyByP.jpg", "won": true}
+      ]},
+      {"awardYear": 1978, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "227347", "title": "Advantage", "year": 1977, "posterPath": "/gDFLg66seJ99sXAUdC3vMjwy0w8.jpg", "won": true}
+      ]},
+      {"awardYear": 1977, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "263816", "title": "Black Litter", "year": 1977, "posterPath": "/hlYqaMfDBrXPaPhfeiyBUm8P0L8.jpg", "won": true}
+      ]},
+      {"awardYear": 1976, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "67177", "title": "Caro Michele", "year": 1976, "posterPath": "/oPj0QxpiHJdUI83uhUtHEtJq9ov.jpg", "won": true}
+      ]},
+      {"awardYear": 1975, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "48623", "title": "One Hundred Days After Childhood", "year": 1975, "posterPath": "/elDC7iEOvQRSlG5zBf9LBXPD2ef.jpg", "won": true}
+      ]},
+      {"awardYear": 1972, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "105576", "title": "디 올드 메이드", "year": 1972, "posterPath": "/83wOLbOJuMrbqBl7fcA1h2mrhI6.jpg", "won": true}
+      ]},
+      {"awardYear": 1968, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "105584", "title": "얼음에 얼린 박하", "year": 1967, "posterPath": "/vBoDIvqSU88rWLcpzNmnstc8FBV.jpg", "won": true}
+      ]},
+      {"awardYear": 1967, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "225725", "title": "The Rats Woke Up", "year": 1967, "posterPath": "/2QFrFM7wN09sYvaatiHBRwuX7w6.jpg", "won": true}
+      ]},
+      {"awardYear": 1966, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "114333", "title": "사냥", "year": 1966, "posterPath": "/2lODWq6rLdcb8hLuQpt9qHSAatW.jpg", "won": true}
+      ]},
+      {"awardYear": 1965, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "35790", "title": "외로운 아내", "year": 1964, "posterPath": "/jPp3oUuaqSZjbCdeyhh8vKs3Z5I.jpg", "won": true}
+      ]},
+      {"awardYear": 1964, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "60567", "title": "대도시", "year": 1963, "posterPath": "/ryV9qzEr6x8KoiCNPpQTWswKSLr.jpg", "won": true}
+      ]},
+      {"awardYear": 1963, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "80988", "title": "어린 아프로디테", "year": 1963, "posterPath": "/d2jqAtEH6QrQd1bLE9bmzmQulUc.jpg", "won": true}
+      ]},
+      {"awardYear": 1962, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "27523", "title": "살바토레 줄리아노", "year": 1962, "posterPath": "/4vUw9HxqzpPm08Rpm9YlAK9RdkY.jpg", "won": true}
+      ]},
+      {"awardYear": 1961, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "269031", "title": "The Miracle of Father Malachia", "year": 1961, "posterPath": "/wAhmfE01KVggcsReC4oBhyKEuSN.jpg", "won": true}
+      ]},
+      {"awardYear": 1960, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "269", "title": "네 멋대로 해라", "year": 1960, "posterPath": "/nBmnWG7qj9J1wWhDWurfxWfiyN9.jpg", "won": true}
+      ]},
+      {"awardYear": 1959, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "1059", "title": "숨겨진 요새의 세 악인", "year": 1958, "posterPath": "/aFKbBfnAgrliCperaLb8xZPjvSQ.jpg", "won": true}
+      ]},
+      {"awardYear": 1958, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "153766", "title": "Jun'ai Monogatari", "year": 1957, "posterPath": "/2ODAn0ziPflQaInE5hRcT5UPbDD.jpg", "won": true}
+      ]},
+      {"awardYear": 1957, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "217648", "title": "Fathers and Sons", "year": 1957, "posterPath": "/jNEuDVz1UbFL0xUpFHoeu8xdmyl.jpg", "won": true}
+      ]},
+      {"awardYear": 1956, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Director", "items": [
+        {"movieId": "43256", "title": "오텀 리브스", "year": 1956, "posterPath": "/9WdCLe9vMgWic184e19JOFXm4Od.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "berlin-screenplay",
+    "label": "각본상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.berlinale.de/media/download/preise-jurys/berlinale-preise-2026.pdf#page=4", "items": [
+        {"movieId": "1527449", "title": "니나 로자", "year": 2026, "posterPath": "/wnQXp1CJhBDhY2ZyNQdswls3FMD.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2025.pdf#page=5", "items": [
+        {"movieId": "1410189", "title": "콘티넨탈 '25", "year": 2025, "posterPath": "/pYfnryxjD6rMZB8KgIvR8Urqicd.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2024.pdf#page=5", "items": [
+        {"movieId": "1232781", "title": "다잉", "year": 2024, "posterPath": "/rWNIjFskqALgDWrbPxnNfqSEYT.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "666942", "title": "뮤직", "year": 2023, "posterPath": "/1umDdnIslIJZOxZ5WSbEt7aTVCF.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "915960", "title": "라비예 쿠르나즈 vs. 조지 W. 부시", "year": 2022, "posterPath": "/inyiU5YU0jlhg5LeqMUo0KFNFqZ.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "795797", "title": "인트로덕션", "year": 2021, "posterPath": "/iD4vpBIgAchmmvJ3vfAnuDqIAxd.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "614292", "title": "배드 테일즈", "year": 2020, "posterPath": "/pPEWeMt3UdrOrRTy6TU4AB5Ule9.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "574436", "title": "나폴리: 작은 갱들의 도시", "year": 2019, "posterPath": "/l4Vq8I6kPlq92OQKleWu5m8VX4g.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "477654", "title": "박물관 도적단", "year": 2018, "posterPath": "/bFbhxPfaNB5oXAIag4fDpVyAXyj.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "429191", "title": "판타스틱 우먼", "year": 2017, "posterPath": "/2msHctIBQFNnjeHMmgKLe9UldLK.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "377158", "title": "사랑에 빠진 여자", "year": 2016, "posterPath": "/eIVXnlRTXGgqDhxG1eMdtG7lNtp.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "319994", "title": "자개 단추", "year": 2015, "posterPath": "/AtrToa2xgeHrvIZISoVcRqe9iyT.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "254721", "title": "거룩한 소녀 마리아", "year": 2014, "posterPath": "/gujJVSEwjQnwl0Q85tn937Csxu0.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "160171", "title": "닫힌 커튼", "year": 2013, "posterPath": "/nEsS2lF3D8fsxi0e7dEBZLmGd97.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "88273", "title": "로얄 어페어", "year": 2012, "posterPath": "/3UHSKD56Md0EjQdPck55b6n0GdQ.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "82624", "title": "더 포기브니스 오브 블러드", "year": 2011, "posterPath": "/z7710f2bWJgAqtM3Ck7UtL7Ex17.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "129955", "title": "Apart Together", "year": 2010, "posterPath": "/4MnL3aWFlsURKeRpSVeVQcgTvQ1.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "28089", "title": "메신저", "year": 2009, "posterPath": "/p4fJyH7mMbasiFYwiw2nE7D6pMY.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Silver_Bear_for_Best_Screenplay", "items": [
+        {"movieId": "31205", "title": "In Love We Trust", "year": 2008, "posterPath": "/6JIzoAgfJeDxqUDw1StoKGyhZUS.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "berlin-grand-prix",
+    "label": "심사위원대상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.berlinale.de/media/download/preise-jurys/berlinale-preise-2026.pdf#page=4", "items": [
+        {"movieId": "1401106", "title": "구원은 없다", "year": 2026, "posterPath": "/zZykzNty5NxEJThZpfg3XiuLT8j.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2025.pdf#page=5", "items": [
+        {"movieId": "1172265", "title": "마지막 푸른빛", "year": 2025, "posterPath": "/4LV2kTS54D7v1da2ooQ8knhptLh.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2024.pdf#page=5", "items": [
+        {"movieId": "1146410", "title": "여행자의 필요", "year": 2024, "posterPath": "/fNhyJp2fy47vg66LZ8aA2b0tsVQ.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "900379", "title": "어파이어", "year": 2023, "posterPath": "/lgMLbDWoODpmxkso3Xc22woUyPW.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "928713", "title": "소설가의 영화", "year": 2022, "posterPath": "/cJ1vMFV8TizNsRUQIsS7GrIVH2j.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "795811", "title": "우연과 상상", "year": 2021, "posterPath": "/qdGy0fp0NabutYcANGetM9M15fh.jpg", "won": true}
+      ]},
+      {"awardYear": 2020, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "595671", "title": "전혀 아니다, 별로 아니다, 가끔 그렇다, 항상 그렇다", "year": 2020, "posterPath": "/7yiSyQhhjTFphhfCUcn05tCQxyG.jpg", "won": true}
+      ]},
+      {"awardYear": 2019, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "509364", "title": "신의 은총으로", "year": 2019, "posterPath": "/1lC9flylLQJgKpDCRx92W21s8T9.jpg", "won": true}
+      ]},
+      {"awardYear": 2018, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "444400", "title": "얼굴", "year": 2018, "posterPath": "/oYP6edjh4JQ3XpdGrSSGnluBivK.jpg", "won": true}
+      ]},
+      {"awardYear": 2017, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "436340", "title": "펠리시테", "year": 2017, "posterPath": "/qxODnuQgjj8N5ZKHLYCrSpz8tJx.jpg", "won": true}
+      ]},
+      {"awardYear": 2016, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "377156", "title": "사라예보의 죽음", "year": 2016, "posterPath": "/iyhDuqaqm3NHDe9HqQVO236WDyb.jpg", "won": true}
+      ]},
+      {"awardYear": 2015, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "319995", "title": "더 클럽", "year": 2015, "posterPath": "/2I3Jorx96I4dRevKlKDMkCFhQ1R.jpg", "won": true}
+      ]},
+      {"awardYear": 2014, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "120467", "title": "그랜드 부다페스트 호텔", "year": 2014, "posterPath": "/vsibrPwiJlZHhlrX5f4xFptX3q4.jpg", "won": true}
+      ]},
+      {"awardYear": 2013, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "159942", "title": "어느 남편의 부인 살리기", "year": 2013, "posterPath": "/lMnrROmZBRfnAxjfNItQf184Xll.jpg", "won": true}
+      ]},
+      {"awardYear": 2012, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "110383", "title": "바람처럼", "year": 2012, "posterPath": "/iU0eltZRU5lAyxLLHIrn1cWUMuW.jpg", "won": true}
+      ]},
+      {"awardYear": 2011, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "81401", "title": "토리노의 말", "year": 2011, "posterPath": "/wZRROvVJWfuQNYV7Zzerv1Bmh6x.jpg", "won": true}
+      ]},
+      {"awardYear": 2010, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "39840", "title": "휘파람을 불고 싶다", "year": 2010, "posterPath": "/lsfoNzhjopU6FDtX8RzRqsrWXY2.jpg", "won": true}
+      ]},
+      {"awardYear": 2009, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "33809", "title": "에브리원 엘스", "year": 2009, "posterPath": "/oDnEzUmd3xBF28rQPok5FH7ByTR.jpg", "won": true},
+        {"movieId": "39488", "title": "Giant", "year": 2009, "posterPath": "/bAMkRRIApE2APQMttwMVzi3XFiK.jpg", "won": true}
+      ]},
+      {"awardYear": 2008, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "8847", "title": "관리운용규정", "year": 2008, "posterPath": "/v2QCXsisMLYsozC2qJtYGa3Rvsi.jpg", "won": true}
+      ]},
+      {"awardYear": 2007, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "78115", "title": "타인", "year": 2007, "posterPath": "/7jxxVLx3DgT9LM8lwOE8xVl27lF.jpg", "won": true}
+      ]},
+      {"awardYear": 2006, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "13209", "title": "오프사이드", "year": 2006, "posterPath": "/oVLZG2Q412d52w4mqqszCrANMDU.jpg", "won": true},
+        {"movieId": "15845", "title": "소프", "year": 2006, "posterPath": "/9Hiq0x0uX5HbhwJkximg0am11ua.jpg", "won": true}
+      ]},
+      {"awardYear": 2005, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "11728", "title": "Peacock", "year": 2005, "posterPath": "/c89lKLCc9BwfqoRTqT9cO5BlM0K.jpg", "won": true}
+      ]},
+      {"awardYear": 2004, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "49681", "title": "Lost Embrace", "year": 2004, "posterPath": "/mzSOWZegxvPdgwgiH4LG6b2mfxM.jpg", "won": true}
+      ]},
+      {"awardYear": 2003, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "2757", "title": "어댑테이션", "year": 2002, "posterPath": "/mi4sFNf7wVdnzhR3NYprSOQpBXR.jpg", "won": true}
+      ]},
+      {"awardYear": 2002, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "316", "title": "Grill Point", "year": 2002, "posterPath": "/bMdeYeO8ylTqJDVnEPECdhroEg8.jpg", "won": true}
+      ]},
+      {"awardYear": 2001, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "12659", "title": "북경 자전거", "year": 2001, "posterPath": "/mLV069qksuhxn34fxPeetFIFuIa.jpg", "won": true}
+      ]},
+      {"awardYear": 2000, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "12276", "title": "집으로 가는 길", "year": 1999, "posterPath": "/vfK0CfUoXwCMy8UuVP3uNfFpsiQ.jpg", "won": true}
+      ]},
+      {"awardYear": 1999, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "139", "title": "미후네", "year": 1999, "posterPath": "/6TLakgj4tDath3gFsuNviqxQXLB.jpg", "won": true}
+      ]},
+      {"awardYear": 1998, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "586", "title": "왝 더 독", "year": 1997, "posterPath": "/pKl49ecMnCMX5XK5LUdxulxHLNi.jpg", "won": true}
+      ]},
+      {"awardYear": 1997, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "54291", "title": "하류", "year": 1997, "posterPath": "/a2hTwQ63MeZKZ2YVNzRUEq7MH4R.jpg", "won": true}
+      ]},
+      {"awardYear": 1996, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "27098", "title": "아름다운 청춘", "year": 1995, "posterPath": "/iIzl9GbCmk39Mgla3jnpRZLpQnC.jpg", "won": true}
+      ]},
+      {"awardYear": 1995, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "10149", "title": "스모크", "year": 1995, "posterPath": "/1WMUaTQaj2dQrhsPI3Px0OR9eTF.jpg", "won": true}
+      ]},
+      {"awardYear": 1994, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "12527", "title": "딸기와 초콜렛", "year": 1993, "posterPath": "/2lIHeaWlnTgvfS5LWcvG2n8d4G0.jpg", "won": true}
+      ]},
+      {"awardYear": 1993, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "11044", "title": "아리조나 드림", "year": 1993, "posterPath": "/jNhRjc1Q9l6tFo5aHdl8UZJPdKy.jpg", "won": true}
+      ]},
+      {"awardYear": 1992, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "41194", "title": "엠마와 부베의 사랑", "year": 1992, "posterPath": "/pia4mk3La1AobGnMnf54fvohmHh.jpg", "won": true}
+      ]},
+      {"awardYear": 1991, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "175956", "title": "컨빅션", "year": 1991, "posterPath": "/9yHaJngTlPQHB8eZEqGogTcuQZI.jpg", "won": true},
+        {"movieId": "104869", "title": "Satan", "year": 1991, "posterPath": "/jPHLccgbcEaPeyhxnyi0U1iAjos.jpg", "won": true}
+      ]},
+      {"awardYear": 1990, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "97039", "title": "무기력 증후군", "year": 1989, "posterPath": "/moBGrR1YAX77AAceXrrDKSxRzRl.jpg", "won": true}
+      ]},
+      {"awardYear": 1989, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "258477", "title": "Evening Bell", "year": 1989, "posterPath": "/9svm7uB84F6ldkgNda3xExUwefr.jpg", "won": true}
+      ]},
+      {"awardYear": 1988, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "71336", "title": "코미짜르", "year": 1967, "posterPath": "/uUgKgcVgZsZy6hw4gaRsmfQWb6F.jpg", "won": true}
+      ]},
+      {"awardYear": 1987, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "103393", "title": "바다와 독약", "year": 1986, "posterPath": "/AvDpxWlgrrs1ipm2jWAWo6dz1Hu.jpg", "won": true}
+      ]},
+      {"awardYear": 1986, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "60732", "title": "미사는 끝났다", "year": 1985, "posterPath": "/eCdfHMyFRc5uDG2cdIOlc5rBGUd.jpg", "won": true}
+      ]},
+      {"awardYear": 1985, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "263403", "title": "Flowers of Reverie", "year": 1985, "posterPath": "/gqEjGiCcV3XCbIjMItbzJdukKrj.jpg", "won": true}
+      ]},
+      {"awardYear": 1984, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "246896", "title": "Funny Dirty Little War", "year": 1983, "posterPath": "/AlsJZuEslZnw15CouwINoJh3nk4.jpg", "won": true}
+      ]},
+      {"awardYear": 1983, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "263547", "title": "A Season in Hakkari", "year": 1983, "posterPath": "/AqkC1e9Jl7YGKkN1Lxwb4cVPiZ4.jpg", "won": true}
+      ]},
+      {"awardYear": 1982, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "135625", "title": "Shivers", "year": 1981, "posterPath": "/pxRSy34ZyL6ElWp1dibd1Yx3RWK.jpg", "won": true}
+      ]},
+      {"awardYear": 1981, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "214386", "title": "Akaler Shandhaney", "year": 1981, "posterPath": "/xLPRkkZ1x6gCZjbsFd1MaeQA3u.jpg", "won": true}
+      ]},
+      {"awardYear": 1980, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "53648", "title": "Seeking Asylum", "year": 1979, "posterPath": "/s0K86nWeHMZnUzcnEhmhQduvLkY.jpg", "won": true}
+      ]},
+      {"awardYear": 1979, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "40939", "title": "알렉산드리아… 왜?", "year": 1979, "posterPath": "/jhqEBeRc6QKqlDFLKZK4f3gymrq.jpg", "won": true}
+      ]},
+      {"awardYear": 1978, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "195560", "title": "The Fall", "year": 1976, "posterPath": "/6X2rNuXg1LTaodsgkwZLe7FJZE.jpg", "won": true}
+      ]},
+      {"awardYear": 1977, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "32097", "title": "아마도 악마가", "year": 1977, "posterPath": "/6wBUp7iagH0NeRqPPhYxtx0wsXq.jpg", "won": true}
+      ]},
+      {"awardYear": 1976, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "116982", "title": "카노아: 부끄러운 기억", "year": 1975, "posterPath": "/dRXEROGigwqxec0mohlbDnXYbnw.jpg", "won": true}
+      ]},
+      {"awardYear": 1975, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "5602", "title": "The Common Man", "year": 1975, "posterPath": "/4Yo9YU2bHI0ujOWxgi1koeSMuqb.jpg", "won": true},
+        {"movieId": "55343", "title": "오버로드", "year": 1975, "posterPath": "/2bpWZ9RwFRUwtu86v1v60p6QuYR.jpg", "won": true}
+      ]},
+      {"awardYear": 1974, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "8425", "title": "생 폴의 시계상", "year": 1974, "posterPath": "/7MyrJmo92xdc3inyP2d5PVgXaoB.jpg", "won": true}
+      ]},
+      {"awardYear": 1973, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "134177", "title": "There's No Smoke Without Fire", "year": 1973, "posterPath": "/1R5AdxBFdKUJSRkw2dDe3p602Lf.jpg", "won": true}
+      ]},
+      {"awardYear": 1972, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "32082", "title": "종합병원", "year": 1971, "posterPath": "/mOxi0lUCv8F9HqS8u0cEIthwhc7.jpg", "won": true}
+      ]},
+      {"awardYear": 1971, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "33583", "title": "데카메론", "year": 1971, "posterPath": "/y4wqhMP8uYnluUzOmniH3PMEVzz.jpg", "won": true}
+      ]},
+      {"awardYear": 1968, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "62842", "title": "Innocence Unprotected", "year": 1968, "posterPath": "/aC9ki6dgyDyP0RIyHHTZUgjRywh.jpg", "won": true},
+        {"movieId": "67217", "title": "사인즈 오브 라이프", "year": 1968, "posterPath": "/9j5sUu1aBnEuccARKFdWHJANqu9.jpg", "won": true},
+        {"movieId": "268656", "title": "Something Like Love", "year": 1968, "posterPath": null, "won": true}
+      ]},
+      {"awardYear": 1967, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "4837", "title": "수집가", "year": 1967, "posterPath": "/1XQI5AzZdRwjEwQmK4DaduQmUAf.jpg", "won": true},
+        {"movieId": "262617", "title": "Next Year, Same Time", "year": 1967, "posterPath": "/IIgrbK7duALJgaRp3vZdcLxfZC.jpg", "won": true}
+      ]},
+      {"awardYear": 1966, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "268864", "title": "더 체이서즈", "year": 1965, "posterPath": "/nZ0Haa9zSbavbSwweWsyJLuN7Dy.jpg", "won": true},
+        {"movieId": "267662", "title": "No Shooting Time for Foxes", "year": 1966, "posterPath": "/2DVdDfPkOrJ92bCtq7OPFMz8Pm0.jpg", "won": true}
+      ]},
+      {"awardYear": 1965, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "53023", "title": "행복", "year": 1965, "posterPath": "/5LbQPV8RKLocHDRUdX8DVljz30Y.jpg", "won": true},
+        {"movieId": "11481", "title": "혐오", "year": 1965, "posterPath": "/dtyCKEPLqv9wxyVazL4b843vtUb.jpg", "won": true}
+      ]},
+      {"awardYear": 1964, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "194853", "title": "소총들", "year": 1964, "posterPath": "/1GqqlPjooMnK15Rp3f2XeX5MXAt.jpg", "won": true}
+      ]},
+      {"awardYear": 1963, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "120959", "title": "관리인", "year": 1964, "posterPath": "/hCHKMYQjZxxLQTIB2Qe0yWeMWtI.jpg", "won": true}
+      ]},
+      {"awardYear": 1962, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "269085", "title": "이 생명 다하도록", "year": 1960, "posterPath": "/3b4otCFr24AJUQyamW7pcNXItOX.jpg", "won": true}
+      ]},
+      {"awardYear": 1961, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "264695", "title": "마부", "year": 1961, "posterPath": "/gxjjBEojIo51m8AZbh9SWLHT5Nn.jpg", "won": true},
+        {"movieId": "31522", "title": "여자는 여자다", "year": 1961, "posterPath": "/kQ55IcfLCaKg1e7ZSNNPT24K03.jpg", "won": true}
+      ]},
+      {"awardYear": 1960, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Grand_Jury_Prize", "items": [
+        {"movieId": "269125", "title": "The Love Game", "year": 1960, "posterPath": "/PHTz0AkebFKc1k3hNoxGszfqZZ.jpg", "won": true}
+      ]}
+    ]
+  },
+  {
+    "id": "berlin-jury",
+    "label": "심사위원상",
+    "editions": [
+      {"awardYear": 2026, "source": "https://www.berlinale.de/media/download/preise-jurys/berlinale-preise-2026.pdf#page=4", "items": [
+        {"movieId": "1021848", "title": "엄마의 바다", "year": 2026, "posterPath": "/ueYawr1nldKchzyP8Q9KJpn31SK.jpg", "won": true}
+      ]},
+      {"awardYear": 2025, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2025.pdf#page=5", "items": [
+        {"movieId": "1339361", "title": "메시지", "year": 2025, "posterPath": "/9ppibnKmhBOomcu4t0Py3lCSO07.jpg", "won": true}
+      ]},
+      {"awardYear": 2024, "source": "https://www.berlinale.de/media/en/download/awards-juries/berlinale-preise-2024.pdf#page=5", "items": [
+        {"movieId": "929831", "title": "엠파이어", "year": 2024, "posterPath": "/gh5Vr6IMV1DRHMcMOnxE8Yva9Bt.jpg", "won": true}
+      ]},
+      {"awardYear": 2023, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Jury_Prize", "items": [
+        {"movieId": "1648274", "title": "Bad Living", "year": 2023, "posterPath": "/3xvncDHQPR7sbezgiRaW4AMk6gO.jpg", "won": true}
+      ]},
+      {"awardYear": 2022, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Jury_Prize", "items": [
+        {"movieId": "928718", "title": "로브 오브 젬스", "year": 2023, "posterPath": "/k1HWKMcGbV3d2D4w3iRDYAfTzXb.jpg", "won": true}
+      ]},
+      {"awardYear": 2021, "source": "https://en.wikipedia.org/wiki/Silver_Bear_Jury_Prize", "items": [
+        {"movieId": "795812", "title": "유쾌한 바흐만 선생님", "year": 2021, "posterPath": "/iPrdkxwHhRxOBvJcMLOhT3y304G.jpg", "won": true}
+      ]}
+    ]
+  }
+]
