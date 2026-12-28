@@ -29,7 +29,7 @@ export type AccountProps = Pick<BrowserProps, "userId" | "onLogin">;
 const bookmarkEvent = "moviemo:list-bookmarks-changed";
 
 export function AwardName({ name }: { name: string }) {
-  const suffix = "영화제";
+  const suffix = name.endsWith("판타스틱영화제") ? "판타스틱영화제" : "영화제";
   if (!name.endsWith(suffix)) return name;
   return <>{name.slice(0, -suffix.length)}<wbr />{suffix}</>;
 }
@@ -121,10 +121,7 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   };
 }
 
-export function SaveListButton({ list, userId, onLogin, compact = false }: AccountProps & {
-  list: DiscoveryList;
-  compact?: boolean;
-}) {
+export function SaveListButton({ list, userId, onLogin }: AccountProps & { list: DiscoveryList }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const label = list.saved ? "리스트 저장 해제" : "리스트 저장";
@@ -144,12 +141,11 @@ export function SaveListButton({ list, userId, onLogin, compact = false }: Accou
   }
 
   return (
-    <div className={compact ? styles.compactSave : styles.save}>
-      <button type="button" onClick={toggleSave} aria-label={compact ? list.title + " " + label : label}
+    <div className={styles.save}>
+      <button type="button" onClick={toggleSave} aria-label={label}
         aria-pressed={list.saved} disabled={pending} title={label}>
         <Bookmark size={18} fill={list.saved ? "currentColor" : "none"} aria-hidden="true" />
-        {!compact && list.saved && "저장됨"}
-        {!compact && !list.saved && (
+        {list.saved ? "저장됨" : (
           <span><span className={styles.savePrefix}>리스트 </span>저장</span>
         )}
       </button>

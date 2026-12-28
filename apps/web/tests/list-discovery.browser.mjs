@@ -50,6 +50,23 @@ async function activate(page, selector) {
   else await element.click();
 }
 
+async function openListFromCardCorner(page, selector) {
+  const link = await page.waitForSelector(selector, { visible: true });
+  const { x, y, target } = await link.evaluate(async node => {
+    // 하단 페이지 이동으로 예약된 스크롤이 끝난 뒤 카드의 위치를 잰다.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    node.scrollIntoView({ block: "center", behavior: "instant" });
+    const card = node.closest("article").getBoundingClientRect();
+    // 이전 북마크 버튼 중앙을 눌러도 상세 링크가 열려야 한다.
+    const x = card.right - 25;
+    const y = card.top + 25;
+    return { x, y, target: node.contains(document.elementFromPoint(x, y)) };
+  });
+  assert.ok(target, `Card corner is outside the link for ${selector}`);
+  if (page.viewport().hasTouch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
 async function checkWidth(page, selector) {
   const widths = await page.$eval(selector, async section => {
     await document.fonts.ready;
@@ -72,34 +89,33 @@ async function checkCompactCards(page, selector, expectedPosterCount) {
   });
   const cards = await page.$$eval(selector, links => links.map(link => {
     const card = link.closest("article");
-    const title = link.querySelector("h3").getBoundingClientRect();
-    const save = card.querySelector("button").getBoundingClientRect();
+    const caption = link.querySelector("h3").parentElement.getBoundingClientRect();
     const progress = link.lastElementChild.getBoundingClientRect();
     const bar = link.lastElementChild.lastElementChild.getBoundingClientRect();
     const posters = [...link.querySelectorAll("img")].map(image => image.getBoundingClientRect());
-    function overlaps(first, second) {
-      return first.left < second.right - 1 && first.right > second.left + 1 &&
-        first.top < second.bottom - 1 && first.bottom > second.top + 1;
-    }
+    const posterGaps = posters.slice(1).map((poster, index) => poster.left - posters[index].right);
+    const captionGaps = posters.map(poster => Math.max(caption.top - poster.bottom, caption.left - poster.right));
     return {
       id: link.hash,
       visibleBar: bar.width >= progress.width - 1 && bar.height >= 6,
       count: posters.length,
-      fits: card.scrollWidth <= card.clientWidth + 1 && title.width > 0 && !overlaps(title, save),
-      stacked: posters.every((poster, index) => {
-        const previous = posters[index - 1];
-        if (poster.width <= 0 || overlaps(poster, title) || overlaps(poster, progress) || overlaps(poster, save)) {
-          return false;
-        }
-        return !previous || (poster.left > previous.left && overlaps(poster, previous));
-      }),
+      hasButton: !!card.querySelector("button"),
+      fits: card.scrollWidth <= card.clientWidth + 1 && caption.width > 0,
+      postersVisible: posters.every(poster => poster.width > 0 && poster.height > 0),
+      posterGaps,
+      captionGaps,
+      progressGap: progress.top - caption.bottom,
     };
   }));
   assert.ok(cards.length > 0, `No list cards for ${selector}`);
   for (const card of cards) {
     assert.equal(card.count, card.id === "#lists/biff" ? 2 : expectedPosterCount, card.id);
-    assert.ok(card.fits, `Card overflows or title overlaps the save button on ${card.id}`);
-    assert.ok(card.stacked, `Expected overlapping thumbnails clear of the caption and save button on ${card.id}`);
+    assert.equal(card.hasButton, false, `Unexpected button on list card ${card.id}`);
+    assert.ok(card.fits, `Card overflows or title has no width on ${card.id}`);
+    assert.ok(card.postersVisible, `Missing thumbnail on ${card.id}`);
+    assert.ok(card.posterGaps.every(gap => gap >= 4), `Tight poster spacing on ${card.id}: ${card.posterGaps}`);
+    assert.ok(card.captionGaps.every(gap => gap >= 12), `Tight caption spacing on ${card.id}: ${card.captionGaps}`);
+    assert.ok(card.progressGap >= 12, `Tight progress spacing on ${card.id}: ${card.progressGap}`);
     assert.ok(card.visibleBar, `Missing full-width progress bar on ${card.id}`);
   }
 }
@@ -290,7 +306,10 @@ export async function checkListDiscovery(browser, base, viewport) {
       return request.abort("blockedbyclient");
     });
     await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("[data-list-preview]", { visible: true });
+    const preview = await page.waitForSelector("[data-list-preview]", { visible: true });
+    await preview.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.waitForSelector('[data-list-preview] article a[href^="#lists/"]', { visible: true });
+    assert.equal(await page.$("[data-list-preview] article button"), null);
     await checkWidth(page, "[data-list-preview]");
     await activate(page, '[data-list-preview] a[href="#lists"]');
     const firstPage = await checkDirectorPage(page, 12, listId);
@@ -312,7 +331,9 @@ export async function checkListDiscovery(browser, base, viewport) {
       ["bifan", "부천국제판타스틱영화제 부천 초이스 장편 작품상", 10, 2023, "경쟁작"],
     ]) {
       const requestsBefore = competitionRequests.length;
-      await activate(page, `[data-list-browser] a[href="#lists/${id}"]`);
+      const awardLink = `[data-list-browser] a[href="#lists/${id}"]`;
+      if (id === "oscars") await openListFromCardCorner(page, awardLink);
+      else await activate(page, awardLink);
       const button = `button[aria-label="${year}년 ${label} ${group} 보기"]`;
       await page.waitForSelector(button, { visible: true });
       await checkWidth(page, "[data-list-detail]");
@@ -446,6 +467,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     await activate(page, '[data-list-browser] button[aria-label="포스터 보기"]');
     await page.waitForSelector('[data-list-browser] button[aria-label="포스터 보기"][aria-pressed="true"]');
     const posterWidths = await page.$$eval(miyazaki + " img", images => images.map(image => image.offsetWidth));
+    assert.equal(await page.$eval(miyazaki, link => link.closest("article").querySelector("button") !== null), false);
     assert.equal(posterWidths.length, 4);
     assert.ok(posterWidths.every(width => width > thumbnailWidth), "Poster view should enlarge covers");
     await activate(page, '[data-list-browser] button[aria-label="목록 보기"]');
@@ -564,8 +586,10 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     await page.goto(origin + "/app#lists", { waitUntil: "domcontentloaded" });
     await page.waitForSelector(listLink, { visible: true });
     assert.match(await page.$eval(listLink, link => link.closest("article").innerText), /50%/);
-    await activate(page, listLink);
+    await openListFromCardCorner(page, listLink);
     await page.waitForSelector(parasiteTile, { visible: true });
+    assert.deepEqual(fixture.writes, [], "Opening a card must not save the list or any of its movies");
+    await page.waitForSelector(mickeyTile + ' button[aria-label="미키 17 보고 싶은 영화에 담기"]', { visible: true });
     const progress = await page.$eval("[data-list-detail] progress", node => [node.value, node.max]);
     assert.deepEqual(progress, [1, 2], "Two viewings of the same movie count once");
     assert.equal(await page.$eval("[data-list-detail] progress", node => node.getAttribute("aria-valuetext")),
@@ -595,7 +619,9 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     await page.waitForSelector(savedLink, { hidden: true });
     assert.equal(await page.$$eval(savedLinks, links => links.length), 1);
     await activate(page, savedPages + ' button[aria-label="이전 페이지"]');
-    await activate(page, savedLink);
+    await openListFromCardCorner(page, savedLink);
+    await page.waitForSelector(removeButton, { visible: true });
+    assert.equal(fixture.writes.length, 1, "Opening a saved card must preserve the bookmark");
     await activate(page, removeButton);
     await page.waitForSelector(saveButton + '[aria-pressed="false"]', { visible: true });
     assert.deepEqual(fixture.writes, [true, false].map(saved => ({

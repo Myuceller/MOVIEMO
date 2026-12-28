@@ -579,7 +579,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
           <span><strong>{averageRating}</strong>나의 평균 별점</span>
           <span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span>
         </div>
-        <ListPreview key={`list-preview:${state.userId}`} userId={user?.id ?? null} onLogin={requireLogin} watchedRatings={watchedRatings} />
+        <ListPreview key={`list-preview:${state.userId}`} userId={user?.id ?? null} watchedRatings={watchedRatings} />
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>

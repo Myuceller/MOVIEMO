@@ -9,7 +9,7 @@ import type { DiscoveryList, DiscoveryOverview } from "@/types/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
 import { ListPages } from "./list-pages";
 import {
-  AwardName, ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, SaveListButton, useListResource,
+  AwardName, ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, useListResource,
   type AccountProps, type BrowserProps, type ListLayoutProps,
 } from "./list-discovery-shared";
 import styles from "./list-discovery.module.css";
@@ -20,12 +20,15 @@ const ListDetail = dynamic(() => import("./list-discovery-detail").then(module =
 
 const COMPACT_POSTER_COUNT = 3;
 
-const ListCard = memo(function ListCard({ list, userId, onLogin, saved, personalized, compact = false }: AccountProps & {
+interface ListCardProps {
   list: DiscoveryList;
+  isSignedIn: boolean;
   saved: boolean;
   personalized: boolean;
   compact?: boolean;
-}) {
+}
+
+const ListCard = memo(function ListCard({ list, isSignedIn, saved, personalized, compact = false }: ListCardProps) {
   const destination = saved ? "#saved-lists/" : "#lists/";
   const group = list.kind === "award" ? "영화상" : "감독";
   const title = compact && list.kind === "director" ? list.title.replace(/의 영화들$/, "") : list.title;
@@ -52,9 +55,8 @@ const ListCard = memo(function ListCard({ list, userId, onLogin, saved, personal
           )}
         </div>
         {personalized && <p>내가 4점 이상 준 영화가 {list.likedCount}편 있어요.</p>}
-        <ListProgress watched={userId ? list.watchedCount : null} total={list.itemCount} />
+        <ListProgress watched={isSignedIn ? list.watchedCount : null} total={list.itemCount} />
       </a>
-      <SaveListButton list={list} userId={userId} onLogin={onLogin} compact />
     </article>
   );
 });
@@ -71,7 +73,7 @@ function previewSelection(overview: DiscoveryOverview) {
   return [...unique.values()];
 }
 
-export function ListPreview({ userId, onLogin, watchedRatings }: AccountProps & Pick<BrowserProps, "watchedRatings">) {
+export function ListPreview({ userId, watchedRatings }: Pick<BrowserProps, "userId" | "watchedRatings">) {
   const section = useRef<HTMLElement>(null);
   const [approaching, setApproaching] = useState(false);
   const load = useCallback((signal: AbortSignal) => fetchDiscoveryOverview(userId, signal), [userId]);
@@ -98,7 +100,7 @@ export function ListPreview({ userId, onLogin, watchedRatings }: AccountProps & 
       {error ? <LoadError message={error} retry={refresh} /> : !result ? <PreviewPlaceholder /> : (
         <div className={styles.grid}>
           {previewSelection(result).map(list => (
-            <ListCard key={list.id} list={list} saved={false} userId={userId} onLogin={onLogin} personalized={false} />
+            <ListCard key={list.id} list={list} isSignedIn={!!userId} saved={false} personalized={false} />
           ))}
         </div>
       )}
@@ -160,8 +162,8 @@ function ListDirectory({
             <div className={styles.grid} data-compact={!showPosters || undefined}
               data-awards={lists.every(list => list.kind === "award") || undefined}>
               {pageItems.map(list => (
-                <ListCard key={list.id} list={list} userId={userId} saved={saved}
-                  onLogin={onLogin} personalized={personalized} compact={!showPosters} />
+                <ListCard key={list.id} list={list} isSignedIn={!!userId} saved={saved}
+                  personalized={personalized} compact={!showPosters} />
               ))}
             </div>
           )}
