@@ -1,19 +1,23 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Image, StyleSheet, View, type GestureResponderEvent } from "react-native";
+import { AppState, Image, Pressable, StyleSheet, View, type GestureResponderEvent } from "react-native";
 import { createFigureMotion } from "./figure-motion";
 import { gazeFromTouch, headRegion, movedBeyondTap } from "./head-gesture";
 
 interface FigureProps {
-  size: number;
+  width: number;
+  height: number;
   active: boolean;
   onDrag: (dragging: boolean) => void;
+  onHeadTap: () => void;
 }
 
 function touchPoint({ nativeEvent }: GestureResponderEvent) {
   return { x: nativeEvent.locationX, y: nativeEvent.locationY };
 }
 
-export const InteractiveFigure = memo(function InteractiveFigure({ size, active, onDrag }: FigureProps) {
+export const InteractiveFigure = memo(function InteractiveFigure({ width, height, active, onDrag, onHeadTap }: FigureProps) {
+  const region = headRegion(height);
+  const touchArea = { ...region, left: (width - region.width) / 2 };
   const [renderer, setRenderer] = useState<typeof import("./native-figure")>();
   const [motion] = useState(createFigureMotion);
   const [ready, setReady] = useState(false);
@@ -66,7 +70,7 @@ export const InteractiveFigure = memo(function InteractiveFigure({ size, active,
     }
     const point = touchPoint(event);
     if (movedBeyondTap(start.current, point)) moved.current = true;
-    const target = gazeFromTouch(point, size);
+    const target = gazeFromTouch(point, height);
     motion.lookAt(target.x, target.y, performance.now());
   }
 
@@ -80,14 +84,17 @@ export const InteractiveFigure = memo(function InteractiveFigure({ size, active,
   function finish(event: GestureResponderEvent) {
     const tapped = start.current && !moved.current && !movedBeyondTap(start.current, touchPoint(event));
     release();
-    if (tapped) motion.tapGlasses(performance.now());
+    if (!tapped) return;
+    const eyeDistance = Math.abs(touchPoint(event).y / region.height - 0.5);
+    if (eyeDistance < 0.1) motion.tapGlasses(performance.now());
+    else onHeadTap();
   }
 
   return (
-    <View style={[styles.frame, { width: size, height: size }]}>
+    <View style={[styles.frame, { width, height }]}>
       {renderer && !failed && (
         <renderer.NativeFigure
-          stage={{ id: "figure", visible: active, left: 0, top: 0, width: size, height: size }}
+          stage={{ id: "figure", visible: active, left: 0, top: 0, width, height }}
           motion={motion} onReady={showFrame} onFailure={handleFailure}
         />
       )}
@@ -95,20 +102,25 @@ export const InteractiveFigure = memo(function InteractiveFigure({ size, active,
         <Image
           // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
           source={require("../../assets/figure.webp")}
-          style={{ width: size, height: size }}
+          style={{ width, height }}
+          resizeMode={width > height ? "contain" : "cover"}
           accessibilityLabel="유리 피규어"
         />
       )}
       {ready && active && !failed && (
         <View
-          accessible accessibilityRole="button" accessibilityLabel="유리 피규어 안경 만지기"
+          accessible accessibilityRole="button" accessibilityLabel="취향 카드 보기"
           accessibilityHint="머리를 드래그하면 시선이 따라와요."
-          onAccessibilityTap={() => motion.tapGlasses(performance.now())}
-          style={[styles.touch, headRegion(size)]}
+          onAccessibilityTap={onHeadTap}
+          style={[styles.touch, touchArea]}
           onStartShouldSetResponder={() => true}
           onResponderGrant={begin} onResponderMove={look} onResponderRelease={finish}
           onResponderTerminationRequest={() => false} onResponderTerminate={release}
         />
+      )}
+      {active && (!ready || failed) && (
+        <Pressable accessibilityRole="button" accessibilityLabel="취향 카드 보기"
+          style={[styles.touch, touchArea]} onPress={onHeadTap} />
       )}
     </View>
   );

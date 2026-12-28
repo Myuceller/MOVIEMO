@@ -144,7 +144,7 @@ export function MoviePicker({ exclude, onAdd }: { exclude: Set<string>; onAdd: (
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  input: { backgroundColor: colors.card, alignItems: "center", paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: colors.border, flexDirection: "row", gap: 8 },
+  input: { backgroundColor: colors.subtle, alignItems: "center", paddingHorizontal: 18, borderRadius: 26, flexDirection: "row", gap: 8 },
   year: { borderWidth: 1, borderRadius: 24, borderColor: colors.border, backgroundColor: colors.card, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 5 },
   yearInput: { color: colors.text, fontSize: 14, padding: 0, minHeight: 38, minWidth: 60 },
   field: { flex: 1, color: colors.text, fontSize: 16, minHeight: 48, padding: 0 },

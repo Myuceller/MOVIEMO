@@ -53,6 +53,7 @@ type ResponseState<T> =
 
 interface ResourceProps<T> {
   path: string;
+  placeholder?: ReactNode;
   refreshWhileVisible?: boolean;
   children: (result: T) => ReactNode;
 }
@@ -69,7 +70,7 @@ export function Resource<T>(props: ResourceProps<T>) {
   );
 }
 
-function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourceProps<T> & { onRetry: () => void }) {
+function Request<T>({ path, placeholder, children, onRetry, refreshWhileVisible }: ResourceProps<T> & { onRetry: () => void }) {
   const styles = useSocialStyles();
   const { origin, token } = useAccount();
   const [result, setResult] = useState<ResponseState<T>>({ status: "loading" });
@@ -116,7 +117,7 @@ function Request<T>({ path, children, onRetry, refreshWhileVisible }: ResourcePr
     };
   }, [origin, path, token, enabled, refreshWhileVisible]);
 
-  if (result.status === "loading") return <Loading />;
+  if (result.status === "loading") return placeholder ?? <Loading />;
   if (result.status === "error") {
     return (
       <View style={styles.center}>

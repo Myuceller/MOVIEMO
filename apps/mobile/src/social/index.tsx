@@ -3,6 +3,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Text, View } from "react-native";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
+import { GuestNotice } from "../workspace-header";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
@@ -12,7 +13,7 @@ import { socialViewer, type SocialScreenProps } from "./model";
 import { SafetySettings } from "./safety";
 import { ProfileEditor } from "./profile";
 import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
-import { Action, Choices, confirmAction, Loading, Page, useSocialStyles } from "./ui";
+import { Action, confirmAction, IconButton, Loading, Page, SectionTabs, useSocialStyles } from "./ui";
 
 export function AccountBoundary({
   origin, onMovie, onOpenList, onOpenTier, children,
@@ -46,7 +47,7 @@ function ConnectForFriends() {
 interface ProfileActions {
   showAchievements?: boolean;
   onSettings: () => void;
-  onCollection: () => void;
+  onCollection: (filter?: "all" | "reviews") => void;
 }
 
 type ProfileProps = SocialScreenProps & ProfileActions;
@@ -63,9 +64,10 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   const styles = useSocialStyles();
   const { userId } = useAccount();
   const { session, signOut } = useAuth();
+  const [tab, setTab] = useState<"profile" | "achievements">(showAchievements ? "achievements" : "profile");
   const shortcuts = (
     <View style={styles.wrap}>
-      <Action label="내 컬렉션" onPress={onCollection} />
+      <Action label="내 컬렉션" onPress={() => onCollection()} />
       <Action label={userId ? "설정 · 회원 탈퇴" : "설정"} onPress={onSettings} />
     </View>
   );
@@ -85,23 +87,32 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   if (providers.includes("email")) methods.push("이메일");
   return (
     <Page>
-      {shortcuts}
-      <Resource<OwnProfile> path="/api/profile">
-        {profile => <ProfileEditor profile={profile} showAchievements={showAchievements} />}
-      </Resource>
-      <View style={styles.card}>
-        <Text style={styles.label}>연결된 계정과 기록 백업</Text>
-        <Text style={styles.note}>{session?.user.email || "연결된 이메일 없음"}</Text>
-        {methods.length > 0 && <Text style={styles.caption}>{methods.join(" · ")}</Text>}
-        <Text style={styles.note}>
-          관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
-        </Text>
-      </View>
-      <SafetySettings />
-      <Action
-        label="이 기기에서 로그아웃"
-        onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}
+      <SectionTabs
+        labels={{ profile: "내 프로필", achievements: "도전과제" }}
+        selected={tab}
+        onSelect={setTab}
       />
+      {tab === "profile" && shortcuts}
+      <Resource<OwnProfile> path="/api/profile">
+        {profile => <ProfileEditor profile={profile} showAchievements={tab === "achievements"} onCollection={onCollection} />}
+      </Resource>
+      {tab === "profile" && (
+        <>
+          <View style={styles.card}>
+            <Text style={styles.label}>연결된 계정과 기록 백업</Text>
+            <Text style={styles.note}>{session?.user.email || "연결된 이메일 없음"}</Text>
+            {methods.length > 0 && <Text style={styles.caption}>{methods.join(" · ")}</Text>}
+            <Text style={styles.note}>
+              관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
+            </Text>
+          </View>
+          <SafetySettings />
+          <Action
+            label="이 기기에서 로그아웃"
+            onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}
+          />
+        </>
+      )}
     </Page>
   );
 }
@@ -135,6 +146,7 @@ export function GroupScreen(props: SocialScreenProps & { groupId: string; onLeav
 
 type Tab = "friends" | "groups" | "public";
 interface InitialSelection {
+  profile?: OwnProfile;
   initialTab?: Tab;
   onSettings?: () => void;
 }
@@ -142,12 +154,12 @@ interface InitialSelection {
 export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome initialTab={props.initialTab} onSettings={props.onSettings} />
+      <FriendsHome profile={props.profile} initialTab={props.initialTab} onSettings={props.onSettings} />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab, onSettings }: InitialSelection) {
+function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { userId } = useAccount();
@@ -161,50 +173,48 @@ function FriendsHome({ initialTab, onSettings }: InitialSelection) {
     navigation.push("MemberProfile", { id });
   }
 
-  const hasPublicHeader = initialTab === "public" && community;
+  if (community) {
+    return (
+      <Page floatingMenu={initialTab !== "public"} onRefresh={refresh}>
+        {!userId && initialTab !== "public" && (
+          <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 14 }}>
+            <GuestNotice />
+          </View>
+        )}
+        <Community revision={revision} onProfile={openProfile} onSettings={onSettings} />
+      </Page>
+    );
+  }
+
   return (
-    <Page key={tab}>
+    <Page key={tab} floatingMenu onRefresh={refresh}>
       <View style={styles.row}>
-        <View style={styles.grow}>
-          {!hasPublicHeader && (
-            <Text style={styles.heading}>{community ? "공개 기록" : "친구들의 장면"}</Text>
-          )}
-        </View>
-        {onSettings && <Action label="설정" onPress={onSettings} />}
-        <Action label="새로고침" onPress={refresh} />
+        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>친구들의 장면</Text>
+        <IconButton icon="globe-outline" label="공개 기록" onPress={() => navigation.push("Community")} />
+        {onSettings && <IconButton icon="settings-outline" label="프로필 설정" onPress={onSettings} />}
       </View>
-      {userId && (
-        <Choices
-          labels={{ groups: "그룹", friends: "친구", public: "공개" }}
-          selected={tab}
-          onSelect={setTab}
-        />
-      )}
-      {userId && tab !== "friends" && (
-        <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible>
-          {summary => (
-            <>
-              {summary.incomingRequests > 0 && (
-                <Action label={"받은 친구 요청 " + summary.incomingRequests} onPress={() => setTab("friends")} />
-              )}
-              {tab !== "groups" && summary.incomingGroupInvitations > 0 && (
-                <Action label={"받은 그룹 초대 " + summary.incomingGroupInvitations} onPress={() => setTab("groups")} />
-              )}
-            </>
+      <SectionTabs<"groups" | "friends">
+        labels={{ groups: "그룹", friends: "친구" }}
+        selected={tab}
+        onSelect={setTab}
+      />
+      {tab === "groups" && (
+        <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
+          {summary => summary.incomingRequests > 0 && (
+            <Action label={"받은 친구 요청 " + summary.incomingRequests} onPress={() => setTab("friends")} />
           )}
         </Resource>
       )}
-      {!userId && tab !== "public" && <ConnectForFriends />}
-      {community && <Community key={revision} onProfile={openProfile} />}
-      {userId && tab === "groups" && (
+      {tab === "groups" && (
         <GroupDirectory
           revision={revision}
           onChange={refresh}
           onOpen={id => navigation.push("Group", { id })}
         />
       )}
-      {userId && tab === "friends" && (
+      {tab === "friends" && (
         <FriendDirectory
+          profile={profile}
           onProfile={openProfile}
           onChange={refresh}
           onOpenGroups={() => setTab("groups")}

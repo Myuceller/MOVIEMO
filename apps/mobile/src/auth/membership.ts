@@ -68,12 +68,16 @@ export async function prepareMembership(
 
 export const withdrawalPhrase = "회원 탈퇴";
 
-export async function withdrawMember(origin: string, member: MemberCredentials, confirmation: string) {
+export async function withdrawMember(
+  origin: string, member: MemberCredentials, confirmation: string, requestUnlinkCode?: () => Promise<string | null>,
+) {
   requireMember(member);
   if (confirmation !== withdrawalPhrase) throw authFailure("CONFIRMATION_REQUIRED");
+  const appleAuthorizationCode = await requestUnlinkCode?.();
+  if (appleAuthorizationCode === null) return "cancelled";
   const result = await requestJson<{ status: string } | undefined>(origin, "/api/account", member.access_token, {
     method: "DELETE",
-    body: { expectedUserId: member.user.id, confirmation },
+    body: { expectedUserId: member.user.id, confirmation, appleAuthorizationCode },
   });
   if (result === undefined) return "deleted";
   if (result?.status === "cleanup_pending") return "cleanup_pending";

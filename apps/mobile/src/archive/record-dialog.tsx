@@ -1,5 +1,5 @@
 import { createThemedStyles, useAppearance } from "../appearance";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -16,15 +16,18 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { randomUUID } from "expo-crypto";
-import { fetchMovieDetail } from "@moviemo/api-client";
+import { loadMovieDetail } from "../movie-data";
+import { useWatchAvailability } from "../movie-detail/movie-watch-availability";
 import { personalTiers, themes } from "@moviemo/domain";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
 import type { ArchiveStore } from "./store";
 import { Calendar } from "./calendar";
-import { accent, Action, Chip, LoadNotice, Poster, useUiStyles } from "./components";
+import { accent, Action, Chip, LoadNotice, useUiStyles } from "./components";
 import { isSameLog, seoulDate, validViewingDate } from "./model";
 import { Rating } from "./rating";
 import { RatingComparison } from "./rating-comparison";
+import { mergeRecordDraft, viewingHistory, type RecordConflict } from "./record-model";
+import { RecordFilm, RecordView } from "./record-view";
 
 interface RecordDialogProps {
   origin: string;
@@ -86,6 +89,7 @@ function ViewingDay({ value, onChange }: { value: string; onChange: (value: stri
 function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (changes: Partial<ArchiveLog>) => void }) {
   const styles = useStyles();
   const uiStyles = useUiStyles();
+  const [expanded, setExpanded] = useState(true);
   function changeScore(key: ArchiveThemeKey, score?: number) {
     const next = { ...draft.themes };
     if (score === undefined) delete next[key];
@@ -95,8 +99,13 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
 
   return (
     <View style={styles.field}>
-      <Text style={uiStyles.subheading}>장면을 더 자세히</Text>
-      {themes.map(({ key, label }) => {
+      <Pressable style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}>
+        <Text style={uiStyles.subheading}>장면을 더 자세히</Text>
+        <Text style={uiStyles.muted}>선택 {expanded ? "⌃" : "⌄"}</Text>
+      </Pressable>
+      {expanded && <Text style={uiStyles.muted}>음악, 화면, 이야기, 연출을 따로 평가해요.</Text>}
+      {expanded && themes.map(({ key, label }) => {
         const score = draft.themes[key];
         return (
           <View key={key}>
@@ -118,6 +127,7 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
 }
 
 interface EditorProps extends RecordDialogProps {
+  children: ReactNode;
   history: ArchiveLog[];
   entry?: ArchiveLog;
   selectEntry: (entry: ArchiveLog | undefined) => void;
@@ -125,19 +135,30 @@ interface EditorProps extends RecordDialogProps {
 }
 
 function RecordEditor({
-  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty,
+  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children,
 }: EditorProps) {
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
   // 새로고침이나 저장 재시도에도 새 기록의 ID와 편집을 시작한 시점의 원본은 바뀌지 않는다.
-  const [original] = useState(entry);
-  const [initial] = useState(() => entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
+  const [original, setOriginal] = useState(entry);
+  const [initial, setInitial] = useState(() => entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
   const [draft, setDraft] = useState(initial);
+  const [deferredRating, setDeferredRating] = useState<number | null>(null);
+  const [rateLater, setRateLater] = useState(entry?.rating === null);
+  const [conflicts, setConflicts] = useState<RecordConflict[]>();
+  const [deleted, setDeleted] = useState(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { saving, loading, error } = snapshot;
   const current = history.find(log => log.id === draft.id);
   const hasConflict = !isSameLog(original, current);
   const validDate = validViewingDate(draft.watchedOn, seoulDate());
+  const savedEntry = original ?? history[0];
+  const hasRating = savedEntry?.rating != null;
+
+  useEffect(() => {
+    if (error || hasConflict || conflicts || deleted) scroll.current?.scrollToEnd({ animated: true });
+  }, [error, hasConflict, conflicts, deleted]);
 
   function update(changes: Partial<ArchiveLog>) {
     const next = { ...draft, ...changes };
@@ -149,86 +170,139 @@ function RecordEditor({
     if (await store.saveRecord(movie, draft, original)) onClose();
   }
 
+  function reconcile() {
+    if (!current) {
+      const fresh = makeDraft(movie.id, initialDate ?? seoulDate());
+      const restored = { ...draft, id: fresh.id, createdAt: fresh.createdAt };
+      setOriginal(undefined);
+      setInitial(fresh);
+      setDraft(restored);
+      setDeleted(true);
+      setConflicts(undefined);
+      setDirty(!isSameLog(fresh, restored));
+      return;
+    }
+    const { merged, conflicts } = mergeRecordDraft(initial, draft, current);
+    setOriginal(current);
+    setInitial(current);
+    setDraft(merged);
+    setRateLater(merged.rating === null);
+    setDeferredRating(null);
+    setConflicts(conflicts);
+    setDirty(!isSameLog(current, merged));
+  }
+
+  function submitLabel() {
+    if (saving) return "저장 중…";
+    if (hasConflict) return "최신 기록과 비교하기";
+    if (deleted) return "새 기록으로 저장";
+    if (conflicts?.length) return "작성한 내용으로 수정하기";
+    return original ? "기록 수정하기" : "나의 장면으로 저장";
+  }
+
   return (
     <>
-      <View style={styles.field}>
-        <View style={uiStyles.between}>
-          <Text style={uiStyles.subheading}>이 영화, 어땠나요?</Text>
-          <Chip label="미평가" selected={draft.rating === null} onPress={() => update({ rating: null })} />
-        </View>
-        <Rating label="나의 별점" value={draft.rating} onChange={rating => update({ rating })} />
-        {draft.rating !== null && (
-          <RatingComparison origin={origin} archive={snapshot.archive} movieId={movie.id} rating={draft.rating} />
-        )}
-      </View>
-      <ViewingDay value={draft.watchedOn} onChange={watchedOn => update({ watchedOn })} />
-      {!validDate && <Text style={uiStyles.error}>오늘까지의 날짜를 골라 주세요.</Text>}
-      <View style={styles.field}>
-        <Text style={uiStyles.subheading}>나의 티어</Text>
-        <View style={uiStyles.wrap}>
-          <Chip label="자동 분류" selected={!draft.tier} onPress={() => update({ tier: undefined })} />
-          {personalTiers.map(tier => (
-            <Chip key={tier} label={tier} selected={tier === draft.tier} onPress={() => update({ tier })} />
-          ))}
-        </View>
-      </View>
-      <View style={styles.field}>
-        <Text style={uiStyles.subheading}>기억하고 싶은 이야기</Text>
-        <TextInput
-          accessibilityLabel="리뷰"
-          multiline
-          editable={!saving}
-          maxLength={5000}
-          value={draft.review}
-          onChangeText={review => update({ review })}
-          placeholder="어떤 장면이 오래 남았나요?"
-          placeholderTextColor={colors.muted}
-          style={[uiStyles.input, styles.review]}
-        />
-        <View style={uiStyles.between}>
-          <Text style={uiStyles.muted}>리뷰에 스포일러가 있어요</Text>
-          <Switch
-            accessibilityLabel="스포일러 표시"
-            value={draft.spoiler}
-            trackColor={{ true: accent }}
-            onValueChange={spoiler => update({ spoiler })}
-          />
-        </View>
-      </View>
-      <ScoreFields draft={draft} onChange={update} />
-      {history.length > 0 && (
-        <View style={styles.field}>
-          <Text style={uiStyles.subheading}>이 영화와의 기록 · {history.length}회</Text>
-          {history.map(log => (
-            <Pressable
-              key={log.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: log.id === original?.id }}
-              onPress={() => selectEntry(log)}
-              style={[styles.previous, log.id === original?.id && styles.activeEntry]}
-            >
-              <View style={uiStyles.between}>
-                <Text style={styles.date}>{log.watchedOn || "관람일 미정"}</Text>
-                <Text style={styles.date}>{log.rating == null ? "미평가" : "★ " + log.rating.toFixed(1)}</Text>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={uiStyles.content}>
+        <View pointerEvents={saving ? "none" : "auto"} style={styles.form}>
+          {children}
+          <View style={styles.field}>
+            <Text style={styles.section}>나의 기록</Text>
+            <View style={uiStyles.wrap}>
+              <Text style={[styles.badge, history.length > 0 && styles.complete]}>{history.length ? "관람 완료" : "아직 안봄"}</Text>
+              <Text style={[styles.badge, hasRating && styles.complete]}>{hasRating ? "평가 완료" : "평가 전"}</Text>
+            </View>
+            <View style={[uiStyles.between, styles.wrapping]}>
+              <Text style={uiStyles.subheading}>이 영화, 어땠나요?</Text>
+              <View style={styles.later}>
+                <Text style={uiStyles.muted}>별점은 나중에</Text>
+                <Switch accessibilityLabel="별점은 나중에" value={rateLater} trackColor={{ true: accent }}
+                  onValueChange={next => {
+                    if (next) setDeferredRating(draft.rating);
+                    setRateLater(next);
+                    update({ rating: next ? null : deferredRating });
+                  }} />
               </View>
-              {!!log.review && <Text style={uiStyles.muted} numberOfLines={1}>{log.spoiler ? "스포일러 포함" : log.review}</Text>}
-            </Pressable>
-          ))}
-          {original && <Action secondary label="＋ 재관람 기록 추가" onPress={() => selectEntry(undefined)} />}
+            </View>
+            <View pointerEvents={rateLater ? "none" : "auto"} accessibilityElementsHidden={rateLater}
+              importantForAccessibility={rateLater ? "no-hide-descendants" : "auto"} style={rateLater && styles.disabled}>
+              <Rating label="나의 별점" value={draft.rating} onChange={rating => update({ rating })} />
+            </View>
+            {draft.rating !== null && (
+              <RatingComparison origin={origin} archive={snapshot.archive} movieId={movie.id} rating={draft.rating} />
+            )}
+          </View>
+          <ViewingDay value={draft.watchedOn} onChange={watchedOn => update({ watchedOn })} />
+          {!validDate && <Text style={uiStyles.error}>오늘까지의 날짜를 골라 주세요.</Text>}
+          <View style={styles.field}>
+            <Text style={uiStyles.subheading}>나의 티어</Text>
+            <View style={uiStyles.wrap}>
+              <Chip label="자동 분류" selected={!draft.tier} onPress={() => update({ tier: undefined })} />
+              {personalTiers.map(tier => (
+                <Chip key={tier} label={tier} selected={tier === draft.tier} onPress={() => update({ tier })} />
+              ))}
+            </View>
+          </View>
+          <View style={styles.field}>
+            <Text style={uiStyles.subheading}>기억하고 싶은 이야기</Text>
+            <TextInput
+              accessibilityLabel="리뷰"
+              multiline
+              editable={!saving}
+              maxLength={5000}
+              value={draft.review}
+              onChangeText={review => update({ review })}
+              placeholder="어떤 장면이 오래 남았나요?"
+              placeholderTextColor={colors.muted}
+              style={[uiStyles.input, styles.review]}
+            />
+            <View style={uiStyles.between}>
+              <Text style={uiStyles.muted}>리뷰에 스포일러가 있어요</Text>
+              <Switch
+                accessibilityLabel="스포일러 표시"
+                value={draft.spoiler}
+                trackColor={{ true: accent }}
+                onValueChange={spoiler => update({ spoiler })}
+              />
+            </View>
+          </View>
+          <ScoreFields draft={draft} onChange={update} />
+          {history.length > 0 && (
+            <View style={styles.field}>
+              <Text style={uiStyles.subheading}>이 영화와의 기록 · {history.length}회</Text>
+              {history.map(log => (
+                <Pressable
+                  key={log.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: log.id === original?.id }}
+                  onPress={() => selectEntry(log)}
+                  style={[styles.previous, log.id === original?.id && styles.activeEntry]}
+                >
+                  <View style={uiStyles.between}>
+                    <Text style={styles.date}>{log.watchedOn || "관람일 미정"}</Text>
+                    <Text style={styles.date}>{log.rating == null ? "미평가" : "★ " + log.rating.toFixed(1)}</Text>
+                  </View>
+                  {!!log.review && <Text style={uiStyles.muted} numberOfLines={1}>{log.spoiler ? "스포일러 포함" : log.review}</Text>}
+                </Pressable>
+              ))}
+              {original && <Action secondary label="＋ 재관람 기록 추가" onPress={() => selectEntry(undefined)} />}
+            </View>
+          )}
+          {(error || loading) && <LoadNotice error={error} refresh={store.refresh} loading={loading} />}
+          {hasConflict && <Text accessibilityRole="alert" style={uiStyles.error}>저장된 기록이 바뀌었어요. 최신 내용을 확인해 주세요.</Text>}
+          {!hasConflict && deleted && <Text style={uiStyles.muted}>다른 곳에서 이 기록을 삭제했어요. 작성 중인 내용은 새 관람 기록으로 저장할 수 있어요.</Text>}
+          {!hasConflict && conflicts && (
+            <View style={styles.field} accessibilityLiveRegion="polite">
+              <Text style={styles.date}>{conflicts.length ? "양쪽에서 수정한 항목이 있어요" : "최신 기록을 반영했어요. 확인 후 저장해 주세요."}</Text>
+              {conflicts.map(({ label, latestValue }) => <Text key={label} style={uiStyles.muted}>최신 {label} · {latestValue}</Text>)}
+              {conflicts.length > 0 && <Text style={uiStyles.muted}>저장하면 편집창에 입력한 내용으로 변경돼요.</Text>}
+            </View>
+          )}
         </View>
-      )}
-      {(error || loading) && <LoadNotice error={error} refresh={store.refresh} loading={loading} />}
-      {hasConflict && (
-        <View style={styles.field}>
-          <Text accessibilityRole="alert" style={uiStyles.error}>저장된 기록이 바뀌었어요. 최신 내용을 확인해 주세요.</Text>
-          <Action secondary label="저장된 내용으로 다시 열기" onPress={() => selectEntry(current)} />
-        </View>
-      )}
-      <Action
-        label={saving ? "저장 중…" : (original ? "기록 수정하기" : "나의 장면으로 저장")}
-        disabled={saving || loading || hasConflict || !validDate}
-        onPress={() => void save()}
-      />
+      </ScrollView>
+      <View style={styles.footer}>
+        <Action label={submitLabel()} disabled={saving || loading || (!hasConflict && !validDate)}
+          onPress={hasConflict ? reconcile : () => void save()} />
+      </View>
     </>
   );
 }
@@ -239,25 +313,30 @@ export function RecordDialog(props: RecordDialogProps) {
   const { colors } = useAppearance();
   const { origin, movie, snapshot, store, onClose, onDetails } = props;
   const { archive, revision, saving } = snapshot;
+  const offers = useWatchAvailability(origin, movie.source === "tmdb" ? movie.id : undefined);
   const [details, setDetails] = useState<MovieDetail | null>(null);
   const [dirty, setDirty] = useState(false);
   const [editor, setEditor] = useState({
     id: props.entryId,
     rewatch: props.initialDate !== undefined,
+    editing: false,
     version: 0,
   });
   const saved = archive.watchlist.includes(movie.id);
-  const history = archive.logs
-    .filter(log => log.movieId === movie.id)
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
-  const entry = editor.id ? history.find(log => log.id === editor.id) : history[0];
+  const history = viewingHistory(archive.logs, movie.id);
+  // 기본 선택은 최근 입력한 회차, 목록 순서는 실제 관람일 기준이다.
+  const latest = history.reduce<ArchiveLog | undefined>((current, log) => {
+    return !current || log.createdAt > current.createdAt ? log : current;
+  }, undefined);
+  const entry = editor.id ? history.find(log => log.id === editor.id) : latest;
+  const viewed = editor.rewatch || editor.editing || dirty ? undefined : entry;
   const displayMovie = details ?? movie;
 
   useEffect(() => {
     if (movie.source !== "tmdb" || ("director" in movie && (!("detailLoaded" in movie) || movie.detailLoaded))) return;
     const controller = new AbortController();
     // 상세 API가 일시적으로 실패해도 이미 받은 영화 정보로 기록할 수 있다.
-    void fetchMovieDetail({ baseUrl: origin, id: movie.id, signal: controller.signal }).then(result => {
+    void loadMovieDetail({ baseUrl: origin, id: movie.id, signal: controller.signal }).then(result => {
       if (!controller.signal.aborted && result.id === movie.id) setDetails(result);
     }).catch(() => {});
     return () => controller.abort();
@@ -275,7 +354,7 @@ export function RecordDialog(props: RecordDialogProps) {
   function selectEntry(log?: ArchiveLog) {
     confirmDiscard(() => {
       setDirty(false);
-      setEditor({ id: log?.id, rewatch: !log, version: editor.version + 1 });
+      setEditor({ id: log?.id, rewatch: !log, editing: false, version: editor.version + 1 });
     });
   }
 
@@ -286,12 +365,56 @@ export function RecordDialog(props: RecordDialogProps) {
     });
   }
 
+  const film = (
+    <RecordFilm origin={origin} movie={displayMovie} reading={!!viewed} saved={saved} offers={offers}
+      onDetails={onDetails ? openDetails : undefined}
+      onToggleWatchlist={!viewed && revision !== null ? () => void store.saveWatchlist(displayMovie, !saved) : undefined} />
+  );
+
+  function renderContent() {
+    if (revision === null) {
+      return (
+        <ScrollView contentContainerStyle={uiStyles.content}>
+          {film}
+          <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh} />
+        </ScrollView>
+      );
+    }
+    if (!viewed) {
+      return (
+        <RecordEditor key={editor.version} {...props} movie={displayMovie} history={history}
+          entry={editor.rewatch ? undefined : entry} selectEntry={selectEntry} setDirty={setDirty}>
+          {film}
+        </RecordEditor>
+      );
+    }
+    return (
+      <>
+        <ScrollView key={editor.version} contentContainerStyle={uiStyles.content}>
+          {film}
+          {snapshot.error && <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh} />}
+          <RecordView entry={viewed} history={history} onSelect={selectEntry} />
+        </ScrollView>
+        <View style={[styles.footer, styles.actions]}>
+          <View style={styles.flex}>
+            <Action secondary label="재관람 기록" disabled={saving} onPress={() => selectEntry(undefined)} />
+          </View>
+          <View style={styles.flex}>
+            <Action label="수정하기" disabled={saving} onPress={() => {
+              setEditor({ ...editor, id: viewed.id, editing: true, version: editor.version + 1 });
+            }} />
+          </View>
+        </View>
+      </>
+    );
+  }
+
   return (
     <Modal visible animationType="slide" onRequestClose={() => confirmDiscard(onClose)} presentationStyle="fullScreen">
       <SafeAreaView style={uiStyles.page}>
         <KeyboardAvoidingView style={uiStyles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[uiStyles.between, styles.header]}>
-            <Text style={uiStyles.heading}>나의 기록</Text>
+            <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? "나의 기록" : movie.title}</Text>
             <Pressable
               disabled={saving} accessibilityRole="button" accessibilityLabel="기록 창 닫기"
               onPress={() => confirmDiscard(onClose)} hitSlop={12}
@@ -299,45 +422,7 @@ export function RecordDialog(props: RecordDialogProps) {
               <Ionicons name="close" size={28} color={colors.text} />
             </Pressable>
           </View>
-          <ScrollView
-            key={editor.version} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-            contentContainerStyle={uiStyles.content}
-          >
-            <View pointerEvents={saving ? "none" : "auto"} style={styles.form}>
-              <View style={styles.summary}>
-                <Poster movie={movie} origin={origin} style={styles.poster} />
-                <View style={styles.facts}>
-                  <Text style={uiStyles.heading}>{movie.title}</Text>
-                  <Text style={uiStyles.muted}>{[movie.year, ...movie.genres].filter(Boolean).join(" · ")}</Text>
-                  <View style={uiStyles.wrap}>
-                    {revision !== null && (
-                      <Chip
-                        label={saved ? "✓ 찜 해제" : "＋ 찜하기"}
-                        selected={saved}
-                        onPress={() => void store.saveWatchlist(displayMovie, !saved)}
-                      />
-                    )}
-                    {onDetails && movie.source === "tmdb" && <Chip label="상세 보기" onPress={openDetails} />}
-                  </View>
-                </View>
-              </View>
-              {snapshot.error && revision !== null && (
-                <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh} />
-              )}
-              {revision === null
-                ? <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh} />
-                : (
-                  <RecordEditor
-                    {...props}
-                    movie={displayMovie}
-                    history={history}
-                    entry={editor.rewatch ? undefined : entry}
-                    selectEntry={selectEntry}
-                    setDirty={setDirty}
-                  />
-                )}
-            </View>
-          </ScrollView>
+          {renderContent()}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
@@ -346,10 +431,16 @@ export function RecordDialog(props: RecordDialogProps) {
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border },
-  form: { gap: 24 },
-  summary: { flexDirection: "row", gap: 16, alignItems: "center" },
-  poster: { width: 92, borderRadius: 12 },
-  facts: { flex: 1, gap: 9 },
+  form: { gap: 20 },
+  footer: { paddingVertical: 10, paddingHorizontal: 18, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+  actions: { flexDirection: "row", gap: 10 },
+  wrapping: { flexWrap: "wrap" },
+  flex: { flex: 1 },
+  section: { fontSize: 17, fontWeight: "700", paddingBottom: 12, borderBottomWidth: 2, borderColor: colors.text, color: colors.text },
+  badge: { fontSize: 13, color: colors.muted, backgroundColor: colors.subtle, borderRadius: 14, overflow: "hidden", paddingVertical: 5, paddingHorizontal: 10 },
+  complete: { color: colors.accentText, backgroundColor: colors.tint },
+  later: { flexDirection: "row", alignItems: "center", gap: 8 },
+  disabled: { opacity: 0.42 },
   field: { gap: 10 },
   themeLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
   date: { color: colors.text, fontSize: 15, fontWeight: "600" },

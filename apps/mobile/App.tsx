@@ -14,9 +14,10 @@ import { MovieLayout } from "./src/movie-layout";
 import { FriendsScreen, GroupScreen, MemberProfileScreen, ProfileScreen } from "./src/social";
 import { SocialRefreshProvider } from "./src/social/requests";
 import { MainTabs } from "./src/main-tabs";
+import { TasteDialog } from "./src/taste-dialog";
 import type { BoardDraft } from "./src/list-model";
 import { ListsScreen } from "./src/lists";
-import { PrintScreen } from "./src/print-screen";
+import { MemberDraftProvider } from "./src/member-draft-provider";
 import { SettingsScreen } from "./src/settings";
 import { AppearanceProvider, useAppearance } from "./src/appearance";
 import { GuideProvider } from "./src/onboarding";
@@ -42,10 +43,10 @@ function MovieScreen({ route }: NativeStackScreenProps<AppRoutes, "Movie">) {
 }
 
 function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "Movies">) {
-  const { origin } = useArchive();
+  const { origin, openMovie } = useArchive();
   const { page, query } = route.params;
   return (
-    <MovieLayout key={JSON.stringify([query, page])}>
+    <MovieLayout key={page}>
       <FilmsPage
         baseUrl={origin}
         query={query}
@@ -53,6 +54,7 @@ function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "
         onProfile={id => navigation.push("MemberProfile", { id })}
         onSearch={nextQuery => navigation.setParams({ query: nextQuery, page: 1 })}
         onPage={nextPage => navigation.setParams({ page: nextPage })}
+        onRecord={openMovie}
         onDetails={id => navigation.push("Movie", { id })}
       />
     </MovieLayout>
@@ -69,7 +71,8 @@ function AccountScreen({ route, navigation }: AccountScreenProps) {
     onOpenTier: (id: string) => navigation.push("Lists", { kind: "tier-lists", id }),
   };
   if (route.name === "Profile") {
-    return <ProfileScreen {...props} onCollection={() => navigation.popTo("Home", { tab: "collection" })} />;
+    return <ProfileScreen {...props} onCollection={(collectionFilter = "all") =>
+      navigation.popTo("Home", { tab: "collection", collectionFilter })} />;
   }
   if (route.name === "MemberProfile") {
     return <MemberProfileScreen {...props} profileId={route.params.id} />;
@@ -114,6 +117,7 @@ function NativeApp({ origin, pendingTierRef }: {
     <ArchiveProvider origin={origin} onDetails={movie => {
       if (navigation.isReady()) navigation.navigate("Movie", { id: movie.id });
     }}>
+      <MemberDraftProvider>
       <NavigationContainer ref={navigation} onReady={resumeTier} theme={isDark ? DarkTheme : DefaultTheme}>
         <Stack.Navigator screenOptions={{
           headerTintColor: colors.text,
@@ -123,6 +127,9 @@ function NativeApp({ origin, pendingTierRef }: {
           contentStyle: { backgroundColor: colors.background },
         }}>
           <Stack.Screen name="Home" component={MainTabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Taste" component={TasteDialog} options={{
+            headerShown: false, presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" },
+          }} />
           <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: "영화 검색" }} />
           <Stack.Screen name="Movie" component={MovieScreen} options={{ title: "영화 상세" }} />
           <Stack.Screen name="Community" component={AccountScreen} options={{ title: "공개 기록" }} />
@@ -130,7 +137,6 @@ function NativeApp({ origin, pendingTierRef }: {
           <Stack.Screen name="Group" component={AccountScreen} options={{ title: "그룹" }} />
           <Stack.Screen name="Profile" component={AccountScreen} options={{ title: session ? "내 프로필" : "내 계정" }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "설정" }} />
-          <Stack.Screen name="Print" component={PrintScreen} options={{ title: "프린트룸" }} />
           <Stack.Screen name="Lists" options={({ route }) => ({
             title: route.params.kind === "lists" ? "영화 리스트" : "티어표",
           })}>
@@ -138,6 +144,7 @@ function NativeApp({ origin, pendingTierRef }: {
           </Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
+      </MemberDraftProvider>
     </ArchiveProvider>
   );
 }

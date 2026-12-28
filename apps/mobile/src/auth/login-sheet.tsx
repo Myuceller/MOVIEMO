@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Platform,
+  ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, useWindowDimensions,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,8 +8,11 @@ import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createSignupCooldown, getResendSeconds, normalizeSignupCode, signupCodeLength } from "@moviemo/domain/signup-code";
 import { createThemedStyles, useAppearance } from "../appearance";
+import { LoginPosters } from "./login-posters";
 import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import type { Account, SocialProvider } from "./account";
+import { AppleSignInButton, nativeApple } from "./apple-native";
+import { signInWithApple } from "./apple-sign-in";
 import { PendingAccount, ServiceInfo, SignupAgreements } from "./account-settings";
 import { emptyAgreements, hasAllAgreements, prepareMembership, saveAgreements, type Agreements } from "./membership";
 import { authorize, createAuthState } from "./browser";
@@ -54,7 +57,7 @@ function Button({ children, onPress, disabled, tone = "dark" }: {
   children: ReactNode;
   onPress: () => void;
   disabled: boolean;
-  tone?: "light" | "kakao" | "dark" | "text";
+  tone?: "light" | "dark" | "text";
 }) {
   const styles = useStyles();
   return (
@@ -64,7 +67,7 @@ function Button({ children, onPress, disabled, tone = "dark" }: {
       onPress={onPress}
       style={({ pressed }) => [styles.button, styles[tone], (disabled || pressed) && styles.dim]}
     >
-      <Text style={[styles.label, tone === "dark" && styles.white, tone === "kakao" && styles.kakaoLabel]}>{children}</Text>
+      <Text style={[styles.label, tone === "dark" && styles.white, tone === "text" && styles.linkLabel]}>{children}</Text>
     </Pressable>
   );
 }
@@ -86,6 +89,128 @@ function ResendButton({ availableAtMs, disabled, onPress }: {
     <Button tone="text" disabled={disabled || waiting} onPress={onPress}>
       {waiting ? `메일 다시 받기 · ${seconds}초 후` : "메일 다시 받기"}
     </Button>
+  );
+}
+
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro는 정적 이미지 경로가 필요하다. */
+const socialMarks = {
+  kakao: require("../../../web/public/images/kakao-login-mark.png"),
+  google: require("../../../web/public/images/google-sign-in-mark.png"),
+};
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+function LoginHeader({ collage, onClose, canClose, signup }: {
+  collage?: boolean;
+  onClose: () => void;
+  canClose: boolean;
+  signup?: boolean;
+}) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const { width, height } = useWindowDimensions();
+  const posterHeight = Math.min(240, Math.max(96, height * 0.26));
+  return (
+    <View style={collage ? [styles.collage, { height: posterHeight }] : styles.plainHeader}>
+      {collage && (
+        <View style={styles.columns} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <LoginPosters compact={width <= 380} />
+          <View style={styles.fade} />
+        </View>
+      )}
+      <View style={styles.header}>
+        <View style={styles.brandPill} accessible accessibilityLabel="무비모">
+          <View style={styles.mark}>
+            <View style={styles.dot} /><View style={styles.dot} />
+            <View style={styles.dot} /><View style={styles.dot} />
+          </View>
+          <Text style={styles.brand}>무비모</Text>
+        </View>
+        {signup && <Text style={styles.signupLabel}>회원가입</Text>}
+        {canClose && (
+          <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={onClose}>
+            <Ionicons name="close" color={colors.text} size={23} />
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function LoginTitle() {
+  const styles = useStyles();
+  return (
+    <Text style={styles.title} accessibilityRole="header">
+      나만의 <Text style={styles.emphasis}>영화 아카이브</Text>{"\n"}시작해볼까요?
+    </Text>
+  );
+}
+
+function SocialButtons({ busy, onSignIn }: {
+  busy: boolean;
+  onSignIn: (provider: SocialProvider) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <>
+      <View style={styles.divider}>
+        <View style={styles.rule} />
+        <Text style={styles.dividerLabel}>SNS 계정으로 간편 로그인</Text>
+        <View style={styles.rule} />
+      </View>
+      <View style={styles.socialButtons}>
+        {(["kakao", "google"] as const).map(provider => (
+          <Pressable
+            key={provider}
+            accessibilityRole="button"
+            accessibilityLabel={provider === "kakao" ? "카카오 로그인" : "Google로 로그인"}
+            disabled={busy}
+            onPress={() => onSignIn(provider)}
+            style={({ pressed }) => [styles.provider, styles[provider], (busy || pressed) && styles.dim]}
+          >
+            <Image source={socialMarks[provider]} style={styles.providerMark} resizeMode="contain" />
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
+function PasswordField({ label, value, onChange, busy, login }: {
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+  busy: boolean;
+  login?: boolean;
+}) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [visible, setVisible] = useState(false);
+  return (
+    <View>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View>
+        <TextInput
+          style={[styles.input, { paddingRight: 48 }]}
+          value={value}
+          onChangeText={onChange}
+          secureTextEntry={!visible}
+          accessibilityLabel={label}
+          autoComplete={login ? "current-password" : "new-password"}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!busy}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label + (visible ? " 숨기기" : " 보기")}
+          style={styles.eye}
+          disabled={busy}
+          onPress={() => setVisible(!visible)}
+        >
+          <Ionicons name={visible ? "eye-off-outline" : "eye-outline"} color={colors.muted} size={19} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -119,10 +244,7 @@ export function BackupUnavailable({ loading, message, onClose, onRetry, onRecove
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.fill}>
         <ScrollView contentContainerStyle={styles.body}>
-          <View style={styles.header}>
-            <Text style={styles.brand}>무비모</Text>
-            <Button tone="text" disabled={false} onPress={onClose}>닫기</Button>
-          </View>
+          <LoginHeader onClose={onClose} canClose />
           <Text style={styles.title} accessibilityRole="header">{titles.backup}</Text>
           <BackupIntro />
           {loading ? <ActivityIndicator color="#ff4b21" accessibilityLabel="계정 연결 준비 중" /> : (
@@ -158,11 +280,13 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
   const pending = useRef<AbortController | null>(null);
   const isLink = screen.type === "link";
   const isSignup = screen.type === "signup";
-  const isLogin = screen.type === "login";
+  // 이 기기에만 기록한 사용자는 첫 화면에서 바로 기존 이메일 로그인 폼을 사용한다.
+  // 익명 계정은 Google 신규 연결과 기존 회원 로그인을 계속 구분한다.
+  const isLogin = screen.type === "login" || screen.type === "backup";
   const canClose = !busy && screen.type !== "pending";
   const resendAtMs = screen.type === "verify" && cooldown?.email === screen.challenge.email.toLowerCase()
     ? cooldown.availableAtMs : 0;
-  const isBackup = screen.type === "backup" || isLink;
+  const isBackup = isLink || (isLogin && !guestId);
   const showSocial = isBackup || (isLogin && Boolean(guestId));
   const showEmail = isLogin || isSignup || screen.type === "recover";
 
@@ -222,6 +346,13 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     }
     await connectDevice(member, device.revision);
     onClose();
+  }
+
+  function connectApple() {
+    void run(async signal => {
+      const member = await signInWithApple(account, nativeApple, signal);
+      if (member) await finish(member, signal);
+    });
   }
 
   function social(provider: SocialProvider) {
@@ -369,20 +500,18 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
     <Modal visible animationType="slide" onRequestClose={() => { if (canClose) onClose(); }}>
       <SafeAreaView style={styles.fill}>
         <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-            <View style={styles.header}>
-              <Text style={styles.brand}>무비모</Text>
-              {screen.type !== "pending" && <Button tone="text" disabled={busy} onPress={onClose}>닫기</Button>}
-            </View>
-            <Text style={styles.title} accessibilityRole="header">{titles[screen.type]}</Text>
-            {isBackup && (
+          <ScrollView key={screen.type} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+            <LoginHeader collage={isLogin || isLink} onClose={onClose} canClose={canClose} signup={isSignup} />
+            {isLogin || isSignup
+              ? <LoginTitle />
+              : <Text style={styles.title} accessibilityRole="header">{titles[screen.type]}</Text>}
+            {isLink && (
               <>
                 <BackupIntro />
                 <Text style={styles.hint}>
-                  {isLink
-                    ? "처음 쓰는 Google 계정은 바로 연결돼요. 이미 사용한 계정은 ‘기존 계정 연결’을 선택해 주세요."
-                    : "연결 전에는 이 기기에만 기록이 남아요. 앱을 삭제하기 전에 백업해 주세요."}
+                  처음 쓰는 Google 계정은 바로 연결돼요. 이미 사용한 계정은 ‘기존 계정 연결’을 선택해 주세요.
                 </Text>
+                <Button disabled={busy} onPress={() => show({ type: "login" })}>기존 계정 연결</Button>
               </>
             )}
             {screen.type === "consent" && (
@@ -420,54 +549,41 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
                 <Button disabled={busy} onPress={onResumeMerge}>같은 계정으로 이전 확인</Button>
               </>
             )}
-            {showSocial && (
-              <>
-                {process.env.EXPO_PUBLIC_APPLE_SIGN_IN === "true" && (
-                  <Button disabled={busy} onPress={() => social("apple")}>Apple로 로그인</Button>
-                )}
-                <Button tone="light" disabled={busy} onPress={() => social("google")}>
-                  Google 계정 연결
-                </Button>
-                <Button tone="kakao" disabled={busy} onPress={() => social("kakao")}>
-                  카카오 계정 연결
-                </Button>
-                {isBackup && (
-                  <>
-                    <Button disabled={busy} onPress={() => show({ type: "login" })}>
-                      {isLink ? "기존 계정 연결" : "이메일 계정 연결"}
-                    </Button>
-                    <Button disabled={busy} tone="text" onPress={onClose}>나중에 할게요</Button>
-                  </>
-                )}
-              </>
-            )}
-            {isBackup && <ServiceInfo />}
             {showEmail && (
               <>
-                {showSocial && <Text style={styles.divider}>또는 이메일로</Text>}
                 {isSignup && (
-                  <TextInput style={styles.input} value={nickname} onChangeText={setNickname}
-                    accessibilityLabel="닉네임" placeholder="닉네임" placeholderTextColor={colors.muted} maxLength={30} editable={!busy} />
+                  <View>
+                    <Text style={styles.fieldLabel}>닉네임</Text>
+                    <TextInput style={styles.input} value={nickname} onChangeText={setNickname}
+                      accessibilityLabel="닉네임" placeholder="사용할 닉네임" placeholderTextColor={colors.muted}
+                      maxLength={30} editable={!busy} />
+                  </View>
                 )}
-                <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="이메일"
-                  placeholder="이메일" placeholderTextColor={colors.muted} autoComplete="email" autoCorrect={false}
-                  keyboardType="email-address" autoCapitalize="none" editable={!busy} />
+                <View>
+                  <Text style={styles.fieldLabel}>이메일</Text>
+                  <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel="이메일"
+                    placeholder="you@example.com" placeholderTextColor={colors.muted} autoComplete="email" autoCorrect={false}
+                    keyboardType="email-address" autoCapitalize="none" editable={!busy} />
+                  {isSignup && <Text style={styles.fieldHint}>인증번호를 받을 이메일 주소를 입력해 주세요.</Text>}
+                </View>
               </>
             )}
             {(isSignup || isLogin || screen.type === "password") && (
-              <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry
-                accessibilityLabel="비밀번호" placeholder={isLogin ? "비밀번호" : "비밀번호 · 8자 이상"}
-                placeholderTextColor={colors.muted} autoComplete={isLogin ? "current-password" : "new-password"} editable={!busy} />
+              <PasswordField key={screen.type} label="비밀번호" value={password} onChange={setPassword} busy={busy} login={isLogin} />
             )}
             {(isSignup || screen.type === "password") && (
-              <TextInput style={styles.input} value={repeat} onChangeText={setRepeat} secureTextEntry
-                accessibilityLabel="비밀번호 확인" placeholder="비밀번호 확인" placeholderTextColor={colors.muted} editable={!busy} />
+              <>
+                <Text style={styles.fieldHint}>8자 이상으로 입력해 주세요.</Text>
+                <PasswordField label="비밀번호 확인" value={repeat} onChange={setRepeat} busy={busy} />
+              </>
             )}
             {isSignup && (
               <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
             )}
             {(showEmail || screen.type === "password") && (
-              <Button disabled={busy || (isSignup && !hasAllAgreements(agreements))} onPress={submitEmail}>{isLogin ? "이메일로 연결하기" : titles[screen.type]}</Button>
+              <Button disabled={busy || (isSignup && !hasAllAgreements(agreements))} onPress={submitEmail}>
+                {isLogin ? "로그인" : titles[screen.type]}
+              </Button>
             )}
             {screen.type === "verify" && (
               <>
@@ -487,13 +603,34 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
             {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
             {isLogin && (
               <View style={styles.row}>
-                <Button disabled={busy} tone="text" onPress={() => show({ type: "signup" })}>회원가입</Button>
-                <Button disabled={busy} tone="text" onPress={() => show({ type: "recover" })}>비밀번호 찾기</Button>
+                <Button disabled={busy} tone="text" onPress={() => show({ type: "signup" })}>
+                  처음이신가요?　<Text style={styles.underline}>회원가입</Text>
+                </Button>
+                <Button disabled={busy} tone="text" onPress={() => show({ type: "recover" })}>비밀번호 재설정</Button>
               </View>
+            )}
+            {showSocial && (
+              <>
+                <SocialButtons busy={busy} onSignIn={social} />
+                <AppleSignInButton disabled={busy} onPress={connectApple} />
+                <Text style={styles.loginNote}>첫 소셜 로그인 시 가입 절차가 시작돼요.</Text>
+              </>
+            )}
+            {isBackup && (
+              <>
+                {!isLink && (
+                  <>
+                    <BackupIntro />
+                    <Text style={styles.hint}>연결 전에는 이 기기에만 기록이 남아요. 앱을 삭제하기 전에 백업해 주세요.</Text>
+                  </>
+                )}
+                <Button disabled={busy} tone="text" onPress={onClose}>나중에 할게요</Button>
+                <ServiceInfo />
+              </>
             )}
             {!isBackup && screen.type !== "merge" && screen.type !== "pending" && screen.type !== "consent" && (
               <Button disabled={busy} tone="text" onPress={() => show({ type: isLogin ? firstScreen : "login" })}>
-                {isLogin ? "백업으로 돌아가기" : "계정 연결로 돌아가기"}
+                {isLogin ? "백업으로 돌아가기" : "로그인으로 돌아가기"}
               </Button>
             )}
           </ScrollView>
@@ -504,34 +641,65 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onResumeM
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  fill: { flex: 1, backgroundColor: colors.background },
-  body: { paddingHorizontal: 24, paddingBottom: 36, gap: 12, width: "100%", maxWidth: 500, alignSelf: "center" },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginVertical: 14 },
-  row: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap" },
-  brand: { fontWeight: "900", color: "#ff4b21", fontSize: 24 },
-  title: { fontSize: 29, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 10 },
+  fill: { flex: 1, backgroundColor: colors.card },
+  body: { paddingHorizontal: 24, paddingBottom: 36, gap: 10, width: "100%", maxWidth: 488, alignSelf: "center" },
+  collage: { marginHorizontal: -24, overflow: "hidden", marginBottom: -12 },
+  columns: { ...StyleSheet.absoluteFill, flexDirection: "row", gap: 10, paddingLeft: 14 },
+  fade: {
+    position: "absolute", height: 96, bottom: 0, left: 0, right: 0,
+    experimental_backgroundImage: "linear-gradient(to bottom, " + colors.card + "00, " + colors.card + "8c 40%, " +
+      colors.card + "eb 78%, " + colors.card + ")",
+  },
+  plainHeader: { marginHorizontal: -24, paddingBottom: 10 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 14 },
+  brandPill: {
+    flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6, paddingLeft: 11,
+    paddingRight: 14, borderRadius: 30, backgroundColor: colors.card + "ee",
+  },
+  mark: { width: 26, height: 26, padding: 5, borderRadius: 7, flexDirection: "row", flexWrap: "wrap", gap: 3, backgroundColor: colors.accent },
+  dot: { width: 6, height: 6, backgroundColor: "white", borderRadius: 3 },
+  brand: { fontWeight: "800", color: colors.text, fontSize: 20, letterSpacing: -0.8 },
+  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: colors.card + "ee", borderRadius: 22 },
+  signupLabel: { flex: 1, textAlign: "right", color: colors.muted, fontSize: 15, fontWeight: "700" },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 },
+  title: { fontSize: 29, lineHeight: 35, fontWeight: "800", letterSpacing: -1.3, color: colors.text, marginBottom: 6 },
+  emphasis: { color: colors.accent },
   intro: {
-    flexDirection: "row", alignItems: "center", gap: 14, padding: 18,
-    borderRadius: 20, backgroundColor: colors.tint, marginBottom: 6,
+    flexDirection: "row", alignItems: "center", gap: 12, padding: 14,
+    borderRadius: 16, backgroundColor: colors.notice, marginTop: 6,
   },
   cloud: {
-    width: 48, height: 48, alignItems: "center", justifyContent: "center",
-    backgroundColor: colors.card, borderRadius: 24,
+    width: 42, height: 42, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.card, borderRadius: 21,
   },
   introCopy: { flex: 1 },
-  introTitle: { fontSize: 17, color: colors.text, fontWeight: "800" },
-  introText: { fontSize: 14, lineHeight: 21, color: colors.secondary, marginTop: 6 },
-  hint: { fontSize: 15, lineHeight: 23, color: colors.secondary, marginBottom: 12 },
-  button: { minHeight: 50, borderRadius: 16, justifyContent: "center", alignItems: "center", paddingHorizontal: 15 },
-  dark: { backgroundColor: colors.action },
+  introTitle: { fontSize: 15, color: colors.text, fontWeight: "800" },
+  introText: { fontSize: 13, lineHeight: 20, color: colors.secondary, marginTop: 4 },
+  hint: { fontSize: 14, lineHeight: 22, color: colors.secondary, marginBottom: 4 },
+  button: { minHeight: 54, borderRadius: 30, justifyContent: "center", alignItems: "center", paddingHorizontal: 15 },
+  dark: { backgroundColor: colors.action, marginTop: 8 },
   light: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  kakaoLabel: { color: "#161616" },
-  kakao: { backgroundColor: "#fee500" },
-  text: { backgroundColor: "transparent" },
+  text: { backgroundColor: "transparent", minHeight: 44, paddingHorizontal: 0 },
   dim: { opacity: 0.55 },
   white: { color: colors.onAction },
   label: { fontWeight: "700", fontSize: 16, color: colors.text },
-  divider: { textAlign: "center", fontSize: 14, color: colors.muted, marginVertical: 7 },
-  input: { paddingHorizontal: 16, minHeight: 52, fontSize: 16, backgroundColor: colors.card, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: 15 },
+  linkLabel: { fontSize: 13, fontWeight: "600", color: colors.secondary },
+  underline: { color: colors.text, textDecorationLine: "underline", fontWeight: "800" },
+  divider: { alignItems: "center", flexDirection: "row", gap: 12, marginVertical: 4 },
+  dividerLabel: { fontSize: 12, color: colors.muted },
+  rule: { height: 1, flex: 1, backgroundColor: colors.border },
+  socialButtons: { flexDirection: "row", gap: 16, alignItems: "center", justifyContent: "center" },
+  provider: { width: 52, height: 52, borderRadius: 26, justifyContent: "center", alignItems: "center" },
+  providerMark: { width: 26, height: 26 },
+  google: { backgroundColor: "#fff", borderWidth: 1, borderColor: "#747775" },
+  kakao: { backgroundColor: "#fee500" },
+  loginNote: { color: colors.muted, fontSize: 12, lineHeight: 20, textAlign: "center" },
+  fieldLabel: { fontSize: 12, fontWeight: "700", color: colors.muted, marginBottom: 2 },
+  fieldHint: { fontSize: 12, lineHeight: 18, color: colors.muted, marginTop: 4 },
+  input: {
+    minHeight: 46, fontSize: 17, paddingVertical: 10, paddingHorizontal: 0, color: colors.text,
+    borderBottomWidth: 1.5, borderBottomColor: colors.border,
+  },
+  eye: { position: "absolute", top: 0, right: 0, width: 44, bottom: 0, justifyContent: "center", alignItems: "center" },
   error: { color: colors.error, fontSize: 15, lineHeight: 22 },
 }));

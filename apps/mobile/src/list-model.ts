@@ -82,3 +82,39 @@ export function reorder<T>(items: T[], index: number, offset: number) {
   next.splice(target, 0, item);
   return next;
 }
+
+export function getRankPosition(items: BoardEntry[], selected: BoardEntry) {
+  const peers = items.filter(item => item.rankId === selected.rankId);
+  return { index: peers.indexOf(selected), count: peers.length };
+}
+
+// 저장 순서에 다른 등급 영화가 끼어 있어도 화면에 보이는 같은 등급 안에서만 교환한다.
+export function moveWithinRank(items: BoardEntry[], selected: BoardEntry, step: -1 | 1) {
+  const index = items.indexOf(selected);
+  if (index < 0) return items;
+  for (let next = index + step; next >= 0 && next < items.length; next += step) {
+    if (items[next].rankId !== selected.rankId) continue;
+    const reordered = items.slice();
+    reordered[index] = items[next];
+    reordered[next] = selected;
+    return reordered;
+  }
+  return items;
+}
+
+export function appendBoardMovies(items: BoardEntry[], movies: ArchiveMovie[], rankId: string | null) {
+  const included = new Set(items.map(item => item.movie.id));
+  const additions: BoardEntry[] = [];
+  for (const movie of movies) {
+    if (included.has(movie.id)) continue;
+    included.add(movie.id);
+    additions.push({ movie, note: "", rankId });
+  }
+  return additions.length ? items.concat(additions) : items;
+}
+
+export function watchedPercentage(watched: number, total: number) {
+  if (watched <= 0 || total <= 0) return 0;
+  if (watched >= total) return 100;
+  return Math.min(99, Math.max(1, Math.round(100 * watched / total)));
+}

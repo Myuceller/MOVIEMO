@@ -1,10 +1,13 @@
-import { createThemedStyles } from "./appearance";
+import { createThemedStyles, useAppearance } from "./appearance";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { josa } from "@moviemo/domain/korean";
 import type { Movie } from "@moviemo/types";
 import type { FilmLog } from "@moviemo/domain";
 import {
   buildRecommendationHistory, chooseNewGenres, describeBasis, describeReason, describeShortReason,
+  CREW_ROLE_BY_CATEGORY, directionParticle, ROLE_PERSON_NAMES,
   getGenreOffset, selectGenrePicks, takePage, toCrewRequests, type CrewRequest, type RecommendationCategory,
 } from "@moviemo/domain/movie-recommendation";
 import { useArchive } from "./archive";
@@ -49,14 +52,21 @@ function useBatch<Request, Data>(
   };
 }
 
-interface RecommendationsProps {
-  latest: FilmLog[];
+type RecommendationsProps = { latest: FilmLog[] } & ({
   category: RecommendationCategory;
-  onDetails: (id: string) => void;
-}
+  onSearch: () => void;
+  onSelect: (category: RecommendationCategory) => void;
+  onSeeAll?: never;
+} | {
+  category: "overall";
+  onSeeAll: () => void;
+  onSelect?: never;
+  onSearch?: never;
+});
 
-export function Recommendations({ latest, category, onDetails }: RecommendationsProps) {
+export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect }: RecommendationsProps) {
   const styles = useStyles();
+  const { colors } = useAppearance();
   const { origin, archive, openMovie, toggleWatchlist, saving } = useArchive();
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -67,10 +77,10 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
     return history.rankCategoryFilms(category);
   }, [history, category]);
   const overall = category === "overall";
-  const pageSize = overall ? 5 : 3;
+  const pageSize = overall && !onSeeAll ? 5 : 3;
   const [dayKey] = useState(() => seoulDate());
   const offset = getGenreOffset(dayKey, page);
-  const genres = overall ? chooseNewGenres(history.recordedGenres, offset) : [];
+  const genres = overall && !onSeeAll ? chooseNewGenres(history.recordedGenres, offset) : [];
 
   // 두 목록은 서로의 응답을 기다리지 않고 준비가 끝나는 순서대로 보여준다.
   const credits = useBatch(origin, toCrewRequests(seeds), fetchCredits);
@@ -93,7 +103,7 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
     const saved = archive.watchlist.includes(movie.id);
     return (
       <View key={movie.id} style={[styles.line, featured && styles.feature]}>
-        <Pressable accessibilityRole="button" style={styles.film} onPress={() => onDetails(movie.id)}>
+        <Pressable accessibilityRole="button" style={styles.film} onPress={() => openMovie(movie)}>
           <Poster movie={movie} origin={origin} style={featured && styles.poster} />
           <View style={styles.flex}>
             <Text style={styles.movie}>{movie.title}</Text>
@@ -103,70 +113,181 @@ export function Recommendations({ latest, category, onDetails }: Recommendations
         <Pressable accessibilityRole="button" disabled={saving} accessibilityState={{ selected: saved }}
           accessibilityLabel={movie.title + (saved ? " 찜 해제" : " 찜하기")} style={styles.save}
           onPress={() => void toggleWatchlist(movie)}>
-          <Text style={styles.heart}>{saved ? "♥" : "♡"}</Text>
+          <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={23} color={saved ? colors.accent : colors.text} />
         </Pressable>
       </View>
     );
   }
 
+  const tabs = [{ key: "overall" as const, label: "전체" }, ...history.categories];
+  const hero = overall ? shown[0] : undefined;
+  const rows = overall ? shown.slice(1) : shown;
+  const nextPage = () => setPage(value => value + 1);
+
+  function recommendationRow(match: typeof shown[number]) {
+    const title = history.movieById.get(match.links[0].movieId)?.title ?? "내 영화";
+    return film(match.movie, describeShortReason(match, title));
+  }
+
+  if (onSeeAll) {
+    return (
+      <View style={styles.content}>
+        {!seeds.length ? <Text style={styles.body}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</Text>
+          : basis ? <Text style={styles.body}>{basis.topLabel}{basis.particle} 중심으로 골랐어요. {basis.othersPhrase}</Text>
+          : <Text style={styles.body}>별점과 좋아한 장르로 골랐어요.</Text>}
+        {!!seeds.length && !credits.result && <ActivityIndicator accessibilityLabel="추천 불러오는 중" color={colors.accent} />}
+        {credits.result?.failed && <Chip label="추천 다시 불러오기" onPress={credits.retry} />}
+        {!!seeds.length && credits.result && !credits.result.failed && !shown.length && (
+          <Text style={styles.body}>새로 고를 영화를 찾지 못했어요.</Text>
+        )}
+        {shown.map(recommendationRow)}
+        <View style={styles.headingRow}>
+          <Chip label="자세히 보기" selected onPress={onSeeAll} />
+          {matches.length > pageSize && <Chip label="새로 고르기" onPress={nextPage} />}
+        </View>
+      </View>
+    );
+  }
+
+  function featuredFilm(match: typeof shown[number]) {
+    const title = history.movieById.get(match.links[0].movieId)?.title ?? "내 영화";
+    const { lead, score, tail } = describeReason(match, title);
+    return film(match.movie, lead + score + tail, true);
+  }
+
   return (
     <>
-      <View style={styles.headingRow}>
-        <Text style={styles.heading}>취향에 맞는 영화</Text>
-        {(overall || matches.length > pageSize) && <Chip label="새로 고르기" onPress={() => setPage(value => value + 1)} />}
+      <View style={styles.spotlight}>
+        {theme ? (
+          <>
+            <Text style={styles.title}>
+              <Text style={styles.highlight}>{theme.label}</Text>{directionParticle(theme.label)}{"\n"}고른 영화
+            </Text>
+            <Text style={styles.stat}>
+              {theme.average === null ? "아직 평가한 영화가 없어요" : `${theme.count}편 평가 · 평균 ★ ${theme.average.toFixed(1)}`}
+            </Text>
+            <Text style={styles.lead}>
+              {seeds.length
+                ? `${theme.label} 점수를 높게 준 영화의 ${josa(ROLE_PERSON_NAMES[CREW_ROLE_BY_CATEGORY[theme.key]], "을", "를")} 따라갔어요.`
+                : `${theme.label}에 3.5점 이상 준 영화가 생기면 골라드릴게요.`}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ratings}>
+              {ranking.map(({ movie, score }) => (
+                <Pressable key={movie.id} accessibilityRole="button" onPress={() => openMovie(movie)}
+                  accessibilityLabel={`${movie.title} ${theme.label} ${score.toFixed(1)}점`} style={styles.rating}>
+                  <Poster movie={movie} origin={origin} style={styles.smallPoster} />
+                  <Text style={styles.stat}>★ {score.toFixed(1)}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={styles.add} accessibilityRole="button" onPress={onSearch}>
+                <Ionicons name="add" color={colors.muted} size={24} />
+                <Text style={styles.body}>평가하기</Text>
+              </Pressable>
+            </ScrollView>
+          </>
+        ) : (
+          <>
+            <Text style={styles.title}>오늘은 이 영화{"\n"}어때요?</Text>
+            <Text style={styles.lead}>
+              {!seeds.length ? "별점을 남기면 취향에 맞는 영화를 골라드릴게요."
+                : basis ? <><Text style={styles.stat}>{basis.topLabel}</Text>{basis.particle} 가장 높은 비중으로
+                  {basis.othersPhrase ? ",\n" + basis.othersPhrase : " 고려했어요."}</>
+                : "별점과 좋아한 장르로 골랐어요."}
+            </Text>
+            {hero && featuredFilm(hero)}
+            {!seeds.length && <Chip label="영화 평가하기" onPress={onSearch} />}
+            {!!seeds.length && !credits.result && <View style={styles.pending} accessibilityLabel="추천 영화 불러오는 중" />}
+          </>
+        )}
       </View>
-      {basis && <Text style={styles.body}>{basis.topLabel}{basis.particle} 중심으로 골랐어요. {basis.othersPhrase}</Text>}
-      {!credits.result && <ActivityIndicator accessibilityLabel="취향 추천 불러오는 중" color="#ff4b21" />}
-      {credits.result?.failed && <Chip label="가져오지 못한 추천 다시 시도" onPress={credits.retry} />}
-      {!seeds.length && <Text style={styles.body}>{theme?.label ?? "영화"}에 3.5점 이상 주면 관련 작품을 추천해요.</Text>}
-      {!!seeds.length && credits.result && !credits.result.failed && !matches.length && (
-        <Text style={styles.body}>새로 고를 영화를 찾지 못했어요.</Text>
-      )}
-      {shown.map((match, index) => {
-        const title = history.movieById.get(match.links[0].movieId)?.title ?? "내 영화";
-        if (index !== 0 || !overall) return film(match.movie, describeShortReason(match, title));
-        const { lead, score, tail } = describeReason(match, title);
-        return film(match.movie, lead + score + tail, true);
-      })}
-      {overall && (
-        <>
-          <Text style={styles.heading}>오늘은 새롭게</Text>
-          {!alternatives.result && <ActivityIndicator accessibilityLabel="새 장르 추천 불러오는 중" color="#ff4b21" />}
-          {alternatives.result?.failed && <Chip label="가져오지 못한 장르 다시 시도" onPress={alternatives.retry} />}
-          {fresh.map(({ genre, movie }) => film(movie, genre + " · 평소에 잘 보지 않던 장르예요."))}
-          {alternatives.result && !alternatives.result.failed && !fresh.length && (
-            <Text style={styles.body}>다른 장르로 새로 골라 보세요.</Text>
-          )}
-        </>
-      )}
-      {theme && ranking.length > 0 && (
-        <>
-          <Text style={styles.heading}>{theme.label} 점수 순 · {theme.count}편</Text>
-          {ranking.slice(0, expanded ? undefined : 5).map(({ movie, log, score }, index) => (
-            <Pressable key={movie.id} style={styles.line} onPress={() => openMovie(movie, log)} accessibilityRole="button">
-              <Text style={styles.body}>{index + 1}위</Text>
-              <Poster movie={movie} origin={origin} />
-              <Text style={[styles.movie, styles.flex]}>{movie.title}</Text>
-              <Text style={styles.movie}>★ {score.toFixed(1)}</Text>
-            </Pressable>
-          ))}
-          {ranking.length > 5 && <Chip label={expanded ? "접기" : "전체 순위 보기"} onPress={() => setExpanded(value => !value)} />}
-        </>
-      )}
+      <View accessibilityRole="tablist" style={styles.tabs}>
+        {tabs.map(item => (
+          <Pressable accessibilityRole="tab" accessibilityState={{ selected: item.key === category }} key={item.key}
+            onPress={() => onSelect(item.key)} style={[styles.tab, category === item.key && styles.active]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, category === item.key && styles.stat]}>
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.content}>
+        {credits.result?.failed && <Chip label="가져오지 못한 추천 다시 시도" onPress={credits.retry} />}
+        {theme && !credits.result && <ActivityIndicator accessibilityLabel="추천 불러오는 중" color={colors.accent} />}
+        {!!seeds.length && credits.result && !credits.result.failed && !matches.length && (
+          <Text style={styles.body}>새로 고를 영화를 찾지 못했어요.</Text>
+        )}
+        {!!rows.length && (
+          <View style={styles.headingRow}>
+            <Text style={styles.heading}>{overall ? "취향에 맞는 영화" : "추천"}</Text>
+            {(overall || matches.length > pageSize) && <Chip label="새로 고르기" onPress={nextPage} />}
+          </View>
+        )}
+        {rows.map(recommendationRow)}
+        {overall && (
+          <>
+            <View style={styles.headingRow}>
+              <Text style={styles.heading}>오늘은 새롭게</Text>
+              {rows.length ? <Text style={styles.body}>평소에 안 보던 장르</Text>
+                : <Chip label="새로 고르기" onPress={nextPage} />}
+            </View>
+            {!alternatives.result && <ActivityIndicator accessibilityLabel="새 장르 추천 불러오는 중" color={colors.accent} />}
+            {alternatives.result?.failed && <Chip label="가져오지 못한 장르 다시 시도" onPress={alternatives.retry} />}
+            {fresh.map(({ genre, movie }) => film(movie, genre + " · 평소에 잘 보지 않던 장르예요."))}
+            {alternatives.result && !alternatives.result.failed && !fresh.length && (
+              <Text style={styles.body}>다른 장르로 새로 골라 보세요.</Text>
+            )}
+          </>
+        )}
+        {theme && ranking.length > 0 && (
+          <>
+            <Text style={styles.heading}>{theme.label} 점수 순 · {theme.count}편</Text>
+            {ranking.slice(0, expanded ? undefined : 5).map(({ movie, log, score }, index) => (
+              <Pressable key={movie.id} style={styles.line} onPress={() => openMovie(movie, log)} accessibilityRole="button">
+                <Text style={styles.body}>{index + 1}위</Text>
+                <Poster movie={movie} origin={origin} />
+                <Text style={[styles.movie, styles.flex]}>{movie.title}</Text>
+                <Text style={styles.movie}>★ {score.toFixed(1)}</Text>
+              </Pressable>
+            ))}
+            {ranking.length > 5 && <Chip label={expanded ? "접기" : `전체 ${ranking.length}편 보기`} onPress={() => setExpanded(value => !value)} />}
+          </>
+        )}
+        {theme && <Chip label={theme.label + " 평가하기"} onPress={onSearch} />}
+      </View>
     </>
   );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
+  spotlight: {
+    paddingHorizontal: 17, paddingVertical: 30, gap: 14, minHeight: 370, alignItems: "flex-start",
+    backgroundImage: `linear-gradient(180deg, ${colors.card} 45%, ${colors.background} 90%)`,
+  },
+  title: { color: colors.text, fontSize: 32, lineHeight: 40, letterSpacing: -1.4, fontWeight: "800" },
+  highlight: { color: colors.accent },
+  stat: { fontSize: 16, fontWeight: "700", color: colors.text },
+  lead: { color: colors.secondary, fontSize: 16, lineHeight: 24 },
+  ratings: { gap: 12 },
+  rating: { gap: 6, alignItems: "center" },
+  smallPoster: { width: 78, height: 117, borderRadius: 10 },
+  add: {
+    borderWidth: 1, borderStyle: "dashed", borderColor: colors.muted, borderRadius: 10,
+    width: 78, height: 117, alignItems: "center", justifyContent: "center",
+  },
+  tabs: { flexDirection: "row", marginHorizontal: 17, borderBottomWidth: 1, borderColor: colors.border },
+  tab: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderColor: "transparent" },
+  active: { borderColor: colors.text },
+  tabText: { color: colors.muted, fontWeight: "600", fontSize: 15 },
+  content: { gap: 16, paddingHorizontal: 17, paddingVertical: 24 },
   line: { flexDirection: "row", alignItems: "center", gap: 10 },
   headingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
-  heading: { color: colors.text, fontSize: 19, fontWeight: "800" },
+  heading: { color: colors.text, fontSize: 21, fontWeight: "800", letterSpacing: -0.6 },
   flex: { flex: 1, gap: 6 },
   save: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  heart: { color: colors.accent, fontSize: 25 },
-  feature: { backgroundColor: colors.card, padding: 12, borderRadius: 16 },
-  poster: { width: 86, height: 129, borderRadius: 10 },
+  pending: { width: "100%", height: 168, backgroundColor: colors.subtle, borderRadius: 14 },
+  feature: { width: "100%" },
+  poster: { width: 112, height: 168, borderRadius: 14 },
   film: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  movie: { flexShrink: 1, fontSize: 16, fontWeight: "700", color: colors.text },
+  movie: { flexShrink: 1, fontSize: 17, fontWeight: "700", color: colors.text },
   body: { color: colors.muted, fontSize: 14, lineHeight: 21 },
 }));

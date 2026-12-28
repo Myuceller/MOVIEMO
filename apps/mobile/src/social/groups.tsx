@@ -9,11 +9,12 @@ import type {
 import { socialQuery, toggleSelection } from "./model";
 import { pickPhoto } from "./photo";
 import { GroupPolls } from "./polls";
+import { needsMyVote } from "./profile-model";
 import { ReportAction } from "./report";
 import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
 import { GroupShares } from "./shares";
-import { Action, Avatar, Choices, confirmAction, Page, Pager, SearchField, useSocialStyles } from "./ui";
+import { Action, Avatar, confirmAction, Page, Pager, SearchField, SectionTabs, useSocialStyles } from "./ui";
 
 type GroupResult = { id: string } | { ok: true };
 export interface GroupControls {
@@ -22,7 +23,7 @@ export interface GroupControls {
   onSubmit: (action: GroupAction) => Promise<GroupResult | undefined>;
 }
 
-function GroupPhoto({ group }: { group: GroupDetail["group"] }) {
+function GroupPhoto({ group, size }: { group: GroupDetail["group"]; size?: number }) {
   const { origin, token } = useAccount();
   const [uri, setUri] = useState<string>();
   // 개인 그룹 사진은 기기 공용 이미지 캐시에 계정별 데이터가 남지 않도록 메모리에서만 표시한다.
@@ -45,7 +46,7 @@ function GroupPhoto({ group }: { group: GroupDetail["group"] }) {
     return () => controller.abort();
   }, [group.hasPhoto, group.id, origin, token]);
 
-  return <Avatar name={group.name} uri={group.hasPhoto ? uri : undefined} />;
+  return <Avatar name={group.name} uri={group.hasPhoto ? uri : undefined} size={size} />;
 }
 
 function InviteFriends({ excluded, selected, onSelect }: {
@@ -152,15 +153,18 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
   }
   return (
     <>
-      <Action
-        label={creating ? "만들기 닫기" : "＋ 새 그룹"}
-        onPress={() => setCreating(!creating)}
-        selected={creating}
-      />
-      {creating && <CreateGroup onOpen={openCreatedGroup} />}
       <Resource<GroupOverview> key={revision} path="/api/groups" refreshWhileVisible>
         {({ groups, invitations }) => (
           <>
+            <View style={styles.row}>
+              <Text style={[styles.title, styles.grow]}>그룹 {groups.length}개</Text>
+              <Action
+                label={creating ? "만들기 닫기" : "＋ 새 그룹"}
+                onPress={() => setCreating(!creating)}
+                primary={!creating}
+              />
+            </View>
+            {creating && <CreateGroup onOpen={openCreatedGroup} />}
             {invitations.length > 0 && <Text style={styles.title}>받은 초대 {invitations.length}개</Text>}
             {invitations.map(group => (
               <View key={group.id} style={styles.card}>
@@ -172,7 +176,6 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
                 </View>
               </View>
             ))}
-            <Text style={styles.title}>내 그룹 {groups.length}개</Text>
             {groups.map(group => (
               <Pressable
                 accessibilityRole="button"
@@ -188,7 +191,11 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
                 <Text style={styles.title}>›</Text>
               </Pressable>
             ))}
-            {!groups.length && <Text style={styles.caption}>그룹을 만들어 다음에 볼 영화를 골라 보세요.</Text>}
+            {!groups.length && !creating && (
+              <Text style={[styles.caption, { textAlign: "center", paddingVertical: 36 }]}>
+                친구들과 볼 영화를 함께 정하는 그룹을 만들어 보세요.
+              </Text>
+            )}
           </>
         )}
       </Resource>
@@ -320,26 +327,35 @@ export function GroupPage({ groupId, onLeave }: { groupId: string; onLeave: () =
   }
 
   return (
-    <Page key={section}>
-      <View style={styles.wrap}>
-        <Action label="새로고침" disabled={saving} onPress={refresh} />
-        <ReportAction label="그룹 신고" />
-      </View>
+    <Page>
       <Resource<GroupDetail> key={revision} path={"/api/groups?id=" + encodeURIComponent(groupId)} refreshWhileVisible>
         {detail => (
           <>
             <View style={styles.row}>
-              <GroupPhoto group={detail.group} />
-              <View style={styles.grow}><Text style={styles.title}>{detail.group.name}</Text></View>
+              <GroupPhoto group={detail.group} size={68} />
+              <View style={[styles.grow, { gap: 8 }]}>
+                <Text style={[styles.title, { fontSize: 22 }]}>{detail.group.name}</Text>
+                <View style={styles.wrap}>
+                  <View style={{ flexDirection: "row" }}>
+                    {detail.members.slice(0, 5).map((member, index) => (
+                      <View key={member.id} style={{ marginLeft: index === 0 ? 0 : -6 }}>
+                        <Avatar size={24} name={member.name} uri={member.avatarUrl} />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={styles.caption}>{detail.members.length}명</Text>
+                </View>
+              </View>
               <Action
-                label={"멤버 " + detail.members.length}
+                label={showMembers ? "멤버 닫기" : "멤버 ›"}
                 selected={showMembers}
                 onPress={() => setShowMembers(!showMembers)}
               />
             </View>
             {showMembers && <GroupMembers detail={detail} saving={saving} onSubmit={submit} />}
-            <Choices
+            <SectionTabs
               labels={{ polls: "투표", recommendation: "추천", watched: "함께 봄", lists: "리스트" }}
+              notification={detail.polls.some(needsMyVote) ? { tab: "polls", label: "아직 안 한 투표 있음" } : undefined}
               selected={section}
               onSelect={next => {
                 if (next !== "polls") setPollId(undefined);
@@ -348,10 +364,14 @@ export function GroupPage({ groupId, onLeave }: { groupId: string; onLeave: () =
             />
             {section === "polls"
               ? <GroupPolls detail={detail} saving={saving} onSubmit={submit} pollId={pollId} onOpen={setPollId} />
-              : <GroupShares detail={detail} saving={saving} onSubmit={submit} category={section} />}
+              : <GroupShares key={section} detail={detail} saving={saving} onSubmit={submit} category={section} />}
           </>
         )}
       </Resource>
+      <View style={styles.wrap}>
+        <Action label="새로고침" disabled={saving} onPress={refresh} />
+        <ReportAction label="그룹 신고" quiet />
+      </View>
     </Page>
   );
 }

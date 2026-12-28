@@ -4,6 +4,7 @@ import { verifySession } from "@/server/auth/authenticate";
 import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { getSupabaseAdmin } from "@/server/supabase/storage";
+import { unlinkAppleAccount } from "./apple";
 import { requireDeletedAuthUser } from "./auth";
 import { deleteAccountData } from "./database";
 import { unlinkKakaoAccount } from "./kakao";
@@ -13,6 +14,7 @@ import { deleteAccountAvatars, previewAccountAvatars } from "./storage";
 const confirmationSchema = z.strictObject({
   expectedUserId: z.uuid(),
   confirmation: z.literal("회원 탈퇴"),
+  appleAuthorizationCode: z.string().max(4096).regex(/^\S+$/).optional(),
 });
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 
@@ -48,6 +50,9 @@ export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabas
       const user = await verifySession(request);
       const confirmation = confirmationSchema.safeParse(await request.json().catch(() => null));
       if (!confirmation.success) {
+        if (confirmation.error.issues.some(issue => issue.path[0] === "appleAuthorizationCode")) {
+          throw new ApiError(400, "APPLE_AUTHORIZATION_INVALID", "Apple 인증 코드를 확인할 수 없어요. 다시 인증해 주세요.");
+        }
         throw new ApiError(400, "CONFIRMATION_REQUIRED", "회원 탈퇴 확인 문구를 입력해 주세요.");
       }
       if (confirmation.data.expectedUserId !== user.id) {
@@ -59,6 +64,10 @@ export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabas
       await previewAccountAvatars(user.id);
       await beginAccountCleanup(pool, user.id);
       try {
+        // 웹과 구버전 앱은 새 Apple 인증 코드를 발급할 수 없어 기존 탈퇴 절차를 유지한다.
+        if (confirmation.data.appleAuthorizationCode) {
+          await unlinkAppleAccount(user, confirmation.data.appleAuthorizationCode);
+        }
         await unlinkKakaoAccount(user);
       } catch (error) {
         await finishAccountCleanup(pool, user.id);

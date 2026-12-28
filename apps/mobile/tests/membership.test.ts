@@ -56,6 +56,24 @@ test("연령·약관·처리방침 중 하나라도 빠지면 동의를 전송�
   assert.equal(fetch.mock.callCount(), 2);
 });
 
+test("탈퇴 문구 확인 뒤 Apple 인증을 요청하고 취소하면 삭제 요청을 보내지 않는다", async context => {
+  const fetch = context.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, origin + "/api/account");
+    assert.equal(init.method, "DELETE");
+    assert.deepEqual(JSON.parse(String(init.body)), {
+      expectedUserId: member.user.id, confirmation: "회원 탈퇴", appleAuthorizationCode: "fresh-code",
+    });
+    return new Response(null, { status: 204 });
+  });
+  const requestCode = context.mock.fn(async () => "fresh-code");
+  await assert.rejects(withdrawMember(origin, member, "", requestCode), { code: "CONFIRMATION_REQUIRED" });
+  assert.equal(requestCode.mock.callCount(), 0);
+  assert.equal(await withdrawMember(origin, member, "회원 탈퇴", async () => null), "cancelled");
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await withdrawMember(origin, member, "회원 탈퇴", requestCode), "deleted");
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
 test("삭제 확인 문구와 본인 ID를 검증하고 재인증, 정리 지연, 완료를 서로 구분한다", async context => {
   const responses = [
     Response.json({ error: { code: "REAUTHENTICATION_REQUIRED" } }, { status: 403 }),

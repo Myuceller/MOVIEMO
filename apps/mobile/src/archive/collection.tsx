@@ -1,125 +1,167 @@
+import Feather from "@expo/vector-icons/Feather";
+import { useMemo, useRef, useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { createThemedStyles, useAppearance } from "../appearance";
-import { type ReactNode, useMemo, useState } from "react";
-import { FlatList, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ArchiveEmpty, ArchiveHeading } from "./archive-heading";
+import { CollectionControls, CollectionTabs, type CollectionFilters } from "./collection-controls";
+import { collectionPage, type CollectionPageRow } from "./collection-page";
+import { CollectionRecord } from "./collection-record";
+import { Empty, LoadNotice, useUiStyles } from "./components";
 import { useArchive } from "./context";
-import { ArchiveRow, Chip, Empty, LoadNotice, useUiStyles } from "./components";
-import { collectionRows, matchesQuery, sortLabels, type SortOrder } from "./model";
+import { collectionRows, matchesQuery } from "./model";
 
-const filters = {
-  all: "본 영화",
-  repeat: "다시 본 영화",
-  watchlist: "찜한 영화",
-};
+function CollectionPagination({ page, onChange }: {
+  page: ReturnType<typeof collectionPage>;
+  onChange: (number: number) => void;
+}) {
+  const { colors } = useAppearance();
+  const styles = useStyles();
+  const { currentPage, totalPages, pageNumbers } = page;
+  if (totalPages < 2) return null;
+  const first = currentPage === 1;
+  const last = currentPage === totalPages;
+  return (
+    <View style={styles.pagination}>
+      <Pressable accessibilityRole="button" accessibilityLabel="이전 페이지" disabled={first}
+        onPress={() => onChange(currentPage - 1)} style={[styles.pageButton, first && styles.disabled]}>
+        <Feather name="chevron-left" size={18} color={colors.secondary} />
+      </Pressable>
+      {pageNumbers.map(number => {
+        const selected = currentPage === number;
+        return (
+          <Pressable key={number} accessibilityRole="button" accessibilityState={{ selected }}
+            accessibilityLabel={number + "페이지"} onPress={() => onChange(number)}
+            style={[styles.pageButton, selected && styles.selectedPage]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.pageNumber, selected && styles.selectedNumber]}>
+              {number}
+            </Text>
+          </Pressable>
+        );
+      })}
+      <Pressable accessibilityRole="button" accessibilityLabel="다음 페이지" disabled={last}
+        onPress={() => onChange(currentPage + 1)} style={[styles.pageButton, last && styles.disabled]}>
+        <Feather name="chevron-right" size={18} color={colors.secondary} />
+      </Pressable>
+    </View>
+  );
+}
 
-type Filter = keyof typeof filters;
-
-const emptyHints: Record<Filter, string> = {
-  all: "발견에서 영화 포스터를 누르고 첫 관람 기록을 남겨 보세요.",
-  repeat: "같은 영화에 재관람 기록을 추가하면 여기에 모여요.",
-  watchlist: "보고 싶은 영화의 하트를 누르면 여기에 모여요.",
-};
-
-export function CollectionScreen({ renderTools }: { renderTools?: ReactNode }) {
+export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter = "all", onShowAll }: {
+  profileName?: string;
+  filter?: "all" | "reviews";
+  onShowAll: () => void;
+  onOpenLists: () => void;
+  onOpenTiers: () => void;
+}) {
   const uiStyles = useUiStyles();
   const styles = useStyles();
-  const { colors } = useAppearance();
-  const { origin, archive, error, ready, loading, refresh, openMovie } = useArchive();
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<SortOrder>("watched");
-  const showWatchlist = filter === "watchlist";
-  const rows = useMemo(() => collectionRows(archive, order, showWatchlist), [archive, order, showWatchlist]);
+  const { archive, error, ready, loading, refresh } = useArchive();
+  const [filters, setFilters] = useState<CollectionFilters>({
+    order: "watched", repeatOnly: false, query: "", pageSize: 10,
+  });
+  const [pageNumber, setPageNumber] = useState(1);
+  const [expandedId, setExpandedId] = useState<string>();
+  const list = useRef<FlatList<CollectionPageRow>>(null);
+  const resultsOffset = useRef(0);
+  const { order, query, pageSize, repeatOnly } = filters;
+  const rows = useMemo(() => collectionRows(archive, order, false, filter), [archive, order, filter]);
+  const repeatCount = useMemo(() => rows.filter(row => row.entries.length > 1).length, [rows]);
   const visible = useMemo(() => rows.filter(row => {
-    if (filter === "repeat" && row.entries.length < 2) return false;
+    if (repeatOnly && row.entries.length < 2) return false;
     return matchesQuery(row.movie, row.entries, query);
-  }), [rows, query, filter]);
-  const count = useMemo(() => {
-    const movieIds = new Set(archive.logs.map(log => log.movieId));
-    return { movies: movieIds.size, logs: archive.logs.length, saved: archive.watchlist.length };
-  }, [archive]);
-  const emptyText = query.trim() ? "검색 결과가 없어요." : emptyHints[filter];
+  }), [rows, query, repeatOnly]);
+  const page = useMemo(() => collectionPage(visible, order, pageNumber, pageSize), [visible, order, pageNumber, pageSize]);
+
+  function changeFilters(next: CollectionFilters) {
+    setFilters(next);
+    setPageNumber(1);
+    setExpandedId(undefined);
+  }
+
+  function changePage(next: number) {
+    setPageNumber(next);
+    setExpandedId(undefined);
+    list.current?.scrollToOffset({ offset: resultsOffset.current, animated: true });
+  }
+
+  function renderEmpty() {
+    if (!ready) return undefined;
+    if (rows.length === 0) {
+      if (filter === "reviews") return <Empty>아직 작성한 리뷰가 없어요.</Empty>;
+      return (
+        <View style={styles.empty}>
+          <ArchiveEmpty title="아직 비어 있는 컬렉션" description="첫 영화에 별점을 남겨보세요." />
+        </View>
+      );
+    }
+    return <Empty>{query.trim() ? "제목이나 감상에 일치하는 기록이 없어요." : "아직 다시 본 영화가 없어요."}</Empty>;
+  }
 
   return (
     <FlatList
+      ref={list}
       style={uiStyles.page}
       contentContainerStyle={styles.content}
-      data={visible}
+      data={page.rows}
       keyExtractor={row => row.movie.id}
-      initialNumToRender={8}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshing={ready && loading}
       onRefresh={refresh}
       ListHeaderComponent={(
-        <View style={styles.header}>
-          <Text style={uiStyles.title}>컬렉션</Text>
-          {ready && (
-            <View style={styles.strip}>
-              <View style={styles.metric}>
-                <Text style={styles.number}>{count.movies}</Text>
-                <Text style={styles.label}>본 영화</Text>
-              </View>
-              <View style={styles.metric}>
-                <Text style={styles.number}>{count.logs}</Text>
-                <Text style={styles.label}>관람 횟수</Text>
-              </View>
-              <View style={styles.metric}>
-                <Text style={styles.number}>{count.saved}</Text>
-                <Text style={styles.label}>찜한 영화</Text>
-              </View>
+        <View>
+          <ArchiveHeading label={"03 / COLLECTED BY " + (profileName?.toUpperCase() || "나의 계정")}
+            title="나의 영화" emphasis="컬렉션."
+            description={"좋아하는 만큼, 나만의 순서로. " + (ready ? rows.length : "…") + "편의 취향이 모였어요."} />
+          <CollectionTabs onOpenLists={onOpenLists} onOpenTiers={onOpenTiers} />
+          {filter === "reviews" && (
+            <View style={styles.reviewBanner}>
+              <Text style={styles.reviewTitle}>작성한 리뷰</Text>
+              <Pressable accessibilityRole="button" onPress={onShowAll} style={styles.clearReviews}>
+                <Text style={styles.pageNumber}>전체 기록 보기</Text>
+              </Pressable>
             </View>
           )}
-          {renderTools}
           {(!ready || error) && <LoadNotice loading={loading} error={error} refresh={refresh} />}
           {ready && (
             <>
-              <View style={uiStyles.wrap}>
-                {(Object.keys(filters) as Filter[]).map(key => (
-                  <Chip key={key} label={filters[key]} selected={filter === key} onPress={() => setFilter(key)} />
-                ))}
+              <CollectionControls filters={filters} repeatCount={repeatCount} onChange={changeFilters} />
+              <View onLayout={event => { resultsOffset.current = event.nativeEvent.layout.y; }}>
+                <Text accessibilityLiveRegion="polite" style={styles.resultCount}>
+                  전체 {visible.length.toLocaleString("ko-KR")}편
+                  {visible.length > 0 && (
+                    <Text> 중 {page.start + 1}–{page.start + page.rows.length}편 · {page.currentPage} / {page.totalPages} 페이지</Text>
+                  )}
+                </Text>
+                {visible.length > 0 && !page.rows[0].heading && <View style={styles.rule} />}
               </View>
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                accessibilityLabel="영화 기록 검색"
-                placeholder="영화 제목, 장르, 감상 검색"
-                placeholderTextColor={colors.muted}
-                clearButtonMode="while-editing"
-                returnKeyType="search"
-                style={uiStyles.input}
-              />
-              {!showWatchlist && (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.order}>
-                  {(Object.keys(sortLabels) as SortOrder[]).map(key => (
-                    <Chip key={key} label={sortLabels[key]} selected={order === key} onPress={() => setOrder(key)} />
-                  ))}
-                </ScrollView>
-              )}
-              <Text style={uiStyles.muted}>전체 {visible.length}편</Text>
             </>
           )}
         </View>
       )}
-      ListEmptyComponent={ready ? <Empty>{emptyText}</Empty> : undefined}
+      ListEmptyComponent={renderEmpty()}
+      ListFooterComponent={<CollectionPagination page={page} onChange={changePage} />}
       renderItem={({ item }) => (
-        <ArchiveRow
-          origin={origin}
-          movie={item.movie}
-          log={item.log}
-          views={item.entries.length}
-          onPress={() => openMovie(item.movie, item.log)}
-        />
+        <CollectionRecord item={item} expanded={expandedId === item.movie.id}
+          onToggle={() => setExpandedId(expandedId === item.movie.id ? undefined : item.movie.id)} />
       )}
     />
   );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  content: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 18, paddingBottom: 54 },
-  header: { gap: 16, marginBottom: 4 },
-  strip: { backgroundColor: colors.action, borderRadius: 20, paddingVertical: 22, flexDirection: "row" },
-  metric: { flex: 1, alignItems: "center", gap: 7 },
-  number: { fontSize: 25, color: "white", fontWeight: "800", letterSpacing: -0.8 },
-  label: { fontSize: 12, color: "#e3e3e6", fontWeight: "600" },
-  order: { flexDirection: "row", gap: 7 },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 17, paddingBottom: 108 },
+  resultCount: { paddingHorizontal: 2, paddingTop: 24, marginBottom: 4, fontSize: 14, lineHeight: 23, color: colors.muted },
+  rule: { marginTop: 14, borderTopColor: colors.text, borderTopWidth: 2 },
+  empty: { marginTop: 19 },
+  reviewBanner: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
+    marginTop: 15, backgroundColor: colors.subtle, borderRadius: 14, paddingHorizontal: 14 },
+  reviewTitle: { fontSize: 15, color: colors.text, fontWeight: "700" },
+  clearReviews: { minHeight: 44, justifyContent: "center" },
+  pagination: { flexDirection: "row", gap: 4, alignItems: "center", justifyContent: "center", marginTop: 28 },
+  pageButton: { flex: 1, maxWidth: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: colors.subtle },
+  pageNumber: { color: colors.secondary, fontSize: 14 },
+  selectedPage: { backgroundColor: colors.action },
+  selectedNumber: { color: colors.onAction },
+  disabled: { opacity: 0.35 },
 }));

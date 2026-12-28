@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { Movie } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { Chip, Poster } from "./archive/components";
+import { Avatar } from "./social/avatar";
 import {
   fetchFilmography, searchMembersAndMovies, type Person, type SearchCategory, type SearchGroup, type SearchResponse,
 } from "./member-search-api";
@@ -13,6 +14,7 @@ interface MemberSearchProps {
   origin: string;
   token: string;
   query: string;
+  onRecord: (movie: Movie) => void;
   onDetails: (id: string) => void;
   onProfile?: (id: string) => void;
   onMovieSearch: () => void;
@@ -23,7 +25,7 @@ const categories = [
   { id: "person", label: "인물" }, { id: "user", label: "유저" },
 ] as const;
 
-export function MemberSearch({ origin, token, query, onDetails, onProfile, onMovieSearch }: MemberSearchProps) {
+export function MemberSearch({ origin, token, query, onDetails, onRecord, onProfile, onMovieSearch }: MemberSearchProps) {
   const styles = useStyles();
   const { colors } = useAppearance();
   const [person, setPerson] = useState<Person>();
@@ -100,7 +102,7 @@ export function MemberSearch({ origin, token, query, onDetails, onProfile, onMov
         </View>
       )}
       {section("movie", response?.movies, movie => (
-        <Pressable key={movie.id} accessibilityRole="button" style={styles.item} onPress={() => onDetails(movie.id)}>
+        <Pressable key={movie.id} accessibilityRole="button" style={styles.item} onPress={() => onRecord(movie)}>
           <Poster movie={movie} origin={origin} />
           <View style={styles.flex}>
             <Text style={styles.name}>{movie.title}</Text>
@@ -119,7 +121,7 @@ export function MemberSearch({ origin, token, query, onDetails, onProfile, onMov
       ))}
       {onProfile && section("user", response?.users, user => (
         <Pressable key={user.id} accessibilityRole="button" style={styles.item} onPress={() => onProfile(user.id)}>
-          <Portrait uri={user.avatarUrl} name={user.displayName} />
+          <Avatar size={40} name={user.displayName} uri={user.avatarUrl} titleId={user.equippedTitle} animate={false} />
           <Text style={[styles.flex, styles.name]}>{user.displayName}</Text>
         </Pressable>
       ))}

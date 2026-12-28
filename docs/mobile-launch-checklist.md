@@ -22,7 +22,7 @@
 ## 1. 지금 결정할 일
 
 - [ ] **스토어 계정과 일정**. Apple Developer·App Store Connect, Play Console, Expo 조직의 소유자와 서명·제출 권한을 확인한다. 2023년 11월 13일 이후 만든 Google Play 개인 개발자 계정이라면 [비공개 테스트 요건](https://support.google.com/googleplay/android-developer/answer/14151465?hl=ko)을 확인한다. 대상이면 최소 12명이 14일 연속 참여 상태를 유지하도록 모집하고 피드백과 수정 내역을 남겨 프로덕션 액세스를 신청한다. EAS 내부 배포와 Play 비공개 테스트는 별도다.
-- [ ] **iOS 로그인 방식**. Google·카카오를 유지할 때 [Apple 심사 지침 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services)의 동등한 로그인 수단 또는 예외 근거를 확정한다. 비회원 사용만으로 예외를 가정하지 않는다. 현재 Apple 버튼은 기본으로 꺼져 있다. Apple을 채택하면 비공개 이메일, 재인증, [탈퇴 시 토큰 취소와 서버 알림](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion)을 구현·검증하고 두 OS의 버튼 노출을 확인한다.
+- [ ] **iOS 로그인**. [Apple 로그인 설정과 연결 해제](mobile-release.md#iphone에서-apple-로그인-테스트)에 따라 개발용 App ID, Supabase, 탈퇴용 서버 키와 iOS 빌드를 확인한다. 기본 설정은 꺼져 있다. 운영 적용 전 [Apple 심사 지침 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services)과 미구현 상태인 [서버 간 알림](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)을 점검한다.
 - [ ] **표시 이름과 앱 식별자**. 홈 아이콘, Google·카카오 동의 화면, 인증 메일, 공유 문구와 마켓에서 '무비모'로 보이는지 확인한다. [앱 설정](../apps/mobile/app.json)의 `com.myuceller.scenelog`와 `scenelog` slug는 기존 등록·서명·로그인 복귀 주소와 대조한 뒤 유지 여부를 정한다. 이름을 바꿀 때 저장 키까지 일괄 변경하지 않는다.
 - [ ] **운영 API 주소**. 첫 배포 전에 HTTPS 주소를 확정한다. [비회원 기록](../apps/mobile/src/session-crypto.ts)과 [캘린더 대표 포스터](../apps/mobile/src/archive/calendar-covers.ts)는 서버 주소별로 분리된다. 같은 주소에서 업데이트 후 유지되는지 확인하고 주소를 옮길 때는 기존 기록 이전 방법을 먼저 정한다.
 
@@ -47,6 +47,8 @@
 | 찜·별점·감상·재관람과 대표 포스터를 저장하고 강제 종료·업데이트한다. 같은 기기에서 기록이 남는다. 통신을 끊어도 저장한 기록을 읽을 수 있다. | 미확인 | 미확인 |
 | Google 인증을 취소하고 다시 연결한다. 앱으로 복귀하고 백업을 미루면 기기 기록이 서버에 올라가지 않는다. | 미확인 | 미확인 |
 | 카카오 인증을 취소하고 다시 연결한다. 이메일이 없는 카카오 계정도 가입 동의와 백업 선택까지 진행된다. | 미확인 | 미확인 |
+| 활성화한 iPhone에서 Apple 로그인 취소, 이메일 가리기, 최초 가입 동의, 백업 미루기와 재로그인을 확인한다. Android에서는 Apple 버튼이 보이지 않는다. | 미확인 | 미확인 |
+| Apple 전용 계정의 외부 연결 해제 후 로그아웃을 확인한다. 탈퇴 전용 계정으로 재인증 취소와 다른 계정 인증 시 삭제되지 않고, 같은 계정으로 성공하면 연결 해제 후 탈퇴하는지 확인한다. | 미확인 | 해당 없음 |
 | 이메일 가입에서 6자리 코드 수신·재전송·만료와 비밀번호 재설정을 확인한다. 필수 동의 전에 회원 기록을 보내지 않는다. | 미확인 | 미확인 |
 | 기존 기록이 있는 계정에 합치다가 통신을 끊고 재시도한다. 다른 폰과 웹에서 기존 감상과 재관람이 모두 남고 같은 찜은 한 번만 보인다. | 미확인 | 미확인 |
 | 로그아웃하고 다른 계정으로 연결한다. 이전 계정의 기록·대표 포스터·신고 내역이 보이지 않는다. | 미확인 | 미확인 |

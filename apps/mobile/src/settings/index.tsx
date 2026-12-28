@@ -15,7 +15,7 @@ import { PolicyReader, type DocumentName } from "./policy-reader";
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
 const tmdbLogo = require("../../assets/tmdb-alt-short-blue.png");
 
-const modeNames: Record<AppearanceMode, string> = { system: "기기 설정", light: "라이트", dark: "다크" };
+const modeNames: Record<AppearanceMode, string> = { system: "시스템", light: "라이트", dark: "다크" };
 
 type RowProps = {
   icon: ComponentProps<typeof Ionicons>["name"];
@@ -119,11 +119,11 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 20, gap: 12, paddingBottom: 32 },
   heading: { fontWeight: "700", fontSize: 14, color: colors.muted, marginTop: 16 },
   section: { backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 16 },
-  modes: { flexDirection: "row", backgroundColor: colors.subtle, padding: 4, borderRadius: 15 },
-  mode: { minHeight: 44, flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 12 },
+  modes: { flexDirection: "row", backgroundColor: colors.subtle, padding: 4, borderRadius: 26 },
+  mode: { minHeight: 44, flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 22 },
   modeText: { fontWeight: "600", color: colors.muted },
-  active: { backgroundColor: colors.card },
-  selected: { color: colors.accent, fontWeight: "800" },
+  active: { backgroundColor: colors.selected, boxShadow: "0 2px 8px #0000001a" },
+  selected: { color: colors.text, fontWeight: "700" },
   dim: { opacity: 0.5 },
   row: { flexDirection: "row", minHeight: 56, alignItems: "center", gap: 12 },
   label: { flex: 1, fontWeight: "600", fontSize: 16 },

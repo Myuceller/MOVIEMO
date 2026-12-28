@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ArchiveLog, Movie } from "@moviemo/types";
+import { createThemedStyles, useAppearance } from "../appearance";
+import { MovieWatchAvailability, type useWatchAvailability } from "../movie-detail/movie-watch-availability";
+import { Poster } from "./components";
+import { recordSummary } from "./record-model";
+
+interface FilmInfoProps {
+  origin: string;
+  movie: Movie;
+  reading: boolean;
+  saved: boolean;
+  offers: ReturnType<typeof useWatchAvailability>;
+  onToggleWatchlist?: () => void;
+  onDetails?: () => void;
+}
+
+export function RecordFilm({ origin, movie, reading, saved, offers, onToggleWatchlist, onDetails }: FilmInfoProps) {
+  const styles = useStyles();
+  const { colors } = useAppearance();
+  const [expanded, setExpanded] = useState(false);
+  const [longSynopsis, setLongSynopsis] = useState(false);
+  const director = "director" in movie && typeof movie.director === "string" ? movie.director : "";
+  return (
+    <View>
+      <View style={styles.summary}>
+        <Poster movie={movie} origin={origin} style={styles.poster} />
+        <View style={styles.facts}>
+          <Text style={reading ? styles.title : styles.original}>{reading ? movie.title : movie.originalTitle || movie.title}</Text>
+          <Text style={styles.muted}>
+            {movie.year ?? "개봉일 미정"}{director && " · " + director}
+            {movie.genres.length ? "\n" + movie.genres.join(" / ") : ""}
+          </Text>
+          {!reading && !!movie.description && (
+            <View>
+              <Text style={styles.description} numberOfLines={expanded ? undefined : 3}
+                onTextLayout={event => { if (event.nativeEvent.lines.length >= 3) setLongSynopsis(true); }}>
+                {movie.description}
+              </Text>
+              {longSynopsis && (
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} hitSlop={5}>
+                  <Text style={styles.link}>{expanded ? "접기" : "더보기"}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {onDetails && movie.source === "tmdb" && (
+            <Pressable accessibilityRole="button" onPress={onDetails} style={styles.detailButton}>
+              <Text style={styles.link}>상세 보기</Text>
+              <Ionicons name="arrow-forward" color={colors.muted} size={15} />
+            </Pressable>
+          )}
+        </View>
+      </View>
+      {onToggleWatchlist && (
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} onPress={onToggleWatchlist}
+          style={[styles.watchlist, saved && styles.saved]}>
+          <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={19} color={saved ? colors.accent : colors.text} />
+          <Text style={styles.label}>{saved ? "보고 싶은 영화에 저장했어요" : "보고 싶은 영화에 저장"}</Text>
+        </Pressable>
+      )}
+      {movie.source === "tmdb" && <MovieWatchAvailability offers={offers} title={movie.title} />}
+    </View>
+  );
+}
+
+interface RecordViewProps {
+  entry: ArchiveLog;
+  history: ArchiveLog[];
+  onSelect: (entry: ArchiveLog) => void;
+}
+
+export function RecordView({ entry, history, onSelect }: RecordViewProps) {
+  const styles = useStyles();
+  const { tier, scored } = recordSummary(entry);
+  return (
+    <View style={styles.view}>
+      <View style={styles.stats}>
+        <View style={styles.stat}>
+          <Text style={styles.muted}>별점</Text>
+          <Text style={[styles.value, styles.accent]}>{entry.rating === null ? "나중에" : "★ " + entry.rating.toFixed(1)}</Text>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.muted}>본 날</Text>
+          <Text style={styles.value}>{entry.watchedOn ? entry.watchedOn.slice(5).replace("-", ".") : "미정"}</Text>
+          {!!entry.watchedOn && <Text style={styles.muted}>{entry.watchedOn.slice(0, 4)}</Text>}
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.muted}>티어</Text>
+          <Text style={styles.value}>{tier ?? "—"}</Text>
+        </View>
+      </View>
+      {scored.length > 0 && (
+        <View style={styles.scores}>
+          {scored.map(({ key, label, score }) => (
+            <View key={key} style={styles.score}>
+              <Text style={styles.theme}>{label}</Text>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${score * 20}%` }]} />
+              </View>
+              <Text style={styles.label}>{score.toFixed(1)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <View style={styles.writing}>
+        {entry.spoiler && <Text style={styles.spoiler}>스포일러가 있는 리뷰</Text>}
+        {entry.review.trim()
+          ? <Text selectable style={styles.review}>{entry.review}</Text>
+          : <Text style={styles.muted}>남긴 감상이 없어요.</Text>}
+      </View>
+      {history.length > 1 && (
+        <View style={styles.scores}>
+          <Text style={styles.label}>이 영화와의 기록 {history.length}회</Text>
+          {history.map(log => (
+            <Pressable key={log.id} accessibilityRole="button" accessibilityState={{ selected: log.id === entry.id }}
+              style={[styles.previous, log.id === entry.id && styles.saved]} onPress={() => onSelect(log)}>
+              <Text style={styles.label}>{log.watchedOn.replaceAll("-", ".") || "관람일 미정"}</Text>
+              <Text style={styles.label}>{log.rating === null ? "미평가" : "★ " + log.rating.toFixed(1)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const useStyles = createThemedStyles(colors => StyleSheet.create({
+  summary: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+  poster: { width: 92, aspectRatio: 2 / 3, borderRadius: 12 },
+  facts: { flex: 1, gap: 6 },
+  title: { fontSize: 21, color: colors.text, fontWeight: "800", letterSpacing: -0.7 },
+  original: { fontSize: 16, fontWeight: "700", color: colors.text },
+  muted: { fontSize: 14, color: colors.muted, lineHeight: 21 },
+  description: { fontSize: 15, color: colors.secondary, lineHeight: 22 },
+  link: { color: colors.secondary, fontSize: 14, fontWeight: "600", textDecorationLine: "underline", paddingVertical: 5 },
+  detailButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, minHeight: 38 },
+  watchlist: {
+    flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 23,
+    backgroundColor: colors.subtle, marginTop: 14, paddingHorizontal: 10,
+  },
+  saved: { backgroundColor: colors.tint },
+  view: { gap: 20 },
+  stats: { flexDirection: "row", paddingVertical: 16, borderColor: colors.border, borderTopWidth: 1, borderBottomWidth: 1 },
+  stat: { flex: 1, alignItems: "center", gap: 4 },
+  value: { color: colors.text, fontSize: 22, fontWeight: "800", letterSpacing: -0.8 },
+  accent: { color: colors.accent },
+  scores: { gap: 10 },
+  score: { flexDirection: "row", alignItems: "center", gap: 14 },
+  theme: { color: colors.secondary, fontSize: 15, width: 62 },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.subtle, flex: 1 },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
+  label: { fontSize: 15, fontWeight: "600", color: colors.text },
+  writing: { gap: 9 },
+  spoiler: { color: colors.accentText, fontSize: 14, fontWeight: "700" },
+  review: { fontSize: 17, lineHeight: 29, color: colors.text },
+  previous: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    minHeight: 48, borderRadius: 12, backgroundColor: colors.subtle, paddingHorizontal: 14,
+  },
+}));

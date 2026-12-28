@@ -130,9 +130,12 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
             </>
           )}
           {contact && !contact.contactEmail && (
-            <Pressable accessibilityRole="button" onPress={retry} style={styles.link}>
-              <Text style={styles.action}>문의처 다시 확인</Text>
-            </Pressable>
+            <>
+              {serverOrigin && link("웹에서 문의처 확인하기", serverOrigin + "/support")}
+              <Pressable accessibilityRole="button" onPress={retry} style={styles.link}>
+                <Text style={styles.action}>문의처 다시 확인</Text>
+              </Pressable>
+            </>
           )}
         </ScrollView>
       </SafeAreaView>
