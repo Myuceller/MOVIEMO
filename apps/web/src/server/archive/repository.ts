@@ -15,28 +15,41 @@ import {
 } from "@/types/archive";
 import { writeSchema } from "./schema";
 
-// One statement gives GET a consistent snapshot during another device's save.
-const READ_ARCHIVE = `
+// 두 조회 모두 한 시점의 revision과 기록을 읽는다. 영화별 조회는 집계 전에 인덱스로 범위를 좁힌다.
+function buildArchiveReadQuery(scope: "all" | "movie") {
+  const movieFilter = scope === "movie" ? " AND movie_id = $2" : "";
+  return `
   SELECT o.revision::float8 AS revision, jsonb_build_object(
     'catalog', COALESCE((SELECT jsonb_agg(m.metadata ORDER BY m.position)
-      FROM moviemo.archive_movies m WHERE m.user_id = o.user_id), '[]'::jsonb),
+      FROM moviemo.archive_movies m WHERE m.user_id = o.user_id${movieFilter}), '[]'::jsonb),
     'watchlist', COALESCE((SELECT jsonb_agg(w.movie_id ORDER BY w.position)
-      FROM moviemo.watchlist w WHERE w.user_id = o.user_id), '[]'::jsonb),
+      FROM moviemo.watchlist w WHERE w.user_id = o.user_id${movieFilter}), '[]'::jsonb),
     'logs', COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'id', l.id, 'movieId', l.movie_id, 'rating', l.rating_tenths / 10.0,
       'watchedOn', COALESCE(to_char(l.watched_on, 'YYYY-MM-DD'), ''),
       'review', l.review, 'themes', l.themes, 'spoiler', l.spoiler,
       'createdAt', to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
     ) || CASE WHEN l.tier IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('tier', l.tier) END
-    ORDER BY l.position) FROM moviemo.viewing_logs l WHERE l.user_id = o.user_id), '[]'::jsonb)
+    ORDER BY l.position) FROM moviemo.viewing_logs l WHERE l.user_id = o.user_id${movieFilter}), '[]'::jsonb)
   ) AS archive FROM moviemo.archive_owners o WHERE o.user_id = $1`;
+}
+
+const READ_ARCHIVE = buildArchiveReadQuery("all");
+const READ_MOVIE_ARCHIVE = buildArchiveReadQuery("movie");
+
+interface ArchiveReadOptions {
+  timing?: ServerTiming;
+  movieId?: string;
+}
 
 async function readStoredArchive(
   client: DatabaseClient,
   userId: string,
-  timing?: ServerTiming,
+  { timing, movieId }: ArchiveReadOptions = {},
 ): Promise<ArchiveResponse> {
-  const query = () => client.query(READ_ARCHIVE, [userId]);
+  const query = () => movieId === undefined
+    ? client.query(READ_ARCHIVE, [userId])
+    : client.query(READ_MOVIE_ARCHIVE, [userId, movieId]);
   const { rows } = await (timing ? timing.measure("db_query", query) : query());
   if (!rows.length) {
     return { archive: emptyArchive(), revision: 0 };
@@ -66,7 +79,28 @@ function throwArchiveDatabaseError(error: unknown): never {
 }
 
 export function createArchiveRepository(getDb: () => DatabasePool = getDatabasePool) {
+  async function readArchive(userId: string, options: ArchiveReadOptions): Promise<ArchiveResponse> {
+    try {
+      const connect = () => getDb().connect();
+      const { timing } = options;
+      const client = await (timing ? timing.measure("db_connect", connect) : connect());
+      try {
+        return await readStoredArchive(client, userId, options);
+      } finally {
+        client.release();
+      }
+    } catch (error) {
+      return throwArchiveDatabaseError(error);
+    }
+  }
+
   return {
+    read(userId: string, timing?: ServerTiming) {
+      return readArchive(userId, { timing });
+    },
+    readMovie(userId: string, movieId: string) {
+      return readArchive(userId, { movieId });
+    },
     async writeWatchlist(userId: string, body: WatchlistWrite): Promise<WatchlistResponse> {
       try {
         return await inTransaction(getDb(), async (client) => {
@@ -149,11 +183,13 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
           } = await client.query<{
             revision: number;
             log_movie_id: string | null;
+            movie: ArchiveMovie | null;
           }>(
             `SELECT revision::float8 AS revision,
-            (SELECT movie_id FROM moviemo.viewing_logs WHERE user_id = $1 AND id = $2) AS log_movie_id
+            (SELECT movie_id FROM moviemo.viewing_logs WHERE user_id = $1 AND id = $2) AS log_movie_id,
+            (SELECT metadata FROM moviemo.archive_movies WHERE user_id = $1 AND movie_id = $3) AS movie
             FROM moviemo.archive_owners WHERE user_id = $1 FOR UPDATE`,
-            [userId, body.log.id],
+            [userId, body.log.id, body.movie.id],
           );
           if (current.revision !== body.revision) {
             throw new ApiError(
@@ -170,6 +206,7 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
           }
           // Only the selected movie/log are upserted. Other rows and their order stay intact.
           // CTEs keep the mutation in a single DB round trip after the owner lock.
+          const movie = mergeArchiveMovie(current.movie ?? undefined, body.movie);
           const log = { ...body.log, createdAt: new Date(body.log.createdAt).toISOString() };
           const {
             rows: [saved],
@@ -201,23 +238,10 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
             UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now()
             WHERE user_id = $1 AND EXISTS (SELECT 1 FROM saved_log)
             RETURNING revision::float8 AS revision`,
-            [userId, JSON.stringify(body.movie), JSON.stringify(log)],
+            [userId, JSON.stringify(movie), JSON.stringify(log)],
           );
-          return { movie: body.movie, log, revision: saved.revision };
+          return { movie, log, revision: saved.revision };
         });
-      } catch (error) {
-        return throwArchiveDatabaseError(error);
-      }
-    },
-    async read(userId: string, timing?: ServerTiming): Promise<ArchiveResponse> {
-      try {
-        const connect = () => getDb().connect();
-        const client = await (timing ? timing.measure("db_connect", connect) : connect());
-        try {
-          return await readStoredArchive(client, userId, timing);
-        } finally {
-          client.release();
-        }
       } catch (error) {
         return throwArchiveDatabaseError(error);
       }

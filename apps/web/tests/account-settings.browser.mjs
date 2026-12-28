@@ -239,12 +239,29 @@ async function checkPasswordReset(page, fixture) {
 }
 
 async function checkAppearance(page) {
-  for (const mode of ["light", "dark", "system"]) {
-    await page.click(`[data-appearance-picker] label:has(input[value="${mode}"])`);
-    await page.waitForFunction(expected =>
+  // checked 프로퍼티는 DOM 속성 변경 없이도 갱신된다. 백그라운드 탭도 실제 선택값을 확인한다.
+  function waitForAppearance(mode, storedMode) {
+    return page.waitForFunction((expected, stored) =>
       document.querySelector("[data-appearance-picker] input:checked")?.value === expected &&
       document.documentElement.dataset.theme === expected &&
-      localStorage.getItem("moviemo:appearance:v1") === expected, {}, mode);
+      localStorage.getItem("moviemo:appearance:v1") === stored, { polling: 50 }, mode, storedMode);
+  }
+
+  for (const mode of ["light", "dark", "system"]) {
+    await page.click(`[data-appearance-picker] label:has(input[value="${mode}"])`);
+    await waitForAppearance(mode, mode);
+  }
+
+  // 같은 출처의 다른 탭에서 바꾼 설정도 새로고침 없이 반영한다.
+  const otherTab = await page.browserContext().newPage();
+  try {
+    await otherTab.goto(origin + "/icon.svg");
+    await otherTab.evaluate(() => localStorage.setItem("moviemo:appearance:v1", "dark"));
+    await waitForAppearance("dark", "dark");
+    await otherTab.evaluate(() => localStorage.removeItem("moviemo:appearance:v1"));
+    await waitForAppearance("system", null);
+  } finally {
+    await otherTab.close();
   }
 }
 

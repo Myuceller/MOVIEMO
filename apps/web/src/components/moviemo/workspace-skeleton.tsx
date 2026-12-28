@@ -1,23 +1,24 @@
 "use client";
 
-import { memo, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { memo, Suspense, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import app from "./workspace-shell.module.css";
 import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";
 import { parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
-import { readDiaryMonthFromUrl } from "@/lib/diary-navigation";
-import { getTodayInSeoul } from "@/lib/scene-model";
-import { readCollectionViewFromUrl } from "@/lib/collection-navigation";
 import { readListLocation } from "@/lib/list-navigation";
-import { DiscoveryPlaceholder } from "./list-discovery-loading";
-import { FriendsTabSkeleton } from "@/components/social/friends-tab-skeleton";
-import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
-import { collectionTabs } from "./collection-frame";
-import { CollectionSkeleton, DiarySkeleton, PrintRoomSkeleton } from "./archive-skeletons";
-import { RecommendationPageSkeleton, RecommendationSessionSkeleton } from "./recommendation-layout";
+import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { RecommendationSessionSkeleton } from "./recommendation-heading";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
+import { loadMemberModule, loadWorkspaceModule } from "./workspace-tab-modules";
 import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
+
+// 첫 HTML에는 주소 해시를 확인하기 전에도 표시할 수 있는 화면만 포함한다.
+const DiscoveryPlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.DiscoveryPlaceholder));
+const ArchivePlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.ArchivePlaceholder));
+const PublicCommunitySkeleton = dynamic(() => loadWorkspaceModule().then(module => module.PublicCommunitySkeleton));
+const FriendsTabSkeleton = dynamic(() => loadMemberModule().then(module => module.FriendsTabSkeleton));
 
 export function FriendsWorkspaceSkeleton() {
   const hash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
@@ -81,7 +82,10 @@ function PendingMain({ children }: { children: ReactNode }) {
   return (
     <main id="main" className={app.main} aria-busy="true">
       <p className="sr-only" role="status">기록을 불러오는 중입니다.</p>
-      {children}
+      {/* 탭의 로딩 화면을 받는 동안에도 메뉴가 바로 바뀌어야 한다. */}
+      <Suspense fallback={<div className={styles.pendingView} aria-hidden="true"><LoadingIndicator compact /></div>}>
+        {children}
+      </Suspense>
     </main>
   );
 }
@@ -95,15 +99,7 @@ function InitialView({ view, isMember }: { view: View; isMember?: boolean }) {
     const hasSession = isMember ?? (location && document.querySelector("script[data-saved-session]"));
     return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton />;
   }
-  if (view === "diary" && location) {
-    const month = readDiaryMonthFromUrl(location, getTodayInSeoul().slice(0, 7));
-    return <DiarySkeleton month={month} />;
-  }
-  if (view === "collection" && location) {
-    const selected = readCollectionViewFromUrl(location, collectionTabs.map(tab => tab.id));
-    return <CollectionSkeleton view={selected} />;
-  }
-  return <PendingView view={view} />;
+  return <PendingView view={view} location={location} />;
 }
 
 interface PendingViewProps {
@@ -118,18 +114,15 @@ export function WorkspaceSkeleton(props: PendingViewProps) {
   return <PendingMain><PendingView {...props} /></PendingMain>;
 }
 
-function PendingView({ view, month, collectionView }: PendingViewProps) {
-  if (view === "print") return <PrintRoomSkeleton />;
-  if (view === "diary") return <DiarySkeleton month={month ?? getTodayInSeoul().slice(0, 7)} />;
-  if (view === "collection") return <CollectionSkeleton view={collectionView ?? "vhs"} />;
+function PendingView({ view, month, collectionView, location }: PendingViewProps & { location?: URL | null }) {
   if (view === "friends") return <FriendsWorkspaceSkeleton />;
-  if (view === "themes") {
-    return (
-      <section className={app.pageSection}>
-        <RecommendationPageSkeleton />
-      </section>
-    );
-  }
+  if (view === "discover") return <DiscoveryHeroSkeleton />;
+  return <ArchivePlaceholder view={view} month={month} collectionView={collectionView} location={location} />;
+}
+
+export const discoveryPosterAttributes = { elementtiming: "discovery-poster" } as const;
+
+export function DiscoveryHeroSkeleton() {
   return <section className={hero.hero + " " + styles.discover} aria-hidden="true">
       <div className={hero.title}>
         <p className={hero.eyebrow}><span className={styles.eyebrow} /></p>
@@ -137,7 +130,7 @@ function PendingView({ view, month, collectionView }: PendingViewProps) {
       </div>
       <div className={figure.wrap}>
         <div className={figure.stage}>
-          <div className={figure.poster} />
+          <div className={figure.poster} {...discoveryPosterAttributes} />
         </div>
       </div>
       <div className={hero.actions}>

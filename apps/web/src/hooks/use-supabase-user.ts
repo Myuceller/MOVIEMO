@@ -13,9 +13,10 @@ interface SessionState {
   pendingSignup?: { session: Session; consent?: SignupConsent };
 }
 
-export function useSupabaseUser({ deferGuestAuth = false } = {}) {
+export function useSupabaseUser({ deferGuestAuth = false, enabled = true } = {}) {
   const [session, setSession] = useState<SessionState>({ user: null, loading: true, error: null });
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
     function finishWithoutUser(error: string | null) {
@@ -45,6 +46,6 @@ export function useSupabaseUser({ deferGuestAuth = false } = {}) {
       stopWaiting?.();
       unsubscribe?.();
     };
-  }, [deferGuestAuth]);
+  }, [deferGuestAuth, enabled]);
   return session;
 }

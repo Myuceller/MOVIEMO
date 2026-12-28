@@ -3,59 +3,101 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
-import { readView } from "./workspace-navigation";
-import { WorkspaceLoading } from "./workspace-skeleton";
+import { hasSavedSession, loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
+import { discoveryPosterAttributes, WorkspaceLoading } from "./workspace-skeleton";
 
-const loadWorkspace = () => import("./cloud-workspace");
 type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
-
-// 저장된 세션이 있는 첫 방문은 React가 화면을 준비하는 동안 인증 모듈도 받는다.
-// 세션 확인과 로딩 오류 처리는 useSupabaseUser에서 담당한다.
-if (typeof document !== "undefined" && document.querySelector("script[data-saved-session]")) {
-  void loadWorkspace().catch(() => undefined);
-  void import("@/lib/supabase/client").catch(() => undefined);
-}
+type MemberModule = Awaited<ReturnType<typeof loadMemberModule>>;
 
 const SignupCompletion = dynamic(() => import("@/components/auth/signup-completion").then(module => module.SignupCompletion), {
   loading: () => <WorkspaceLoading />,
 });
 
-// 첫 프레임이 표시되기 전에 캐릭터가 새 DOM으로 교체되지 않게 한다.
-// 탭이 숨겨지면 프레임 콜백이 멈추므로 화면 표시를 기다리지 않는다.
+// 이미지가 늦거나 뷰포트 밖에 있어도 본문을 계속 기다리게 하지 않는다.
+const MAX_POSTER_WAIT_MS = 100;
+
+function isDiscoveryPosterPaint(entry: PerformanceEntry) {
+  return "identifier" in entry && entry.identifier === discoveryPosterAttributes.elementtiming;
+}
+
+// 안내 문구보다 늦게 그려질 수 있는 포스터가 표시된 뒤 본문으로 교체한다.
 function waitForDiscoveryPaint(signal: AbortSignal) {
   return new Promise<void>(resolve => {
+    let frame: number | undefined;
+    let observer: PerformanceObserver | undefined;
+    const timeout = window.setTimeout(finish, MAX_POSTER_WAIT_MS);
+
     function finish() {
-      cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      observer?.disconnect();
       document.removeEventListener("visibilitychange", finish);
+      window.removeEventListener("hashchange", finish);
       signal.removeEventListener("abort", finish);
       resolve();
     }
 
-    let frame = requestAnimationFrame(() => {
+    document.addEventListener("visibilitychange", finish);
+    window.addEventListener("hashchange", finish);
+    signal.addEventListener("abort", finish);
+
+    if (window.PerformanceObserver?.supportedEntryTypes?.includes("element")) {
+      observer = new PerformanceObserver(list => {
+        if (list.getEntries().some(isDiscoveryPosterPaint)) finish();
+      });
+      observer.observe({ type: "element", buffered: true });
+      // React 실행 전에 이미 그려졌다면 다음 알림을 기다리지 않는다.
+      if (observer.takeRecords().some(isDiscoveryPosterPaint)) finish();
+      return;
+    }
+
+    // 요소 표시 시점을 알 수 없는 브라우저는 기존처럼 그릴 기회를 한 번 준다.
+    frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(finish);
     });
-    document.addEventListener("visibilitychange", finish);
-    signal.addEventListener("abort", finish);
   });
 }
 
 export function MoviemoApp() {
-  const session = useSupabaseUser({ deferGuestAuth: true });
+  const [canCheckSession, setCanCheckSession] = useState(!hasSavedSession);
+  const session = useSupabaseUser({ deferGuestAuth: true, enabled: canCheckSession });
+  const isMember = !!session.user;
   const [workspace, setWorkspace] = useState<WorkspaceModule | null>(null);
+  const [memberModule, setMemberModule] = useState<MemberModule | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
 
   useEffect(() => {
-    const workspaceModule = loadWorkspace();
-    if (document.hidden || readView() !== "discover") {
-      workspaceModule.then(setWorkspace, setLoadError);
-      return;
+    if (!isMember) return;
+    let active = true;
+    loadMemberModule().then(
+      loadedModule => { if (active) setMemberModule(loadedModule); },
+      error => { if (active) setLoadError(error); },
+    );
+    return () => { active = false; };
+  }, [isMember]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function prepareWorkspace() {
+      // 리스트 상세 등 다른 해시로 진입하면 첫 HTML에서 포스터가 숨겨진다.
+      const showPoster = !document.hidden && (!location.hash || location.hash === "#discover");
+      if (showPoster) await waitForDiscoveryPaint(controller.signal);
+      if (controller.signal.aborted) return;
+
+      if (hasSavedSession) {
+        // 세션 힌트로는 코드만 미리 받는다. 개인 기록은 인증과 가입 동의 확인 후 조회한다.
+        void import("@/lib/supabase/client").catch(() => undefined);
+        void loadMemberModule().catch(() => undefined);
+        setCanCheckSession(true);
+      }
+      const workspaceModule = await loadWorkspace();
+      if (controller.signal.aborted) return;
+      if (showPoster) startTransition(() => setWorkspace(workspaceModule));
+      else setWorkspace(workspaceModule);
     }
 
-    // 본문 다운로드와 첫 화면 그리기를 겹치고 탭 이동과 세션 변경을 우선한다.
-    const controller = new AbortController();
-    Promise.all([workspaceModule, waitForDiscoveryPaint(controller.signal)]).then(([module]) => {
-      if (!controller.signal.aborted) startTransition(() => setWorkspace(module));
-    }, setLoadError);
+    void prepareWorkspace().catch(setLoadError);
     return () => controller.abort();
   }, []);
 
@@ -78,9 +120,20 @@ export function MoviemoApp() {
 
   if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   if (loadError) throw loadError;
-  if (session.loading || !workspace) {
-    return <WorkspaceLoading isMember={session.loading ? undefined : !!session.user} />;
+  if (session.loading) return <WorkspaceLoading isMember={hasSavedSession} />;
+  if (!session.user) {
+    if (!workspace) return <WorkspaceLoading isMember={false} />;
+    return <workspace.Workspace entryTab={workspace.entryTab} />;
   }
-  const { Workspace } = workspace;
-  return <Workspace key={session.user?.id} user={session.user} />;
+
+  if (!memberModule) return <WorkspaceLoading isMember />;
+  const { MemberWorkspace } = memberModule;
+  // 같은 회원의 조회 상태를 유지한 채 로딩 화면만 실제 본문으로 교체한다.
+  return (
+    <MemberWorkspace key={session.user.id} user={session.user}>
+      {member => workspace
+        ? <workspace.Workspace member={member} entryTab={workspace.entryTab} />
+        : <WorkspaceLoading isMember />}
+    </MemberWorkspace>
+  );
 }

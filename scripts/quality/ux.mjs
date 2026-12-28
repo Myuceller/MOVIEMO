@@ -5,10 +5,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pageRoutes } from './routes.mjs';
-import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.mjs';
+import { checkArchiveLayout, checkCollectionEntry } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
-import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkDiscoveryEntry, checkTabCodeLoading } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
+import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
+import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
 import { checkTierMobile } from '../../apps/web/tests/tier-mobile.browser.mjs';
@@ -366,6 +368,7 @@ try {
     const context = await browser.createBrowserContext();
     for (const [name, check] of [
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
+      ['Request only the new search when leaving page two', page => checkMovieSearchRequests(page, base)],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back through login and movie before changing tabs', checkDialogBack],
       ['Dismiss a direct movie link and reload without reopening it', checkMovieLinkDismissal],
@@ -378,6 +381,8 @@ try {
       ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
       ['Landing and document layout during font loading', page => checkEntryFonts(page, base)],
       ['Responsive discovery artwork before hydration', page => checkDiscoveryEntry(page, base)],
+      ['Load the active tab code once and defer the character until discovery', page => checkTabCodeLoading(page, base)],
+      ['Show the collection notice before fonts and keep the search usable', page => checkCollectionEntry(page, base)],
       ['Guest settings during session and poster loading', page => checkGuestSettingsLayout(page, base)],
       ['Guest friends during loading, failure, retry and results', page => checkGuestFriendsLayout(page, base)],
       ['Print and collection while their editors load', page => checkArchiveLayout(page, base)],
@@ -401,6 +406,8 @@ try {
     if (options['member-fixture']) {
       const mobile = device === 'mobile';
       const viewport = { width: mobile ? 390 : 1280, height: mobile ? 844 : 900, isMobile: mobile, hasTouch: mobile };
+      await checkMemberMovie(browser, base, viewport);
+      console.log('PASS', device, 'Member movie details, watchlist updates and viewing history without a full archive read');
       await checkListDiscovery(browser, base, viewport);
       await checkMemberListDiscovery(browser, base, viewport);
       await checkWithdrawnList(browser, base, viewport);

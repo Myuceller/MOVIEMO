@@ -6,6 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./tier": "./src/tier.ts",
+    "./film-log": "./src/film-log.ts",
     "./korean": "./src/korean.ts",
     "./login-posters": "./src/login-posters.ts",
     "./movie-recommendation": "./src/movie-recommendation.ts",

@@ -1,8 +1,8 @@
-import type { AccountId, FilmLog } from "@moviemo/domain";
+import type { AccountId, FilmLog } from "@moviemo/domain/film-log";
 import type { FilmJournal } from "./journal-model";
 import type { ArchiveMovie } from "./archive-movies";
 
-export { personalTiers, ratingToTier, type Tier } from "@moviemo/domain";
+export { personalTiers, ratingToTier, type Tier } from "@moviemo/domain/tier";
 
 export const accounts = [
   {
@@ -21,7 +21,7 @@ export const accounts = [
   },
   { id: "momo", name: "momo", initial: "M", color: "#d0d0d0", bio: "좋은 이야기는 두 번씩." },
 ] as const;
-export { themes, getLatestLogsByMovie, type ThemeKey, type AccountId, type FilmLog } from "@moviemo/domain";
+export { themes, getLatestLogsByMovie, type ThemeKey, type AccountId, type FilmLog } from "@moviemo/domain/film-log";
 export interface Friendship {
   from: AccountId;
   to: AccountId;

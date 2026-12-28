@@ -1,40 +1,27 @@
 "use client";
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Plus, Search } from "lucide-react";
-import { useMovies } from "@/hooks/use-movies";
+import { useMovieSearch } from "@/hooks/use-movie-search";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import shimmer from "@/components/ui/content-skeleton.module.css";
 import { LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import detailStyles from "./group-detail.module.css";
 import styles from "./groups-panel.module.css";
 
-const SEARCH_DEBOUNCE_MS = 300;
-
 export function GroupMoviePicker({ isSaving, onSelect }: {
   isSaving: boolean;
   onSelect: (movie: ArchiveMovie) => void;
 }) {
-  const [searchInput, setSearchInput] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [pageNumber, setPageNumber] = useState(1);
-  const { result: searchResult, retry } = useMovies(searchQuery, pageNumber, Boolean(searchQuery));
-  const isWaiting = Boolean(searchInput.trim()) && (searchQuery !== searchInput.trim() || !searchResult);
-  const shownResult = !isWaiting && searchInput.trim() ? searchResult : null;
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setSearchQuery(searchInput.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timeout);
-  }, [searchInput]);
+  const {
+    searchInput, setSearchInput, page: pageNumber, setPage: setPageNumber, result: shownResult, retry,
+  } = useMovieSearch();
+  const isWaiting = !!searchInput.trim() && !shownResult;
 
   return <>
     <label className={styles.shareSearch}>
       <Search size={18} aria-hidden="true" />
       <span className="sr-only">영화 검색</span>
-      <input value={searchInput} onChange={(event) => {
-        setSearchInput(event.target.value);
-        setPageNumber(1);
-      }} placeholder="영화 제목 검색" />
+      <input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="영화 제목 검색" />
     </label>
     {isWaiting && (
       <LoadingRegion label="영화를 검색하는 중">

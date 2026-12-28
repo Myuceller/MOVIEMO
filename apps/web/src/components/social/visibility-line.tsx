@@ -7,6 +7,7 @@ import { useOwnProfile } from "@/hooks/use-own-profile";
 import { notifyProfileUpdated } from "@/lib/api/profile";
 import { requestSocial } from "@/lib/api/social";
 import type { CollectionVisibility, OwnProfile } from "@moviemo/types";
+import { VisibilityLineSkeleton } from "./friends-tab-skeleton";
 import styles from "./visibility-line.module.css";
 
 const visibilityChoices: { value: CollectionVisibility; label: string; description: string }[] = [
@@ -17,10 +18,6 @@ const visibilityChoices: { value: CollectionVisibility; label: string; descripti
 
 function findChoice(visibility: CollectionVisibility) {
   return visibilityChoices.find(choice => choice.value === visibility) ?? visibilityChoices[0];
-}
-
-export function VisibilityLineSkeleton() {
-  return <div className={styles.line} aria-hidden="true"><span className={styles.placeholder} /></div>;
 }
 
 /** One line at the top of the friends screen: who can see my records, with a sheet to change it. */
