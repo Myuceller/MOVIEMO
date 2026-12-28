@@ -14,6 +14,7 @@ import { ApiError } from "../src/server/http/errors";
 import type { DatabasePool } from "../src/server/db/pool";
 import { getSupabaseAuth } from "../src/server/supabase/auth";
 import type { FilmListContent } from "../src/types/film-list";
+import type { DiscoveryOverview } from "../src/types/list-discovery";
 import { createCleanupDatabase } from "./cleanup-database";
 
 const director = curatedLists.find(list => list.id === "bong-joon-ho");
@@ -245,16 +246,59 @@ test("인증된 API에서 계정별로 저장하며 제재 중에는 게시 취�
     });
   }
 
+  function revalidateOverview(userId: string, etag: string) {
+    const conditionalRequest = request(userId);
+    conditionalRequest.headers.set("If-None-Match", etag);
+    return getOverview(conditionalRequest);
+  }
+
   const list = await createListRepository().create("author", content);
   const context = { params: Promise.resolve({ id: list.id }) };
   const options = { listed: true, revision: list.revision };
   assert.equal((await changeExposure(request("other", options), context)).status, 404);
   assert.equal((await changeExposure(request("author", options), context)).status, 200);
   assert.deepEqual(await (await getExposure(request("author"), context)).json(), { listed: true });
+  const initial = await getOverview(request("reader"));
+  const initialTag = initial.headers.get("etag");
+  assert.ok(initialTag);
+  const overview: DiscoveryOverview = await initial.json();
+
+  await t.test("미리보기에는 선정작, 감독, 공개 회원 리스트 세 장만 순서대로 담는다", async () => {
+    const preview = await getOverview(new Request("http://localhost/api/list-discovery?view=preview"));
+    assert.equal(preview.status, 200);
+    const firstDirector = overview.curated.find(card => card.kind === "director");
+    assert.ok(firstDirector);
+    assert.equal(overview.members[0].id, list.id);
+    assert.deepEqual(await preview.json(), {
+      lists: [overview.curated[0], firstDirector, overview.members[0]],
+    });
+  });
+
+  await t.test("내용이 같아도 인증된 같은 계정에서만 목록을 재사용한다", async () => {
+    const unchanged = await revalidateOverview("reader", initialTag);
+    assert.equal(unchanged.status, 304);
+    assert.equal(unchanged.body, null);
+    assert.equal(unchanged.headers.get("etag"), initialTag);
+    assert.equal(unchanged.headers.get("vary"), "Authorization");
+    assert.equal(unchanged.headers.get("cache-control"), "private, no-store");
+
+    const other = await revalidateOverview("other", initialTag);
+    assert.equal(other.status, 200);
+    assert.deepEqual(await other.json(), overview);
+    const invalid = request("reader");
+    invalid.headers.set("If-None-Match", initialTag);
+    invalid.headers.set("Authorization", "invalid");
+    assert.equal((await getOverview(invalid)).status, 401);
+  });
+
   const spoofed = request("reader", { saved: true, userId: "other" });
   assert.equal((await saveList(spoofed, context)).status, 400);
   assert.equal((await saveList(request("reader", { saved: true }), context)).status, 200);
-  const own = await getOverview(request("reader"));
+  const own = await revalidateOverview("reader", initialTag);
+  assert.equal(own.status, 200);
+  const savedTag = own.headers.get("etag");
+  assert.ok(savedTag);
+  assert.notEqual(savedTag, initialTag);
   assert.equal((await own.json()).saved[0].id, list.id);
   const otherDetail = await getDetail(request("other"), context);
   assert.equal((await otherDetail.json()).saved, false);
@@ -267,4 +311,9 @@ test("인증된 API에서 계정별로 저장하며 제재 중에는 게시 취�
   assert.equal((await changeExposure(revoke, context)).status, 200);
   assert.equal((await changeExposure(request("author", options), context)).status, 403);
   assert.equal((await getDetail(request("reader"), context)).status, 404);
+  const withdrawn = await revalidateOverview("reader", savedTag);
+  assert.equal(withdrawn.status, 200);
+  const updated: DiscoveryOverview = await withdrawn.json();
+  assert.deepEqual(updated.members, []);
+  assert.deepEqual(updated.saved, []);
 });

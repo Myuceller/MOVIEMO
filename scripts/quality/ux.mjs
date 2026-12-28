@@ -9,6 +9,7 @@ import { checkArchiveLayout } from '../../apps/web/tests/archive-layout.browser.
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
+import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
 import { checkTierMobile } from '../../apps/web/tests/tier-mobile.browser.mjs';
@@ -366,6 +367,7 @@ try {
     const context = await browser.createBrowserContext();
     for (const [name, check] of [
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
+      ['Request only the new search when leaving page two', page => checkMovieSearchRequests(page, base)],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back through login and movie before changing tabs', checkDialogBack],
       ['Dismiss a direct movie link and reload without reopening it', checkMovieLinkDismissal],

@@ -1,4 +1,4 @@
-import type { AwardCompetition, DiscoveryListDetail, DiscoveryOverview } from "@/types/list-discovery";
+import type { AwardCompetition, DiscoveryList, DiscoveryListDetail, DiscoveryOverview } from "@/types/list-discovery";
 import { memberAuthorization } from "./social";
 
 export class DiscoveryRequestError extends Error {
@@ -9,29 +9,65 @@ export class DiscoveryRequestError extends Error {
 
 type DiscoveryWrite = { saved: boolean } | { listed: boolean; revision: number };
 
-async function requestDiscovery<T>(
+interface DiscoveryOptions {
+  signal?: AbortSignal;
+  body?: DiscoveryWrite;
+  etag?: string | null;
+}
+
+async function sendDiscoveryRequest(
   userId: string | null,
   path: string,
-  options: { signal?: AbortSignal; body?: DiscoveryWrite },
-): Promise<T> {
+  options: DiscoveryOptions,
+) {
   const authorization = userId ? await memberAuthorization(userId) : {};
   const response = await fetch(`/api/list-discovery${path}`, {
     method: options.body ? "PUT" : "GET",
     cache: "no-store",
     signal: options.signal,
-    headers: { ...authorization, ...(options.body && { "Content-Type": "application/json" }) },
+    headers: {
+      ...authorization,
+      ...(options.body && { "Content-Type": "application/json" }),
+      ...(options.etag && { "If-None-Match": options.etag }),
+    },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
-  if (!response.ok) {
+  if (!response.ok && !(options.etag && response.status === 304)) {
     const payload = await response.json().catch(() => null);
     const message = payload?.error?.message ?? "리스트 요청을 처리하지 못했어요.";
     throw new DiscoveryRequestError(response.status, message);
   }
+  return response;
+}
+
+async function requestDiscovery<T>(userId: string | null, path: string, options: DiscoveryOptions): Promise<T> {
+  const response = await sendDiscoveryRequest(userId, path, options);
   return response.json();
 }
 
-export function fetchDiscoveryOverview(userId: string | null, signal: AbortSignal) {
-  return requestDiscovery<DiscoveryOverview>(userId, "", { signal });
+export function fetchListPreview(userId: string | null, signal: AbortSignal) {
+  return requestDiscovery<{ lists: DiscoveryList[] }>(userId, "?view=preview", { signal });
+}
+
+export interface ListDirectorySnapshot {
+  userId: string | null;
+  overview: DiscoveryOverview;
+  etag: string | null;
+  checkedAt: number;
+}
+
+export async function fetchDiscoveryOverview(
+  userId: string | null,
+  signal: AbortSignal,
+  previous: ListDirectorySnapshot | null,
+): Promise<ListDirectorySnapshot> {
+  const snapshot = previous?.userId === userId ? previous : null;
+  const response = await sendDiscoveryRequest(userId, "", { signal, etag: snapshot?.etag });
+  if (response.status === 304 && snapshot) {
+    return { ...snapshot, checkedAt: Date.now() };
+  }
+  const overview = await response.json();
+  return { userId, overview, etag: response.headers.get("ETag"), checkedAt: Date.now() };
 }
 
 export function fetchDiscoveryList(userId: string | null, listId: string, signal: AbortSignal) {

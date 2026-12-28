@@ -55,8 +55,8 @@ export function ListLayoutToggle({ showPosters, onShowPosters }: ListLayoutProps
   );
 }
 
-export function useListResource<T extends DiscoveryListDetail | DiscoveryOverview>(
-  load: (signal: AbortSignal) => Promise<T>,
+export function useListResource<T extends DiscoveryListDetail | DiscoveryOverview | { lists: DiscoveryList[] }>(
+  load: (signal: AbortSignal, options: { refresh: boolean }) => Promise<T>,
   enabled = true,
   watchedRatings?: BrowserProps["watchedRatings"],
 ) {
@@ -68,7 +68,7 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    load(controller.signal).then(value => {
+    load(controller.signal, { refresh: revision > 0 }).then(value => {
       if (controller.signal.aborted) return;
       setResponse({ data: value, ratings: watchedRatings });
       setError("");

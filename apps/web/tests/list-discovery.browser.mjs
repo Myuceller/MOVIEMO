@@ -154,10 +154,23 @@ export async function checkListDiscovery(browser, base, viewport) {
   await withListPage(browser, base, viewport, async (page, origin) => {
     const writes = [];
     const competitionRequests = [];
+    const overviewResponses = [];
+    function isPreviewRequest(request) {
+      const url = new URL(request.url());
+      return url.pathname === "/api/list-discovery" && url.searchParams.get("view") === "preview";
+    }
+    let holdPreview = true;
+    page.on("response", response => {
+      const url = new URL(response.url());
+      if (url.pathname === "/api/list-discovery") {
+        overviewResponses.push([url.searchParams.get("view"), response.status()]);
+      }
+    });
     let simulateEditionOutage = true;
     page.on("request", request => {
       const url = new URL(request.url());
       if (url.origin !== origin) return request.abort("blockedbyclient");
+      if (holdPreview && isPreviewRequest(request)) return;
       if (url.pathname.includes("/competitions/")) {
         competitionRequests.push(url.pathname);
         if (simulateEditionOutage) {
@@ -168,11 +181,23 @@ export async function checkListDiscovery(browser, base, viewport) {
       if (url.pathname.startsWith("/api/")) writes.push(url.pathname);
       return request.abort("blockedbyclient");
     });
+    const previewRequest = page.waitForRequest(isPreviewRequest);
     await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
     await page.waitForSelector("[data-list-preview]", { visible: true });
+    await page.$eval("[data-list-preview]", section => section.scrollIntoView({ block: "center", behavior: "instant" }));
+    const previewHeight = () => page.$eval("[data-list-preview]", section => section.getBoundingClientRect().height);
+    const loadingHeight = await previewHeight();
+    const pending = await previewRequest;
+    holdPreview = false;
+    await pending.continue();
+    await page.waitForSelector('[data-list-preview] article a[href^="#lists/"]', { visible: true });
+    assert.ok(Math.abs(await previewHeight() - loadingHeight) <= 1, "Loading the preview keeps the catalog in place");
+    assert.equal(await page.$$eval("[data-list-preview] article", cards => cards.length), 3);
+    assert.deepEqual(overviewResponses, [["preview", 200]], "Preview should not download the directory");
     await checkWidth(page, "[data-list-preview]");
     await activate(page, '[data-list-preview] a[href="#lists"]');
     const firstPage = await checkDirectorPage(page, 12, listId);
+    assert.deepEqual(overviewResponses, [["preview", 200], [null, 200]]);
     assert.ok(!firstPage.includes("#lists/tim-burton"));
     assert.match(await page.$eval(listLink, link => link.closest("article").innerText), /—%/);
     assert.equal(await page.$(listLink + " progress"), null, "Guests have no measured progress");
@@ -216,6 +241,9 @@ export async function checkListDiscovery(browser, base, viewport) {
         await checkAwardCategorySwitch(page, competitionRequests);
       }
       await activate(page, '[data-list-browser] a[href="#lists"]');
+      await page.waitForSelector(listLink, { visible: true });
+      assert.ok(overviewResponses.slice(2).every(([, status]) => status === 304),
+        "Returning to an unchanged directory must not download the full response again");
     }
     await activate(page, '[data-list-browser] a[href="#lists/cannes"]');
     await page.waitForSelector('[data-list-movie="1401459"]');
@@ -332,6 +360,7 @@ function createMemberFixture(origin) {
     createdAt: `2026-04-0${day}T12:00:00Z`, review: "", spoiler: false, themes: {},
   }));
   const writes = [];
+  const directoryStatuses = [];
   function intercept(request) {
     const url = new URL(request.url());
     const method = request.method();
@@ -362,8 +391,17 @@ function createMemberFixture(origin) {
     }
     switch (url.pathname) {
       case "/api/list-discovery": {
+        if (url.searchParams.get("view") === "preview") return json({ lists: [list] });
+        const etag = list.saved ? '"saved"' : '"initial"';
+        const responseHeaders = { ...headers, etag };
+        if (request.headers()["if-none-match"] === etag) {
+          directoryStatuses.push(304);
+          return request.respond({ status: 304, headers: responseHeaders });
+        }
+        directoryStatuses.push(200);
         const saved = list.saved ? [list, ...previouslySaved] : previouslySaved;
-        return json({ curated: [list], members: [], saved, recommended: [] });
+        return request.respond({ headers: responseHeaders, contentType: "application/json",
+          body: JSON.stringify({ curated: [list], members: [], saved, recommended: [] }) });
       }
       case `/api/list-discovery/${listId}`:
         return json({ ...list, items });
@@ -381,7 +419,7 @@ function createMemberFixture(origin) {
         return reject();
     }
   }
-  return { writes, intercept };
+  return { writes, directoryStatuses, intercept };
 }
 
 export async function checkMemberListDiscovery(browser, base, viewport) {
@@ -400,6 +438,11 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     assert.match(await page.$eval(listLink, link => link.closest("article").innerText), /50%/);
     await activate(page, listLink);
     await page.waitForSelector(parasiteTile, { visible: true });
+    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await page.waitForSelector(listLink, { visible: true });
+    assert.deepEqual(fixture.directoryStatuses, [200, 304], "Recheck the member's directory before reuse");
+    await activate(page, listLink);
+    await page.waitForSelector(parasiteTile, { visible: true });
     const progress = await page.$eval("[data-list-detail] progress", node => [node.value, node.max]);
     assert.deepEqual(progress, [1, 2], "Two viewings of the same movie count once");
     assert.equal(await page.$eval("[data-list-detail] progress", node => node.getAttribute("aria-valuetext")),
@@ -415,6 +458,9 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
       "Filtering the movies must preserve progress for the full list");
     await activate(page, saveButton);
     await page.waitForSelector(removeButton + '[aria-pressed="true"]', { visible: true });
+    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await page.waitForSelector('[data-list-browser] article button[aria-pressed="true"]', { visible: true });
+    assert.deepEqual(fixture.directoryStatuses, [200, 304, 200], "Saving changes the next directory response");
 
     // 컬렉션을 새로 열어 서버 응답을 기준으로 목록이 복원되는지 확인한다.
     await page.goto(origin + "/app?collection=lists#collection", { waitUntil: "domcontentloaded" });

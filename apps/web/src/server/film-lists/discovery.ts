@@ -1,4 +1,5 @@
 import "server-only";
+import { LIST_PREVIEW_SIZE } from "@/lib/list-preview";
 import { initialProfileName } from "@/lib/profile-name";
 import { getDatabasePool, type DatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { inTransaction } from "@/server/db/transaction";
@@ -67,7 +68,7 @@ async function readViewerProgress(
   };
 }
 
-async function readMemberPreviews(client: DatabaseClient, viewerId: string | null) {
+async function readMemberPreviews(client: DatabaseClient, viewerId: string | null, limit: number) {
   // 최근 목록 밖의 북마크도 조회한다. 카드에는 전체 메모와 영화 상세 정보를 전송하지 않는다.
   const { rows } = await client.query<DiscoveryPreview & { recent: boolean }>(
     `WITH recent AS (
@@ -96,7 +97,7 @@ async function readMemberPreviews(client: DatabaseClient, viewerId: string | nul
      LEFT JOIN recent ON recent.list_id = pub.list_id
      WHERE ${VISIBLE_PUBLICATION}
      ORDER BY pub.listed_at DESC, pub.list_id`,
-    [viewerId, MEMBER_PREVIEW_COUNT],
+    [viewerId, limit],
   );
   return rows;
 }
@@ -206,11 +207,13 @@ export function createDiscoveryRepository(
   }
 
   return {
-    async overview(viewerId: string | null): Promise<DiscoveryOverview> {
+    async overview(viewerId: string | null, view: "directory" | "preview" = "directory"): Promise<DiscoveryOverview> {
       try {
         return await query("read", async client => {
           const viewer = await readViewerProgress(client, viewerId);
-          const members = await readMemberPreviews(client, viewerId);
+          // 회원의 미리보기는 전체 후보의 관람 기록을 비교해야 추천 순위가 유지된다.
+          const limit = view === "preview" && !viewerId ? LIST_PREVIEW_SIZE : MEMBER_PREVIEW_COUNT;
+          const members = await readMemberPreviews(client, viewerId, limit);
           return discoveryOverview(curatedPreviews, members, viewer);
         });
       } catch (error) {

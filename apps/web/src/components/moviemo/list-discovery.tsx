@@ -3,9 +3,10 @@
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { ArrowRight, Bookmark, ChevronLeft, LibraryBig, Search, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchDiscoveryOverview } from "@/lib/api/list-discovery";
-import type { DiscoveryList, DiscoveryOverview } from "@/types/list-discovery";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { fetchDiscoveryOverview, fetchListPreview, type ListDirectorySnapshot } from "@/lib/api/list-discovery";
+import { selectPreviewLists } from "@/lib/list-preview";
+import type { DiscoveryList } from "@/types/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
 import { ListPages } from "./list-pages";
 import {
@@ -59,22 +60,30 @@ function ListCard({ list, userId, onLogin, saved, personalized, compact = false 
   );
 }
 
-function previewSelection(overview: DiscoveryOverview) {
-  const choices = [...overview.recommended, ...overview.curated, ...overview.members];
-  const director = choices.find(list => list.kind === "director");
-  const order = [choices[0], director, overview.members[0], ...choices];
-  const unique = new Map<string, DiscoveryList>();
-  for (const list of order) {
-    if (list) unique.set(list.id, list);
-    if (unique.size === 3) break;
-  }
-  return [...unique.values()];
+const GUEST_DIRECTORY_REUSE_MS = 30_000;
+
+interface DirectoryAccess {
+  directoryRef: RefObject<ListDirectorySnapshot | null>;
 }
 
-export function ListPreview({ userId, onLogin, watchedRatings }: AccountProps & Pick<BrowserProps, "watchedRatings">) {
+// 비회원이 무비모 선정작만 본 직후에 한해 재사용한다. 회원 게시물이 있으면 공개 범위를 재확인한다.
+function recentGuestDirectory(snapshot: ListDirectorySnapshot | null, userId: string | null) {
+  if (userId || !snapshot || snapshot.userId || snapshot.overview.membersUnavailable) return null;
+  if (snapshot.overview.members.length || Date.now() - snapshot.checkedAt >= GUEST_DIRECTORY_REUSE_MS) return null;
+  return snapshot.overview;
+}
+
+export function ListPreview({
+  userId, onLogin, watchedRatings, directoryRef,
+}: AccountProps & DirectoryAccess & Pick<BrowserProps, "watchedRatings">) {
   const section = useRef<HTMLElement>(null);
   const [approaching, setApproaching] = useState(false);
-  const load = useCallback((signal: AbortSignal) => fetchDiscoveryOverview(userId, signal), [userId]);
+  const load = useCallback(async (signal: AbortSignal, { refresh }: { refresh: boolean }) => {
+    const recent = recentGuestDirectory(directoryRef.current, userId);
+    if (recent && !refresh) return { lists: selectPreviewLists(recent) };
+    if (recent) directoryRef.current = null;
+    return fetchListPreview(userId, signal);
+  }, [directoryRef, userId]);
   const { result, error, refresh } = useListResource(load, approaching, watchedRatings);
 
   useEffect(() => {
@@ -97,7 +106,7 @@ export function ListPreview({ userId, onLogin, watchedRatings }: AccountProps & 
       </div>
       {error ? <LoadError message={error} retry={refresh} /> : !result ? <PreviewPlaceholder /> : (
         <div className={styles.grid}>
-          {previewSelection(result).map(list => (
+          {result.lists.map(list => (
             <ListCard key={list.id} list={list} saved={false} userId={userId} onLogin={onLogin} personalized={false} />
           ))}
         </div>
@@ -131,7 +140,7 @@ function findAwardCategories(lists: DiscoveryList[], query: string) {
   });
 }
 
-interface DirectoryProps extends AccountProps, ListLayoutProps {
+interface DirectoryProps extends AccountProps, ListLayoutProps, DirectoryAccess {
   saved: boolean;
   search: string;
   onSearch: (value: string) => void;
@@ -140,10 +149,16 @@ interface DirectoryProps extends AccountProps, ListLayoutProps {
 }
 
 function ListDirectory({
-  userId, saved, onLogin, search, onSearch, showPosters, onShowPosters, pages, onPageChange,
+  userId, saved, onLogin, search, onSearch, showPosters, onShowPosters, pages, onPageChange, directoryRef,
 }: DirectoryProps) {
   const searchField = useRef<HTMLInputElement>(null);
-  const load = useCallback((signal: AbortSignal) => fetchDiscoveryOverview(userId, signal), [userId]);
+  const load = useCallback(async (signal: AbortSignal, { refresh }: { refresh: boolean }) => {
+    const recent = recentGuestDirectory(directoryRef.current, userId);
+    if (recent && !refresh) return recent;
+    const snapshot = await fetchDiscoveryOverview(userId, signal, directoryRef.current);
+    if (!signal.aborted) directoryRef.current = snapshot;
+    return snapshot.overview;
+  }, [directoryRef, userId]);
   const { result, error, refresh } = useListResource(load, !saved || !!userId);
   if (saved && !userId) return <p className={styles.empty}><button onClick={onLogin}>로그인하고 저장한 리스트 보기</button></p>;
   if (error) return <LoadError message={error} retry={refresh} />;
@@ -250,7 +265,7 @@ function ListDirectory({
   );
 }
 
-export function ListBrowser(props: BrowserProps) {
+export function ListBrowser(props: BrowserProps & DirectoryAccess) {
   const { saved, listId } = props;
   const [search, setSearch] = useState("");
   const [pages, setPages] = useState<Record<string, number>>({});

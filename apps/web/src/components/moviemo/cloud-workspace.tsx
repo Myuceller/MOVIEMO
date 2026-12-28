@@ -16,6 +16,7 @@ import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneS
 import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collection-navigation";
 import { readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
 import { readListLocation } from "@/lib/list-navigation";
+import type { ListDirectorySnapshot } from "@/lib/api/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
 import listStyles from "./list-discovery.module.css";
 import type { RecordFilter } from "@/lib/collection-insights";
@@ -27,7 +28,7 @@ import { hasFinalConsonant } from "@/lib/korean";
 import { WATCHED_MOVIES_PER_PAGE, type DiscoveryOverview } from "@/types/discovery";
 import { useCloudArchive } from "@/hooks/use-cloud-archive";
 import { useWatchedMoviesPage } from "@/hooks/use-watched-movies-page";
-import { useMovies } from "@/hooks/use-movies";
+import { useMovieSearch } from "@/hooks/use-movie-search";
 import { fetchMovieDetail } from "@/lib/api/movies";
 import { sortLogs } from "@/lib/tier-view";
 import { CollectionFrame, collectionTabs } from "./collection-frame";
@@ -112,6 +113,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const view = useSyncExternalStore(subscribeView, readView, () => "discover" as View);
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const listLocation = readListLocation(locationHash);
+  const listDirectory = useRef<ListDirectorySnapshot | null>(null);
   const isOnDiscoveryHome = view === "discover" && !listLocation;
   useLayoutEffect(() => {
     if (readListLocation(locationHash)) window.scrollTo({ top: 0, behavior: "instant" });
@@ -141,7 +143,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     }
     setLoginPrompt("workspace"); return true;
   };
-  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DiscoveryFilter>("all");
   const [watchedPage, setWatchedPage] = useState(1);
   const [watchlistPage, setWatchlistPage] = useState(1);
@@ -153,7 +154,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<{ movie: Movie; entry?: FilmLog; date?: string } | null>(null);
   const [picker, setPicker] = useState(false);
-  const [pickerQuery, setPickerQuery] = useState("");
   const [pickerDate, setPickerDate] = useState<string | undefined>();
   const [month, setMonth] = useState(() => {
     const current = getTodayInSeoul().slice(0, 7);
@@ -194,7 +194,18 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     };
   }, []);
   const [libraryMode, setLibraryMode] = useState<LibraryMode>("tmdb");
-  const [page, setPage] = useState(1);
+  const isLiveCatalog = filter === "all" && libraryMode === "tmdb";
+  const catalog = useMovieSearch({
+    enabled: isOnDiscoveryHome && isLiveCatalog,
+    includePopular: true,
+    scope: "korea",
+  });
+  const { searchInput: query, debouncedSearchQuery: apiQuery, page, setPage } = catalog;
+  const pickerCatalog = useMovieSearch({
+    enabled: libraryMode === "tmdb" && picker,
+    includePopular: true,
+  });
+  const { searchInput: pickerQuery, page: pickerPage, setPage: setPickerPage } = pickerCatalog;
   const discoverySectionRef = useRef<HTMLElement>(null);
   const catalogListRef = useRef<HTMLElement>(null);
   const catalogWasApproached = useRef(false);
@@ -212,9 +223,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     totalPages: number;
     totalResults: number;
   } | null>(null);
-  const [pickerPage, setPickerPage] = useState(1);
-  const [apiQuery, setApiQuery] = useState("");
-  const [pickerApiQuery, setPickerApiQuery] = useState("");
   const [openingRecord, setOpeningRecord] = useState<OpeningRecord | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const isGuest = !user;
@@ -251,7 +259,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     if (isDetailReady) trackFeature("movie_detail_opened");
   }, [isDetailReady]);
 
-  const catalog = useMovies(apiQuery, page, libraryMode === "tmdb" && isOnDiscoveryHome && filter === "all", "korea");
   const lastTrackedQuery = useRef("");
   useEffect(() => {
     if (!apiQuery) lastTrackedQuery.current = "";
@@ -262,11 +269,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     trackFeature("movie_search_completed");
   }, [apiQuery, catalog.result, filter, libraryMode, page, query, view]);
 
-  const pickerCatalog = useMovies(pickerApiQuery, pickerPage, libraryMode === "tmdb" && picker);
-  useEffect(() => {
-    const timer = setTimeout(() => { setApiQuery(query.trim()); setPickerApiQuery(pickerQuery.trim()); }, 300);
-    return () => clearTimeout(timer);
-  }, [query, pickerQuery]);
   useEffect(() => () => detailRequest.current?.abort(), []);
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
   function notify(message: string) { setToast(message); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 4500); }
@@ -308,7 +310,6 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   const accountShell = useMemo(() => user ? { ...guestState, userId: user.id } : null, [user]);
   const state = fullState ?? (canRenderWithoutFullArchive ? accountShell : null);
 
-  const isLiveCatalog = filter === "all" && libraryMode === "tmdb";
   const movies = useMemo(() => mergeMovieCatalog(sampleMovies, state?.catalog ?? [], liveMovies, pickerMovies), [state?.catalog, liveMovies, pickerMovies]);
   const accountId = state?.userId;
   const logs = state?.logs;
@@ -416,9 +417,9 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
   }
 
   function changeSearchQuery(value: string) {
+    catalog.setSearchInput(value);
+    if (value.trim() === searchTerm) return;
     setCatalogPageLayout(null);
-    setQuery(value);
-    setPage(1);
     setWatchedPage(1);
     setWatchlistPage(1);
   }
@@ -504,7 +505,12 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
     isBusy: saving || !!pendingBookmark,
     onToggle: (movie: CatalogMovie) => toggleWatchlist(normalizeMovie(movie)),
   };
-  function chooseFilm(date?: string) { if (requireLogin()) return; setPickerPage(1); setPickerDate(date); setPickerQuery(""); setPicker(true); }
+  function chooseFilm(date?: string) {
+    if (requireLogin()) return;
+    pickerCatalog.resetSearch();
+    setPickerDate(date);
+    setPicker(true);
+  }
   async function saveLog(log: FilmLog) {
     if (requireLogin()) return;
     const movie = selectedRecord?.movie.id === log.movieId ? selectedRecord.movie : movies.find(movie => movie.id === log.movieId);
@@ -556,7 +562,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
 
 
   const listBrowser = listLocation && (
-    <ListBrowser key={state.userId} userId={user?.id ?? null} {...listLocation}
+    <ListBrowser key={state.userId} userId={user?.id ?? null} directoryRef={listDirectory} {...listLocation}
       onLogin={requireLogin} onOpen={openMovie} watchedRatings={watchedRatings} watchlist={watchlistControls} />
   );
   const activeCollectionView = listLocation?.saved ? "lists" : collectionView;
@@ -579,7 +585,8 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
           <span><strong>{averageRating}</strong>나의 평균 별점</span>
           <span><strong>{watchlistIds.size.toString().padStart(2, "0")}</strong>보고 싶은 영화</span>
         </div>
-        <ListPreview key={state.userId} userId={user?.id ?? null} onLogin={requireLogin} watchedRatings={watchedRatings} />
+        <ListPreview key={state.userId} userId={user?.id ?? null} directoryRef={listDirectory}
+          onLogin={requireLogin} watchedRatings={watchedRatings} />
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>
@@ -745,10 +752,7 @@ function MoviemoWorkspace({ store, user }: { store: WorkspaceStore; user: User |
             placeholder={libraryMode === "tmdb" ? "영화 제목 검색" : "예시 영화 제목 또는 감독"}
             maxLength={100}
             value={pickerQuery}
-            onChange={event => {
-              setPickerQuery(event.target.value);
-              setPickerPage(1);
-            }}
+            onChange={event => pickerCatalog.setSearchInput(event.target.value)}
           />
         </label>
         {libraryMode === "tmdb" && (
