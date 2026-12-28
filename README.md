@@ -168,6 +168,19 @@ Android 17에서 디버그 앱이 요청하는 ‘주변 기기’ 권한은 Rea
 
 유리머리가 심하게 끊기면 에뮬레이터 시작 로그에서 `Software GL rendering` 경고를 확인합니다. Mac GPU를 지원하는 환경에서는 에뮬레이터를 종료한 뒤 `emulator -avd 기기이름 -gpu host`로 다시 실행해 비교합니다.
 
+## Codex로 작업하기
+
+저장소 루트를 데스크톱 앱의 로컬 프로젝트로 엽니다. [무비모 실행 버튼](.codex/environments/environment.toml)으로 웹·Expo 서버를 켜거나 그룹 주소 검사, 린트, 타입 검사, 전체 테스트, 앱 번들 생성, 출시 설정 검사를 실행할 수 있습니다. 새 작업 폴더에서는 먼저 `npm ci`로 의존성을 설치합니다.
+
+Mac의 기본 Node 버전이 다르면 `sh .codex/with-node.sh npm ci`처럼 실행합니다. 버튼과 같은 방식으로 Homebrew에서 `.nvmrc` 버전을 찾고, 없으면 현재 터미널의 Node를 사용합니다. [출시 설정 검사](docs/launch-check.md)는 현재 로컬 설정을 읽으며 DB에 연결하지 않습니다.
+
+| 채팅에서 요청하는 예 | 확인할 내용 |
+| --- | --- |
+| `$moviemo-ui-check 친구 탭을 390px에서 320px로 줄여서 배지와 버튼을 확인해 줘` | [화면 겹침과 로딩 전후 차이](.agents/skills/moviemo-ui-check/SKILL.md) |
+| `$moviemo-debug 그룹 상세에서 뒤로 가도 화면이 그대로인 문제를 고쳐 줘` | [재현, 원인, 수정 후 동작](.agents/skills/moviemo-debug/SKILL.md) |
+| `$moviemo-pr dev 기준으로 PR 초안만 써 줘` | [변경 범위와 검사 결과](.agents/skills/moviemo-pr/SKILL.md) |
+| `$moviemo-release 앱 제출 전에 남은 일을 정리해 줘` | [웹·앱 출시 근거와 미확인 항목](.agents/skills/moviemo-release/SKILL.md) |
+
 ## 명령어
 
 | 명령어 | 용도 |
