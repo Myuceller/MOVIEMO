@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 import { networkInterfaces } from "node:os";
 import { posterWidth, thumbnailWidths } from "./src/lib/image-loader";
 
@@ -9,6 +10,11 @@ const localAddresses = Object.values(networkInterfaces()).flatMap((addresses) =>
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: localAddresses,
+  // htmlLimitedBots replaces Next's defaults, so retain them alongside Korean link scrapers.
+  htmlLimitedBots: new RegExp(
+    `${HTML_LIMITED_BOT_UA_RE.source}|kakaotalk-scrap|kakaostory|kakaoscrap|daumoa|naverbot`,
+    "i",
+  ),
   experimental: {
     // 발견 화면의 작은 스타일 요청을 묶되 로그인·설정에 편집기 스타일까지 합치지 않는다.
     cssChunking: (process.env.MOVIEMO_WEBPACK_DEV ?? process.env.SCENELOG_WEBPACK_DEV) === "1"
