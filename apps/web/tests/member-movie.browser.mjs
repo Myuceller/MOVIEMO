@@ -164,6 +164,9 @@ async function checkMemberHeader(page, origin) {
     assert.equal(sources.some(source => source.includes("내 기록 공개 범위")), false, "Visibility settings wait for Friends");
     assert.equal(sources.some(source => source.includes('"buildDiscoveryHero"')), false, "The overview skips local taste analysis");
     assert.equal(sources.some(source => source.includes("comment-body")), false, "The comment editor waits for a record or discussion");
+    // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.
+    const achievementCopies = sources.flatMap(source => source.match(/["']small-cinema["']/g) ?? []);
+    assert.equal(achievementCopies.length, 1, "Member entry and profile share one achievement catalog");
     const entryScript = scripts.find((_, index) => sources[index].includes("discovery-poster"));
     const authScripts = scripts.filter((_, index) => sources[index].includes("/token?grant_type=password"));
     assert.ok(entryScript, "Found the initial discovery script");
