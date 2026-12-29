@@ -35,8 +35,8 @@ test("promotion is scoped to one team and waits for the production domain to cat
   assert.deepEqual(calls, [
     "GET /v13/deployments/moviemo-candidate.vercel.app",
     "POST /v10/projects/prj_test/promote/dpl_new",
-    "GET /v13/deployments/moviemo-app.vercel.app",
-    "GET /v13/deployments/moviemo-app.vercel.app",
+    "GET /v13/deployments/moviemo.app",
+    "GET /v13/deployments/moviemo.app",
   ]);
 });
 

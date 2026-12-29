@@ -1,7 +1,7 @@
 import { setTimeout as wait } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-const productionHost = "moviemo-app.vercel.app";
+const productionHost = "moviemo.app";
 
 export async function promoteDeployment(env, request = fetch, delay = (ms) => wait(ms)) {
   const {

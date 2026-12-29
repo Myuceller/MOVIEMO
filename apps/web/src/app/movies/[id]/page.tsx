@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { BackIcon } from "@/components/ui/back-icon";
+import { serializeJsonLd } from "@/lib/public-metadata";
 import { getMovie } from "@/server/movies/service";
 import { parseMovieId } from "@/server/movies/validation";
 import { ApiError } from "@/server/http/errors";
 import { BackLink } from "@/components/layout/back-link";
 import { PublicLayout } from "@/components/public/public-layout";
 import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
+import { buildMovieMetadata, buildMovieStructuredData } from "./movie-metadata";
 import styles from "@/components/public/public.module.css";
 type Props = { params: Promise<{ id: string }> };
 const read = cache(async (id: string) => {
@@ -18,11 +20,15 @@ const read = cache(async (id: string) => {
 });
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const movie = await read((await params).id);
-  return { title: `${movie.title}${movie.year ? ` (${movie.year})` : ""} — 영화 정보와 감상 기록`, description: movie.description.slice(0, 160) || `${movie.title}의 영화 정보를 보고 나만의 별점과 감상을 남겨보세요.`, alternates: { canonical: `/movies/${movie.id}` }, openGraph: { title: movie.title, description: movie.description.slice(0,160), url: `/movies/${movie.id}`, ...(movie.poster ? { images: [movie.poster] } : {}) } };
+  return buildMovieMetadata(movie);
 }
 export default async function MoviePage({ params }: Props) {
   const movie = await read((await params).id);
   return <PublicLayout><main id="main" className={styles.page}>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildMovieStructuredData(movie)) }}
+    />
     <BackLink href="/films" className={styles.backLink}>
       <BackIcon />돌아가기
     </BackLink>
