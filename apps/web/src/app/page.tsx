@@ -5,18 +5,18 @@ import { ScenePreview } from "@/components/public/scene-preview";
 import Link from "next/link";
 import { LegacyEntry } from "@/components/public/legacy-entry";
 import { PublicLayout } from "@/components/public/public-layout";
-import { homeDescription, homeTitle, publicPageMetadata, serializeJsonLd } from "@/lib/public-metadata";
+import { brandMetadata, homeDescription, homeTitle, serializeJsonLd } from "@/lib/public-metadata";
 import { siteUrl } from "@/lib/site-url";
 import styles from "@/components/public/public.module.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { locale, t } = await getServerI18n();
-  return publicPageMetadata({
-    locale,
-    title: t(homeTitle),
+  return {
+    title: { absolute: t(homeTitle) },
     description: t(homeDescription),
-    path: "/",
-  });
+    alternates: { canonical: `${siteUrl}/` },
+    ...brandMetadata(locale, "/"),
+  };
 }
 
 export default async function HomePage() {

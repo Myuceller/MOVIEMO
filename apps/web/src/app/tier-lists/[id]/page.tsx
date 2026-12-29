@@ -1,11 +1,18 @@
-import { getServerI18n } from "@/lib/i18n-server";
 import { SharedTierList } from "@/components/moviemo/shared-tier-list";
-export async function generateMetadata() {
-  const { t } = await getServerI18n();
-  return { title: t("영화 티어리스트"), robots: { index: false, follow: false } };
+import { getServerI18n } from "@/lib/i18n-server";
+import { sharedListMetadata } from "@/lib/public-metadata";
+import { getPublicListTitle } from "@/server/share-preview";
+
+export const dynamic = "force-dynamic";
+type Props = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Props) {
+  const { id } = await params;
+  const [{ locale }, publicTitle] = await Promise.all([getServerI18n(), getPublicListTitle("tier-lists", id)]);
+  return sharedListMetadata({ locale, kind: "tier-lists", id, publicTitle });
 }
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params }: Props) {
   const { id } = await params;
   return <SharedTierList id={id} />;
 }

@@ -6,7 +6,7 @@ import "./globals.css";
 import { AnalyticsController } from "@/components/analytics/analytics-controller";
 import { AppearanceSync } from "@/components/appearance/appearance-sync";
 import { appearanceInitializationScript } from "@/lib/appearance";
-import { homeDescription, homeTitle } from "@/lib/public-metadata";
+import { brandMetadata, homeDescription, homeTitle } from "@/lib/public-metadata";
 import { siteUrl } from "@/lib/site-url";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(siteUrl),
     applicationName: siteName,
-    openGraph: { siteName, locale: locale === "en" ? "en_US" : "ko_KR", type: "website" },
+    ...brandMetadata(locale),
     title: { default: t(homeTitle), template: `%s | ${siteName}` },
     description: t(homeDescription),
   };

@@ -31,9 +31,10 @@ test("영화 공유 카드에는 작품 포스터를 쓰고 구조화 데이터�
   assert.equal(structuredData.alternateName, movie.originalTitle);
   assert.deepEqual(structuredData.director, [{ "@type": "Person", name: movie.director }]);
   assert.equal("aggregateRating" in structuredData, false);
+  assert.equal(metadata.openGraph.title, "인터스텔라 (2014) | 무비모");
   for (const card of [metadata.openGraph, metadata.twitter]) {
-    assert.equal(card.images[0].url, movie.poster);
-    assert.equal(card.images[0].alt, "인터스텔라 포스터");
+    assert.equal(card.images[0].url, `${siteUrl}/movies/157336/share`);
+    assert.equal(card.images[0].alt, "인터스텔라 포스터와 무비모 영화 기록");
   }
 });
 
@@ -60,5 +61,17 @@ test("미등록 정보는 생략하고 제목에 들어 있는 태그는 JSON-LD
   });
   const metadata = buildMovieMetadata(incompleteMovie);
   assert.ok(metadata.description.includes(title));
-  assert.equal(metadata.openGraph.images[0].url, `${siteUrl}/images/moviemo-share.png`);
+  assert.equal(metadata.openGraph.images[0].url, `${siteUrl}/share/films.jpg`);
+});
+
+test("영어 공유 카드의 캐시 주소를 구분하고 줄거리는 이모지를 자르지 않고 줄인다", () => {
+  const description = "a".repeat(158) + "🎬 followed by more";
+  const metadata = buildMovieMetadata({ ...movie, title: "Interstellar", description }, "en");
+  assert.equal(metadata.openGraph.title, "Interstellar (2014) | Moviemo");
+  assert.equal(metadata.openGraph.images[0].url, `${siteUrl}/movies/157336/share?language=en`);
+  assert.equal(metadata.openGraph.locale, "en_US");
+  assert.equal(metadata.description, "a".repeat(158) + "🎬…");
+  const fallback = buildMovieMetadata({ ...movie, poster: null, description: " A   movie\n story  " }, "en");
+  assert.equal(fallback.description, "A movie story");
+  assert.equal(fallback.twitter.images[0].url, `${siteUrl}/share/films-en.jpg`);
 });

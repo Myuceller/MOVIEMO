@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>무비모 공유 카드</title>
+<style>
+  @font-face {
+    font-family: Pretendard;
+    src: url("../apps/web/public/fonts/PretendardVariable.woff2");
+    font-weight: 100 900;
+  }
+  body { margin: 0; font-family: Pretendard, sans-serif; color: #17171d; }
+  section {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    width: 1200px;
+    height: 630px;
+    background:
+      radial-gradient(ellipse at 90% 100%, #accfff, transparent 57%),
+      radial-gradient(ellipse at 96% 15%, #ffdcf0, transparent 52%), #f4f3fd;
+  }
+  section::before {
+    content: "무비모";
+    position: absolute;
+    top: 70px;
+    left: 78px;
+    padding-left: 73px;
+    background: url("../apps/web/src/app/icon.svg") no-repeat left center / 58px;
+    font-weight: 850;
+    font-size: 49px;
+    letter-spacing: -2px;
+  }
+  h1 { position: absolute; top: 215px; left: 77px; margin: 0; font-size: 86px; font-weight: 850; line-height: 1.13; letter-spacing: -5px; }
+  html[lang="en"] section::before { content: "Moviemo"; }
+  html[lang="en"] h1 { font-size: 80px; letter-spacing: -3px; }
+  html[lang="ko"] h1[lang="en"], html[lang="en"] h1[lang="ko"] { display: none; }
+  em { color: #ef4319; font-style: normal; }
+  footer { position: absolute; bottom: 76px; left: 82px; font-size: 22px; font-weight: 720; letter-spacing: 4px; }
+  .portrait {
+    position: absolute;
+    z-index: -1;
+    width: 888px;
+    top: -22px;
+    left: 476px;
+    mask-image: linear-gradient(to right, transparent, black 35%);
+  }
+  /* The movie share route fills this exact frame with the film's original poster. */
+  #films .frame {
+    position: absolute;
+    left: 740px;
+    top: 63px;
+    width: 336px;
+    height: 504px;
+    background: #16161c;
+    box-shadow: 0 22px 47px #27224b3b;
+  }
+  #films img { width: 100%; height: 100%; object-fit: cover; }
+  #films .frame::before, #lists::after {
+    content: "";
+    z-index: -1;
+    position: absolute;
+    inset: 0;
+    background: #ff4b21;
+    transform: rotate(9deg);
+    box-shadow: 0 14px 35px #30255025;
+  }
+  #community aside {
+    position: absolute;
+    top: 383px;
+    left: 704px;
+    background: #fff;
+    color: #ff4b21;
+    padding: 17px 35px;
+    font-size: 64px;
+    border-radius: 66px;
+    box-shadow: 0 20px 42px #28589340;
+    transform: rotate(-6deg);
+  }
+  #community aside::before { content: ""; position: absolute; left: 47px; bottom: -16px; border: 18px solid transparent; border-left-color: white; }
+  #lists .print {
+    position: absolute;
+    top: 92px;
+    left: 722px;
+    width: 356px;
+    padding: 16px 16px 75px;
+    background: white;
+    transform: rotate(8deg);
+    box-shadow: 0 26px 42px #25244e38;
+  }
+  #lists::after { inset: 92px auto auto 690px; width: 388px; height: 447px; transform: rotate(-12deg); }
+  #lists img { display: block; width: 100%; }
+  #lists .print::after {
+    content: "";
+    position: absolute;
+    right: 43px;
+    top: 0;
+    background: #ff4b21;
+    width: 63px;
+    height: 99px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  }
+  #tier-lists aside { position: absolute; top: 119px; left: 691px; transform: rotate(6deg); }
+  #tier-lists b {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+    margin-bottom: 15px;
+    padding: 15px 38px;
+    background: #ffffffd9;
+    width: 350px;
+    border-radius: 24px;
+    font-size: 68px;
+    box-shadow: 0 16px 42px #273b8024;
+  }
+  #tier-lists b:first-child { background: #ff4b21; color: white; transform: translateX(-34px); }
+  #tier-lists i { width: 57px; height: 88px; border-radius: 6px; background: linear-gradient(145deg, #c6ceff, #777ac4); }
+  #tier-lists i:first-child { margin-left: 24px; background: linear-gradient(145deg, #fff3d3, #ffae70); }
+  #tier-lists i:last-child { background: linear-gradient(145deg, #ccf5ff, #71abfa); }
+</style>
+<section id="films">
+  <h1 lang="ko">다음 <em>장면을</em><br>골라볼까요?</h1>
+  <h1 lang="en">Pick your<br><em>next movie.</em></h1>
+  <div class="frame"><img src="../apps/web/public/glass-figure/resting-portrait.webp" alt=""></div>
+  <footer>FIND YOUR NEXT SCENE</footer>
+</section>
+<section id="community">
+  <h1 lang="ko">같은 영화,<br>다른 <em>감상.</em></h1>
+  <h1 lang="en">Same movie,<br>different <em>takes.</em></h1>
+  <img class="portrait" src="../apps/web/public/glass-figure/resting-portrait.webp" alt="">
+  <aside>★★★★★</aside>
+  <footer>COMMUNITY</footer>
+</section>
+<section id="lists">
+  <h1 lang="ko">취향을 모은<br>영화 <em>리스트.</em></h1>
+  <h1 lang="en">Movies,<br><em>handpicked.</em></h1>
+  <div class="print"><img src="../apps/web/public/glass-figure/resting-portrait.webp" alt=""></div>
+  <footer>MOVIE LIST</footer>
+</section>
+<section id="tier-lists">
+  <h1 lang="ko">취향대로 만든<br>영화 <em>티어표.</em></h1>
+  <h1 lang="en">Movies,<br><em>ranked.</em></h1>
+  <aside><b>S<i></i><i></i></b><b>A<i></i><i></i><i></i></b><b>B<i></i></b></aside>
+  <footer>TIER LIST</footer>
+</section>
+</html>
