@@ -6,8 +6,24 @@ import { UserRound, Eye, Moon, Flame, Ghost, Skull, Crown, Smile, Laugh, PartyPo
 import type { AvatarSymbol } from "@/lib/avatar-ornaments";
 const symbols = { Eye, Moon, Flame, Ghost, Skull, Crown, Smile, Laugh, PartyPopper, Sparkles, Drama, Star, Orbit, Rocket, Telescope, Atom, Zap, Swords, Shield, Heart, HeartHandshake, Flower2, WandSparkles, Palette, Feather, BookOpen, Clapperboard, Search, Fingerprint, KeyRound, Compass, Map, Mountain, Globe, Camera, Mic, House, Armchair, Gem, Film, Ticket, CalendarDays, PenLine, RotateCcw, Trophy };
 function OrnamentSymbol({ symbol, size }: { symbol: AvatarSymbol; size: number }) { const Icon = symbols[symbol]; return <Icon size={size} strokeWidth={2} />; }
-import { findAchievement } from "@/lib/achievements";
+import { type AvatarEffect, findAchievement } from "@/lib/achievements";
 import styles from "./user-avatar.module.css";
+
+// 기본 칭호의 별은 기기별 기호 글꼴을 찾지 않고 같은 모양으로 그린다.
+function AvatarMark({ mark }: { mark: string }) {
+  if (mark !== "✦") return mark;
+  return (
+    <svg width="1em" height="1em" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d="M10 0Q11.5 8.5 20 10Q11.5 11.5 10 20Q8.5 11.5 0 10Q8.5 8.5 10 0Z" />
+    </svg>
+  );
+}
+
+function getEchoMark(effect: AvatarEffect) {
+  if (effect === "laugh") return "ㅋ";
+  if (effect === "heart") return "♡";
+  return "✦";
+}
 
 interface UserAvatarProps {
   userId: string;
@@ -41,7 +57,15 @@ export function UserAvatar({
     <span className={styles.photo}>
       {imageUrl && failedUrl !== imageUrl ? <Image src={imageUrl} alt="" width={pixels} height={pixels} unoptimized onError={() => setFailedUrl(imageUrl)} /> : <UserRound size={pixels / 2} strokeWidth={1.8} aria-hidden="true" />}
     </span>
-    <span className={styles.effect} aria-hidden="true">{title.ornament?.symbol ? <OrnamentSymbol symbol={title.ornament.symbol} size={size === "small" ? 12 : 22} /> : title.mark}</span>
-    <span className={styles.echo} aria-hidden="true">{title.ornament?.echo ? <OrnamentSymbol symbol={title.ornament.echo} size={size === "small" ? 10 : 17} /> : title.effect === "laugh" ? "ㅋ" : title.effect === "heart" ? "♡" : "✦"}</span>
+    <span className={styles.effect} aria-hidden="true">
+      {title.ornament?.symbol
+        ? <OrnamentSymbol symbol={title.ornament.symbol} size={size === "small" ? 12 : 22} />
+        : <AvatarMark mark={title.mark} />}
+    </span>
+    <span className={styles.echo} aria-hidden="true">
+      {title.ornament?.echo
+        ? <OrnamentSymbol symbol={title.ornament.echo} size={size === "small" ? 10 : 17} />
+        : <AvatarMark mark={getEchoMark(title.effect)} />}
+    </span>
   </span>;
 }

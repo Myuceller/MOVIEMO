@@ -26,7 +26,15 @@
 .smallAvatar i { width:3px; height:3px; bottom:4px; right:5px; }
 .barcode { width:61px; height:20px; display:inline-block; background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 5px,transparent 5px 6px,currentColor 6px 7px,transparent 7px 11px); }
 .archiveStrip { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--foreground); border-bottom:1px solid var(--foreground); margin-top:30px; padding:17px 0; gap:18px; }
-.stripTitle { font-size:var(--fs-11); letter-spacing:.7px; display:flex; align-items:center; gap:9px; }
+/* 닉네임에만 쓰이는 글자는 추가 웹폰트를 받지 않고 기기 글꼴로 표시한다. */
+.stripTitle {
+  font-family:"Moviemo Workspace",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-size:var(--fs-11);
+  letter-spacing:.7px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+}
 .archiveStrip>span:not(:first-child) { display:flex; align-items:center; gap:9px; color:light-dark(#747474, #b5b5bf); font-size:var(--fs-11); }
 .archiveStrip strong { color:var(--foreground); font-size:23px; font-weight:700; letter-spacing:-1px; }
 .discoverSection { padding:44px 0 20px; }

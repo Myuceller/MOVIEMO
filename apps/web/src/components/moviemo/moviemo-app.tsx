@@ -154,12 +154,13 @@ export function MoviemoApp() {
 
   if (!memberModule) return <WorkspaceLoading isMember />;
   const { MemberWorkspace } = memberModule;
-  // 같은 회원의 조회 상태를 유지한 채 로딩 화면만 실제 본문으로 교체한다.
+  // 회원 요약은 본문과 병렬로 받되, 인증이 끝날 때 기존 로딩 화면과 메뉴 포커스를 유지한다.
   return (
-    <MemberWorkspace key={session.user.id} user={session.user}>
-      {member => workspace
-        ? <workspace.Workspace member={member} entryTab={workspace.entryTab} />
-        : <WorkspaceLoading isMember />}
-    </MemberWorkspace>
+    <>
+      {!workspace && <WorkspaceLoading isMember />}
+      <MemberWorkspace key={session.user.id} user={session.user}>
+        {member => workspace && <workspace.Workspace member={member} entryTab={workspace.entryTab} />}
+      </MemberWorkspace>
+    </>
   );
 }

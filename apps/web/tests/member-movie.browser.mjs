@@ -145,6 +145,16 @@ async function checkMemberHeader(page, origin) {
   page.on("response", collectScript);
   try {
     await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('button[aria-label="내 프로필 열기"]', { visible: true });
+    await page.waitForFunction(() => document.querySelector("main")?.innerText.includes("검사 관객"));
+    const extraFonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return performance.getEntriesByType("resource")
+        .map(entry => new URL(entry.name).pathname)
+        .filter(path => path.startsWith("/fonts/ui/"));
+    });
+    assert.deepEqual(extraFonts, [], "회원 이름을 표시할 때 전체 UI용 글꼴을 추가로 받지 않아야 합니다.");
+
     await activate(page, 'button[aria-label="통합 검색 열기"]');
     await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
     await activate(page, 'button[aria-label="검색 닫기"]');
@@ -193,6 +203,10 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
   ]);
   await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint", "paint").length > 0);
 
+  const loadingMain = await page.waitForSelector('main[aria-busy="true"]');
+  const discoveryTab = await page.waitForSelector('nav a[href="#discover"]');
+  await discoveryTab.focus();
+
   // 앱 진입 스크립트를 보류해도 SDK는 받지만 개인 기록은 조회하지 않는다.
   const authResponse = page.waitForResponse(authUrl);
   allowScripts.resolve();
@@ -206,7 +220,14 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
     fixture.intercept(entryRequest),
   ]);
   assert.ok(overview.ok());
-  assert.ok(await page.$('main[aria-busy="true"]'), "The workspace is still loading");
+  assert.ok(
+    await loadingMain.evaluate(main => main === document.querySelector('main[aria-busy="true"]')),
+    "인증과 회원 요약 조회가 끝나도 기존 로딩 화면을 유지해야 합니다.",
+  );
+  assert.ok(
+    await discoveryTab.evaluate(tab => tab === document.activeElement),
+    "로딩 중 선택한 메뉴의 포커스를 유지해야 합니다.",
+  );
   await fixture.intercept(workspaceRequest);
 }
 
