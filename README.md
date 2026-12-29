@@ -1,6 +1,6 @@
 # 무비모 (Moviemo)
 
-[운영 사이트](https://moviemo-app.vercel.app) · [GitHub](https://github.com/Myuceller/MOVIEMO)
+[운영 사이트](https://moviemo.app) · [GitHub](https://github.com/Myuceller/MOVIEMO)
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
@@ -40,7 +40,8 @@ guma & gamja의 영화 취향과 평론을 기록하는 사이트입니다.
 - `/app`: 비로그인 둘러보기와 로그인 후 개인 작업 공간. 기존 `/#discover` 등 북마크는 해당 메뉴로 이동합니다.
 - `/films`, `/movies/[id]`: 서버가 영화 정보를 HTML로 제공하며 페이지별 제목·설명·canonical을 설정합니다. 검색 결과는 `noindex`입니다.
 - `/community`, `/people/[id]`: `collection_visibility = 'public'`인 기록만 읽습니다. 비공개·친구 공개 프로필은 공개 경로에서 404이며, 응답을 공유 캐시하지 않습니다.
-- `/login`, `/settings`, 인증 경로와 `/app`은 검색 색인에서 제외합니다. `robots.txt`와 `sitemap.xml`은 운영 주소를 사용합니다.
+- 로그인·설정·인증·개인 작업 공간과 링크 공유 목록은 검색 색인에서 제외합니다. [사이트맵](https://moviemo.app/sitemap.xml)은 홈, 영화 둘러보기, 공개 기록과 감독별·수상작 목록의 영화 상세 주소만 담습니다.
+- 대표 주소는 `https://moviemo.app`입니다. 공개 페이지의 canonical, 공유 미리보기와 구조화 데이터는 이 주소를 사용합니다. 기존 Vercel 주소로 저장한 기기 기록은 해당 주소에서 확인할 수 있습니다.
 
 랜딩 문구를 수정한 뒤에는 `fonttools[woff]==4.69.1`이 설치된 Python으로 `python apps/web/scripts/subset-landing-font.py`를 실행해 작은 폰트를 다시 생성할 수 있습니다. 생성 결과와 라이선스는 저장소에 포함되므로 일반 빌드에는 Python이 필요하지 않습니다.
 

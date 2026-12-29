@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
+import { getShareOrigin } from "@/lib/site-url";
 import {
   memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from "react";
@@ -175,7 +176,7 @@ export function FilmLists({
       return;
     }
     try {
-      await navigator.clipboard.writeText(`${location.origin}/lists/${selectedList.id}`);
+      await navigator.clipboard.writeText(`${getShareOrigin(location.origin)}/lists/${selectedList.id}`);
       trackFeature("film_list_link_copied");
       setNotice({ kind: "copied", message: "리스트 링크를 복사했어요." });
     } catch {
@@ -268,7 +269,7 @@ export function FilmLists({
             <input
               readOnly
               aria-label="공유 주소"
-              value={`${location.origin}/lists/${selectedList.id}`}
+              value={`${getShareOrigin(location.origin)}/lists/${selectedList.id}`}
             />
           )}
           {selectedHeader.visibility === "private" && (

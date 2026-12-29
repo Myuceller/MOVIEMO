@@ -16,8 +16,22 @@ const releaseEnv = {
   POLICY_CONTACT_EMAIL: "operator@example.org",
   KAKAO_APP_ID: "54321",
   KAKAO_ADMIN_KEY: "admin-secret",
-  EXPO_PUBLIC_API_URL: "https://moviemo-app.vercel.app",
+  EXPO_PUBLIC_API_URL: "https://moviemo.app",
 };
+
+test("앱이 예전 운영 주소를 사용하면 경고하고 대표 주소를 직접 지정하면 그 값을 따른다", () => {
+  const legacyOrigin = "https://moviemo-app.vercel.app";
+  const appOnLegacyOrigin = { ...releaseEnv, EXPO_PUBLIC_API_URL: legacyOrigin };
+  const mismatch = checkLaunchEnvironment(appOnLegacyOrigin);
+  assert.deepEqual(mismatch.errors, []);
+  assert.deepEqual(mismatch.warnings, ["앱 API와 대표 웹 주소가 다릅니다. 배포 대상을 확인하세요."]);
+
+  const explicitOrigin = checkLaunchEnvironment({
+    ...appOnLegacyOrigin,
+    NEXT_PUBLIC_SITE_URL: legacyOrigin,
+  });
+  assert.deepEqual(explicitOrigin.warnings, []);
+});
 
 test("필수 설정과 카카오·통계·앱의 추가 확인 사항을 구분하고 실제 값은 적지 않는다", () => {
   const complete = checkLaunchEnvironment(releaseEnv);

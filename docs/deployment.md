@@ -2,9 +2,9 @@
 
 `.github/workflows/ci-cd.yml`에서 검사와 운영 배포를 관리합니다.
 
-저장소는 [Myuceller/MOVIEMO](https://github.com/Myuceller/MOVIEMO), Vercel 프로젝트는 `moviemo`, 대표 주소는 [무비모](https://moviemo-app.vercel.app)입니다. `NEXT_PUBLIC_SITE_URL`을 직접 설정한 환경에서도 같은 주소를 사용합니다. 로그인에 필요한 주소는 [Supabase 설정](supabase.md#2-로그인-설정)을 따릅니다.
+저장소는 [Myuceller/MOVIEMO](https://github.com/Myuceller/MOVIEMO), Vercel 프로젝트는 `moviemo`, 대표 주소는 [무비모](https://moviemo.app)입니다. Vercel의 **Settings → Domains**에서 `moviemo.app`을 Production에 연결하고 `www.moviemo.app`은 경로와 쿼리를 유지해 대표 주소로 영구 리디렉션합니다. 로그인에 필요한 주소는 [Supabase 설정](supabase.md#2-로그인-설정)을 따릅니다.
 
-기존 주소 `https://scenelog-nine.vercel.app`도 같은 배포를 제공합니다. 일지·사진과 티어표 초안은 브라우저에서 도메인별로 보관하므로 이전 주소를 강제 전환하지 않습니다. 이전 주소에서 저장한 자료는 그 주소에서 열고 백업할 수 있습니다.
+기존 주소 `https://moviemo-app.vercel.app`과 `https://scenelog-nine.vercel.app`도 같은 운영 배포를 제공합니다. 일지·사진과 티어표 초안은 브라우저가 도메인별로 보관하므로 기존 주소는 강제 전환하지 않습니다. 이전 주소에서 저장한 자료는 그 주소에서 열고 백업할 수 있습니다.
 
 | 이벤트 | 동작 |
 | --- | --- |
@@ -15,7 +15,7 @@
 
 GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
 
-커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo-app.vercel.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
+커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
 
 ## 앱과 웹을 함께 출시할 때
 
@@ -38,6 +38,7 @@ GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 �
 
 Vercel **moviemo → Settings → Environment Variables**에서 다음 값의 **Production** 적용을 확인합니다.
 
+- `NEXT_PUBLIC_SITE_URL=https://moviemo.app` — 생략하면 같은 주소를 사용합니다. 변경하면 운영 버전을 다시 빌드해 대표 URL과 사이트맵을 갱신합니다.
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `POLICY_OPERATOR_NAME`, `POLICY_CONTACT_EMAIL` — [약관과 개인정보 처리방침에 공개할 이름과 이메일](policy-operations.md#공개할-운영자-정보-설정)
