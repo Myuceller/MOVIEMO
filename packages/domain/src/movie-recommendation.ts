@@ -2,6 +2,7 @@
  * Recommendations made only from the user's ratings and records (no AI).
  * How often a category is rated sets its weight; high scores pick the films whose makers are followed.
  */
+import type { Locale, Translator } from "@moviemo/i18n";
 import type { CrewRole, CrewWorks, GenreMovies, Movie } from "@moviemo/types";
 import { hasFinalConsonant, josa } from "./korean";
 import { themes, type FilmLog, type ThemeKey } from "./film-log";
@@ -331,13 +332,32 @@ export function sharedRoles({ links }: Recommendation): CrewRole[] {
   return [...new Set(samePerson.map(link => link.role))];
 }
 
+type RecommendationLanguage = {
+  locale: Locale;
+  t: Translator;
+};
+
 /** Why this film, with the user's own score kept separate so it can be emphasised. */
-export function describeReason(recommendation: Recommendation, followedTitle: string) {
+export function describeReason(
+  recommendation: Recommendation,
+  followedTitle: string,
+  language?: RecommendationLanguage,
+) {
   const [link] = recommendation.links;
   const roles = sharedRoles(recommendation);
   const isWriterAndDirector = roles.includes("writer") && roles.includes("director");
   const category = themes.find(theme => theme.key === link.category);
   const person = ROLE_PERSON_NAMES[link.role];
+  if (language?.locale === "en") {
+    const { t } = language;
+    const lead = category
+      ? t("〈{title}〉 {category}에 ", { title: followedTitle, category: t(category.label) })
+      : t("〈{title}〉에 별점 ", { title: followedTitle });
+    const tail = isWriterAndDirector
+      ? t("을 줬죠. 각본과 감독이 같아요.")
+      : t("을 줬죠. 같은 {person}의 작품이에요.", { person: t(person).toLowerCase() });
+    return { lead, score: t("{rating}점", { rating: link.score.toFixed(1) }), tail };
+  }
   const match = isWriterAndDirector ? "각본과 감독이 같아요." : `같은 ${person}${hasFinalConsonant(person) ? "이에요." : "예요."}`;
   return {
     lead: category ? `〈${followedTitle}〉 ${category.label}에 ` : `〈${followedTitle}〉에 별점 `,
@@ -346,8 +366,20 @@ export function describeReason(recommendation: Recommendation, followedTitle: st
   };
 }
 
-export function describeShortReason(recommendation: Recommendation, followedTitle: string) {
+export function describeShortReason(
+  recommendation: Recommendation,
+  followedTitle: string,
+  language?: RecommendationLanguage,
+) {
   const roles = sharedRoles(recommendation);
+  if (language?.locale === "en") {
+    const { t } = language;
+    if (roles.includes("writer") && roles.includes("director")) {
+      return t("〈{title}〉와 각본과 감독이 같아요.", { title: followedTitle });
+    }
+    const person = t(ROLE_PERSON_NAMES[recommendation.links[0].role]).toLowerCase();
+    return t("〈{title}〉의 {person} 참여작", { title: followedTitle, person });
+  }
   if (roles.includes("writer") && roles.includes("director")) {
     return `〈${followedTitle}〉${hasFinalConsonant(followedTitle) ? "을" : "를"} 쓰고 만든 감독이에요.`;
   }
@@ -363,10 +395,18 @@ export function isReadableName(name: string) {
 }
 
 /** The line under the headline: which categories the recommendation weighed. */
-export function describeBasis(categories: CategorySummary[]) {
+export function describeBasis(categories: CategorySummary[], language?: RecommendationLanguage) {
   const [top, ...rest] = categories.filter(category => category.count > 0).sort((a, b) => b.count - a.count);
   if (!top) return null;
   const others = rest.map(category => category.label);
+  if (language?.locale === "en") {
+    const { t } = language;
+    const otherLabels = others.map(label => t(label)).join(" · ");
+    const othersPhrase = otherLabels
+      ? t(" 우선, {categories}도 함께 고려했어요.", { categories: otherLabels })
+      : t(" 중심으로 골랐어요.");
+    return { topLabel: t(top.label), particle: "", othersPhrase };
+  }
   let othersPhrase = "";
   if (others.length === 1) othersPhrase = `${others[0]}도 함께 고려했어요.`;
   if (others.length === 2) othersPhrase = `${josa(others[0], "과", "와")} ${others[1]}도 함께 고려했어요.`;

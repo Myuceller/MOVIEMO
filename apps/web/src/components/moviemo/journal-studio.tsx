@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import {
   useEffect,
@@ -133,6 +134,7 @@ export function JournalStudio({
   onChange: (book: FilmJournal) => boolean;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -349,7 +351,7 @@ export function JournalStudio({
       setTool("select");
       setTab("photos");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "사진을 가져오지 못했어요.");
+      setMessage(error instanceof Error ? error.message : t("사진을 가져오지 못했어요."));
     } finally {
       setImportingPhotos(false);
       if (photoInput.current) {
@@ -555,7 +557,7 @@ export function JournalStudio({
       className={styles.studio}
       data-present={isPresenting}
       data-chrome={isPresenting ? arePlaybackControlsVisible : undefined}
-      aria-label={`${journal.year}년 영화 다이어리 ${isPresenting ? "감상" : "꾸미기"}`}
+      aria-label={isPresenting ? t("{year}년 영화 다이어리 감상", { year: journal.year }) : t("{year}년 영화 다이어리 꾸미기", { year: journal.year })}
       onCancel={(event) => {
         if (isPresenting) {
           event.preventDefault();
@@ -580,7 +582,7 @@ export function JournalStudio({
         <div>
           <span>MY FILM JOURNAL / {journal.year}</span>
           <input
-            aria-label="다이어리 제목"
+            aria-label={t("다이어리 제목")}
             value={journal.title}
             maxLength={36}
             disabled={isExportingJournal}
@@ -589,12 +591,11 @@ export function JournalStudio({
         </div>
         <span className={styles.saveState} role="status">
           {storageError ? (
-            "저장 공간을 확인해 주세요"
+            t("저장 공간을 확인해 주세요")
           ) : (
             <>
               <Check size={12} />
-              자동 저장됨
-            </>
+              {t("자동 저장됨")}</>
           )}
         </span>
         <button
@@ -603,7 +604,7 @@ export function JournalStudio({
           onClick={startPresentation}
         >
           <BookOpen size={15} />
-          감상
+          {t("감상")}
         </button>
         <button
           className={styles.saveButton}
@@ -611,15 +612,15 @@ export function JournalStudio({
           onClick={() =>
             setMessage(
               onChange(currentJournalRef.current)
-                ? "저장했어요. 이 브라우저에서 다시 열 수 있어요."
-                : "저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.",
+                ? t("저장했어요. 이 브라우저에서 다시 열 수 있어요.")
+                : t("저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요."),
             )
           }
         >
           <Save size={15} />
-          저장
+          {t("저장")}
         </button>
-        <button aria-label="다이어리 닫기" onClick={onClose}>
+        <button aria-label={t("다이어리 닫기")} onClick={onClose}>
           <X size={21} />
         </button>
       </header>
@@ -629,10 +630,10 @@ export function JournalStudio({
             <div className={styles.toolModes}>
               {(
                 [
-                  ["select", MousePointer2, "선택"],
-                  ["hand", Hand, "화면 이동"],
-                  ["pen", Pencil, "펜"],
-                  ["marker", Highlighter, "형광펜"],
+                  ["select", MousePointer2, t("선택 도구")],
+                  ["hand", Hand, t("화면 이동")],
+                  ["pen", Pencil, t("펜")],
+                  ["marker", Highlighter, t("형광펜")],
                 ] as const
               ).map(([value, Icon, label]) => (
                 <button
@@ -648,14 +649,14 @@ export function JournalStudio({
             </div>
             <div>
               <button
-                aria-label="다이어리 실행 취소"
+                aria-label={t("다이어리 실행 취소")}
                 disabled={!historySize.past || isExportingJournal}
                 onClick={undo}
               >
                 <Undo2 size={16} />
               </button>
               <button
-                aria-label="다이어리 다시 실행"
+                aria-label={t("다이어리 다시 실행")}
                 disabled={!historySize.future || isExportingJournal}
                 onClick={redo}
               >
@@ -663,7 +664,7 @@ export function JournalStudio({
               </button>
               <button onClick={addPages} disabled={isExportingJournal}>
                 <Plus size={14} />
-                페이지 추가
+                {t("페이지 추가")}
               </button>
             </div>
           </div>
@@ -818,14 +819,14 @@ export function JournalStudio({
           <div className={styles.stageBottom}>
             <div className={styles.zoomTools}>
               <button
-                aria-label="다이어리 축소"
+                aria-label={t("다이어리 축소")}
                 disabled={zoom <= 50}
                 onClick={() => setZoom(Math.max(50, zoom - 25))}
               >
                 <ZoomOut size={16} />
               </button>
               <NumberField
-                label="다이어리 확대 비율"
+                label={t("다이어리 확대 비율")}
                 value={zoom}
                 min={50}
                 max={300}
@@ -833,7 +834,7 @@ export function JournalStudio({
               />
               <span>%</span>
               <button
-                aria-label="다이어리 확대"
+                aria-label={t("다이어리 확대")}
                 disabled={zoom >= 300}
                 onClick={() => setZoom(Math.min(300, zoom + 25))}
               >
@@ -845,12 +846,12 @@ export function JournalStudio({
                   viewport.current?.scrollTo(0, 0);
                 }}
               >
-                화면 맞춤
+                {t("화면 맞춤")}
               </button>
             </div>
             <div className={styles.pageNav}>
               <button
-                aria-label="이전 다이어리 페이지"
+                aria-label={t("이전 다이어리 페이지")}
                 disabled={
                   (narrow ? activePageIndex === 0 : spreadStartIndex === 0) ||
                   !!flip ||
@@ -865,7 +866,7 @@ export function JournalStudio({
                 <small>/ {journal.pages.length}</small>
               </span>
               <button
-                aria-label="다음 다이어리 페이지"
+                aria-label={t("다음 다이어리 페이지")}
                 disabled={
                   (narrow
                     ? activePageIndex + 1 >= journal.pages.length
@@ -880,19 +881,17 @@ export function JournalStudio({
             </div>
           </div>
           <p className={styles.stageHint}>
-            모서리를 잡아 크기 조절 · 글자는 더블클릭 · 두 페이지 사이로 자유롭게 이동 · 확대 후 손
-            도구로 화면 이동
-          </p>
+            {t("모서리를 잡아 크기 조절 · 글자는 더블클릭 · 두 페이지 사이로 자유롭게 이동 · 확대 후 손 도구로 화면 이동")}</p>
         </div>
         <aside className={styles.editor}>
-          <nav className={styles.editorTabs} aria-label="다이어리 편집 도구">
+          <nav className={styles.editorTabs} aria-label={t("다이어리 편집 도구")}>
             {(
               [
-                ["stamps", Layers, "우표"],
-                ["text", Type, "글"],
-                ["photos", ImagePlus, "사진"],
-                ["draw", Pencil, "그림"],
-                ["share", Film, "영상"],
+                ["stamps", Layers, t("우표")],
+                ["text", Type, t("글")],
+                ["photos", ImagePlus, t("사진")],
+                ["draw", Pencil, t("그림")],
+                ["share", Film, t("영상")],
               ] as const
             ).map(([value, Icon, name]) => (
               <button
@@ -928,9 +927,9 @@ export function JournalStudio({
             ) : (
               <>
                 <div className={styles.targetPage}>
-                  <span>지금 꾸미는 페이지</span>
+                  <span>{t("지금 꾸미는 페이지")}</span>
                   <select
-                    aria-label="꾸밀 페이지"
+                    aria-label={t("꾸밀 페이지")}
                     value={activePageIndex}
                     onChange={(event) => {
                       const index = Number(event.target.value);
@@ -941,7 +940,7 @@ export function JournalStudio({
                   >
                     {journal.pages.map((page, index) => (
                       <option key={page.id} value={index}>
-                        {index + 1}쪽
+                        {t("{page}쪽", { page: index + 1 })}
                       </option>
                     ))}
                   </select>
@@ -949,20 +948,19 @@ export function JournalStudio({
                 {tab === "stamps" && (
                   <>
                     <label className={styles.field}>
-                      우표 가져오기
-                      <select
-                        aria-label="우표 기록 범위"
+                      {t("우표 가져오기")}<select
+                        aria-label={t("우표 기록 범위")}
                         value={scope}
                         onChange={(event) => setScope(event.target.value)}
                       >
-                        <option value="year">{journal.year}년에 본 영화</option>
-                        <option value="all">내 모든 관람 기록</option>
+                        <option value="year">{t("{year}년에 본 영화", { year: journal.year })}</option>
+                        <option value="all">{t("내 모든 관람 기록")}</option>
                       </select>
                     </label>
                     <input
                       className={styles.stampSearch}
-                      aria-label="다이어리 우표 검색"
-                      placeholder="영화 제목으로 찾기"
+                      aria-label={t("다이어리 우표 검색")}
+                      placeholder={t("영화 제목으로 찾기")}
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
                     />
@@ -973,7 +971,7 @@ export function JournalStudio({
                           <button
                             key={log.id}
                             onClick={() => addStamp(log)}
-                            aria-label={`${movie.title} 우표 붙이기`}
+                            aria-label={t("{title} 우표 붙이기", { title: movie.title })}
                           >
                             <Image
                               width={100}
@@ -983,13 +981,13 @@ export function JournalStudio({
                               alt=""
                             />
                             <strong>{movie.title}</strong>
-                            <small>★ {log.rating?.toFixed(1) ?? "미평가"}</small>
+                            <small>★ {log.rating?.toFixed(1) ?? t("미평가")}</small>
                           </button>
                         );
                       })}
                     </div>
                     {!stamps.length && (
-                      <p className={styles.quiet}>이 범위에는 기록한 영화가 없어요.</p>
+                      <p className={styles.quiet}>{t("이 범위에는 기록한 영화가 없어요.")}</p>
                     )}
                     {journal.pages.every((journalPage) => !journalPage.items.length) && (
                       <button
@@ -997,7 +995,7 @@ export function JournalStudio({
                         disabled={!stamps.length}
                         onClick={fillJournalFromViewingLogs}
                       >
-                        올해의 기록으로 첫 장 꾸미기
+                        {t("올해의 기록으로 첫 장 꾸미기")}
                       </button>
                     )}
                   </>
@@ -1006,14 +1004,13 @@ export function JournalStudio({
                   <>
                     <button className={styles.darkButton} onClick={addText}>
                       <Plus size={14} />
-                      문장 붙이기
+                      {t("문장 붙이기")}
                     </button>
                     {selectedJournalItem?.kind === "text" ? (
                       <>
                         <label className={styles.field}>
-                          문장
-                          <textarea
-                            aria-label="다이어리 문장"
+                          {t("문장")}<textarea
+                            aria-label={t("다이어리 문장")}
                             maxLength={3000}
                             value={selectedJournalItem.text ?? ""}
                             onChange={(event) => updateSelectedItem({ text: event.target.value })}
@@ -1021,9 +1018,8 @@ export function JournalStudio({
                         </label>
                         <div className={styles.fontControls}>
                           <label>
-                            글꼴
-                            <select
-                              aria-label="다이어리 글꼴"
+                            {t("글꼴")}<select
+                              aria-label={t("다이어리 글꼴")}
                               value={selectedJournalItem.font ?? "sans"}
                               onChange={(event) =>
                                 updateSelectedItem({
@@ -1039,9 +1035,8 @@ export function JournalStudio({
                             </select>
                           </label>
                           <label>
-                            크기
-                            <NumberField
-                              label="다이어리 글자 크기"
+                            {t("크기")}<NumberField
+                              label={t("다이어리 글자 크기")}
                               value={selectedJournalItem.fontSize ?? 25}
                               min={8}
                               max={120}
@@ -1053,14 +1048,14 @@ export function JournalStudio({
                           className={styles.fontPreview}
                           style={{ fontFamily: journalFontFamily(selectedJournalItem.font) }}
                         >
-                          오래 기억하고 싶은 장면.
+                          {t("오래 기억하고 싶은 장면.")}
                         </div>
                         <div className={styles.alignTools}>
                           {(
                             [
-                              ["left", AlignLeft, "왼쪽 정렬"],
-                              ["center", AlignCenter, "가운데 정렬"],
-                              ["right", AlignRight, "오른쪽 정렬"],
+                              ["left", AlignLeft, t("왼쪽 정렬")],
+                              ["center", AlignCenter, t("가운데 정렬")],
+                              ["right", AlignRight, t("오른쪽 정렬")],
                             ] as const
                           ).map(([align, Icon, label]) => (
                             <button
@@ -1073,7 +1068,7 @@ export function JournalStudio({
                             </button>
                           ))}
                           <input
-                            aria-label="글자 색"
+                            aria-label={t("글자 색")}
                             type="color"
                             value={selectedJournalItem.color ?? "#242424"}
                             onChange={(event) => updateSelectedItem({ color: event.target.value })}
@@ -1085,14 +1080,12 @@ export function JournalStudio({
                             updateSelectedItem({ height: fittedTextHeight(selectedJournalItem) })
                           }
                         >
-                          글자에 맞춰 상자 높이 조절
+                          {t("글자에 맞춰 상자 높이 조절")}
                         </button>
                       </>
                     ) : (
                       <p className={styles.quiet}>
-                        문장을 선택하면 글꼴과 정렬을 바꿀 수 있어요. 페이지에서 더블클릭하면 바로
-                        쓸 수 있어요.
-                      </p>
+                        {t("문장을 선택하면 글꼴과 정렬을 바꿀 수 있어요. 페이지에서 더블클릭하면 바로 쓸 수 있어요.")}</p>
                     )}
                   </>
                 )}
@@ -1104,7 +1097,7 @@ export function JournalStudio({
                       type="file"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       multiple
-                      aria-label="다이어리에 붙일 사진"
+                      aria-label={t("다이어리에 붙일 사진")}
                       onChange={(event) => void addPhotos([...(event.target.files ?? [])])}
                     />
                     <button
@@ -1113,20 +1106,19 @@ export function JournalStudio({
                       onClick={() => photoInput.current?.click()}
                     >
                       {isImportingPhotos ? (
-                        <LoadingIndicator size="small" label="사진 가져오는 중…" />
+                        <LoadingIndicator size="small" label={t("사진 가져오는 중…")} />
                       ) : (
-                        <><ImagePlus size={16} />앨범에서 사진 가져오기</>
+                        <><ImagePlus size={16} />{t("앨범에서 사진 가져오기")}</>
                       )}
                     </button>
                     <p className={styles.quiet}>
-                      JPG · PNG · WebP · GIF / 장당 25MB까지
-                      <br />
-                      복사한 사진은 Ctrl+V로 붙여넣을 수도 있어요. 사진은 이 브라우저에 저장돼요.
+                      {t("JPG · PNG · WebP · GIF / 장당 25MB까지")}<br />
+                      {t("복사한 사진은 Ctrl+V로 붙여넣을 수도 있어요. 사진은 이 브라우저에 저장돼요.")}
                     </p>
                     {selectedJournalItem?.kind === "photo" && (
                       <button className={styles.lightButton} onClick={() => setPhotoCropOpen(true)}>
                         <Crop size={16} />
-                        자르기 · 자유 오리기
+                        {t("자르기 · 자유 오리기")}
                       </button>
                     )}
                   </>
@@ -1134,32 +1126,29 @@ export function JournalStudio({
                 {tab === "draw" && (
                   <>
                     <span className={styles.panelEyebrow}>MAKE YOUR MARK</span>
-                    <h3 className={styles.drawTitle}>여백 위에, 마음대로.</h3>
+                    <h3 className={styles.drawTitle}>{t("여백 위에, 마음대로.")}</h3>
                     <div className={styles.segmented}>
                       <button aria-pressed={tool === "pen"} onClick={() => chooseTool("pen")}>
-                        펜
+                        {t("펜")}
                       </button>
                       <button aria-pressed={tool === "marker"} onClick={() => chooseTool("marker")}>
-                        형광펜
+                        {t("형광펜")}
                       </button>
                       <button aria-pressed={tool === "select"} onClick={() => chooseTool("select")}>
-                        선택
-                      </button>
+                        {t("선택 도구")}</button>
                     </div>
                     <div className={styles.fontControls}>
                       <label>
-                        펜 색
-                        <input
+                        {t("펜 색")}<input
                           type="color"
-                          aria-label="펜 색"
+                          aria-label={t("펜 색")}
                           value={penColor}
                           onChange={(event) => setPenColor(event.target.value)}
                         />
                       </label>
                       <label>
-                        굵기
-                        <NumberField
-                          label="펜 굵기"
+                        {t("굵기")}<NumberField
+                          label={t("펜 굵기")}
                           min={1}
                           max={36}
                           value={penSize}
@@ -1177,27 +1166,24 @@ export function JournalStudio({
                       />
                     </div>
                     <p className={styles.quiet}>
-                      마우스나 손가락으로 그려보세요. 그린 선도 선택해서 옮기고, 크기를 바꾸거나
-                      삭제할 수 있어요.
-                    </p>
+                      {t("마우스나 손가락으로 그려보세요. 그린 선도 선택해서 옮기고, 크기를 바꾸거나 삭제할 수 있어요.")}</p>
                   </>
                 )}
                 {selectedJournalItem && (
                   <div className={styles.selectionTools}>
                     <span>
-                      선택한{" "}
+                      {t("선택한")}{" "}
                       {selectedJournalItem.kind === "text"
-                        ? "문장"
+                        ? t("문장")
                         : selectedJournalItem.kind === "photo"
-                          ? "사진"
+                          ? t("사진")
                           : selectedJournalItem.kind === "drawing"
-                            ? "그림"
-                            : "우표"}
+                            ? t("그림")
+                            : t("우표")}
                     </span>
                     <label>
-                      너비
-                      <NumberField
-                        label="조각 너비"
+                      {t("너비")}<NumberField
+                        label={t("조각 너비")}
                         value={Math.round(selectedJournalItem.width * 100)}
                         min={7}
                         max={190}
@@ -1220,9 +1206,8 @@ export function JournalStudio({
                     </label>
                     {selectedJournalItem.kind === "text" && (
                       <label>
-                        높이
-                        <NumberField
-                          label="문장 상자 높이"
+                        {t("높이")}<NumberField
+                          label={t("문장 상자 높이")}
                           value={Math.round(getJournalItemHeight(selectedJournalItem) * 100)}
                           min={3}
                           max={98}
@@ -1233,7 +1218,7 @@ export function JournalStudio({
                     )}
                     <div>
                       <button
-                        aria-label="왼쪽으로 회전"
+                        aria-label={t("왼쪽으로 회전")}
                         onClick={() =>
                           updateSelectedItem({ rotation: selectedJournalItem.rotation - 5 })
                         }
@@ -1241,7 +1226,7 @@ export function JournalStudio({
                         <RotateCcw size={14} />
                       </button>
                       <button
-                        aria-label="오른쪽으로 회전"
+                        aria-label={t("오른쪽으로 회전")}
                         onClick={() =>
                           updateSelectedItem({ rotation: selectedJournalItem.rotation + 5 })
                         }
@@ -1250,7 +1235,7 @@ export function JournalStudio({
                       </button>
                       <span>{selectedJournalItem.rotation}°</span>
                       <button
-                        aria-label="맨 앞으로 가져오기"
+                        aria-label={t("맨 앞으로 가져오기")}
                         onClick={() =>
                           updateSelectedItem({
                             z:
@@ -1266,7 +1251,7 @@ export function JournalStudio({
                         <Layers size={14} />
                       </button>
                       <button
-                        aria-label="선택한 조각 삭제"
+                        aria-label={t("선택한 조각 삭제")}
                         onClick={() => removeItem(selectedJournalItem.id)}
                       >
                         <Trash2 size={14} />
@@ -1275,11 +1260,10 @@ export function JournalStudio({
                   </div>
                 )}
                 <details className={styles.pageSettings}>
-                  <summary>종이와 표지</summary>
+                  <summary>{t("종이와 표지")}</summary>
                   <label className={styles.field}>
-                    종이
-                    <select
-                      aria-label="다이어리 종이"
+                    {t("종이")}<select
+                      aria-label={t("다이어리 종이")}
                       value={page.paper}
                       onChange={(event) =>
                         commitJournalChange({
@@ -1292,15 +1276,14 @@ export function JournalStudio({
                         })
                       }
                     >
-                      <option value="ivory">아이보리</option>
-                      <option value="grid">모눈</option>
-                      <option value="white">화이트</option>
+                      <option value="ivory">{t("아이보리")}</option>
+                      <option value="grid">{t("모눈")}</option>
+                      <option value="white">{t("화이트")}</option>
                     </select>
                   </label>
                   <label className={styles.field}>
-                    표지
-                    <select
-                      aria-label="다이어리 표지"
+                    {t("표지")}<select
+                      aria-label={t("다이어리 표지")}
                       value={journal.cover}
                       onChange={(event) =>
                         commitJournalChange({
@@ -1309,9 +1292,9 @@ export function JournalStudio({
                         })
                       }
                     >
-                      <option value="ink">잉크 블랙</option>
-                      <option value="orange">씬 오렌지</option>
-                      <option value="blue">미드나잇 블루</option>
+                      <option value="ink">{t("잉크 블랙")}</option>
+                      <option value="orange">{t("씬 오렌지")}</option>
+                      <option value="blue">{t("미드나잇 블루")}</option>
                     </select>
                   </label>
                 </details>
@@ -1324,14 +1307,14 @@ export function JournalStudio({
         <div className={styles.presentUi} data-visible={arePlaybackControlsVisible}>
           <button
             className={styles.presentExit}
-            aria-label="감상 모드 나가기"
+            aria-label={t("감상 모드 나가기")}
             onClick={stopPresentation}
           >
             <X size={20} />
           </button>
-          <div className={styles.presentBar} role="toolbar" aria-label="감상 컨트롤">
+          <div className={styles.presentBar} role="toolbar" aria-label={t("감상 컨트롤")}>
             <button
-              aria-label="이전 다이어리 페이지"
+              aria-label={t("이전 다이어리 페이지")}
               disabled={(narrow ? activePageIndex === 0 : spreadStartIndex === 0) || !!flip}
               onClick={() => turnJournalPage(-1)}
             >
@@ -1342,20 +1325,20 @@ export function JournalStudio({
               <small>/ {journal.pages.length}</small>
             </span>
             <button
-              aria-label="다음 다이어리 페이지"
+              aria-label={t("다음 다이어리 페이지")}
               disabled={!canNext || !!flip}
               onClick={() => turnJournalPage(1)}
             >
               <ChevronRight size={20} />
             </button>
             <button
-              aria-label={isPlaying ? "자동 넘기기 멈춤" : "자동 넘기기"}
+              aria-label={isPlaying ? t("자동 넘기기 멈춤") : t("자동 넘기기")}
               aria-pressed={isPlaying}
               onClick={() => setPlaying(!isPlaying)}
             >
               {isPlaying ? <Pause size={17} /> : <Play size={17} />}
             </button>
-            <button aria-label="전체 화면" onClick={toggleFullscreen}>
+            <button aria-label={t("전체 화면")} onClick={toggleFullscreen}>
               <Maximize2 size={17} />
             </button>
           </div>

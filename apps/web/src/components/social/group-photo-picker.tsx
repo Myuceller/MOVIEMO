@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Camera } from "lucide-react";
 import { GroupPhoto } from "./group-photo";
@@ -16,6 +18,7 @@ export function GroupPhotoPicker({ userId, groupId, hasPhoto, hasPersonalPhoto, 
   onPreparingChange?: (isPreparing: boolean) => void;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -26,7 +29,7 @@ export function GroupPhotoPicker({ userId, groupId, hasPhoto, hasPersonalPhoto, 
     event.target.value = "";
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
-      setError("JPG, PNG, WebP 사진을 3MB 이하로 선택해 주세요.");
+      setError(t("JPG, PNG, WebP 사진을 3MB 이하로 선택해 주세요."));
       return;
     }
     setError("");
@@ -43,7 +46,7 @@ export function GroupPhotoPicker({ userId, groupId, hasPhoto, hasPersonalPhoto, 
       const saved = await onChoose(encodedPhoto);
       if (!saved) setPreviewUrl(null);
     } catch {
-      setError("사진을 읽지 못했어요. 다시 선택해 주세요.");
+      setError(t("사진을 읽지 못했어요. 다시 선택해 주세요."));
     } finally {
       onPreparingChange?.(false);
     }
@@ -63,15 +66,15 @@ export function GroupPhotoPicker({ userId, groupId, hasPhoto, hasPersonalPhoto, 
             type="button"
             className={styles.photoEditTrigger}
             disabled={isSaving}
-            aria-label="나에게 보이는 그룹 사진 변경"
-            title="나에게 보이는 그룹 사진 변경"
+            aria-label={t("나에게 보이는 그룹 사진 변경")}
+            title={t("나에게 보이는 그룹 사진 변경")}
             onClick={() => inputRef.current?.click()}
           >
             <GroupPhoto userId={userId} groupId={groupId} hasPhoto={hasPhoto} revision={revision} previewUrl={previewUrl} />
             <span className={styles.photoCamera} aria-hidden="true"><Camera size={14} /></span>
           </button>
           {(previewUrl || hasPersonalPhoto) && <button type="button" className={styles.photoReset}
-            disabled={isSaving} onClick={() => void handleReset()}>기본 사진</button>}
+            disabled={isSaving} onClick={() => void handleReset()}>{t("기본 사진")}</button>}
           <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhotoSelection} />
         </div>
         {error && <p role="alert" className={styles.photoError}>{error}</p>}
@@ -84,13 +87,13 @@ export function GroupPhotoPicker({ userId, groupId, hasPhoto, hasPersonalPhoto, 
     <div className={styles.photoPickerBody}>
       <div className={styles.photoActions}>
         <button type="button" disabled={isSaving} onClick={() => inputRef.current?.click()}>
-          <Camera size={15} aria-hidden="true" /> {groupId ? "내 사진 변경" : "사진 선택"}
+          <Camera size={15} aria-hidden="true" /> {groupId ? t("내 사진 변경") : t("사진 선택")}
         </button>
         {(previewUrl || hasPersonalPhoto) && <button type="button" disabled={isSaving} onClick={() => void handleReset()}>
-          {groupId ? "기본 사진으로" : "선택 취소"}
+          {groupId ? t("기본 사진으로") : t("선택 취소")}
         </button>}
       </div>
-      <small>{groupId ? "변경한 사진은 나에게만 보여요." : "그룹의 기본 사진이에요. 나중에 각자 바꿔 볼 수 있어요."}</small>
+      <small>{groupId ? t("변경한 사진은 나에게만 보여요.") : t("그룹의 기본 사진이에요. 나중에 각자 바꿔 볼 수 있어요.")}</small>
       <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhotoSelection} />
       {error && <p role="alert" className={styles.error}>{error}</p>}
     </div>

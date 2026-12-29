@@ -1,4 +1,6 @@
-'use client';
+"use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
 import { HomeLogo } from '@/components/layout/home-logo';
@@ -14,6 +16,7 @@ import styles from './film-lists.module.css';
 type SharedList = FilmList & { listed: boolean };
 
 export function SharedFilmList({ id }: { id: string }) {
+  const { t } = useI18n();
   const router = useRouter();
   const { user, loading } = useSupabaseUser();
   const viewerId = user?.id ?? null;
@@ -31,14 +34,14 @@ export function SharedFilmList({ id }: { id: string }) {
         if (!controller.signal.aborted) setResult({ key, list });
       } catch (error) {
         if (!controller.signal.aborted) {
-          const message = error instanceof Error ? error.message : "리스트를 불러오지 못했어요.";
+          const message = error instanceof Error ? error.message : t("리스트를 불러오지 못했어요.");
           setResult({ key, error: message });
         }
       }
     }
     void loadList();
     return () => controller.abort();
-  }, [id, viewerId, loading, key]);
+  }, [id, viewerId, loading, key, t]);
 
   const ownerId = current?.list?.ownerId;
   useEffect(() => {
@@ -77,9 +80,9 @@ export function SharedFilmList({ id }: { id: string }) {
       {current?.error && (
         <>
           <p role="alert">{current.error}</p>
-          <button onClick={() => setRefreshCount(value => value + 1)}>다시 확인</button>
+          <button onClick={() => setRefreshCount(value => value + 1)}>{t("다시 확인")}</button>
           {!user && (
-            <p><Link href={loginHref(`/lists/${encodeURIComponent(id)}`)}>로그인하고 이 리스트 다시 보기</Link></p>
+            <p><Link href={loginHref(`/lists/${encodeURIComponent(id)}`)}>{t("로그인하고 이 리스트 다시 보기")}</Link></p>
           )}
         </>
       )}
@@ -87,18 +90,18 @@ export function SharedFilmList({ id }: { id: string }) {
         <>
           <div className={styles.heading}>
             <h1>{current.list.title}</h1>
-            <span className={styles.badge}>{listVisibilityLabels[current.list.visibility]}</span>
+            <span className={styles.badge}>{t(listVisibilityLabels[current.list.visibility])}</span>
           </div>
           {current.list.description && <p className={styles.description}>{current.list.description}</p>}
-          <p className={styles.muted}>{current.list.ownerName} · {current.list.items.length}편</p>
-          <SafetyActions viewerId={user?.id} label={`${current.list.ownerName} 회원`}
+          <p className={styles.muted}>{current.list.ownerName} · {t("{count}편", { count: current.list.items.length })}</p>
+          <SafetyActions viewerId={user?.id} label={t("{name} 회원", { name: current.list.ownerName })}
             target={{ targetType: "profile", targetUserId: current.list.ownerId }}
-            onBlocked={() => setResult({ key, error: "작성자를 차단해 이 목록을 숨겼어요." })} />
+            onBlocked={() => setResult({ key, error: t("작성자를 차단해 이 목록을 숨겼어요.") })} />
           {current.list.listed && (
-            <p><Link href={"/app#lists/" + current.list.id}>리스트 저장 및 관람률 보기 →</Link></p>
+            <p><Link href={"/app#lists/" + current.list.id}>{t("리스트 저장 및 관람률 보기 →")}</Link></p>
           )}
           <ListFilms list={current.list} onOpen={movie => router.push("/app?movie=" + encodeURIComponent(movie.id) + "#discover")} />
-          {!current.list.items.length && <p>아직 담긴 영화가 없어요.</p>}
+          {!current.list.items.length && <p>{t("아직 담긴 영화가 없어요.")}</p>}
         </>
       )}
     </main>

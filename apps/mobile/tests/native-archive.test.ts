@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTranslator } from "@moviemo/i18n";
 import type { ArchiveLog, ArchiveMovie, ArchiveResponse, PersonalArchive } from "@moviemo/types";
 import {
   calendarCells,
@@ -195,6 +196,16 @@ test("컬렉션은 재관람을 한 편으로 묶고 날짜 미정인 기록도 
   assert.equal(matchesQuery(movie, rows[0].entries, "새로운 감상"), true);
   assert.equal(matchesQuery(movie, rows[0].entries, "cinema"), true);
   assert.equal(matchesQuery(movie, rows[0].entries, "없는 영화"), false);
+});
+
+test("영어로 장르를 찾아도 기기에 저장한 장르와 사용자 감상을 바꾸지 않는다", () => {
+  const translate = getTranslator("en");
+  const entries = [{ ...log, review: "저장" }];
+  assert.equal(matchesQuery(movie, entries, "DRAMA", translate), true);
+  assert.equal(matchesQuery(movie, entries, "드라마", translate), true);
+  assert.equal(matchesQuery(movie, entries, "Save", translate), false);
+  assert.deepEqual(movie.genres, ["드라마"]);
+  assert.equal(entries[0].review, "저장");
 });
 
 test("별점 비교는 현재 영화와 미평가를 빼고 재관람의 최근 점수·감상만 비교한다", () => {

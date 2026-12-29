@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
@@ -16,6 +17,8 @@ import { File, Paths } from "expo-file-system";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { guideSteps, nextGuideIndex, type GuideAction } from "./guide";
 import { markHintSeen, readPendingHints, type HintName } from "./hints";
+import { MIN_RATED } from "@moviemo/domain/taste-insights";
+import { LanguagePicker } from "../language";
 import { GuideTicket } from "./ticket";
 
 interface GuideContextValue {
@@ -55,6 +58,7 @@ export function GuideProvider({ children }: { children: ReactNode }) {
 }
 
 function GuideSheet({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const [stepIndex, setStepIndex] = useState(0);
@@ -73,7 +77,7 @@ function GuideSheet({ onClose }: { onClose: () => void }) {
     setStepIndex(nextIndex);
     if (Platform.OS === "ios") {
       const nextStep = guideSteps[nextIndex];
-      AccessibilityInfo.announceForAccessibility(nextStep.title + ". " + nextStep.description);
+      AccessibilityInfo.announceForAccessibility(t(nextStep.title) + ". " + t(nextStep.description, { count: MIN_RATED }));
     }
   }
 
@@ -95,30 +99,31 @@ function GuideSheet({ onClose }: { onClose: () => void }) {
           <View style={styles.header}>
             <Text
               style={styles.eyebrow}
-              accessibilityLabel={`무비모 사용법 ${guideSteps.length}단계 중 ${stepIndex + 1}단계`}
+              accessibilityLabel={t("무비모 사용법 {total}단계 중 {step}단계", { total: guideSteps.length, step: stepIndex + 1 })}
             >
-              무비모 사용법　{stepIndex + 1} / {guideSteps.length}
+              {t("무비모 사용법")}　{stepIndex + 1} / {guideSteps.length}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => handleAction("skip")}
               style={({ pressed }) => [styles.skip, pressed && styles.pressed]}
             >
-              <Text style={styles.skipText}>{isLastStep ? "닫기" : "건너뛰기"}</Text>
+              <Text style={styles.skipText}>{isLastStep ? t("닫기") : t("건너뛰기")}</Text>
             </Pressable>
           </View>
           <ScrollView key={step.id} bounces={false} style={styles.scroller}>
+            {stepIndex === 0 && <LanguagePicker />}
             {showArt && <GuideTicket scene={step.id} />}
             <View accessible accessibilityLiveRegion="polite" style={styles.message}>
-              <Text accessibilityRole="header" style={styles.title}>{step.title}</Text>
-              <Text style={styles.description}>{step.description}</Text>
+              <Text accessibilityRole="header" style={styles.title}>{t(step.title)}</Text>
+              <Text style={styles.description}>{t(step.description, { count: MIN_RATED })}</Text>
             </View>
           </ScrollView>
           <View style={styles.buttons}>
             {stepIndex > 0 && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="이전"
+                accessibilityLabel={t("이전")}
                 onPress={() => handleAction("back")}
                 style={({ pressed }) => [styles.previous, pressed && styles.pressed]}
               >
@@ -130,7 +135,7 @@ function GuideSheet({ onClose }: { onClose: () => void }) {
               onPress={() => handleAction("next")}
               style={({ pressed }) => [styles.next, pressed && styles.pressed]}
             >
-              <Text style={styles.nextText}>{isLastStep ? "시작하기" : "다음"}</Text>
+              <Text style={styles.nextText}>{isLastStep ? t("시작하기") : t("다음")}</Text>
             </Pressable>
           </View>
         </View>

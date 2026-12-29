@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -65,37 +66,39 @@ export function useWorkspaceAccount(origin: string) {
 }
 
 export function GuestNotice() {
+  const { t } = useI18n();
   const { session, loading, openLogin } = useAuth();
   const { saving } = useArchive();
   const { openGuide } = useGuide();
   const styles = useStyles();
   if (loading || (session && !session.user.is_anonymous)) return null;
   const notice = session
-    ? "게스트 기록은 서버에 저장돼요. 앱 삭제나 기기 변경 전에 계정을 연결해 주세요."
-    : "지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.";
+    ? t("게스트 기록은 서버에 저장돼요. 앱 삭제나 기기 변경 전에 계정을 연결해 주세요.")
+    : t("지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.");
   return (
     <View style={styles.notice}>
       <Text style={styles.noticeText}>
         {notice}{"  "}
-        <Text accessibilityRole="button" disabled={saving} onPress={openLogin} style={styles.more}>계정 연결 ↗</Text>
+        <Text accessibilityRole="button" disabled={saving} onPress={openLogin} style={styles.more}>{t("계정 연결 ↗")}</Text>
         {"  "}
-        <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>무비모 소개 ↗</Text>
+        <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>{t("무비모 소개 ↗")}</Text>
       </Text>
     </View>
   );
 }
 
 export function Brand({ onPress }: { onPress: () => void }) {
+  const { t } = useI18n();
   const { width } = useWindowDimensions();
   const styles = useStyles();
   const compact = width <= 400;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="무비모 홈" style={styles.brand} onPress={onPress}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t("무비모 홈")} style={styles.brand} onPress={onPress}>
       <View style={[styles.mark, compact && styles.smallMark]}>
         <View style={styles.dots}><View style={styles.dot} /><View style={styles.dot} /></View>
         <View style={styles.dots}><View style={styles.dot} /><View style={styles.dot} /></View>
       </View>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.wordmark, compact && styles.smallTitle]}>무비모</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.wordmark, compact && styles.smallTitle]}>{t("무비모")}</Text>
     </Pressable>
   );
 }
@@ -112,6 +115,7 @@ interface HeaderProps {
 }
 
 export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, onPrint, onSearch, onProfile }: HeaderProps) {
+  const { t } = useI18n();
   const { openLogin } = useAuth();
   const styles = useStyles();
   const { colors } = useAppearance();
@@ -121,23 +125,23 @@ export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, 
   return (
     <View style={[styles.header, compact && styles.compact, spotlight && styles.spotlight]}>
       <Brand onPress={onHome} />
-      <Pressable accessibilityRole="button" accessibilityLabel="프린트룸" accessibilityState={{ selected: printing }}
+      <Pressable accessibilityRole="button" accessibilityLabel={t("프린트룸")} accessibilityState={{ selected: printing }}
         style={[styles.circle, spotlight && styles.outline, printing && styles.active]} onPress={onPrint}>
         <Feather name="printer" size={17} color={printing ? colors.onAction : colors.text} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={hasSession ? "영화, 인물, 유저 검색" : "영화 검색"}
+      <Pressable accessibilityRole="button" accessibilityLabel={hasSession ? t("영화, 인물, 유저 검색") : t("영화 검색")}
         style={[styles.circle, spotlight && styles.outline]} onPress={onSearch}>
         <Feather name="search" size={19} color={colors.text} />
       </Pressable>
       {hasSession ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="내 프로필" style={styles.avatar} onPress={onProfile}>
-          <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? "나의 계정"}
+        <Pressable accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onProfile}>
+          <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? t("나의 계정")}
             size={38} titleId={profile?.equippedTitle} />
         </Pressable>
       ) : (
         <Pressable accessibilityRole="button" disabled={saving} onPress={openLogin}
           style={[styles.login, compact && styles.smallLogin, saving && styles.busy]}>
-          <Text style={styles.loginText} maxFontSizeMultiplier={1.25}>로그인</Text>
+          <Text style={styles.loginText} maxFontSizeMultiplier={1.25}>{t("로그인")}</Text>
         </Pressable>
       )}
     </View>

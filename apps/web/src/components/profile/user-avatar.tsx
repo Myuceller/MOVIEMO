@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { useState, type CSSProperties } from "react";
 import { UserRound, Eye, Moon, Flame, Ghost, Skull, Crown, Smile, Laugh, PartyPopper, Sparkles, Drama, Star, Orbit, Rocket, Telescope, Atom, Zap, Swords, Shield, Heart, HeartHandshake, Flower2, WandSparkles, Palette, Feather, BookOpen, Clapperboard, Search, Fingerprint, KeyRound, Compass, Map, Mountain, Globe, Camera, Mic, House, Armchair, Gem, Film, Ticket, CalendarDays, PenLine, RotateCcw, Trophy } from "lucide-react";
@@ -22,6 +23,7 @@ interface UserAvatarProps {
 export function UserAvatar({
   userId, name, size = "small", imageUrl, titleId, animate = false, showGlow = true,
 }: UserAvatarProps) {
+  const { t } = useI18n();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const title = findAchievement(titleId);
   let hash = 2166136261;
@@ -29,7 +31,7 @@ export function UserAvatar({
   const hue = (hash >>> 0) % 360;
   const pixels = size === "preview" ? 96 : size === "large" ? 72 : 34;
   return <span className={styles.avatar} data-size={size} data-frame={title.ornament?.frame} data-level={title.ornament?.level} data-metal={title.ornament?.metal} data-effect={title.effect} data-animate={animate || undefined}
-    role="img" aria-label={`${name}의 프로필 · ${title.title}`} title={title.title}
+    role="img" aria-label={t("{name}의 프로필 · {title}", { name, title: t(title.title) })} title={t(title.title)}
     style={{ "--title-color": title.ornament?.color ?? title.color, "--avatar-bg": `hsl(${hue} 45% 90%)`, "--avatar-ink": `hsl(${hue} 35% 30%)` } as CSSProperties}>
     {showGlow && title.ornament?.metal && <span className={styles.aura} aria-hidden="true" />}
     {showGlow && title.ornament?.metal && <span className={styles.metalGlint} aria-hidden="true">✦</span>}

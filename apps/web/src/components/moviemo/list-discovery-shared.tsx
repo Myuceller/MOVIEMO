@@ -1,5 +1,7 @@
 "use client";
 
+import type { Translator } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -28,7 +30,18 @@ export interface BrowserProps {
 export type AccountProps = Pick<BrowserProps, "userId" | "onLogin">;
 const bookmarkEvent = "moviemo:list-bookmarks-changed";
 
+export function getListTitle(list: DiscoveryList, t: Translator) {
+  if (list.kind === "member") return list.title;
+  if (list.award && list.id !== list.award.primaryId) {
+    const category = list.award.categories.find(item => item.id === list.id);
+    if (category) return t(list.award.name) + " " + t(category.label);
+  }
+  return t(list.title);
+}
+
 export function AwardName({ name }: { name: string }) {
+  const { t, locale } = useI18n();
+  if (locale === "en") return t(name);
   const suffix = name.endsWith("판타스틱영화제") ? "판타스틱영화제" : "영화제";
   if (!name.endsWith(suffix)) return name;
   return <>{name.slice(0, -suffix.length)}<wbr />{suffix}</>;
@@ -47,13 +60,14 @@ export interface ListLayoutProps {
 }
 
 export function ListLayoutToggle({ showPosters, onShowPosters }: ListLayoutProps) {
+  const { t } = useI18n();
   return (
-    <div className={styles.layoutToggle} role="group" aria-label="리스트 보기 방식">
-      <button type="button" aria-label="목록 보기" title="목록 보기" aria-pressed={!showPosters}
+    <div className={styles.layoutToggle} role="group" aria-label={t("리스트 보기 방식")}>
+      <button type="button" aria-label={t("목록 보기")} title={t("목록 보기")} aria-pressed={!showPosters}
         onClick={() => onShowPosters(false)}>
         <List size={18} aria-hidden="true" />
       </button>
-      <button type="button" aria-label="포스터 보기" title="포스터 보기" aria-pressed={showPosters}
+      <button type="button" aria-label={t("포스터 보기")} title={t("포스터 보기")} aria-pressed={showPosters}
         onClick={() => onShowPosters(true)}>
         <LayoutGrid size={17} aria-hidden="true" />
       </button>
@@ -66,6 +80,7 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   enabled = true,
   watchedRatings?: BrowserProps["watchedRatings"],
 ) {
+  const { t } = useI18n();
   const [response, setResponse] = useState<{ data: T; ratings: typeof watchedRatings } | null>(null);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
@@ -81,10 +96,10 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       setResponse(null);
-      setError(error instanceof Error ? error.message : "리스트를 불러오지 못했어요.");
+      setError(error instanceof Error ? error.message : t("리스트를 불러오지 못했어요."));
     });
     return () => controller.abort();
-  }, [enabled, load, revision, watchedRatings]);
+  }, [enabled, load, revision, watchedRatings, t]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -122,9 +137,10 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
 }
 
 export function SaveListButton({ list, userId, onLogin }: AccountProps & { list: DiscoveryList }) {
+  const { locale, t } = useI18n();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const label = list.saved ? "리스트 저장 해제" : "리스트 저장";
+  const label = list.saved ? t("리스트 저장 해제") : t("리스트 저장");
   async function toggleSave() {
     if (!userId) return onLogin();
     if (pending) return;
@@ -134,7 +150,7 @@ export function SaveListButton({ list, userId, onLogin }: AccountProps & { list:
       await setListSaved(userId, list.id, !list.saved);
       window.dispatchEvent(new Event(bookmarkEvent));
     } catch (error) {
-      setError(error instanceof Error ? error.message : "저장 상태를 변경하지 못했어요.");
+      setError(error instanceof Error ? error.message : t("저장 상태를 변경하지 못했어요."));
     } finally {
       setPending(false);
     }
@@ -145,8 +161,10 @@ export function SaveListButton({ list, userId, onLogin }: AccountProps & { list:
       <button type="button" onClick={toggleSave} aria-label={label}
         aria-pressed={list.saved} disabled={pending} title={label}>
         <Bookmark size={18} fill={list.saved ? "currentColor" : "none"} aria-hidden="true" />
-        {list.saved ? "저장됨" : (
-          <span><span className={styles.savePrefix}>리스트 </span>저장</span>
+        {list.saved && t("저장됨")}
+        {!list.saved && locale === "en" && t("리스트 저장")}
+        {!list.saved && locale === "ko" && (
+          <span><span className={styles.savePrefix}>{t("리스트")} </span>{t("저장")}</span>
         )}
       </button>
       {error && <span role="alert">{error}</span>}
@@ -161,19 +179,19 @@ interface ListProgressProps {
 }
 
 export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
+  const { t } = useI18n();
   if (watched === null && onLogin) {
     return (
       <button type="button" className={styles.loginProgress} onClick={onLogin}>
         <ChartPie size={18} aria-hidden="true" />
-        로그인하고 관람률 보기
-        <ChevronRight size={17} aria-hidden="true" />
+        {t("로그인하고 관람률 보기")}<ChevronRight size={17} aria-hidden="true" />
       </button>
     );
   }
   if (watched === null) {
     return (
       <div className={styles.progress}>
-        <span>전체 {total}편</span>
+        <span>{t("전체 {count}편", { count: total })}</span>
         <span aria-hidden="true">—%</span>
         <span className={styles.emptyTrack} aria-hidden="true" />
       </div>
@@ -183,14 +201,15 @@ export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
   const percentage = getWatchedPercent(watched, total);
   return (
     <div className={styles.progress}>
-      <span><strong>{watched}</strong> / {total}편 관람</span>
+      <span><strong>{watched}</strong> / {t("{count}편 관람", { count: total })}</span>
       <b>{percentage === 100 && <Check size={14} aria-hidden="true" />}{percentage}%</b>
-      <progress aria-label="관람 진행률" aria-valuetext={`${total}편 중 ${watched}편 관람, ${percentage}%`}
+      <progress aria-label={t("관람 진행률")} aria-valuetext={t("{total}편 중 {watched}편 관람, {percentage}%", { total, watched, percentage })}
         max={total || 1} value={watched} />
     </div>
   );
 }
 
 export function LoadError({ message, retry }: { message: string; retry: () => void }) {
-  return <div role="alert" className={styles.empty}>{message} <button onClick={retry}>다시 불러오기</button></div>;
+  const { t } = useI18n();
+  return <div role="alert" className={styles.empty}>{message} <button onClick={retry}>{t("다시 불러오기")}</button></div>;
 }

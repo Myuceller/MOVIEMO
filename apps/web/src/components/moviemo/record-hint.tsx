@@ -1,30 +1,14 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";
+import { getRecordHintContent, type RecordHintStep } from "./record-hint-content";
 import styles from "./record-hint.module.css";
 
-const hints = {
-  start: {
-    number: 1, icon: "clapper", title: "내 컬렉션에", accent: "쏙!",
-    detail: <>최근에 본 영화를 기록해 볼까요?<br />‘영화 기록하기’를 눌러 주세요.</>,
-  },
-  search: {
-    number: 2, icon: "clapper", title: "어떤 영화를", accent: "봤나요?",
-    detail: <>이곳에 영화 제목을 입력하고<br />검색 결과에서 본 영화를 골라 주세요.</>,
-  },
-  rate: {
-    number: 3, icon: "stars", title: "내 마음만큼", accent: "별점을!",
-    detail: <>별을 누르거나 좌우로 드래그해 보세요.<br />0.1점씩 세밀하게 매길 수 있어요.</>,
-  },
-  save: {
-    number: 4, icon: "ticket", title: "이제", accent: "저장을 눌러 주세요!",
-  },
-};
-
 type RecordHintProps = {
-  step: keyof typeof hints;
+  step: RecordHintStep;
   target: RefObject<HTMLElement | null>;
   onDismiss: () => void;
   onShowResults?: () => void;
@@ -55,9 +39,10 @@ function positionHint(layer: HTMLElement, target: HTMLElement) {
 }
 
 export default function RecordHint({ step, target, onDismiss, onShowResults, rating }: RecordHintProps) {
+  const { t } = useI18n();
   const layerRef = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
-  const hint = hints[step];
+  const hint = getRecordHintContent(step, t, rating);
 
   useLayoutEffect(() => {
     const layer = layerRef.current;
@@ -137,21 +122,18 @@ export default function RecordHint({ step, target, onDismiss, onShowResults, rat
       <div className={styles.shade} onClick={onShowResults ?? onDismiss} aria-hidden="true" />
       <div className={styles.spotlight} aria-hidden="true" />
       <div className={styles.header}>
-        <span>무비모 사용법 <strong>{hint.number} / 4</strong></span>
-        <button type="button" aria-label="사용법 안내 닫기" onClick={onDismiss}>닫기 <X size={18} /></button>
+        <span>{t("무비모 사용법")} <strong>{hint.number} / 4</strong></span>
+        <button type="button" aria-label={t("사용법 안내 닫기")} onClick={onDismiss}>
+          {t("닫기")} <X size={18} />
+        </button>
       </div>
       <div className={styles.note}>
         <Image className={styles.icon} src={`/guide/${hint.icon}.png`} alt="" width={145} height={100} unoptimized />
         <div role="status" id={descriptionId}>
           <p className={styles.title}>{hint.title} <em>{hint.accent}</em></p>
-          <p className={styles.detail}>
-            {"detail" in hint ? hint.detail : <>
-              {rating == null ? "별점은 나중에 남길 수 있어요." : `내가 고른 별점은 ${rating.toFixed(1)}점!`}<br />
-              이 버튼을 누르면 내 컬렉션에 저장돼요.
-            </>}
-          </p>
+          <p className={styles.detail}>{hint.detail}</p>
         </div>
-        {onShowResults && <button type="button" onClick={onShowResults}>목록에서 바로 고르기</button>}
+        {onShowResults && <button type="button" onClick={onShowResults}>{t("목록에서 바로 고르기")}</button>}
       </div>
       <div className={styles.arrow} aria-hidden="true" />
     </div>

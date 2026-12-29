@@ -1,3 +1,4 @@
+import { getServerI18n } from "@/lib/i18n-server";
 import { workspaceFontUrl } from "@/lib/workspace-font";
 import { getImageProps } from "next/image";
 import { loginPosters, loginPosterSize } from "@/components/auth/auth-posters";
@@ -5,7 +6,10 @@ import { getSupabaseSessionStorageKey } from "@/lib/supabase/config";
 import type { Metadata } from "next";
 import { SettingsSession } from "@/components/profile/settings-session";
 
-export const metadata: Metadata = { title: "설정", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerI18n();
+  return { title: t("설정"), robots: { index: false, follow: false } };
+}
 
 // Warm just the first poster while the guest waits for the session check.
 const preloadGuestPoster = `(() => {

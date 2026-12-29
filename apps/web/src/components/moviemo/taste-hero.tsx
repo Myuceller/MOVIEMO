@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { trackFeature } from "@/lib/analytics/events";
 
 import dynamic from "next/dynamic";
@@ -14,6 +15,7 @@ import type { Movie } from "@/types/movie";
 import { MIN_RATINGS_FOR_INSIGHTS, type DiscoveryHero } from "@/types/discovery";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
+import { localizeTasteCards } from "./taste-labels";
 import { SampleTasteCard, TasteHeroFrame } from "./taste-hero-frame";
 import { TasteRecommendationsSkeleton } from "./taste-recommendations-layout";
 import type { WatchlistControls } from "./recommendation-items";
@@ -62,6 +64,7 @@ function TasteHeroContent({
   movies, logs, latestLogs, user, preview: currentPreview, revision, loadHeroModule, loadRemainingTopFilms,
   loadFullArchive, archiveError, watchlist, onRecord, onDismissGuide, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary,
 }: TasteHeroProps & { loadHeroModule: ReturnType<typeof createHeroLoader> }) {
+  const { locale, t } = useI18n();
   const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
   // 서버 요약에서 전체 기록으로 바뀔 때 계산 코드를 받는 동안 열린 카드를 유지한다.
   const deferredPreview = useDeferredValue(currentPreview);
@@ -73,13 +76,17 @@ function TasteHeroContent({
       : { hero: heroSource, topFilms: undefined },
     [heroSource, movies, logs, latestLogs, user],
   );
-  const { cards, insights: details, ratedCount, monthlyCount, monthPosters, ratedFilms: earlyRatings = [] } = heroData;
+  const { ratedCount, monthlyCount, monthPosters, ratedFilms: earlyRatings = [] } = heroData;
+  const { cards, insights: details } = useMemo(
+    () => localizeTasteCards(heroData, locale, t),
+    [heroData, locale, t],
+  );
   // 실제로 열 수 있는 카드가 생긴 경우에만 상세 화면을 미리 준비한다.
   const hasCards = cards.length > 0;
   useEffect(() => {
     if (hasCards) void loadTasteDetail().catch(() => undefined);
   }, [hasCards]);
-  const recommendationGenres = useMemo(() => findRecommendationGenres(details), [details]);
+  const recommendationGenres = useMemo(() => findRecommendationGenres(heroData.insights), [heroData.insights]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
   const selectedIndex = selection?.id && details
     ? details.findIndex(insight => insight.id === selection.id)
@@ -88,9 +95,9 @@ function TasteHeroContent({
     if (topFilms) {
       return topFilms.slice(TASTE_CARD_POSTER_COUNT).map(({ movie }) => ({ id: movie.id, title: movie.title }));
     }
-    if (!loadRemainingTopFilms || revision === undefined) throw new Error("영화 목록을 불러올 수 없어요.");
+    if (!loadRemainingTopFilms || revision === undefined) throw new Error(t("영화 목록을 불러올 수 없어요."));
     return loadRemainingTopFilms(revision, signal);
-  }, [topFilms, loadRemainingTopFilms, revision]);
+  }, [topFilms, loadRemainingTopFilms, revision, t]);
   const hero = useRef<HTMLElement>(null);
   const openedFrom = useRef<HTMLButtonElement | null>(null);
   function openCard(index: number) {
@@ -118,9 +125,9 @@ function TasteHeroContent({
   if (selection && selectedIndex < 0) setSelection(null);
   const remaining = Math.max(0, MIN_RATINGS_FOR_INSIGHTS - ratedCount);
   // 기록은 있지만 카드가 아직 없으면, 예시 대신 본인 기록을 보여준다.
-  const nextStep = remaining > 0 ? `영화 ${remaining}편만 더 평가하면 내 취향을 분석해요.` : "더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.";
+  const nextStep = remaining > 0 ? t("영화 {count}편만 더 평가하면 내 취향을 분석해요.", { count: remaining }) : t("더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.");
   const speech = earlyRatings.length && !cards.length
-    ? { label: "내 기록 보기", text: remaining > 0 ? `${remaining}편만 더 알려주면 취향을 읽어볼게요` : "조금 더 알려주면 취향을 읽어볼게요", action: "눌러서 내 기록 보기" }
+    ? { label: t("내 기록 보기"), text: remaining > 0 ? t("{count}편만 더 알려주면 취향을 읽어볼게요", { count: remaining }) : t("조금 더 알려주면 취향을 읽어볼게요"), action: t("눌러서 내 기록 보기") }
     : undefined;
 
   return <TasteHeroFrame
@@ -136,18 +143,18 @@ function TasteHeroContent({
     <GlassFigure key={user} userId={user}
       cards={cards} onCardClick={openCard} speech={speech} isSessionChecking={false}
       canRecommend={recommendationGenres.length > 0} onOpenRecommendations={openRecommendations} preview={cards.length === 0 && (earlyRatings.length
-        ? <article className={styles.sampleCard} aria-label="내 기록">
-          <p className={styles.sampleLabel}>내 기록</p>
-          <h2>지금까지<br />{ratedCount}편을 평가했어요</h2>
+        ? <article className={styles.sampleCard} aria-label={t("내 기록")}>
+          <p className={styles.sampleLabel}>{t("내 기록")}</p>
+          <h2>{t("지금까지")}<br />{t("{count}편을 평가했어요", { count: ratedCount })}</h2>
           <ul className={styles.ratedFilms}>
-            {earlyRatings.map(film => <li key={film.id}><span>{film.title}<small>{film.genres.join(" · ")}</small></span><b>★ {film.rating.toFixed(1)}</b></li>)}
+            {earlyRatings.map(film => <li key={film.id}><span>{film.title}<small>{film.genres.map(genre => t(genre)).join(" · ")}</small></span><b>★ {film.rating.toFixed(1)}</b></li>)}
           </ul>
           <p className={styles.sampleHint}>{nextStep}</p>
-          <button type="button" className={styles.primary} onClick={onRecord}>영화에 별점 남기기<ArrowRight size={16} /></button>
+          <button type="button" className={styles.primary} onClick={onRecord}>{t("영화에 별점 남기기")}<ArrowRight size={16} /></button>
         </article>
         : <SampleTasteCard hint={ratedCount ? nextStep : undefined} onRecord={onRecord} />)
     } />
-    {isRecommendationOpen && <Modal title="오늘은 이 영화 어때요?" onClose={() => setIsRecommendationOpen(false)}>
+    {isRecommendationOpen && <Modal title={t("오늘은 이 영화 어때요?")} onClose={() => setIsRecommendationOpen(false)}>
       <TasteRecommendations
         movies={movies}
         logs={latestLogs}
@@ -164,8 +171,8 @@ function TasteHeroContent({
     </Modal>}
     {selectedIndex >= 0 && (
       <Suspense fallback={
-        <Modal title="취향 카드" onClose={closeDetail}>
-          <LoadingIndicator label="카드를 불러오고 있어요" />
+        <Modal title={t("취향 카드")} onClose={closeDetail}>
+          <LoadingIndicator label={t("카드를 불러오고 있어요")} />
         </Modal>
       }>
         <TasteDetail

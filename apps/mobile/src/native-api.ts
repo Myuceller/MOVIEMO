@@ -1,3 +1,5 @@
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale } from "@moviemo/i18n/store";
 import type { ApiErrorResponse } from "@moviemo/types";
 
 export class ApiError extends Error {
@@ -23,11 +25,13 @@ export async function requestJson<T>(
   token?: string,
   options: RequestOptions = {},
 ): Promise<T> {
+  const locale = getClientLocale();
+  const t = getTranslator(locale);
   const url = new URL(path, origin);
   if (!path.startsWith("/api/") || url.origin !== origin || !url.pathname.startsWith("/api/")) {
-    throw new Error("잘못된 API 주소예요.");
+    throw new Error(t("잘못된 API 주소예요."));
   }
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": locale };
   if (token) headers.Authorization = "Bearer " + token;
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
@@ -48,11 +52,11 @@ export async function requestJson<T>(
   try {
     result = await response.json();
   } catch {
-    throw new ApiError(response.status, "INVALID_RESPONSE", "서버 주소와 연결 상태를 확인해 주세요.");
+    throw new ApiError(response.status, "INVALID_RESPONSE", t("서버 주소와 연결 상태를 확인해 주세요."));
   }
   if (!response.ok) {
     const error = (result as ApiErrorResponse | null)?.error;
-    throw new ApiError(response.status, error?.code || "REQUEST_FAILED", error?.message || "요청을 처리하지 못했어요.");
+    throw new ApiError(response.status, error?.code || "REQUEST_FAILED", error?.message ? t(error.message) : t("요청을 처리하지 못했어요."));
   }
   return result as T;
 }

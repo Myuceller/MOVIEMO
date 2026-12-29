@@ -8,8 +8,14 @@ import {
   listKoreanWatchServices,
 } from "../src/server/movies/watch-providers";
 import { matchesWatchSubscriptions, readSubscribedWatchServices } from "../src/lib/watch-providers";
+import { GET as getMovieProviders } from "../src/app/api/movies/[id]/watch-providers/route";
 import { GET as getWatchlistProviders } from "../src/app/api/watch-providers/route";
-import { WATCH_PROVIDER_FRESHNESS_MS } from "../src/types/watch-providers";
+import { GET as getServices } from "../src/app/api/watch-providers/services/route";
+import {
+  WATCH_PROVIDER_FRESHNESS_MS,
+  type MovieWatchAvailability,
+  type WatchlistAvailabilityResponse,
+} from "../src/types/watch-providers";
 
 const originalToken = process.env.TMDB_READ_ACCESS_TOKEN;
 const originalPartnerToken = process.env.JUSTWATCH_PARTNER_TOKEN;
@@ -543,4 +549,177 @@ test("Watchmode 호출 오류가 나도 TMDB 한국 편성을 표시", async () 
   assert.deepEqual(snapshot.subscriptions.map(({ name }) => name), ["넷플릭스"]);
   assert.equal(snapshot.usesWatchmode, undefined);
   assert.equal(fetchMock.mock.calls.length, 2);
+});
+
+function regionalRequest(path: string, detectedCountry = "CA") {
+  return new Request("http://localhost/api/" + path, {
+    headers: { "x-vercel-ip-country": detectedCountry },
+  });
+}
+
+test("해외 상세는 국가별 TMDB 편성과 개봉일만 조회하고 한국 가격·파트너 링크를 합치지 않는다", async () => {
+  process.env.TMDB_READ_ACCESS_TOKEN = "test-tmdb-token";
+  process.env.WATCHMODE_API_KEY = "test-regional-watchmode";
+  process.env.JUSTWATCH_PARTNER_TOKEN = "test-regional-justwatch";
+  const sourceUrl = "https://www.themoviedb.org/movie/1368337/watch?locale=US";
+  const paths: string[] = [];
+  mock.method(globalThis, "fetch", async (input: URL | string) => {
+    const url = new URL(input);
+    paths.push(url.hostname + url.pathname);
+    if (url.pathname.endsWith("/release_dates")) {
+      return Response.json({ results: [] });
+    }
+    return Response.json({ results: {
+      KR: { flatrate: [tving], buy: [wavve], link },
+      US: { flatrate: [netflix], rent: [netflix], link: sourceUrl },
+      CA: { flatrate: [netflixWithAds] },
+    } });
+  });
+
+  const response = await getMovieProviders(regionalRequest("movies/1368337/watch-providers?region=US"), {
+    params: Promise.resolve({ id: "1368337" }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  const detail: MovieWatchAvailability = await response.json();
+  assert.equal(detail.region, "US");
+  assert.equal(detail.theatricalReleaseDate, null);
+  assert.deepEqual(detail.subscriptions.map(provider => provider.name), ["Netflix"]);
+  assert.deepEqual(detail.purchases, []);
+  assert.equal(detail.rentals[0].priceKrw, undefined);
+  assert.equal(detail.rentals[0].url, undefined);
+  assert.equal(detail.usesWatchmode, undefined);
+  assert.equal(detail.sourceUrl, sourceUrl);
+  assert.equal(detail.justWatchUrl, "https://www.justwatch.com/");
+  assert.deepEqual(paths.sort(), [
+    "api.themoviedb.org/3/movie/1368337/release_dates",
+    "api.themoviedb.org/3/movie/1368337/watch/providers",
+  ]);
+});
+
+test("개봉일 조회가 실패해도 자동 감지한 국가의 시청처와 해당 국가 링크는 반환한다", async () => {
+  process.env.TMDB_READ_ACCESS_TOKEN = "test-tmdb-token";
+  const fetchMock = mock.method(globalThis, "fetch", async (input: URL | string) => {
+    if (new URL(input).pathname.endsWith("/release_dates")) {
+      return Response.json({}, { status: 503 });
+    }
+    return Response.json({ results: {
+      CA: { flatrate: [netflix], link: "https://www.themoviedb.org/movie/1058424/watch" },
+      KR: { flatrate: [tving] },
+    } });
+  });
+  const response = await getMovieProviders(regionalRequest("movies/1058424/watch-providers?region=auto"), {
+    params: Promise.resolve({ id: "1058424" }),
+  });
+  const detail: MovieWatchAvailability = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(detail.region, "CA");
+  assert.equal(Object.hasOwn(detail, "theatricalReleaseDate"), false);
+  assert.equal(detail.sourceUrl, "https://www.themoviedb.org/movie/1058424/watch?locale=CA");
+  assert.equal(detail.subscriptions[0].name, "Netflix");
+  assert.equal(detail.subscriptions[0].url, undefined);
+  assert.equal(fetchMock.mock.calls.length, 2);
+});
+
+test("기존 요청은 해외 IP에서도 한국 상세·목록·서비스를 제공하고 개봉일을 따로 요청하지 않는다", async () => {
+  delete process.env.JUSTWATCH_PARTNER_TOKEN;
+  delete process.env.WATCHMODE_API_KEY;
+  const fetchMock = mockTmdb({ results: {
+    KR: { flatrate: [netflix], link },
+    CA: { flatrate: [netflixWithAds] },
+  } });
+  const response = await getMovieProviders(regionalRequest("movies/157336/watch-providers"), {
+    params: Promise.resolve({ id: "157336" }),
+  });
+  const detail: MovieWatchAvailability = await response.json();
+  assert.equal(detail.region, "KR");
+  assert.equal(detail.subscriptions[0].name, "넷플릭스");
+  assert.equal(detail.sourceUrl, link);
+  assert.equal(detail.justWatchUrl, "https://www.justwatch.com/kr");
+  assert.equal(Object.hasOwn(detail, "theatricalReleaseDate"), false);
+  assert.ok(Date.parse(detail.expiresAt) > Date.parse(detail.checkedAt));
+
+  const list: WatchlistAvailabilityResponse =
+    await (await getWatchlistProviders(regionalRequest("watch-providers?ids=157336"))).json();
+  assert.equal(list.movies["157336"]?.subscriptions[0].id, 8);
+  assert.equal(list.region, "KR");
+  assert.equal(fetchMock.mock.calls.some(call =>
+    getRequestUrl(call.arguments[0]).pathname.endsWith("/release_dates"),
+  ), false);
+
+  mock.restoreAll();
+  const servicesMock = mockTmdb({ results: [tving] });
+  const catalog = await (await getServices()).json();
+  assert.equal(catalog.services[0].name, "티빙");
+  assert.equal(catalog.region, "KR");
+  assert.equal(getRequestUrl(servicesMock.mock.calls[0].arguments[0]).searchParams.get("watch_region"), "KR");
+});
+
+test("같은 영화의 동시 요청은 국가별로만 합치고 선택 국가에 편성이 없으면 빈 목록을 반환한다", async () => {
+  delete process.env.WATCHMODE_API_KEY;
+  const fetchMock = mockTmdb({ results: {
+    KR: { flatrate: [wavve] },
+    US: { flatrate: [netflix], link },
+    CA: { flatrate: [netflixWithAds] },
+  } });
+  async function readList(region: string): Promise<WatchlistAvailabilityResponse> {
+    const response = await getWatchlistProviders(regionalRequest("watch-providers?ids=1058424&region=" + region));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    return response.json();
+  }
+  const [us, canada, duplicate, missing] = await Promise.all([
+    readList("US"), readList("auto"), readList("CA"), readList("JP"),
+  ]);
+  assert.equal(fetchMock.mock.calls.length, 3);
+  assert.equal(us.movies["1058424"]?.subscriptions[0].id, 8);
+  assert.equal(us.movies["1058424"]?.subscriptions[0].url, undefined);
+  assert.equal(us.movies["1058424"]?.sourceUrl, null);
+  assert.equal(canada.region, "CA");
+  assert.equal(canada.movies["1058424"]?.region, "CA");
+  assert.equal(canada.movies["1058424"]?.subscriptions[0].id, 1796);
+  assert.deepEqual(duplicate, canada);
+  assert.equal(missing.region, "JP");
+  assert.deepEqual(missing.movies["1058424"]?.subscriptions, []);
+  assert.equal(missing.movies["1058424"]?.sourceUrl, null);
+  assert.ok(fetchMock.mock.calls.every(call =>
+    getRequestUrl(call.arguments[0]).pathname.endsWith("/watch/providers"),
+  ));
+});
+
+test("서비스 목록의 watch_region을 국가별로 구분하고 다른 국가 전용 서비스는 숨긴다", async () => {
+  const fetchMock = mockTmdb({ results: [
+    { ...netflixWithAds, display_priorities: { US: 1, CA: 1 } },
+    { ...netflix, display_priorities: { US: 0, CA: 0 } },
+    { ...tving, display_priorities: { KR: 0 } },
+  ] });
+  const us = await getServices(regionalRequest("watch-providers/services?region=US"));
+  const canada = await getServices(regionalRequest("watch-providers/services?region=auto"));
+  const missing = await getServices(regionalRequest("watch-providers/services?region=JP"));
+  const catalog = await us.json();
+  assert.equal(catalog.region, "US");
+  assert.deepEqual(catalog.services.map((service: { name: string }) => service.name), ["Netflix"]);
+  assert.equal((await canada.json()).region, "CA");
+  assert.deepEqual((await missing.json()).services, []);
+  assert.deepEqual(fetchMock.mock.calls.map(call =>
+    getRequestUrl(call.arguments[0]).searchParams.get("watch_region"),
+  ), ["US", "CA", "JP"]);
+});
+
+test("잘못되거나 중복된 국가 코드는 시청처·개봉일을 요청하기 전에 거절한다", async () => {
+  const fetchMock = mockTmdb({});
+  for (const query of ["region=ZZ", "region=KR&region=US"]) {
+    const responses = await Promise.all([
+      getMovieProviders(regionalRequest("movies/1/watch-providers?" + query), {
+        params: Promise.resolve({ id: "1" }),
+      }),
+      getWatchlistProviders(regionalRequest("watch-providers?ids=1&" + query)),
+      getServices(regionalRequest("watch-providers/services?" + query)),
+    ]);
+    for (const response of responses) {
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, "INVALID_REGION");
+    }
+  }
+  assert.equal(fetchMock.mock.calls.length, 0);
 });

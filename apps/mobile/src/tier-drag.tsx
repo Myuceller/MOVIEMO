@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Animated, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Text, View,
@@ -192,6 +193,7 @@ interface TierBoardProps {
 }
 
 export function TierBoard({ origin, drag, onDetails, disabled }: TierBoardProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { board, rows, preview, recordRowLayout, pointer, enabled, responder } = drag;
   return (
@@ -199,16 +201,17 @@ export function TierBoard({ origin, drag, onDetails, disabled }: TierBoardProps)
       <View style={styles.board}>
         {rows.map((row, rowIndex) => {
           const { rankId, entries } = row;
+          const rankName = rankId === null ? t("미분류") : row.name;
           const target = preview?.target?.rankId === rankId ? preview.target : null;
           const color = rankId === null ? "#f1f1f3" : rankColors[rowIndex % rankColors.length];
           return (
             <View key={rankId ?? "unranked"} style={[styles.row, target && styles.target]}
               onLayout={event => recordRowLayout(rankId, event.nativeEvent.layout)}>
               <View style={[styles.rank, { backgroundColor: color }]}>
-                <Text style={styles.rankName} numberOfLines={3} adjustsFontSizeToFit>{row.name || "—"}</Text>
+                <Text style={styles.rankName} numberOfLines={3} adjustsFontSizeToFit>{rankName || "—"}</Text>
               </View>
               {!entries.length && (
-                <Text style={[styles.empty, target && styles.highlight]}>{target ? "여기에 놓기" : "비어 있어요"}</Text>
+                <Text style={[styles.empty, target && styles.highlight]}>{target ? t("여기에 놓기") : t("비어 있어요")}</Text>
               )}
               {entries.map((entry, index) => {
                 const { movie } = entry;
@@ -224,7 +227,7 @@ export function TierBoard({ origin, drag, onDetails, disabled }: TierBoardProps)
                 );
                 return (
                   <View key={movie.id} accessible accessibilityRole="button" accessibilityLabel={movie.title}
-                    accessibilityHint={`${row.name} ${index + 1}번째, 누르면 등급과 순서를 바꿀 수 있어요.`}
+                    accessibilityHint={t("{name} {position}번째, 누르면 등급과 순서를 바꿀 수 있어요.", { name: rankName, position: index + 1 })}
                     {...responder(entry)}>
                     {tile}
                     {target?.slot === index && <View pointerEvents="none" style={[styles.marker, { left: -4 }]} />}

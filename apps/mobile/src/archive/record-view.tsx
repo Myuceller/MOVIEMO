@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -18,6 +19,7 @@ interface FilmInfoProps {
 }
 
 export function RecordFilm({ origin, movie, reading, saved, offers, onToggleWatchlist, onDetails }: FilmInfoProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const [expanded, setExpanded] = useState(false);
@@ -30,8 +32,8 @@ export function RecordFilm({ origin, movie, reading, saved, offers, onToggleWatc
         <View style={styles.facts}>
           <Text style={reading ? styles.title : styles.original}>{reading ? movie.title : movie.originalTitle || movie.title}</Text>
           <Text style={styles.muted}>
-            {movie.year ?? "개봉일 미정"}{director && " · " + director}
-            {movie.genres.length ? "\n" + movie.genres.join(" / ") : ""}
+            {movie.year ?? t("개봉일 미정")}{director && " · " + director}
+            {movie.genres.length ? "\n" + movie.genres.map(genre => t(genre)).join(" / ") : ""}
           </Text>
           {!reading && !!movie.description && (
             <View>
@@ -41,14 +43,14 @@ export function RecordFilm({ origin, movie, reading, saved, offers, onToggleWatc
               </Text>
               {longSynopsis && (
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} hitSlop={5}>
-                  <Text style={styles.link}>{expanded ? "접기" : "더보기"}</Text>
+                  <Text style={styles.link}>{expanded ? t("접기") : t("더보기")}</Text>
                 </Pressable>
               )}
             </View>
           )}
           {onDetails && movie.source === "tmdb" && (
             <Pressable accessibilityRole="button" onPress={onDetails} style={styles.detailButton}>
-              <Text style={styles.link}>상세 보기</Text>
+              <Text style={styles.link}>{t("상세 보기")}</Text>
               <Ionicons name="arrow-forward" color={colors.muted} size={15} />
             </Pressable>
           )}
@@ -58,7 +60,7 @@ export function RecordFilm({ origin, movie, reading, saved, offers, onToggleWatc
         <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} onPress={onToggleWatchlist}
           style={[styles.watchlist, saved && styles.saved]}>
           <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={19} color={saved ? colors.accent : colors.text} />
-          <Text style={styles.label}>{saved ? "보고 싶은 영화에 저장했어요" : "보고 싶은 영화에 저장"}</Text>
+          <Text style={styles.label}>{saved ? t("보고 싶은 영화에 저장했어요") : t("보고 싶은 영화에 저장")}</Text>
         </Pressable>
       )}
       {movie.source === "tmdb" && <MovieWatchAvailability offers={offers} title={movie.title} />}
@@ -73,22 +75,23 @@ interface RecordViewProps {
 }
 
 export function RecordView({ entry, history, onSelect }: RecordViewProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { tier, scored } = recordSummary(entry);
   return (
     <View style={styles.view}>
       <View style={styles.stats}>
         <View style={styles.stat}>
-          <Text style={styles.muted}>별점</Text>
-          <Text style={[styles.value, styles.accent]}>{entry.rating === null ? "나중에" : "★ " + entry.rating.toFixed(1)}</Text>
+          <Text style={styles.muted}>{t("별점")}</Text>
+          <Text style={[styles.value, styles.accent]}>{entry.rating === null ? t("나중에") : "★ " + entry.rating.toFixed(1)}</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.muted}>본 날</Text>
-          <Text style={styles.value}>{entry.watchedOn ? entry.watchedOn.slice(5).replace("-", ".") : "미정"}</Text>
+          <Text style={styles.muted}>{t("본 날")}</Text>
+          <Text style={styles.value}>{entry.watchedOn ? entry.watchedOn.slice(5).replace("-", ".") : t("미정")}</Text>
           {!!entry.watchedOn && <Text style={styles.muted}>{entry.watchedOn.slice(0, 4)}</Text>}
         </View>
         <View style={styles.stat}>
-          <Text style={styles.muted}>티어</Text>
+          <Text style={styles.muted}>{t("티어")}</Text>
           <Text style={styles.value}>{tier ?? "—"}</Text>
         </View>
       </View>
@@ -96,7 +99,7 @@ export function RecordView({ entry, history, onSelect }: RecordViewProps) {
         <View style={styles.scores}>
           {scored.map(({ key, label, score }) => (
             <View key={key} style={styles.score}>
-              <Text style={styles.theme}>{label}</Text>
+              <Text style={styles.theme}>{t(label)}</Text>
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${score * 20}%` }]} />
               </View>
@@ -106,19 +109,19 @@ export function RecordView({ entry, history, onSelect }: RecordViewProps) {
         </View>
       )}
       <View style={styles.writing}>
-        {entry.spoiler && <Text style={styles.spoiler}>스포일러가 있는 리뷰</Text>}
+        {entry.spoiler && <Text style={styles.spoiler}>{t("스포일러가 있는 리뷰")}</Text>}
         {entry.review.trim()
           ? <Text selectable style={styles.review}>{entry.review}</Text>
-          : <Text style={styles.muted}>남긴 감상이 없어요.</Text>}
+          : <Text style={styles.muted}>{t("남긴 감상이 없어요.")}</Text>}
       </View>
       {history.length > 1 && (
         <View style={styles.scores}>
-          <Text style={styles.label}>이 영화와의 기록 {history.length}회</Text>
+          <Text style={styles.label}>{t("이 영화와의 기록 {count}회", { count: history.length })}</Text>
           {history.map(log => (
             <Pressable key={log.id} accessibilityRole="button" accessibilityState={{ selected: log.id === entry.id }}
               style={[styles.previous, log.id === entry.id && styles.saved]} onPress={() => onSelect(log)}>
-              <Text style={styles.label}>{log.watchedOn.replaceAll("-", ".") || "관람일 미정"}</Text>
-              <Text style={styles.label}>{log.rating === null ? "미평가" : "★ " + log.rating.toFixed(1)}</Text>
+              <Text style={styles.label}>{log.watchedOn.replaceAll("-", ".") || t("관람일 미정")}</Text>
+              <Text style={styles.label}>{log.rating === null ? t("미평가") : "★ " + log.rating.toFixed(1)}</Text>
             </Pressable>
           ))}
         </View>

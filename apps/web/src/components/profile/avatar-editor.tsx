@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Camera, Trophy } from "lucide-react";
 import { findAchievement } from "@/lib/achievements";
@@ -18,6 +19,7 @@ interface AvatarEditorProps {
 }
 
 export function AvatarEditor({ profile, email, disabled, onSavingChange }: AvatarEditorProps) {
+  const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -52,11 +54,11 @@ export function AvatarEditor({ profile, email, disabled, onSavingChange }: Avata
         : await deleteProfileAvatar(profile.id, controller.signal);
       if (!controller.signal.aborted) {
         notifyProfileUpdated(result);
-        setNotice(file ? "프로필 사진을 바꿨어요." : "기본 아이콘으로 바꿨어요.");
+        setNotice(file ? t("프로필 사진을 바꿨어요.") : t("기본 아이콘으로 바꿨어요."));
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof Error ? error.message : "사진을 저장하지 못했습니다.");
+        setError(error instanceof Error ? error.message : t("사진을 저장하지 못했습니다."));
       }
     } finally {
       pending.current = null;
@@ -69,7 +71,7 @@ export function AvatarEditor({ profile, email, disabled, onSavingChange }: Avata
   }
 
   function confirmPhotoDeletion() {
-    if (window.confirm("프로필 사진을 삭제하고 기본 아이콘으로 바꿀까요?")) {
+    if (window.confirm(t("프로필 사진을 삭제하고 기본 아이콘으로 바꿀까요?"))) {
       void saveProfileAvatar(null);
     }
   }
@@ -82,11 +84,11 @@ export function AvatarEditor({ profile, email, disabled, onSavingChange }: Avata
     }
     setNotice("");
     if (file.size > 3 * 1024 * 1024) {
-      setError("3MB 이하의 사진을 선택해 주세요.");
+      setError(t("3MB 이하의 사진을 선택해 주세요."));
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("JPG, PNG, WebP 사진을 선택해 주세요.");
+      setError(t("JPG, PNG, WebP 사진을 선택해 주세요."));
       return;
     }
     void saveProfileAvatar(file);
@@ -108,22 +110,22 @@ export function AvatarEditor({ profile, email, disabled, onSavingChange }: Avata
           <strong>{profile.displayName}</strong>
           <span><Trophy size={13} aria-hidden="true" />{findAchievement(profile.equippedTitle).title}</span>
         </div>
-        <p className={styles.email}>{email || "연결된 이메일 없음"}</p>
+        <p className={styles.email}>{email || t("연결된 이메일 없음")}</p>
         <div className={styles.photoActions}>
           <button type="button" onClick={() => input.current?.click()} disabled={disabled}>
-            {isSavingAvatar ? <LoadingIndicator size="small" label="저장 중…" /> : (
-              <><Camera size={15} aria-hidden="true" />사진 변경</>
+            {isSavingAvatar ? <LoadingIndicator size="small" label={t("저장 중…")} /> : (
+              <><Camera size={15} aria-hidden="true" />{t("사진 변경")}</>
             )}
           </button>
           {profile.avatarUrl && (
             <button type="button" onClick={confirmPhotoDeletion} disabled={disabled}>
-              사진 삭제
+              {t("사진 삭제")}
             </button>
           )}
-          <small>JPG, PNG, WebP · 최대 3MB</small>
+          <small>{t("JPG, PNG, WebP · 최대 3MB")}</small>
         </div>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden
-          onChange={handlePhotoSelect} disabled={disabled} aria-label="프로필 사진 선택" />
+          onChange={handlePhotoSelect} disabled={disabled} aria-label={t("프로필 사진 선택")} />
         {error && <p role="alert" className={styles.error}>{error}</p>}
         {notice && <p role="status" className={styles.success}>{notice}</p>}
       </div>

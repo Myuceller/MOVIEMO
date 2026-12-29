@@ -1,3 +1,5 @@
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useState, type ComponentProps } from "react";
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -8,6 +10,8 @@ import { createThemedStyles, useAppearance } from "../appearance";
 import { useAuth } from "../auth";
 import { useArchive } from "../archive";
 import type { AppRoutes } from "../navigation";
+import { LanguagePicker } from "../language";
+import { RegionPicker } from "../region-picker";
 import { useGuide } from "../onboarding";
 import { shareArchive } from "./archive-export";
 import { PolicyReader, type DocumentName } from "./policy-reader";
@@ -15,7 +19,11 @@ import { PolicyReader, type DocumentName } from "./policy-reader";
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
 const tmdbLogo = require("../../assets/tmdb-alt-short-blue.png");
 
-const modeNames: Record<AppearanceMode, string> = { system: "시스템", light: "라이트", dark: "다크" };
+const modeNames: Record<AppearanceMode, string> = {
+  system: defineMessage("시스템"),
+  light: defineMessage("라이트"),
+  dark: defineMessage("다크"),
+};
 
 type RowProps = {
   icon: ComponentProps<typeof Ionicons>["name"];
@@ -40,6 +48,7 @@ function Row({ icon, label, onPress, disabled, destructive }: RowProps) {
 }
 
 export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes, "Settings">) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { mode, setMode } = useAppearance();
   const { session, openLogin, openWithdrawal, loading } = useAuth();
@@ -55,66 +64,69 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
     try {
       await shareArchive(session?.user.id ?? "device", archive);
     } catch {
-      Alert.alert("기록을 내보내지 못했어요", "저장 공간과 파일 공유 설정을 확인해 주세요.");
+      Alert.alert(t("기록을 내보내지 못했어요"), t("저장 공간과 파일 공유 설정을 확인해 주세요."));
     } finally {
       setExporting(false);
     }
   }
 
   function confirmExport() {
-    Alert.alert("기록을 파일로 내보낼까요?",
-      "관람일, 별점, 비공개 감상과 찜 목록이 암호화되지 않은 JSON 파일에 담겨요. 웹 다이어리와 사진은 포함되지 않아요. 저장 위치를 확인해 주세요.",
+    Alert.alert(t("기록을 파일로 내보낼까요?"),
+      t("관람일, 별점, 비공개 감상과 찜 목록이 암호화되지 않은 JSON 파일에 담겨요. 웹 다이어리와 사진은 포함되지 않아요. 저장 위치를 확인해 주세요."),
       [
-        { text: "취소", style: "cancel" },
-        { text: "저장 위치 선택", onPress: () => void exportRecords() },
+        { text: t("취소"), style: "cancel" },
+        { text: t("저장 위치 선택"), onPress: () => void exportRecords() },
       ]);
   }
 
   return (
     <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.heading}>화면 모드</Text>
+        <Text style={styles.heading}>{t("언어")}</Text>
+        <LanguagePicker />
+        <RegionPicker />
+        <Text style={styles.heading}>{t("화면 모드")}</Text>
         <View style={styles.modes} accessibilityRole="radiogroup">
           {appearanceModes.map(option => (
             <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: mode === option }}
               style={[styles.mode, mode === option && styles.active]} onPress={() => setMode(option)}>
-              <Text style={[styles.modeText, mode === option && styles.selected]}>{modeNames[option]}</Text>
+              <Text style={[styles.modeText, mode === option && styles.selected]}>{t(modeNames[option])}</Text>
             </Pressable>
           ))}
         </View>
-        <Text style={styles.heading}>계정과 기록</Text>
+        <Text style={styles.heading}>{t("계정과 기록")}</Text>
         <View style={styles.section}>
           {session && (
-            <Row icon="person-circle-outline" label="내 프로필" onPress={() => navigation.navigate("Profile")} />
+            <Row icon="person-circle-outline" label={t("내 프로필")} onPress={() => navigation.navigate("Profile")} />
           )}
           {!isMember && (
             <Row
               icon="cloud-upload-outline"
-              label={isGuest ? "계정 연결" : "계정 연결과 기록 백업"}
+              label={isGuest ? t("계정 연결") : t("계정 연결과 기록 백업")}
               disabled={saving || loading}
               onPress={openLogin}
             />
           )}
-          <Row icon="download-outline" label={exporting ? "내보내는 중…" : "기록 파일 내보내기"}
+          <Row icon="download-outline" label={exporting ? t("내보내는 중…") : t("기록 파일 내보내기")}
             disabled={!ready || loading || saving || refreshing || exporting || Boolean(error)} onPress={confirmExport} />
-          <Row icon="library-outline" label="내 컬렉션" onPress={() => navigation.popTo("Home", { tab: "collection" })} />
+          <Row icon="library-outline" label={t("내 컬렉션")} onPress={() => navigation.popTo("Home", { tab: "collection" })} />
         </View>
         {isGuest && (
           <Text style={styles.hint}>
-            게스트 기록과 친구, 그룹은 서버에 저장돼요. 앱을 삭제하거나 기기를 바꾸기 전에 계정을 연결해야 다시 불러올 수 있어요.
+            {t("게스트 기록과 친구, 그룹은 서버에 저장돼요. 앱을 삭제하거나 기기를 바꾸기 전에 계정을 연결해야 다시 불러올 수 있어요.")}
           </Text>
         )}
-        {!session && <Text style={styles.hint}>계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.</Text>}
-        <Text style={styles.heading}>도움말과 정책</Text>
+        {!session && <Text style={styles.hint}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>}
+        <Text style={styles.heading}>{t("도움말과 정책")}</Text>
         <View style={styles.section}>
-          <Row icon="help-circle-outline" label="무비모 사용법 다시 보기" onPress={openGuide} />
-          <Row icon="mail-outline" label="문의·신고" onPress={() => setReading("support")} />
-          <Row icon="document-text-outline" label="서비스 이용약관" onPress={() => setReading("terms")} />
-          <Row icon="shield-checkmark-outline" label="개인정보 처리방침" onPress={() => setReading("privacy")} />
+          <Row icon="help-circle-outline" label={t("무비모 사용법 다시 보기")} onPress={openGuide} />
+          <Row icon="mail-outline" label={t("문의·신고")} onPress={() => setReading("support")} />
+          <Row icon="document-text-outline" label={t("서비스 이용약관")} onPress={() => setReading("terms")} />
+          <Row icon="shield-checkmark-outline" label={t("개인정보 처리방침")} onPress={() => setReading("privacy")} />
           {isMember && (
             <Row
               icon="person-remove-outline"
-              label="회원 탈퇴"
+              label={t("회원 탈퇴")}
               onPress={openWithdrawal}
               disabled={saving || loading}
               destructive
@@ -122,7 +134,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
           )}
         </View>
         <Image source={tmdbLogo} style={styles.tmdb} resizeMode="contain" accessibilityLabel="TMDB" />
-        <Text style={styles.hint}>영화 정보 제공 · TMDB{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
+        <Text style={styles.hint}>{t("영화 정보 제공 · TMDB")}{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
       </ScrollView>
       {reading && <PolicyReader document={reading} onClose={() => setReading(undefined)}
         onWithdraw={isMember && !saving && !loading ? () => {

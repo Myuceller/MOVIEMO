@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { FriendsListSkeleton } from "./people-skeletons";
@@ -26,6 +27,7 @@ export function FriendsDirectory({
   invitationNotice: ReactNode;
   onOpenProfile: ProfileOpener;
 }) {
+  const { t } = useI18n();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const incomingListRef = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState("");
@@ -76,8 +78,8 @@ export function FriendsDirectory({
     <div className={styles.toolbar}>
       <form className={styles.search} role="search" onSubmit={submitSearch}>
         <Search size={18} aria-hidden="true" />
-        <input ref={searchInputRef} aria-label="공개 닉네임 검색" placeholder="닉네임으로 친구 찾기" maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} />
-        <button type="submit">검색</button>
+        <input ref={searchInputRef} aria-label={t("공개 닉네임 검색")} placeholder={t("닉네임으로 친구 찾기")} maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} />
+        <button type="submit">{t("검색")}</button>
       </form>
     </div>
     <div className={order === "waiting" ? styles.directoryLists : undefined}>
@@ -116,13 +118,14 @@ function SearchResults({ userId, query, onClose, onOpenProfile }: {
   onClose: () => void;
   onOpenProfile: ProfileOpener;
 }) {
+  const { t } = useI18n();
   const results = usePeoplePage(userId, "discover", { query });
   return <section>
     <div className={styles.searchHeading}>
-      <h2>‘{query}’ 검색 결과</h2>
-      <button type="button" onClick={onClose}>목록으로</button>
+      <h2>{t("‘{query}’ 검색 결과", { query })}</h2>
+      <button type="button" onClick={onClose}>{t("목록으로")}</button>
     </div>
-    <PeopleList userId={userId} people={results} emptyContent={<p>검색 결과가 없어요.</p>} onOpenProfile={onOpenProfile} />
+    <PeopleList userId={userId} people={results} emptyContent={<p>{t("검색 결과가 없어요.")}</p>} onOpenProfile={onOpenProfile} />
   </section>;
 }
 
@@ -132,16 +135,17 @@ function IncomingRequests({ listRef, userId, requestCount, onOpenProfile }: {
   requestCount: number;
   onOpenProfile: ProfileOpener;
 }) {
+  const { t } = useI18n();
   const requests = usePeoplePage(userId, "incoming", { revision: requestCount });
   const requestsOnPreviousPages = (requests.page - 1) * PEOPLE_PER_PAGE;
   const pendingCount = Math.min(PEOPLE_PER_PAGE, Math.max(1, requestCount - requestsOnPreviousPages));
   return <section ref={listRef} className={styles.requestList} aria-busy={requests.list.loading}>
-    <h2 className={styles.sectionLabel}>받은 요청 <span>{requestCount}</span></h2>
+    <h2 className={styles.sectionLabel}>{t("받은 요청")}{" "}<span>{requestCount}</span></h2>
     <PeopleList
       userId={userId}
       people={requests}
       loadingCount={pendingCount}
-      emptyContent={<p>받은 친구 요청이 없어요.</p>}
+      emptyContent={<p>{t("받은 친구 요청이 없어요.")}</p>}
       onOpenProfile={onOpenProfile}
     />
   </section>;
@@ -152,31 +156,33 @@ function FriendList({ userId, onFindFriends, onOpenProfile }: {
   onFindFriends: () => void;
   onOpenProfile: ProfileOpener;
 }) {
+  const { t } = useI18n();
   const friends = usePeoplePage(userId, "friends");
   const { data } = friends.list;
   // The list is paged, so the total is only known when everyone fits on the first page.
   const isWholeList = data !== undefined && friends.page === 1 && !data.hasNext;
   return <section aria-busy={friends.list.loading}>
-    <h2 className={styles.sectionLabel}>친구 {isWholeList && <span>{data.users.length}</span>}</h2>
+    <h2 className={styles.sectionLabel}>{t("친구")}{" "}{isWholeList && <span>{data.users.length}</span>}</h2>
     <PeopleList
       userId={userId}
       people={friends}
-      emptyContent={<><p>아직 친구가 없어요.</p><button type="button" onClick={onFindFriends}>친구 찾기</button></>}
+      emptyContent={<><p>{t("아직 친구가 없어요.")}</p><button type="button" onClick={onFindFriends}>{t("친구 찾기")}</button></>}
       onOpenProfile={onOpenProfile}
     />
   </section>;
 }
 
 function SentRequests({ userId, onOpenProfile }: { userId: string; onOpenProfile: ProfileOpener }) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const requests = usePeoplePage(userId, "outgoing");
   const { data } = requests.list;
   const countLabel = data && requests.page === 1 ? `${data.users.length}${data.hasNext ? "+" : ""}` : "";
   return <section className={styles.sentRequests}>
     <button type="button" className={styles.sentToggle} aria-expanded={isOpen} onClick={() => setIsOpen(open => !open)}>
-      <span>보낸 요청 {countLabel}</span>
+      <span>{t("보낸 요청")}{" "}{countLabel}</span>
       <ChevronRight size={18} aria-hidden="true" />
     </button>
-    {isOpen && <PeopleList userId={userId} people={requests} loadingCount={1} emptyContent={<p>보낸 친구 요청이 없어요.</p>} onOpenProfile={onOpenProfile} />}
+    {isOpen && <PeopleList userId={userId} people={requests} loadingCount={1} emptyContent={<p>{t("보낸 친구 요청이 없어요.")}</p>} onOpenProfile={onOpenProfile} />}
   </section>;
 }

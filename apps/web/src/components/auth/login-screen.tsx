@@ -1,5 +1,7 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,6 +12,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
+import { LanguagePicker } from "@/components/appearance/language-picker";
 import { HomeLogo } from "@/components/layout/home-logo";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { AuthPosterImage } from "./auth-poster-image";
@@ -28,14 +31,14 @@ type AuthFormError = { action: AuthAction; message: string };
 const socialSignInOptions = [
   {
     provider: "kakao",
-    label: "카카오 로그인",
-    pendingLabel: "카카오에 연결 중…",
+    label: defineMessage("카카오 로그인"),
+    pendingLabel: defineMessage("카카오에 연결 중…"),
     mark: "/images/kakao-login-mark.png",
   },
   {
     provider: "google",
-    label: "Google로 로그인",
-    pendingLabel: "Google에 연결 중…",
+    label: defineMessage("Google로 로그인"),
+    pendingLabel: defineMessage("Google에 연결 중…"),
     mark: "/images/google-sign-in-mark.png",
   },
 ] as const;
@@ -99,6 +102,7 @@ export function SessionLoading({ label }: { label: string }) {
 }
 
 export function LoginScreen({ error }: { error: string | null }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<AuthMode>("login");
   const posters = useLoginPosters();
 
@@ -127,19 +131,19 @@ export function LoginScreen({ error }: { error: string | null }) {
         ))}
       </div>
       {mode === "login" && (
-        <Link href="/" prefetch={false} className={styles.brand} aria-label="무비모 홈">
-          <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>무비모
+        <Link href="/" prefetch={false} className={styles.brand} aria-label={t("무비모 홈")}>
+          <span className={styles.mark} aria-hidden="true"><i /><i /><i /><i /></span>{t("무비모")}
         </Link>
       )}
-      <section className={styles.panel} aria-label={mode === "signup" ? "회원가입" : "로그인"}>
+      <section className={styles.panel} aria-label={mode === "signup" ? t("회원가입") : t("로그인")}>
         <div className={styles.panelInner}>
           {mode === "signup" && (
             <header className={styles.signupHeader}>
               <HomeLogo />
-              <span>회원가입</span>
+              <span>{t("회원가입")}</span>
             </header>
           )}
-          {error && <p role="alert" className={styles.error}>{error}</p>}
+          {error && <p role="alert" className={styles.error}>{t(error)}</p>}
           <LoginForm onModeChange={setMode} />
         </div>
       </section>
@@ -148,6 +152,7 @@ export function LoginScreen({ error }: { error: string | null }) {
 }
 
 export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void; onModeChange?: (mode: AuthMode) => void }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState("");
@@ -229,7 +234,9 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
   }
 
   function fieldError(field: AuthField) {
-    return submitted || touched[field] || (field === "passwordConfirm" && passwordConfirm.length > 0) ? errors[field] : undefined;
+    const showError = submitted || touched[field] || (field === "passwordConfirm" && passwordConfirm.length > 0);
+    const message = errors[field];
+    return showError && message ? t(message) : undefined;
   }
   function touch(field: AuthField) { setTouched(current => ({ ...current, [field]: true })); }
 
@@ -357,7 +364,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
     try {
       const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/auth/reset-password` });
       if (error) throw error;
-      setNotice("가입된 이메일이라면 비밀번호 재설정 안내가 도착합니다.");
+      setNotice(t("가입된 이메일이라면 비밀번호 재설정 안내가 도착합니다."));
     } catch (error) {
       setError({ action: "password-reset", message: authMessage(error) });
     } finally {
@@ -380,16 +387,16 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
 
   const modeLinks = (
     <div className={styles.links}>
-      <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? "이미 계정이 있나요?" : "처음이신가요?"}</span><strong>{signup ? "로그인" : "회원가입"}</strong></button>
+      <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? t("이미 계정이 있나요?") : t("처음이신가요?")}</span><strong>{signup ? t("로그인") : t("회원가입")}</strong></button>
       {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
-        {activeAction === "password-reset" ? <LoadingIndicator size="small" label="재설정 메일 전송 중…" /> : "비밀번호 재설정"}
+        {activeAction === "password-reset" ? <LoadingIndicator size="small" label={t("재설정 메일 전송 중…")} /> : t("비밀번호 재설정")}
       </button>}
     </div>
   );
 
   const socialSignIn = (
     <>
-      <div className={styles.socialDivider}>SNS 계정으로 간편 {signup ? "가입" : "로그인"}</div>
+      <div className={styles.socialDivider}>{signup ? t("SNS 계정으로 간편 가입") : t("SNS 계정으로 간편 로그인")}</div>
       <div className={styles.socialSignIn}>
         {socialSignInOptions.map(({ provider, label, pendingLabel, mark }) => (
           <button
@@ -398,40 +405,41 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
             className={styles.socialButton}
             data-provider={provider}
             data-connecting={activeAction === provider}
-            aria-label={label}
-            title={label}
+            aria-label={t(label)}
+            title={t(label)}
             onClick={() => startSocialSignIn(provider)}
             disabled={busy}
           >
             {activeAction === provider
-              ? <LoadingIndicator compact label={pendingLabel} />
+              ? <LoadingIndicator compact label={t(pendingLabel)} />
               : <Image src={mark} width={26} height={26} alt="" unoptimized />}
           </button>
         ))}
-        {socialError && <p role="alert" className={styles.error}>{error.message}</p>}
+        {socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
       </div>
     </>
   );
 
   return <>
-    <h1 className={styles.title}>나만의 <em>영화 아카이브</em><br />시작해볼까요?</h1>
+    <div className={styles.language}><LanguagePicker /></div>
+    <h1 className={styles.title}>{t("나만의")}{" "}<em>{t("영화 아카이브")}</em><br />{t("시작해볼까요?")}</h1>
     <form method="post" ref={formRef} className={styles.form} onSubmit={submit} noValidate>
       {signup && <div className={styles.field}>
-        <label htmlFor={`${id}-nickname`}>닉네임</label>
-        <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder="사용할 닉네임" required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname") || nicknameStatus === "taken"} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : nicknameStatus === "idle" || nicknameStatus === "unknown" ? undefined : `${id}-nickname-status`} />
+        <label htmlFor={`${id}-nickname`}>{t("닉네임")}</label>
+        <input id={`${id}-nickname`} name="nickname" autoComplete="nickname" placeholder={t("사용할 닉네임")} required maxLength={30} value={nickname} onChange={event => { setNickname(event.target.value); setError(null); }} onBlur={() => touch("nickname")} disabled={busy} aria-invalid={!!fieldError("nickname") || nicknameStatus === "taken"} aria-describedby={fieldError("nickname") ? `${id}-nickname-error` : nicknameStatus === "idle" || nicknameStatus === "unknown" ? undefined : `${id}-nickname-status`} />
         {fieldError("nickname")
           ? <p id={`${id}-nickname-error`} className={styles.fieldError}>{fieldError("nickname")}</p>
           : nicknameStatus !== "idle" && nicknameStatus !== "unknown" && <p id={`${id}-nickname-status`} aria-live="polite" className={nicknameStatus === "taken" ? styles.fieldError : nicknameStatus === "available" ? styles.success : styles.hint}>
-            {nicknameStatus === "taken" ? "이미 사용 중인 닉네임이에요." : nicknameStatus === "available" ? "사용할 수 있는 닉네임이에요." : "닉네임을 확인하는 중…"}
+            {nicknameStatus === "taken" ? t("이미 사용 중인 닉네임이에요.") : nicknameStatus === "available" ? t("사용할 수 있는 닉네임이에요.") : t("닉네임을 확인하는 중…")}
           </p>}
       </div>}
       <div className={styles.field}>
-        <label htmlFor={`${id}-email`}>이메일</label>
+        <label htmlFor={`${id}-email`}>{t("이메일")}</label>
         <input id={`${id}-email`} name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" required maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setError(null); setNotice(""); }} onBlur={() => touch("email")} disabled={busy} aria-invalid={!!fieldError("email")} aria-describedby={fieldError("email") ? `${id}-email-error` : signup ? `${id}-email-hint` : undefined} />
-        {fieldError("email") ? <p id={`${id}-email-error`} className={styles.fieldError}>{fieldError("email")}</p> : signup && <p id={`${id}-email-hint`} className={styles.hint}>인증번호를 받을 이메일 주소를 입력해 주세요.</p>}
+        {fieldError("email") ? <p id={`${id}-email-error`} className={styles.fieldError}>{fieldError("email")}</p> : signup && <p id={`${id}-email-hint`} className={styles.hint}>{t("인증번호를 받을 이메일 주소를 입력해 주세요.")}</p>}
       </div>
-      <PasswordField key={`${mode}-password`} name="password" label="비밀번호" value={password} onChange={value => { setPassword(value); setError(null); }} onBlur={() => touch("password")} disabled={busy} signup={signup} error={fieldError("password")} hint={signup ? "8자 이상으로 입력해 주세요." : undefined} />
-      {signup && <PasswordField key="password-confirm" name="passwordConfirm" label="비밀번호 확인" value={passwordConfirm} onChange={value => { setPasswordConfirm(value); setError(null); }} onBlur={() => touch("passwordConfirm")} disabled={busy} signup error={fieldError("passwordConfirm")} matched={passwordConfirm.length > 0 && password === passwordConfirm && !errors.password} />}
+      <PasswordField key={`${mode}-password`} name="password" label={t("비밀번호")} value={password} onChange={value => { setPassword(value); setError(null); }} onBlur={() => touch("password")} disabled={busy} signup={signup} error={fieldError("password")} hint={signup ? t("8자 이상으로 입력해 주세요.") : undefined} />
+      {signup && <PasswordField key="password-confirm" name="passwordConfirm" label={t("비밀번호 확인")} value={passwordConfirm} onChange={value => { setPasswordConfirm(value); setError(null); }} onBlur={() => touch("passwordConfirm")} disabled={busy} signup error={fieldError("passwordConfirm")} matched={passwordConfirm.length > 0 && password === passwordConfirm && !errors.password} />}
       {signup && (
         <SignupAgreements
           value={consent}
@@ -440,16 +448,16 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
           showError={showConsentError && !isCurrentSignupConsent(consent)}
         />
       )}
-      {error && !socialError && <p role="alert" className={styles.error}>{error.message}</p>}
+      {error && !socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
-      <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label="처리 중…" /> : signup ? "회원가입" : "로그인"}</button>
+      <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label={t("처리 중…")} /> : signup ? t("회원가입") : t("로그인")}</button>
       {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
       {!signup && (
         <p className={agreementStyles.loginNote}>
-          첫 소셜 로그인 시 가입 절차가 시작돼요.<br />
-          <a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>
+          {t("첫 소셜 로그인 시 가입 절차가 시작돼요.")}<br />
+          <a href="/terms" target="_blank" rel="noopener noreferrer">{t("이용약관")}</a>
           {" · "}
-          <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">{t("개인정보 처리방침")}</a>
         </p>
       )}
     </form>
@@ -461,14 +469,15 @@ function PasswordField({ name, label, value, onChange, onBlur, disabled, signup,
   onChange: (value: string) => void; onBlur: () => void; disabled: boolean; signup: boolean;
   error?: string; hint?: string; matched?: boolean;
 }) {
+  const { t } = useI18n();
   const id = useId();
   const [visible, setVisible] = useState(false);
-  const message = error || (matched ? "비밀번호가 일치해요." : hint);
+  const message = error || (matched ? t("비밀번호가 일치해요.") : hint);
   return <div className={styles.field}>
     <label htmlFor={id}>{label}</label>
     <div className={styles.passwordInput}>
       <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} minLength={signup ? 8 : 1} maxLength={128} required value={value} onChange={event => onChange(event.target.value)} onBlur={onBlur} disabled={disabled} aria-invalid={!!error} aria-describedby={message ? `${id}-message` : undefined} />
-      <button type="button" className={styles.visibilityButton} aria-label={`${label} ${visible ? "숨기기" : "보기"}`} aria-pressed={visible} onClick={() => setVisible(current => !current)} disabled={disabled}>{visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>
+      <button type="button" className={styles.visibilityButton} aria-label={visible ? t("{label} 숨기기", { label }) : t("{label} 보기", { label })} aria-pressed={visible} onClick={() => setVisible(current => !current)} disabled={disabled}>{visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>
     </div>
     <p id={`${id}-message`} className={error ? styles.fieldError : matched ? styles.success : styles.hint} aria-live="polite">{message}</p>
   </div>;

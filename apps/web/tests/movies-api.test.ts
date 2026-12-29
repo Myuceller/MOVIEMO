@@ -28,12 +28,12 @@ afterEach(() => {
 });
 
 function request(query = "") { return new Request(`http://localhost/api/movies${query}`); }
-function mockTmdb(result: unknown = listing) {
+function mockTmdb(result: unknown = listing, genreList = genres) {
   const calls: { url: URL; init?: RequestInit }[] = [];
   mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     calls.push({ url, init });
-    return Response.json(url.pathname.endsWith("/genre/movie/list") ? { genres } : result);
+    return Response.json(url.pathname.endsWith("/genre/movie/list") ? { genres: genreList } : result);
   });
   return calls;
 }
@@ -254,4 +254,83 @@ test("타임아웃을 504로 처리", async () => {
   const response = await listMovies(request());
   assert.equal(response.status, 504);
   assert.equal((await response.json()).error.code, "TMDB_TIMEOUT");
+});
+
+const englishGenres = [{ id: 878, name: "Science Fiction" }, { id: 18, name: "Drama" }];
+const englishMovie = { ...movie, title: "Interstellar", overview: "A journey through space" };
+
+test("영어 목록과 검색은 제목·줄거리를 영어로 받고 국내 개봉 범위와 장르 집계 키를 유지한다", async () => {
+  const calls = mockTmdb({ ...listing, results: [englishMovie] }, englishGenres);
+  for (const query of ["?scope=korea&language=en", "?query=Interstellar&language=en"]) {
+    const response = await listMovies(request(query));
+    assert.equal(response.status, 200);
+    const body: MovieListResponse = await response.json();
+    assert.equal(body.data[0].title, "Interstellar");
+    assert.equal(body.data[0].description, "A journey through space");
+    assert.deepEqual(body.data[0].genres, ["SF", "드라마"]);
+  }
+
+  assert.equal(calls.length, 4);
+  assert.ok(calls.every(({ url }) => url.searchParams.get("language") === "en-US"));
+  const discover = calls.find(({ url }) => url.pathname.endsWith("/discover/movie"));
+  const search = calls.find(({ url }) => url.pathname.endsWith("/search/movie"));
+  assert.equal(discover?.url.searchParams.get("region"), "KR");
+  assert.equal(search?.url.searchParams.has("region"), false);
+  assert.equal(search?.init?.cache, "no-store");
+});
+
+test("영어 상세는 영문 감독과 원제를 보존하고 줄거리가 비었을 때 영어 안내를 준다", async () => {
+  const calls = mockTmdb({
+    ...details,
+    title: " ",
+    overview: null,
+    genres: englishGenres,
+    credits: { crew: [{ job: "Director", name: "Christopher Nolan" }] },
+  });
+  const response = await movieDetail(request("/157336?language=en"), {
+    params: Promise.resolve({ id: "157336" }),
+  });
+  assert.equal(response.status, 200);
+  const { data } = await response.json();
+  assert.equal(data.title, movie.original_title);
+  assert.equal(data.director, "Christopher Nolan");
+  assert.deepEqual(data.genres, ["SF", "드라마"]);
+  assert.match(data.description, /synopsis/i);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.searchParams.get("language"), "en-US");
+  assert.equal(calls[0].url.searchParams.get("append_to_response"), "credits");
+});
+
+test("영어 요청에서 외부 오류의 상태와 코드가 유지되고 설명만 영어로 보인다", async () => {
+  mock.method(globalThis, "fetch", async () => Response.json({}, { status: 404 }));
+  const response = await movieDetail(request("/1?language=en"), { params: Promise.resolve({ id: "1" }) });
+  const { error } = await response.json();
+  assert.equal(response.status, 404);
+  assert.equal(error.code, "MOVIE_NOT_FOUND");
+  assert.match(error.message, /movie/i);
+  assert.doesNotMatch(error.message, /[가-힣]/);
+});
+
+test("빈 언어와 미지원 언어, 중복된 언어는 외부 요청 전에 거절한다", async () => {
+  const calls = mockTmdb();
+  for (const query of ["?language=", "?language=fr", "?language=ko&language=en"]) {
+    const list = await listMovies(request(query));
+    const detail = await movieDetail(request("/1" + query), { params: Promise.resolve({ id: "1" }) });
+    for (const response of [list, detail]) {
+      assert.equal(response.status, 400);
+      assert.equal((await response.json()).error.code, "INVALID_QUERY");
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("영어 화면에서도 한국과 일본의 영화 개봉 필터가 독립적으로 적용된다", async () => {
+  const calls = mockTmdb();
+  for (const country of ["KR", "JP"]) {
+    const response = await listMovies(request(`?language=en&scope=korea&region=${country}`));
+    assert.equal(response.status, 200);
+  }
+  const queries = calls.filter(({ url }) => url.pathname.endsWith("/discover/movie"));
+  assert.deepEqual(queries.map(({ url }) => url.searchParams.get("region")), ["KR", "JP"]);
+  assert.ok(queries.every(({ url }) => url.searchParams.get("language") === "en-US"));
 });

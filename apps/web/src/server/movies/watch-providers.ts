@@ -4,8 +4,8 @@ import { z } from "zod";
 import { tmdbRequest } from "@/server/tmdb/client";
 import {
   WATCH_PROVIDER_FRESHNESS_MS,
-  type KoreanMovieWatchAvailability,
-  type KoreanWatchAvailability,
+  type MovieWatchAvailability,
+  type WatchAvailability,
   type WatchProvider,
   type WatchService,
 } from "@/types/watch-providers";
@@ -13,7 +13,6 @@ import { readJustWatchOffers } from "./justwatch-offers";
 import { readKoreanStorefronts } from "./korean-storefronts";
 import { readWatchmodeKoreanSources, type KoreanWatchmodeSource } from "./watchmode-sources";
 
-const REGION = "KR";
 const MAX_PARALLEL_LOOKUPS = 4;
 
 const tmdbProviderSchema = z.object({
@@ -22,23 +21,24 @@ const tmdbProviderSchema = z.object({
   logo_path: z.string().nullish(),
 });
 
-const tmdbAvailabilitySchema = z.object({
-  results: z.object({
-    KR: z.object({
-      link: z.string().optional(),
-      flatrate: z.array(tmdbProviderSchema).optional(),
-      rent: z.array(tmdbProviderSchema).optional(),
-      buy: z.array(tmdbProviderSchema).optional(),
-      free: z.array(tmdbProviderSchema).optional(),
-      ads: z.array(tmdbProviderSchema).optional(),
-    }).optional(),
-  }),
+const tmdbOffersSchema = z.object({
+  link: z.string().optional(),
+  flatrate: z.array(tmdbProviderSchema).optional(),
+  rent: z.array(tmdbProviderSchema).optional(),
+  buy: z.array(tmdbProviderSchema).optional(),
+  free: z.array(tmdbProviderSchema).optional(),
+  ads: z.array(tmdbProviderSchema).optional(),
 });
-const tmdbServiceListSchema = z.object({ results: z.array(tmdbProviderSchema) });
+
+const tmdbServiceListSchema = z.object({
+  results: z.array(tmdbProviderSchema.extend({
+    display_priorities: z.record(z.string(), z.number()).optional(),
+  })),
+});
 
 type TmdbProvider = z.infer<typeof tmdbProviderSchema>;
 
-const providerNames: Record<number, string> = {
+const koreanProviderNames: Record<number, string> = {
   2: "Apple TV 스토어",
   3: "Google Play 영화",
   8: "넷플릭스",
@@ -64,55 +64,75 @@ const hopeNetflixRelease = {
   verifiedUntilMs: Date.parse("2026-12-16T00:00:00+09:00"),
 };
 
-function mapProvider(provider: TmdbProvider): WatchProvider {
+function getProviderName(providerId: number, name: string, region: string) {
+  if (region === "KR") {
+    return koreanProviderNames[providerId] ?? name;
+  }
+  return name;
+}
+
+function mapProvider(provider: TmdbProvider, region: string): WatchProvider {
   const providerId = provider.provider_id;
   const logoPath = provider.logo_path;
   return {
     id: providerId,
     serviceId: providerServiceIds[providerId] ?? providerId,
-    name: providerNames[providerId] ?? provider.provider_name,
+    name: getProviderName(providerId, provider.provider_name, region),
     logoUrl: logoPath && /^\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(logoPath)
       ? `https://image.tmdb.org/t/p/w92${logoPath}`
       : null,
   };
 }
 
-function mapOffers(providers: TmdbProvider[] = []) {
+function mapOffers(region: string, providers: TmdbProvider[] = []) {
   return [...new Map(providers.map((provider) => [
     provider.provider_id,
-    mapProvider(provider),
+    mapProvider(provider, region),
   ])).values()];
 }
 
-function getSourceUrl(link: string | undefined): string | null {
+function getSourceUrl(link: string | undefined, region: string): string | null {
   if (!link) {
     return null;
   }
   try {
     const url = new URL(link);
-    if (url.origin === "https://www.themoviedb.org" && url.pathname.startsWith("/movie/")) {
-      return url.href;
+    if (url.origin !== "https://www.themoviedb.org" || !url.pathname.startsWith("/movie/")) {
+      return null;
     }
+    if (url.username || url.password || url.searchParams.getAll("locale").some(code => code !== region)) {
+      return null;
+    }
+    url.searchParams.set("locale", region);
+    return url.href;
   } catch {
     // A malformed upstream link should not hide valid provider data.
   }
   return null;
 }
 
-export async function fetchKoreanWatchAvailability(
+async function fetchWatchAvailability(
   movieId: number,
+  region: string,
   readTime = Date.now,
-): Promise<KoreanWatchAvailability> {
+): Promise<WatchAvailability> {
+  // 영화별 응답은 전 세계 편성을 한 번에 준다. 선택한 국가가 비면 그대로 빈 목록을 반환한다.
+  const availabilitySchema = z.object({
+    results: z.object({ [region]: tmdbOffersSchema.optional() }),
+  });
   const [{ results }, watchmode] = await Promise.all([
-    tmdbRequest(`movie/${movieId}/watch/providers`, tmdbAvailabilitySchema, { revalidate: false }),
-    readWatchmodeKoreanSources(movieId, readTime),
+    tmdbRequest(`movie/${movieId}/watch/providers`, availabilitySchema, {
+      language: region === "KR" ? "ko" : "en",
+      revalidate: false,
+    }),
+    region === "KR" ? readWatchmodeKoreanSources(movieId, readTime) : null,
   ]);
-  const region = results[REGION];
+  const offers = results[region];
   const checkedAtMs = readTime();
-  const subscriptions = mapOffers(region?.flatrate);
+  const subscriptions = mapOffers(region, offers?.flatrate);
   let expiresAtMs = checkedAtMs + WATCH_PROVIDER_FRESHNESS_MS;
 
-  if (movieId === hopeNetflixRelease.movieId) {
+  if (region === "KR" && movieId === hopeNetflixRelease.movieId) {
     const { providerId, url, logoPath, releasedAtMs, verifiedUntilMs } = hopeNetflixRelease;
     const netflixSubscription = subscriptions.find((provider) => provider.id === providerId);
     if (netflixSubscription) {
@@ -122,21 +142,22 @@ export async function fetchKoreanWatchAvailability(
         provider_id: providerId,
         provider_name: "Netflix",
         logo_path: logoPath,
-      });
+      }, region);
       subscriptions.push({ ...netflix, url });
       expiresAtMs = Math.min(expiresAtMs, verifiedUntilMs);
     }
   }
 
-  const availability: KoreanWatchAvailability = {
+  const availability: WatchAvailability = {
+    region,
     checkedAt: new Date(checkedAtMs).toISOString(),
     expiresAt: new Date(expiresAtMs).toISOString(),
     subscriptions,
-    rentals: mapOffers(region?.rent),
-    purchases: mapOffers(region?.buy),
-    free: mapOffers(region?.free),
-    withAds: mapOffers(region?.ads),
-    sourceUrl: getSourceUrl(region?.link),
+    rentals: mapOffers(region, offers?.rent),
+    purchases: mapOffers(region, offers?.buy),
+    free: mapOffers(region, offers?.free),
+    withAds: mapOffers(region, offers?.ads),
+    sourceUrl: getSourceUrl(offers?.link, region),
   };
   if (watchmode && watchmode.expiresAtMs > checkedAtMs && supplementWithWatchmode(availability, watchmode.sources)) {
     availability.usesWatchmode = true;
@@ -145,21 +166,30 @@ export async function fetchKoreanWatchAvailability(
   return availability;
 }
 
-const inFlightAvailability = new Map<number, Promise<KoreanWatchAvailability>>();
+export function fetchKoreanWatchAvailability(movieId: number, readTime = Date.now) {
+  return fetchWatchAvailability(movieId, "KR", readTime);
+}
+
+const inFlightAvailability = new Map<string, Promise<WatchAvailability>>();
 
 // Share simultaneous checks without retaining a snapshot after the upstream
 // result. An expired or failed lookup never falls back to previous offers.
-export function getKoreanWatchAvailability(movieId: number) {
-  const existing = inFlightAvailability.get(movieId);
+export function getWatchAvailability(movieId: number, region: string) {
+  const key = `${region}:${movieId}`;
+  const existing = inFlightAvailability.get(key);
   if (existing) {
     return existing;
   }
 
-  const pending = fetchKoreanWatchAvailability(movieId).finally(
-    () => inFlightAvailability.delete(movieId),
+  const pending = fetchWatchAvailability(movieId, region).finally(
+    () => inFlightAvailability.delete(key),
   );
-  inFlightAvailability.set(movieId, pending);
+  inFlightAvailability.set(key, pending);
   return pending;
+}
+
+export function getKoreanWatchAvailability(movieId: number) {
+  return getWatchAvailability(movieId, "KR");
 }
 
 const providerNameAliases: Record<string, string> = {
@@ -235,14 +265,18 @@ function getWatchmodePriceKrw(source: KoreanWatchmodeSource, offerUrl: URL | nul
   return undefined;
 }
 
-function supplementWithWatchmode(availability: KoreanWatchAvailability, sources: KoreanWatchmodeSource[]) {
+function supplementWithWatchmode(availability: WatchAvailability, sources: KoreanWatchmodeSource[]) {
   let addedWatchmodeData = false;
   for (const source of sources) {
     const providerKey = getOfferProviderKey(source.name);
     const identityKey = providerKey === "appletvstore" && source.type === "sub" ? "appletvsubscription" : providerKey;
     const identity = watchmodeProviderIdentities.get(identityKey);
     const [providerId, logoPath] = identity ?? [-2_147_483_648 - source.source_id, null];
-    const provider = mapProvider({ provider_id: providerId, provider_name: source.name, logo_path: logoPath });
+    const provider = mapProvider({
+      provider_id: providerId,
+      provider_name: source.name,
+      logo_path: logoPath,
+    }, "KR");
     const offers = availability[watchmodeOfferGroups[source.type]];
     const existing = offers.find((offer) => offer.id === providerId || getOfferProviderKey(offer.name) === providerKey);
     const webUrl = source.web_url ? URL.parse(source.web_url) : null;
@@ -283,9 +317,9 @@ function mergeStorefrontOffers(...providerLists: WatchProvider[][]) {
   return [...merged.values()];
 }
 
-const inFlightMovieAvailability = new Map<number, Promise<KoreanMovieWatchAvailability>>();
+const inFlightKoreanMovieAvailability = new Map<number, Promise<MovieWatchAvailability>>();
 
-async function fetchKoreanMovieWatchAvailability(movieId: number): Promise<KoreanMovieWatchAvailability> {
+async function fetchKoreanMovieWatchAvailability(movieId: number): Promise<MovieWatchAvailability> {
   const [base, partner, direct] = await Promise.all([
     getKoreanWatchAvailability(movieId),
     readJustWatchOffers(movieId),
@@ -304,23 +338,35 @@ async function fetchKoreanMovieWatchAvailability(movieId: number): Promise<Korea
 }
 
 export function getKoreanMovieWatchAvailability(movieId: number) {
-  const existing = inFlightMovieAvailability.get(movieId);
+  const existing = inFlightKoreanMovieAvailability.get(movieId);
   if (existing) {
     return existing;
   }
 
   const pending = fetchKoreanMovieWatchAvailability(movieId).finally(
-    () => inFlightMovieAvailability.delete(movieId),
+    () => inFlightKoreanMovieAvailability.delete(movieId),
   );
-  inFlightMovieAvailability.set(movieId, pending);
+  inFlightKoreanMovieAvailability.set(movieId, pending);
   return pending;
+}
+
+export async function getMovieWatchAvailability(
+  movieId: number,
+  region: string,
+): Promise<MovieWatchAvailability> {
+  if (region === "KR") {
+    return getKoreanMovieWatchAvailability(movieId);
+  }
+
+  const availability = await getWatchAvailability(movieId, region);
+  return { ...availability, justWatchUrl: "https://www.justwatch.com/" };
 }
 
 export async function getWatchlistAvailability(
   movieIds: number[],
   readAvailability = getKoreanWatchAvailability,
 ) {
-  const movies: Record<string, KoreanWatchAvailability | null> = {};
+  const movies: Record<string, WatchAvailability | null> = {};
   for (let index = 0; index < movieIds.length; index += MAX_PARALLEL_LOOKUPS) {
     const batch = movieIds.slice(index, index + MAX_PARALLEL_LOOKUPS);
     await Promise.all(batch.map(async (movieId) => {
@@ -334,20 +380,28 @@ export async function getWatchlistAvailability(
   return { movies };
 }
 
-export async function listKoreanWatchServices(): Promise<WatchService[]> {
+export async function listWatchServices(region: string): Promise<WatchService[]> {
   const { results } = await tmdbRequest("watch/providers/movie", tmdbServiceListSchema, {
-    params: { watch_region: REGION },
+    params: { watch_region: region },
+    language: region === "KR" ? "ko" : "en",
     revalidate: 86_400,
   });
+  const regionalServices = results.filter(provider =>
+    !provider.display_priorities || Object.hasOwn(provider.display_priorities, region),
+  );
   const services = new Map<number, WatchService>();
-  for (const provider of mapOffers(results)) {
+  for (const provider of mapOffers(region, regionalServices)) {
     if (!services.has(provider.serviceId) || provider.id === provider.serviceId) {
       services.set(provider.serviceId, {
         id: provider.serviceId,
-        name: providerNames[provider.serviceId] ?? provider.name,
+        name: getProviderName(provider.serviceId, provider.name, region),
         logoUrl: provider.logoUrl,
       });
     }
   }
   return [...services.values()];
+}
+
+export function listKoreanWatchServices() {
+  return listWatchServices("KR");
 }

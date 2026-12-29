@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
@@ -57,6 +58,7 @@ function makeDraft(movieId: string, date: string): ArchiveLog {
 }
 
 function ViewingDay({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
@@ -70,18 +72,18 @@ function ViewingDay({ value, onChange }: { value: string; onChange: (value: stri
 
   return (
     <View style={styles.field}>
-      <Text style={uiStyles.subheading}>관람일</Text>
+      <Text style={uiStyles.subheading}>{t("관람일")}</Text>
       <View style={uiStyles.wrap}>
-        <Chip label="오늘" selected={value === today} onPress={() => select(today)} />
-        <Chip label="어제" selected={value === yesterday} onPress={() => select(yesterday)} />
-        <Chip label="기억나지 않음" selected={!value} onPress={() => select("")} />
+        <Chip label={t("오늘")} selected={value === today} onPress={() => select(today)} />
+        <Chip label={t("어제")} selected={value === yesterday} onPress={() => select(yesterday)} />
+        <Chip label={t("기억나지 않음")} selected={!value} onPress={() => select("")} />
       </View>
       <Pressable
-        accessibilityRole="button" accessibilityLabel="관람 날짜 선택" accessibilityState={{ expanded: !!month }}
+        accessibilityRole="button" accessibilityLabel={t("관람 날짜 선택")} accessibilityState={{ expanded: !!month }}
         style={[uiStyles.input, uiStyles.between]}
         onPress={() => setMonth(month ? null : (value || today).slice(0, 7))}
       >
-        <Text style={styles.date}>{value || "날짜 직접 선택"}</Text>
+        <Text style={styles.date}>{value || t("날짜 직접 선택")}</Text>
         <Ionicons name="calendar-outline" color={colors.text} size={18} />
       </Pressable>
       {month && <Calendar month={month} onMonth={setMonth} selected={value} onDay={select} />}
@@ -90,6 +92,7 @@ function ViewingDay({ value, onChange }: { value: string; onChange: (value: stri
 }
 
 function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (changes: Partial<ArchiveLog>) => void }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const [expanded, setExpanded] = useState(true);
@@ -104,23 +107,23 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
     <View style={styles.field}>
       <Pressable style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}>
-        <Text style={uiStyles.subheading}>장면을 더 자세히</Text>
-        <Text style={uiStyles.muted}>선택 {expanded ? "⌃" : "⌄"}</Text>
+        <Text style={uiStyles.subheading}>{t("장면을 더 자세히")}</Text>
+        <Text style={uiStyles.muted}>{t("선택 사항")} {expanded ? "⌃" : "⌄"}</Text>
       </Pressable>
-      {expanded && <Text style={uiStyles.muted}>음악, 화면, 이야기, 연출을 따로 평가해요.</Text>}
+      {expanded && <Text style={uiStyles.muted}>{t("음악, 화면, 이야기, 연출을 따로 평가해요.")}</Text>}
       {expanded && themes.map(({ key, label }) => {
         const score = draft.themes[key];
         return (
           <View key={key}>
             <View style={uiStyles.between}>
-              <Text style={styles.themeLabel}>{label}</Text>
+              <Text style={styles.themeLabel}>{t(label)}</Text>
               <Chip
-                label={score === undefined ? "＋ 평가 남기기" : "평가 지우기"}
+                label={score === undefined ? t("＋ 평가 남기기") : t("평가 지우기")}
                 onPress={() => changeScore(key, score === undefined ? 4 : undefined)}
               />
             </View>
             {score !== undefined && (
-              <Rating label={label + " 별점"} value={score} onChange={rating => changeScore(key, rating)} />
+              <Rating label={t("{label} 별점", { label: t(label) })} value={score} onChange={rating => changeScore(key, rating)} />
             )}
           </View>
         );
@@ -142,6 +145,7 @@ function RecordEditor({
   origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children,
   onDismissRecordHint,
 }: EditorProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors, isDark } = useAppearance();
@@ -222,11 +226,11 @@ function RecordEditor({
   }
 
   function submitLabel() {
-    if (saving) return "저장 중…";
-    if (hasConflict) return "최신 기록과 비교하기";
-    if (deleted) return "새 기록으로 저장";
-    if (conflicts?.length) return "작성한 내용으로 수정하기";
-    return original ? "기록 수정하기" : "나의 장면으로 저장";
+    if (saving) return t("저장 중…");
+    if (hasConflict) return t("최신 기록과 비교하기");
+    if (deleted) return t("새 기록으로 저장");
+    if (conflicts?.length) return t("작성한 내용으로 수정하기");
+    return original ? t("기록 수정하기") : t("나의 장면으로 저장");
   }
 
   const submitButton = (
@@ -247,16 +251,16 @@ function RecordEditor({
         <View pointerEvents={saving ? "none" : "auto"} style={styles.form}>
           {children}
           <View style={styles.field}>
-            <Text style={styles.section}>나의 기록</Text>
+            <Text style={styles.section}>{t("나의 기록")}</Text>
             <View style={uiStyles.wrap}>
-              <Text style={[styles.badge, history.length > 0 && styles.complete]}>{history.length ? "관람 완료" : "아직 안봄"}</Text>
-              <Text style={[styles.badge, hasRating && styles.complete]}>{hasRating ? "평가 완료" : "평가 전"}</Text>
+              <Text style={[styles.badge, history.length > 0 && styles.complete]}>{history.length ? t("관람 완료") : t("아직 안봄")}</Text>
+              <Text style={[styles.badge, hasRating && styles.complete]}>{hasRating ? t("평가 완료") : t("평가 전")}</Text>
             </View>
             <View style={[uiStyles.between, styles.wrapping]}>
-              <Text style={uiStyles.subheading}>이 영화, 어땠나요?</Text>
+              <Text style={uiStyles.subheading}>{t("이 영화, 어땠나요?")}</Text>
               <View style={styles.later}>
-                <Text style={uiStyles.muted}>별점은 나중에</Text>
-                <Switch accessibilityLabel="별점은 나중에" value={rateLater} trackColor={{ true: accent }}
+                <Text style={uiStyles.muted}>{t("별점은 나중에")}</Text>
+                <Switch accessibilityLabel={t("별점은 나중에")} value={rateLater} trackColor={{ true: accent }}
                   onValueChange={next => {
                     if (next) setDeferredRating(draft.rating);
                     setRateLater(next);
@@ -266,40 +270,40 @@ function RecordEditor({
             </View>
             <View pointerEvents={rateLater ? "none" : "auto"} accessibilityElementsHidden={rateLater}
               importantForAccessibility={rateLater ? "no-hide-descendants" : "auto"} style={rateLater && styles.disabled}>
-              <Rating label="나의 별점" value={draft.rating} onChange={changeRating} />
+              <Rating label={t("나의 별점")} value={draft.rating} onChange={changeRating} />
             </View>
             {draft.rating !== null && (
               <RatingComparison origin={origin} archive={snapshot.archive} movieId={movie.id} rating={draft.rating} />
             )}
           </View>
           <ViewingDay value={draft.watchedOn} onChange={watchedOn => update({ watchedOn })} />
-          {!validDate && <Text style={uiStyles.error}>오늘까지의 날짜를 골라 주세요.</Text>}
+          {!validDate && <Text style={uiStyles.error}>{t("오늘까지의 날짜를 골라 주세요.")}</Text>}
           <View style={styles.field}>
-            <Text style={uiStyles.subheading}>나의 티어</Text>
+            <Text style={uiStyles.subheading}>{t("나의 티어")}</Text>
             <View style={uiStyles.wrap}>
-              <Chip label="자동 분류" selected={!draft.tier} onPress={() => update({ tier: undefined })} />
+              <Chip label={t("자동 분류")} selected={!draft.tier} onPress={() => update({ tier: undefined })} />
               {personalTiers.map(tier => (
                 <Chip key={tier} label={tier} selected={tier === draft.tier} onPress={() => update({ tier })} />
               ))}
             </View>
           </View>
           <View style={styles.field}>
-            <Text style={uiStyles.subheading}>기억하고 싶은 이야기</Text>
+            <Text style={uiStyles.subheading}>{t("기억하고 싶은 이야기")}</Text>
             <TextInput
-              accessibilityLabel="리뷰"
+              accessibilityLabel={t("리뷰")}
               multiline
               editable={!saving}
               maxLength={5000}
               value={draft.review}
               onChangeText={review => update({ review })}
-              placeholder="어떤 장면이 오래 남았나요?"
+              placeholder={t("어떤 장면이 오래 남았나요?")}
               placeholderTextColor={colors.muted}
               style={[uiStyles.input, styles.review]}
             />
             <View style={uiStyles.between}>
-              <Text style={uiStyles.muted}>리뷰에 스포일러가 있어요</Text>
+              <Text style={uiStyles.muted}>{t("리뷰에 스포일러가 있어요")}</Text>
               <Switch
-                accessibilityLabel="스포일러 표시"
+                accessibilityLabel={t("스포일러 표시")}
                 value={draft.spoiler}
                 trackColor={{ true: accent }}
                 onValueChange={spoiler => update({ spoiler })}
@@ -309,7 +313,7 @@ function RecordEditor({
           <ScoreFields draft={draft} onChange={update} />
           {history.length > 0 && (
             <View style={styles.field}>
-              <Text style={uiStyles.subheading}>이 영화와의 기록 · {history.length}회</Text>
+              <Text style={uiStyles.subheading}>{t("이 영화와의 기록 · {count}회", { count: history.length })}</Text>
               {history.map(log => (
                 <Pressable
                   key={log.id}
@@ -319,23 +323,23 @@ function RecordEditor({
                   style={[styles.previous, log.id === original?.id && styles.activeEntry]}
                 >
                   <View style={uiStyles.between}>
-                    <Text style={styles.date}>{log.watchedOn || "관람일 미정"}</Text>
-                    <Text style={styles.date}>{log.rating == null ? "미평가" : "★ " + log.rating.toFixed(1)}</Text>
+                    <Text style={styles.date}>{log.watchedOn || t("관람일 미정")}</Text>
+                    <Text style={styles.date}>{log.rating == null ? t("미평가") : "★ " + log.rating.toFixed(1)}</Text>
                   </View>
-                  {!!log.review && <Text style={uiStyles.muted} numberOfLines={1}>{log.spoiler ? "스포일러 포함" : log.review}</Text>}
+                  {!!log.review && <Text style={uiStyles.muted} numberOfLines={1}>{log.spoiler ? t("스포일러 포함") : log.review}</Text>}
                 </Pressable>
               ))}
-              {original && <Action secondary label="＋ 재관람 기록 추가" onPress={() => selectEntry(undefined)} />}
+              {original && <Action secondary label={t("＋ 재관람 기록 추가")} onPress={() => selectEntry(undefined)} />}
             </View>
           )}
           {(error || loading) && <LoadNotice error={error} refresh={store.refresh} loading={loading} />}
-          {hasConflict && <Text accessibilityRole="alert" style={uiStyles.error}>저장된 기록이 바뀌었어요. 최신 내용을 확인해 주세요.</Text>}
-          {!hasConflict && deleted && <Text style={uiStyles.muted}>다른 곳에서 이 기록을 삭제했어요. 작성 중인 내용은 새 관람 기록으로 저장할 수 있어요.</Text>}
+          {hasConflict && <Text accessibilityRole="alert" style={uiStyles.error}>{t("저장된 기록이 바뀌었어요. 최신 내용을 확인해 주세요.")}</Text>}
+          {!hasConflict && deleted && <Text style={uiStyles.muted}>{t("다른 곳에서 이 기록을 삭제했어요. 작성 중인 내용은 새 관람 기록으로 저장할 수 있어요.")}</Text>}
           {!hasConflict && conflicts && (
             <View style={styles.field} accessibilityLiveRegion="polite">
-              <Text style={styles.date}>{conflicts.length ? "양쪽에서 수정한 항목이 있어요" : "최신 기록을 반영했어요. 확인 후 저장해 주세요."}</Text>
-              {conflicts.map(({ label, latestValue }) => <Text key={label} style={uiStyles.muted}>최신 {label} · {latestValue}</Text>)}
-              {conflicts.length > 0 && <Text style={uiStyles.muted}>저장하면 편집창에 입력한 내용으로 변경돼요.</Text>}
+              <Text style={styles.date}>{conflicts.length ? t("양쪽에서 수정한 항목이 있어요") : t("최신 기록을 반영했어요. 확인 후 저장해 주세요.")}</Text>
+              {conflicts.map(({ label, latestValue }) => <Text key={label} style={uiStyles.muted}>{t("최신 {label} · {value}", { label, value: latestValue })}</Text>)}
+              {conflicts.length > 0 && <Text style={uiStyles.muted}>{t("저장하면 편집창에 입력한 내용으로 변경돼요.")}</Text>}
             </View>
           )}
         </View>
@@ -353,7 +357,7 @@ function RecordEditor({
       {onDismissRecordHint && !showSaveHint && (
         <ScreenHint name="rating" onClose={onDismissRecordHint}>
           <View style={styles.hintRating}>
-            <Rating highlighted label="나의 별점" value={draft.rating} onChange={changeRating}
+            <Rating highlighted label={t("나의 별점")} value={draft.rating} onChange={changeRating}
               onSelectEnd={finishRatingSelection} />
           </View>
         </ScreenHint>
@@ -363,6 +367,7 @@ function RecordEditor({
 }
 
 export function RecordDialog(props: RecordDialogProps) {
+  const { region, t } = useI18n();
   const uiStyles = useUiStyles();
   const styles = useStyles();
   const { colors } = useAppearance();
@@ -404,14 +409,14 @@ export function RecordDialog(props: RecordDialogProps) {
       if (!controller.signal.aborted && result.id === movie.id) setDetails(result);
     }).catch(() => {});
     return () => controller.abort();
-  }, [origin, movie]);
+  }, [origin, movie, region, t]);
 
   function confirmDiscard(next: () => void) {
     if (saving) return;
     if (!dirty) return next();
-    Alert.alert("작성한 내용을 버릴까요?", "아직 저장하지 않은 내용이 있어요.", [
-      { text: "계속 작성", style: "cancel" },
-      { text: "버리기", style: "destructive", onPress: next },
+    Alert.alert(t("작성한 내용을 버릴까요?"), t("아직 저장하지 않은 내용이 있어요."), [
+      { text: t("계속 작성"), style: "cancel" },
+      { text: t("버리기"), style: "destructive", onPress: next },
     ]);
   }
 
@@ -462,10 +467,10 @@ export function RecordDialog(props: RecordDialogProps) {
         </ScrollView>
         <View style={[styles.footer, styles.actions]}>
           <View style={styles.flex}>
-            <Action secondary label="재관람 기록" disabled={saving} onPress={() => selectEntry(undefined)} />
+            <Action secondary label={t("재관람 기록")} disabled={saving} onPress={() => selectEntry(undefined)} />
           </View>
           <View style={styles.flex}>
-            <Action label="수정하기" disabled={saving} onPress={() => {
+            <Action label={t("수정하기")} disabled={saving} onPress={() => {
               setEditor({ ...editor, id: viewed.id, editing: true, version: editor.version + 1 });
             }} />
           </View>
@@ -482,9 +487,9 @@ export function RecordDialog(props: RecordDialogProps) {
         <KeyboardAvoidingView style={uiStyles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[uiStyles.between, styles.header]} accessibilityElementsHidden={showRecordHint}
             importantForAccessibility={showRecordHint ? "no-hide-descendants" : "auto"}>
-            <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? "나의 기록" : movie.title}</Text>
+            <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? t("나의 기록") : movie.title}</Text>
             <Pressable
-              disabled={saving} accessibilityRole="button" accessibilityLabel="기록 창 닫기"
+              disabled={saving} accessibilityRole="button" accessibilityLabel={t("기록 창 닫기")}
               onPress={() => confirmDiscard(onClose)} hitSlop={12}
             >
               <Ionicons name="close" size={28} color={colors.text} />

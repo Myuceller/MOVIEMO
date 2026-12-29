@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSyncExternalStore, type MouseEvent } from "react";
@@ -8,6 +9,8 @@ import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { RecordFilter } from "@/lib/collection-insights";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
+import { RegionPicker } from "@/components/appearance/region-picker";
+import { LanguagePicker } from "@/components/appearance/language-picker";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
@@ -20,16 +23,21 @@ import { workspaceViews as views, type View } from "./workspace-navigation";
 import styles from "./workspace-shell.module.css";
 
 const loadMemberHeader = () => import("./member-header-controls");
+function PendingAccount() {
+  const { t } = useI18n();
+  return <LoadingIndicator compact label={t("계정 확인 중…")} />;
+}
 const AuthControls = dynamic(() => loadMemberHeader().then(module => module.AuthControls), {
-  loading: () => <LoadingIndicator compact label="계정 확인 중…" />,
+  loading: PendingAccount,
 });
 const GlobalSearch = dynamic(() => loadMemberHeader().then(module => module.GlobalSearch), {
   loading: MovieSearchLink,
 });
 
 function MovieSearchLink() {
+  const { t } = useI18n();
   // 비회원과 세션 확인 중에는 검색 링크만 표시하고 영화 목록은 이동할 때 받는다.
-  return <Link className={styles.printNav} href="/films" prefetch={false} aria-label="영화 검색"><Search size={19} /></Link>;
+  return <Link className={styles.printNav} href="/films" prefetch={false} aria-label={t("영화 검색")}><Search size={19} /></Link>;
 }
 
 export function WorkspaceHeader({
@@ -52,6 +60,7 @@ export function WorkspaceHeader({
   accountLoading?: boolean;
   onGuestLogin?: (sameTab: boolean) => string | null | undefined;
 }) {
+  const { t } = useI18n();
   const { incomingRequests, incomingGroupInvitations } = socialSummary;
   const notificationCount = incomingRequests + incomingGroupInvitations;
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
@@ -94,26 +103,27 @@ export function WorkspaceHeader({
       </div>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <a href="#discover" className={styles.logo} aria-label="무비모 홈" onClick={event => {
+          <a href="#discover" className={styles.logo} aria-label={t("무비모 홈")} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();
             navigate("discover");
           }}>
-            <span className={styles.logoMark}><i /><i /><i /><i /></span>무비모
+            <span className={styles.logoMark}><i /><i /><i /><i /></span>
+            {t("무비모")}
           </a>
           <MainNav items={views} view={view ?? ""} navigate={navigate} extra={item => item.id === "friends" && notificationCount > 0 ? (
             <>
               <RequestBadge count={notificationCount} />
-              {incomingRequests > 0 && <span className="sr-only">받은 친구 요청 {incomingRequests}개</span>}
-              {incomingGroupInvitations > 0 && <span className="sr-only">받은 그룹 초대 {incomingGroupInvitations}개</span>}
+              {incomingRequests > 0 && <span className="sr-only">{t("받은 친구 요청 {count}개", { count: incomingRequests })}</span>}
+              {incomingGroupInvitations > 0 && <span className="sr-only">{t("받은 그룹 초대 {count}개", { count: incomingGroupInvitations })}</span>}
             </>
           ) : null} />
           <div className={styles.headerActions}>
-            <button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label="프린트룸" onClick={() => navigate("print")}>
-              <Printer size={17} /><span>프린트룸</span>
+            <button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label={t("프린트룸")} onClick={() => navigate("print")}>
+              <Printer size={17} /><span>{t("프린트룸")}</span>
             </button>
             {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={openProfile} /> : <MovieSearchLink />}
-            {!user && accountLoading && <LoadingIndicator compact label="계정 확인 중…" />}
+            {!user && accountLoading && <LoadingIndicator compact label={t("계정 확인 중…")} />}
             {user && (
               <AuthControls
                 user={user}
@@ -127,7 +137,7 @@ export function WorkspaceHeader({
             )}
             {!user && !accountLoading && (
               <Link className={styles.blackButton} prefetch={false} href={guestLoginHref} onClick={handleGuestLogin} onAuxClick={handleGuestLogin}>
-                로그인
+                {t("로그인")}
               </Link>
             )}
           </div>
@@ -138,15 +148,17 @@ export function WorkspaceHeader({
 }
 
 export function GuestNotice({ pending = false }: { pending?: boolean }) {
+  const { t } = useI18n();
   return (
     <p className={styles.guestNotice} data-pending={pending || undefined}>
-      로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요.{" "}
-      <Link href="/" prefetch={false}>무비모 소개 ↗</Link>
+      {t("로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요.")}{" "}
+      <Link href="/" prefetch={false}>{t("무비모 소개 ↗")}</Link>
     </p>
   );
 }
 
 export function WorkspaceFooter({ onDownloadBackup }: { onDownloadBackup?: () => void }) {
+  const { t } = useI18n();
   return (
     <footer className={styles.footer}>
       <div>
@@ -155,12 +167,14 @@ export function WorkspaceFooter({ onDownloadBackup }: { onDownloadBackup?: () =>
       </div>
       <div>
         <span>YOUR PERSONAL FILM ARCHIVE</span>
+        <LanguagePicker />
+        <RegionPicker />
         <PolicyLinks />
         <MovieCredits />
         <AnalyticsPreferences />
       </div>
       <button type="button" className={styles.textButton} onClick={onDownloadBackup} disabled={!onDownloadBackup}>
-        기록 백업 ↗
+        {t("기록 백업 ↗")}
       </button>
     </footer>
   );

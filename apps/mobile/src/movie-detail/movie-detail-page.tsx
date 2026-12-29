@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import {
@@ -52,6 +53,7 @@ export function MovieDetailPage({
 type MovieContentProps = MovieDetailPageProps & { isWide: boolean };
 
 function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { archive, toggleWatchlist, saving, ready } = useArchive();
   const offers = useWatchAvailability(baseUrl, movieId);
@@ -73,14 +75,14 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
         }
         const message = error instanceof Error && error.name === "Error"
           ? error.message
-          : "영화 정보를 불러오지 못했어요. 연결 상태를 확인해 주세요.";
+          : t("영화 정보를 불러오지 못했어요. 연결 상태를 확인해 주세요.");
         setRequest({ status: "error", message });
       }
     }
 
     void loadMovie();
     return () => controller.abort();
-  }, [baseUrl, movieId, retryCount]);
+  }, [baseUrl, movieId, retryCount, t]);
 
   function handleRetry() {
     setRequest({ status: "loading" });
@@ -88,14 +90,14 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
   }
 
   if (request.status === "loading") {
-    return <ActivityIndicator accessibilityLabel="영화 정보 불러오는 중" color="#ff4b21" />;
+    return <ActivityIndicator accessibilityLabel={t("영화 정보 불러오는 중")} color="#ff4b21" />;
   }
   if (request.status === "error") {
     return (
       <View style={styles.error}>
         <Text accessibilityRole="alert" style={styles.description}>{request.message}</Text>
         <Pressable accessibilityRole="button" onPress={handleRetry} style={styles.button}>
-          <Text style={styles.buttonText}>다시 시도</Text>
+          <Text style={styles.buttonText}>{t("다시 시도")}</Text>
         </Pressable>
       </View>
     );
@@ -105,17 +107,17 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
   const saved = archive.watchlist.includes(movie.id);
   const posterUrl = getHttpsUrl(movie.poster);
   const facts = [
-    { label: "개봉 연도", value: movie.year ?? "미정" },
-    { label: "감독", value: movie.director ?? "정보 없음" },
-    { label: "상영 시간", value: movie.runtime ? `${movie.runtime}분` : "정보 없음" },
-    { label: "장르", value: movie.genres.join(" / ") || "정보 없음" },
+    { label: t("개봉 연도"), value: movie.year ?? t("개봉 연도 미정") },
+    { label: t("감독"), value: movie.director ?? t("정보 없음") },
+    { label: t("상영 시간"), value: movie.runtime ? t("{runtime}분", { runtime: movie.runtime }) : t("정보 없음") },
+    { label: t("장르"), value: movie.genres.map(genre => t(genre)).join(" / ") || t("정보 없음") },
   ];
 
   return (
     <View style={isWide ? styles.wideDetail : styles.detail}>
       {posterUrl && (
         <Image
-          accessibilityLabel={`${movie.title} 포스터`}
+          accessibilityLabel={t("{title} 포스터", { title: movie.title })}
           accessible
           source={{ uri: posterUrl }}
           style={[styles.poster, isWide && styles.widePoster]}
@@ -135,26 +137,25 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
           ))}
         </View>
         <View style={styles.watchlist}>
-          <Action secondary disabled={!ready || saving} label={saved ? "♥ 보고 싶은 영화에서 빼기" : "♡ 보고 싶은 영화에 담기"}
+          <Action secondary disabled={!ready || saving} label={saved ? t("♥ 보고 싶은 영화에서 빼기") : t("♡ 보고 싶은 영화에 담기")}
             onPress={() => void toggleWatchlist(movie)} />
         </View>
-        <Text accessibilityRole="header" style={styles.heading}>줄거리</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t("줄거리")}</Text>
         <Text style={styles.description}>
-          {movie.description || "아직 등록된 줄거리가 없습니다."}
+          {movie.description || t("아직 등록된 줄거리가 없습니다.")}
         </Text>
         <MovieWatchAvailability offers={offers} title={movie.title} />
         <View style={styles.write}>
           <Text accessibilityRole="header" style={styles.heading}>
-            이 영화, 어떻게 기억하나요?
-          </Text>
-          <Text style={styles.prompt}>이 영화에 나만의 별점과 감상을 남겨보세요.</Text>
+            {t("이 영화, 어떻게 기억하나요?")}</Text>
+          <Text style={styles.prompt}>{t("이 영화에 나만의 별점과 감상을 남겨보세요.")}</Text>
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="별점·감상 기록하기"
+            accessibilityLabel={t("별점·감상 기록하기")}
             onPress={() => onRecord(movie)}
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           >
-            <Text style={styles.buttonText}>별점·감상 기록하기</Text>
+            <Text style={styles.buttonText}>{t("별점·감상 기록하기")}</Text>
           </Pressable>
         </View>
       </View>

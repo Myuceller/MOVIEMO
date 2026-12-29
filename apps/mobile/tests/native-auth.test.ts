@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
+import { getClientLocale, setClientLocale } from "@moviemo/i18n/store";
+import { authMessage } from "../src/auth/messages";
 import {
   acceptGuestEmailLink, requestGuestEmailLink, resendEmailChallenge, verifyEmailCode,
 } from "../src/auth/email";
@@ -24,6 +26,25 @@ const emptyDevice = {
     return { archive: { logs: [], watchlist: [], catalog: [] }, revision: 0 };
   },
 };
+
+test("게스트 계정 연결 실패는 오류 코드를 보존하면서 현재 언어로 복구 방법을 알려준다", context => {
+  const previousLocale = getClientLocale();
+  context.after(() => setClientLocale(previousLocale));
+  const failures = [
+    { code: "anonymous_provider_disabled", expected: /guest/i },
+    { code: "signup_pending", expected: /consent/i },
+    { code: "signup_account_mismatch", expected: /sign in/i },
+    { code: "device_backup_pending", expected: /backup/i },
+  ];
+  for (const { code, expected } of failures) {
+    const error = Object.freeze({ code });
+    setClientLocale("en");
+    assert.match(authMessage(error), expected);
+    setClientLocale("ko");
+    assert.match(authMessage(error), /[가-힣]/);
+    assert.equal(error.code, code);
+  }
+});
 
 function accountResponse(id: string, isAnonymous: boolean) {
   const payload = Buffer.from(JSON.stringify({

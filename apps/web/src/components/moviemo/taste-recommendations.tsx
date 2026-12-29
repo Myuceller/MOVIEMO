@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { useRecommendations, useViewingHistory } from "@/hooks/use-recommendations";
 import { takePage } from "@moviemo/domain/movie-recommendation";
@@ -23,6 +24,7 @@ export function TasteRecommendations({ movies, logs, isArchiveReady, archiveErro
   onOpenMovie: (movie: Movie) => void;
   onSeeAll: () => void;
 }) {
+  const { t } = useI18n();
   const [page, setPage] = useState(0);
   const history = useViewingHistory(movies, logs);
   const seeds = isArchiveReady ? history.getSeeds("overall") : [];
@@ -34,9 +36,9 @@ export function TasteRecommendations({ movies, logs, isArchiveReady, archiveErro
 
   function renderStatus() {
     if (!isArchiveReady) return <LoadState failed={Boolean(archiveError)} retry={() => void onLoadArchive?.()} />;
-    if (seeds.length === 0) return <p className={pageStyles.notice}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>;
+    if (seeds.length === 0) return <p className={pageStyles.notice}>{t("별점을 남기면 취향에 맞는 영화를 골라드릴게요.")}</p>;
     if (!recommendations || failed) return <LoadState failed={failed} retry={retry} />;
-    if (recommendations.length === 0) return <p className={pageStyles.notice}>새로 고를 영화를 찾지 못했어요.</p>;
+    if (recommendations.length === 0) return <p className={pageStyles.notice}>{t("새로 고를 영화를 찾지 못했어요.")}</p>;
     return null;
   }
 

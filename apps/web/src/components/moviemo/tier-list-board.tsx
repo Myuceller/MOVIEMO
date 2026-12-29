@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from "react";
 import { ArrowLeft, ArrowRight, Pencil, Plus, X } from "lucide-react";
@@ -28,8 +29,9 @@ type Gesture = {
 };
 
 export function TierListBoardSkeleton() {
+  const { t } = useI18n();
   return (
-    <div className={styles.board} role="status" aria-label="티어리스트를 불러오는 중" aria-busy="true">
+    <div className={styles.board} role="status" aria-label={t("티어리스트를 불러오는 중")} aria-busy="true">
       {[...defaultTierListRanks, null].map(rank => (
         <div key={rank?.id ?? "unranked"} className={styles.row} aria-hidden="true">
           <div className={styles.rank}>
@@ -58,6 +60,7 @@ export function TierListBoard({ content, editable = false, onChange }: {
   editable?: boolean;
   onChange?: (content: TierListContent) => void;
 }) {
+  const { t } = useI18n();
   const [isRankEditorOpen, setRankEditorOpen] = useState(false);
   const rankEditorId = useId();
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -320,34 +323,34 @@ export function TierListBoard({ content, editable = false, onChange }: {
   return <>
     {onChange && <div className={styles.boardToolbar}>
       <div className={styles.rankHeading}>
-        <h3>티어</h3>
+        <h3>{t("티어")}</h3>
         <div className={styles.rankActions}>
           <button type="button" disabled={!editable || content.ranks.length >= 20} onClick={addRank}>
-            <Plus size={16} aria-hidden="true" /> 티어 추가
+            <Plus size={16} aria-hidden="true" /> {t("티어 추가")}
           </button>
           <button type="button" disabled={!editable} aria-expanded={isRankEditorOpen} aria-controls={rankEditorId}
             onClick={() => setRankEditorOpen(open => !open)}>
-            <Pencil size={16} aria-hidden="true" /> 티어 수정
+            <Pencil size={16} aria-hidden="true" /> {t("티어 수정")}
           </button>
         </div>
       </div>
       <p className={styles.hint}>
-        <span className={styles.pointerHint}>포스터를 끌어 옮겨보세요</span>
-        <span className={styles.touchHint}>포스터를 길게 눌러 옮겨보세요</span>
+        <span className={styles.pointerHint}>{t("포스터를 끌어 옮겨보세요")}</span>
+        <span className={styles.touchHint}>{t("포스터를 길게 눌러 옮겨보세요")}</span>
       </p>
       <div id={rankEditorId} className={styles.rankManagerList} hidden={!isRankEditorOpen}>
         {content.ranks.map((rank, index) => <div className={styles.rankManagerRow} key={rank.id}>
-          <span>{rank.name || "이름 없는 티어"}</span>
+          <span>{rank.name || t("이름 없는 티어")}</span>
           <div>
-            <button type="button" disabled={index === 0} onClick={() => moveRank(rank.id, -1)} aria-label={`${rank.name} 위로 이동`}>↑</button>
-            <button type="button" disabled={index === content.ranks.length - 1} onClick={() => moveRank(rank.id, 1)} aria-label={`${rank.name} 아래로 이동`}>↓</button>
-            <button type="button" disabled={content.ranks.length === 1} onClick={() => removeRank(rank.id)} aria-label={`${rank.name} 삭제`}>삭제</button>
+            <button type="button" disabled={index === 0} onClick={() => moveRank(rank.id, -1)} aria-label={t("{name} 위로 이동", { name: rank.name })}>↑</button>
+            <button type="button" disabled={index === content.ranks.length - 1} onClick={() => moveRank(rank.id, 1)} aria-label={t("{name} 아래로 이동", { name: rank.name })}>↓</button>
+            <button type="button" disabled={content.ranks.length === 1} onClick={() => removeRank(rank.id)} aria-label={t("{name} 삭제", { name: rank.name })}>{t("삭제")}</button>
           </div>
         </div>)}
       </div>
     </div>}
     <div ref={boardRef} className={styles.board}>
-      {[...content.ranks, { id: "", name: "미분류" }].map((rank, index) => {
+      {[...content.ranks, { id: "", name: t("미분류") }].map((rank, index) => {
         const rankId = rank.id || null;
         const items = displayedItems.filter((item) => item.rankId === rankId);
         const hasMovies = items.length > 0;
@@ -365,7 +368,7 @@ export function TierListBoard({ content, editable = false, onChange }: {
             <div className={styles.rankLabel} data-rank-name={editable && rankId ? rank.name : undefined}>
               {editable && rankId
                 ? <textarea
-                    aria-label={`${rank.name || "이름 없는"} 등급 이름`}
+                    aria-label={t("{name} 등급 이름", { name: rank.name || t("이름 없는") })}
                     value={rank.name}
                     maxLength={30}
                     rows={1}
@@ -403,7 +406,7 @@ export function TierListBoard({ content, editable = false, onChange }: {
                   ? <button
                       type="button"
                       className={styles.posterButton}
-                      aria-label={`${item.movie.title} 순서 또는 티어 이동`}
+                      aria-label={t("{title} 순서 또는 티어 이동", { title: item.movie.title })}
                       tabIndex={isDragSource ? -1 : undefined}
                       onPointerDown={(event) => handlePosterPointerDown(event, item)}
                       onTouchStart={(event) => handlePosterTouchStart(event, item)}
@@ -413,14 +416,14 @@ export function TierListBoard({ content, editable = false, onChange }: {
                   : <div className={styles.posterStatic}>{posterContent}</div>}
               </div>;
             })}
-            {!hasMovies && <span className={styles.emptyRow}>{drag ? "여기에 놓기" : "아직 영화가 없어요"}</span>}
+            {!hasMovies && <span className={styles.emptyRow}>{drag ? t("여기에 놓기") : t("아직 영화가 없어요")}</span>}
           </div>
         </section>;
       })}
     </div>
     {drag && draggingItem && <div ref={dragPreviewRef} className={styles.dragPreview} style={{ left: drag.x, top: drag.y }} aria-hidden="true"><Image src={draggingItem.movie.poster} alt="" width={120} height={180} sizes="84px" /></div>}
     {selectedItem && <div className={styles.dialogBackdrop} onClick={() => setSelectedMovieId(null)}>
-      <div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-label={`${selectedItem.movie.title} 이동`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => {
+      <div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-label={t("{title} 이동", { title: selectedItem.movie.title })} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => {
         if (event.key === "Escape") { setSelectedMovieId(null); return; }
         if (event.key !== "Tab") return;
         const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
@@ -428,13 +431,13 @@ export function TierListBoard({ content, editable = false, onChange }: {
         if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons[buttons.length - 1].focus(); }
         else if (!event.shiftKey && document.activeElement === buttons[buttons.length - 1]) { event.preventDefault(); buttons[0].focus(); }
       }}>
-        <div className={styles.dialogHeading}><div><strong>{selectedItem.movie.title}</strong><p>티어와 순서를 선택해 주세요.</p></div><button type="button" aria-label="닫기" onClick={() => setSelectedMovieId(null)}><X size={18} /></button></div>
+        <div className={styles.dialogHeading}><div><strong>{selectedItem.movie.title}</strong><p>{t("티어와 순서를 선택해 주세요.")}</p></div><button type="button" aria-label={t("닫기")} onClick={() => setSelectedMovieId(null)}><X size={18} /></button></div>
         <div className={styles.orderActions}>
-          <button type="button" disabled={selectedIndex <= 0} onClick={() => moveSelectedMovie(selectedItem.rankId, selectedIndex - 1)}><ArrowLeft size={16} /> 앞으로</button>
-          <button type="button" disabled={selectedIndex >= selectedTierItems.length - 1} onClick={() => moveSelectedMovie(selectedItem.rankId, selectedIndex + 1)}><ArrowRight size={16} /> 뒤로</button>
+          <button type="button" disabled={selectedIndex <= 0} onClick={() => moveSelectedMovie(selectedItem.rankId, selectedIndex - 1)}><ArrowLeft size={16} /> {t("앞으로")}</button>
+          <button type="button" disabled={selectedIndex >= selectedTierItems.length - 1} onClick={() => moveSelectedMovie(selectedItem.rankId, selectedIndex + 1)}><ArrowRight size={16} /> {t("뒤로")}</button>
         </div>
-        <div className={styles.destinationLabel}>다른 티어로 이동</div>
-        <div className={styles.destinations}>{[...content.ranks, { id: "", name: "미분류" }].map((rank) => {
+        <div className={styles.destinationLabel}>{t("다른 티어로 이동")}</div>
+        <div className={styles.destinations}>{[...content.ranks, { id: "", name: t("미분류") }].map((rank) => {
           const rankId = rank.id || null;
           return <button type="button" key={rank.id || "unranked"} disabled={rankId === selectedItem.rankId} onClick={() => moveSelectedMovie(rankId, content.items.filter((item) => item.rankId === rankId).length)}>{rank.name}</button>;
         })}</div>

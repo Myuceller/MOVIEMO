@@ -1,9 +1,11 @@
+import { useI18n } from "@moviemo/i18n/client";
 import type { ReactNode } from "react";
 import styles from "./recommendation-page.module.css";
 
 export function RecommendationHeader({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   return <header className={styles.combinedHeader}>
-    <h1>오늘은 이 영화<br />어때요?</h1>
+    <h1>{t("오늘은 이 영화")}<br />{t("어때요?")}</h1>
     {children}
   </header>;
 }

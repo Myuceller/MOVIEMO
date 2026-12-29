@@ -1,3 +1,5 @@
+import { formatMonth } from "./language-preference";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -25,15 +27,19 @@ interface HeroProps {
   onFigureLayout: (bottom: number) => void;
 }
 
-function speech(ratedCount: number, hasCards: boolean) {
-  if (hasCards) return { text: "내 머릿속이 궁금해요?", action: "눌러서 취향 보기" };
-  if (!ratedCount) return { text: "기록이 쌓이면\n알려줄게요", action: "눌러서 예시 보기" };
+function useSpeech(ratedCount: number, hasCards: boolean) {
+  const { t } = useI18n();
+  if (hasCards) return { text: t("내 머릿속이 궁금해요?"), action: t("눌러서 취향 보기") };
+  if (!ratedCount) return { text: t("기록이 쌓이면\n알려줄게요"), action: t("눌러서 예시 보기") };
   const remaining = MIN_RATED - ratedCount;
-  const goal = remaining > 0 ? `${remaining}편만 더` : "조금 더";
-  return { text: `${goal} 알려주면 취향을 읽어볼게요`, action: "눌러서 내 기록 보기" };
+  const text = remaining > 0
+    ? t("{remaining}편만 더 알려주면 취향을 읽어볼게요", { remaining })
+    : t("조금 더 알려주면 취향을 읽어볼게요");
+  return { text, action: t("눌러서 내 기록 보기") };
 }
 
 export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, onSearch, onDiary, onTaste, onFigureLayout }: HeroProps) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
   const { archive, origin } = useArchive();
@@ -43,7 +49,7 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
   const preview = useMemo(() => monthlyPreview(archive.logs, archive.catalog, month), [archive.logs, archive.catalog, month]);
   const { ratedCount, insights } = taste;
   const hasCards = insights.length > 0;
-  const bubble = speech(ratedCount, hasCards);
+  const bubble = useSpeech(ratedCount, hasCards);
   const canRecommend = insights.some(insight => insight.id === "rank" || insight.id === "like");
   const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [bubbleHeight, setBubbleHeight] = useState(0);
@@ -79,11 +85,21 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
 
   return (
     <View style={styles.hero}>
-      <Text style={styles.eyebrow}>{hasCards ? `${ratedCount}편의 별점으로 분석했어요` : "나의 취향 분석"}</Text>
+      <Text style={styles.eyebrow}>{hasCards ? t("{ratedCount}편의 별점으로 분석했어요", { ratedCount }) : t("나의 취향 분석")}</Text>
       <Text style={styles.headline} accessibilityRole="header">
-        {hasCards ? "내가 몰랐던 내 취향\n" : "기록이 쌓이면,\n"}
-        <Text style={styles.accent}>{hasCards ? `${insights.length}가지` : "내 취향"}</Text>
-        {hasCards ? "를 찾았어요" : "이 보여요"}
+        {locale === "ko" ? (
+          <>
+            {hasCards ? "내가 몰랐던 내 취향\n" : "기록이 쌓이면,\n"}
+            <Text style={styles.accent}>{hasCards ? `${insights.length}가지` : "내 취향"}</Text>
+            {hasCards ? "를 찾았어요" : "이 보여요"}
+          </>
+        ) : (
+          <Text style={styles.accent}>
+            {hasCards
+              ? t("내가 몰랐던 내 취향 {count}가지를 찾았어요", { count: insights.length })
+              : t("기록이 쌓이면, 내 취향이 보여요")}
+          </Text>
+        )}
       </Text>
       <View style={[styles.stage, { height: deckOpen ? Math.max(stageHeight, 472) : stageHeight }]}
         onLayout={({ nativeEvent: { layout } }) => {
@@ -99,9 +115,9 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
             accessibilityRole="button" onLayout={event => setBubbleHeight(event.nativeEvent.layout.height)}>
             <View style={width >= 590 ? styles.sideTail : styles.tail} />
             <Text style={[styles.bubbleText, { color: isDark ? "#e6e7ff" : "#0d0f2e" }]}>
-              {showingRecommendation ? "오늘은 뭐 보지…?" : bubble.text}
+              {showingRecommendation ? t("오늘은 뭐 보지…?") : bubble.text}
             </Text>
-            <Text style={styles.bubbleAction}>{showingRecommendation ? "눌러서 추천받기" : bubble.action}</Text>
+            <Text style={styles.bubbleAction}>{showingRecommendation ? t("눌러서 추천받기") : bubble.action}</Text>
           </Pressable>
         )}
         {deckOpen && (
@@ -110,19 +126,22 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
       </View>
       {deckOpen ? (
         <View style={styles.hint}>
-          {hasCards && <Text style={styles.hintText}>카드를 누르면 자세히 볼 수 있어요</Text>}
+          {hasCards && <Text style={styles.hintText}>{t("카드를 누르면 자세히 볼 수 있어요")}</Text>}
         </View>
       ) : (
         <Pressable accessibilityRole="button" onPress={openDeck} style={styles.hint}>
-          <Text style={[styles.hintText, styles.underline]}>머리를 콕 눌러도 돼요. 안 아파요</Text>
+          <Text style={[styles.hintText, styles.underline]}>{t("머리를 콕 눌러도 돼요. 안 아파요")}</Text>
         </Pressable>
       )}
       <Pressable style={styles.primary} onPress={recordMovie} accessibilityRole="button">
         <Ionicons name="add" size={23} color={colors.onAction} />
-        <Text style={styles.primaryText}>영화 기록하기</Text>
+        <Text style={styles.primaryText}>{t("영화 기록하기")}</Text>
       </Pressable>
       <Pressable style={styles.month} onPress={onDiary} accessibilityRole="button">
-        <Text style={styles.monthTitle}>{Number(month.slice(5))}월의 장면  <Text style={styles.monthCount}>{preview.count}회</Text></Text>
+        <Text style={styles.monthTitle}>
+          {t("{month}의 장면", { month: formatMonth(month, locale) })}{"  "}
+          <Text style={styles.monthCount}>{t("{count}회", { count: preview.count })}</Text>
+        </Text>
         {preview.posters.length > 0 && (
           <View style={styles.posters}>
             {preview.posters.map(movie => <Poster key={movie.id} movie={movie} origin={origin} style={styles.thumbnail} />)}

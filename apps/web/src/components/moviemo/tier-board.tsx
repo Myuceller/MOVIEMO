@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
+import { formatPeriod } from "./date-labels";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Hand, X } from "lucide-react";
@@ -8,7 +10,6 @@ import type { ArchiveMovie } from "@/lib/archive-movies";
 import { ratingToTier, getTodayInSeoul, personalTiers, type FilmLog, type Tier } from "@/lib/scene-model";
 import {
   inPeriod,
-  periodLabel,
   periodYears,
   sortLogs,
   watchedDay,
@@ -68,6 +69,7 @@ export function TierBoard({
   onMove: (logId: string, tier: Tier) => void;
   disabled?: boolean;
 }) {
+  const { locale, t } = useI18n();
   const [titles, setTitles] = useState(false);
   const [sort, setSort] = useState<TierSort>("rating");
   const [period, setPeriod] = useState<Period>({ mode: "all" });
@@ -309,21 +311,21 @@ export function TierBoard({
           aria-pressed={titles}
           onClick={() => setTitles((value) => !value)}
         >
-          제목 보기
+          {t("제목 보기")}
         </button>
         <SortHelp open={menu === "help"} onToggle={() => toggle("help")} onClose={closeMenu} />
       </div>
       {!tipHidden && (
         <div className={styles.tip}>
           <Hand size={18} aria-hidden="true" />
-          <span>꾹 눌러 끌어서 티어를 옮겨요</span>
-          <button type="button" aria-label="안내 닫기" onClick={dismissTip}>
+          <span>{t("꾹 눌러 끌어서 티어를 옮겨요")}</span>
+          <button type="button" aria-label={t("안내 닫기")} onClick={dismissTip}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
       )}
       {period.mode !== "all" && shown.length === 0 && (
-        <p className={styles.emptyPeriod}>{periodLabel(period)}에 평가한 영화가 없어요.</p>
+        <p className={styles.emptyPeriod}>{t("{period}에 평가한 영화가 없어요.", { period: formatPeriod(period, locale) })}</p>
       )}
       {placed.map(({ tier, items }) => (
         <section
@@ -333,7 +335,7 @@ export function TierBoard({
           data-tier-drop={tier}
           data-empty={items.length === 0 || undefined}
           data-over={(drag?.over === tier && drag.over !== null) || undefined}
-          aria-label={`${tier} 티어 ${items.length}편`}
+          aria-label={t("{tier} 티어 {count}편", { tier, count: items.length })}
         >
           <strong className={styles.letter}>{tier}</strong>
           {items.length > 0 ? (
@@ -347,7 +349,7 @@ export function TierBoard({
                   <button
                     type="button"
                     className={styles.poster}
-                    aria-label={`${movie.title} 기록 열기`}
+                    aria-label={t("{title} 기록 열기", { title: movie.title })}
                     onContextMenu={(event) => event.preventDefault()}
                     onPointerDown={(event) => start(event, log, movie, tier)}
                     onPointerMove={(event) => move(event, movie)}
@@ -377,7 +379,7 @@ export function TierBoard({
               ))}
             </div>
           ) : (
-            <p className={styles.none}>{dragging ? "여기로 옮기기" : "비어 있어요"}</p>
+            <p className={styles.none}>{dragging ? t("여기로 옮기기") : t("비어 있어요")}</p>
           )}
         </section>
       ))}

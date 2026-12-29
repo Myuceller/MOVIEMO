@@ -1,3 +1,4 @@
+import { getTranslator } from "@moviemo/i18n";
 import { deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
 import type {
   FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
@@ -36,9 +37,10 @@ export function describePollVotes(
   candidate: Pick<GroupPollCandidate, "voteCount" | "voterIds">,
   isAnonymous: boolean,
   memberNames: ReadonlyMap<string, string>,
+  t = getTranslator("ko"),
 ) {
   if (typeof candidate.voteCount !== "number") return undefined;
-  const count = candidate.voteCount + "표";
+  const count = t("{count}표", { count: candidate.voteCount });
   if (isAnonymous || !candidate.voterIds) return count;
   const names = candidate.voterIds.map(id => memberNames.get(id)).filter(Boolean);
   return [count, ...names].join(" · ");

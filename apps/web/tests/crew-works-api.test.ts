@@ -70,6 +70,16 @@ test("rejects unknown roles", async () => {
   assert.equal((await requestWorks("?roles=producer")).status, 400);
 });
 
+test("제작진의 다른 작품과 장르 요청에도 같은 언어를 보낸다", async () => {
+  const urls = mockTmdb();
+  const response = await requestWorks("?roles=director&language=en");
+  assert.equal(response.status, 200);
+  assert.equal(urls.length, 3);
+  assert.ok(urls.every(url => url.searchParams.get("language") === "en-US"));
+  assert.equal((await requestWorks("?roles=director&language=en&language=ko")).status, 400);
+  assert.equal(urls.length, 3);
+});
+
 test("acclaimed lists are sorted by rating among widely rated films", async () => {
   const urls = mockTmdb();
   const response = await listMovies(new Request("http://localhost/api/movies?genreId=27&sort=acclaimed"));

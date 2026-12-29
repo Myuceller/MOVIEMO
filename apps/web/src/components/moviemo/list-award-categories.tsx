@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { ArrowUpRight, Check, ChevronDown, Trophy } from "lucide-react";
 import { useState } from "react";
 import type { AwardSeries, DiscoveryListItem, UnlinkedWinner } from "@/types/list-discovery";
@@ -14,10 +15,11 @@ interface CategoryProps {
 }
 
 export function UnlinkedWinners({ winners }: { winners: UnlinkedWinner[] }) {
+  const { t } = useI18n();
   return (
     <details className={styles.unlinkedWinners}>
-      <summary>과거 수상작 {winners.length}편 더 보기</summary>
-      <p>영화 정보를 확인 중인 작품은 관람률에 포함되지 않아요.</p>
+      <summary>{t("과거 수상작 {count}편 더 보기", { count: winners.length })}</summary>
+      <p>{t("영화 정보를 확인 중인 작품은 관람률에 포함되지 않아요.")}</p>
       {winners.map(winner => (
         <a
           key={winner.awardYear + winner.title}
@@ -27,7 +29,7 @@ export function UnlinkedWinners({ winners }: { winners: UnlinkedWinner[] }) {
         >
           <span>{winner.awardYear}</span>
           {winner.title}
-          <ArrowUpRight size={16} aria-label="출처 보기" />
+          <ArrowUpRight size={16} aria-label={t("출처 보기")} />
         </a>
       ))}
     </details>
@@ -35,21 +37,24 @@ export function UnlinkedWinners({ winners }: { winners: UnlinkedWinner[] }) {
 }
 
 export function AwardCategories({ award, items, listId, saved }: CategoryProps) {
+  const { t } = useI18n();
   const [isPickerOpen, setPickerOpen] = useState(false);
   const current = award.categories.find(category => category.id === listId);
   if (!current) return null;
 
   const firstYear = items.at(-1)?.awardYear;
   const lastYear = items[0]?.awardYear;
-  const yearRange = firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`;
+  const yearRange = firstYear && lastYear && firstYear !== lastYear
+    ? `${firstYear}–${lastYear}`
+    : firstYear;
   const summary = (
     <span className={styles.awardSummary}>
-      수상작 <strong>{items.length}편</strong>
-      {firstYear && lastYear && <span>{yearRange}년</span>}
+      {t("수상작")} <strong>{t("{count}편", { count: items.length })}</strong>
+      {yearRange && <span>{t("{year}년", { year: yearRange })}</span>}
     </span>
   );
   if (award.categories.length === 1) {
-    return <div className={styles.byline}>{current.label} {summary}</div>;
+    return <div className={styles.byline}>{t(current.label)} {summary}</div>;
   }
 
   const destination = saved ? "#saved-lists/" : "#lists/";
@@ -63,15 +68,15 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
         onClick={() => setPickerOpen(false)}
       >
         {isCurrent && <Check size={16} aria-hidden="true" />}
-        {category.label}
-        <span>{category.itemCount}편</span>
+        {t(category.label)}
+        <span>{t("{count}편", { count: category.itemCount })}</span>
       </a>
     );
   });
 
   return (
     <>
-      <nav className={styles.categoryBar} aria-label="시상 부문">
+      <nav className={styles.categoryBar} aria-label={t("시상 부문")}>
         {links}
       </nav>
       {summary}
@@ -84,15 +89,15 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
       >
         <Trophy size={22} aria-hidden="true" />
         <span className={styles.categorySelection}>
-          {current.label}
+          {t(current.label)}
           {summary}
         </span>
-        <span className={styles.changeCategory}>부문 변경</span>
+        <span className={styles.changeCategory}>{t("부문 변경")}</span>
         <ChevronDown size={20} aria-hidden="true" />
       </button>
       {isPickerOpen && (
-        <Modal title={award.name + " 부문 선택"} onClose={() => setPickerOpen(false)}>
-          <nav className={styles.categoryOptions} aria-label="시상 부문">
+        <Modal title={t("{award} 부문 선택", { award: t(award.name) })} onClose={() => setPickerOpen(false)}>
+          <nav className={styles.categoryOptions} aria-label={t("시상 부문")}>
             {links}
           </nav>
         </Modal>

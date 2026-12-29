@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -11,6 +12,7 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted }: {
   onSelectEnd?: () => void;
   highlighted?: boolean;
 }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const [width, setWidth] = useState(0);
@@ -32,7 +34,7 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted }: {
   return (
     <View style={styles.row}>
       <Pressable
-        accessibilityLabel={label + " 0.1점 낮추기"} accessibilityRole="button"
+        accessibilityLabel={t("{label} 0.1점 낮추기", { label })} accessibilityRole="button"
         style={stepStyle} onPress={() => step(-0.1)}
       >
         <Ionicons name="remove" size={19} color={textColor} />
@@ -41,7 +43,7 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted }: {
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: 5, now: rating, text: value === null ? "미평가" : rating.toFixed(1) }}
+        accessibilityValue={{ min: 0, max: 5, now: rating, text: value === null ? t("미평가") : rating.toFixed(1) }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={event => step(event.nativeEvent.actionName === "increment" ? 0.1 : -0.1)}
         style={styles.stars}
@@ -69,7 +71,7 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted }: {
         })}
       </View>
       <Pressable
-        accessibilityLabel={label + " 0.1점 높이기"} accessibilityRole="button"
+        accessibilityLabel={t("{label} 0.1점 높이기", { label })} accessibilityRole="button"
         style={stepStyle} onPress={() => step(0.1)}
       >
         <Ionicons name="add" size={19} color={textColor} />

@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
@@ -46,21 +49,22 @@ export function FriendsDirectorySkeleton({ incomingRequests = 0, isSummaryPendin
   isSummaryPending: boolean;
   children?: ReactNode;
 }) {
+  const { t } = useI18n();
   const hasRequests = incomingRequests > 0;
   return <>
     <VisibilityLineSkeleton />
     <div inert aria-hidden="true" className={styles.toolbar}>
       <div className={styles.search}>
         <Search size={18} />
-        <input readOnly placeholder="닉네임으로 친구 찾기" />
-        <button type="button">검색</button>
+        <input readOnly placeholder={t("닉네임으로 친구 찾기")} />
+        <button type="button">{t("검색")}</button>
       </div>
     </div>
     {children}
     {isSummaryPending ? <FriendsListSkeleton /> : (
       <section className={hasRequests ? styles.requestList : undefined} aria-busy="true">
         <h2 className={styles.sectionLabel}>
-          {hasRequests ? <>받은 요청 <span>{incomingRequests}</span></> : "친구"}
+          {hasRequests ? <>{t("받은 요청")}{" "}<span>{incomingRequests}</span></> : t("친구")}
         </h2>
         <PeopleSkeletons tab={hasRequests ? "incoming" : "friends"} count={hasRequests ? Math.min(incomingRequests, 10) : 4} />
       </section>

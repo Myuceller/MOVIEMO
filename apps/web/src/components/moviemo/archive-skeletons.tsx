@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { ChevronDown, Download, Printer, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { CalendarGrid } from "./calendar-grid";
@@ -15,22 +16,24 @@ export const FilmListsSkeleton = dynamic(() => import("./list-loading").then(mod
 export const TierListsSkeleton = dynamic(() => import("./list-loading").then(module => module.TierListsSkeleton));
 
 export function DiarySkeleton({ month }: { month: string }) {
+  const { t } = useI18n();
   return (
     <DiaryPage month={month}>
-      <span className="sr-only" role="status">관람 기록을 불러오고 있어요.</span>
+      <span className="sr-only" role="status">{t("관람 기록을 불러오고 있어요.")}</span>
       <CalendarGrid month={month} />
     </DiaryPage>
   );
 }
 
 export function PrintRoomSkeleton() {
+  const { t } = useI18n();
   return (
     <PrintRoomFrame>
       <div role="status">
-        <span className="sr-only">프린트룸을 불러오고 있어요.</span>
+        <span className="sr-only">{t("프린트룸을 불러오고 있어요.")}</span>
         <PrintPanel>
-          <button className={app.redButton} disabled><Printer size={17} />프린트 시작</button>
-          <button className={app.outlineButton} disabled><Download size={17} />한 장의 PNG로 저장</button>
+          <button className={app.redButton} disabled><Printer size={17} />{t("프린트 시작")}</button>
+          <button className={app.outlineButton} disabled><Download size={17} />{t("한 장의 PNG로 저장")}</button>
         </PrintPanel>
       </div>
       <div className={app.printStage} aria-hidden="true">
@@ -42,7 +45,7 @@ export function PrintRoomSkeleton() {
             <div className={styles.paperRow} />
           </div>
         </div>
-        <p className={app.printStatus}>옵션을 고르고 프린트 버튼을 눌러보세요.</p>
+        <p className={app.printStatus}>{t("옵션을 고르고 프린트 버튼을 눌러보세요.")}</p>
       </div>
     </PrintRoomFrame>
   );
@@ -65,21 +68,22 @@ function PendingFilter({ label }: { label: string }) {
 }
 
 export function VhsArchiveSkeleton() {
+  const { t } = useI18n();
   return (
     <div role="status">
-      <span className="sr-only">영화 기록을 불러오고 있어요.</span>
+      <span className="sr-only">{t("영화 기록을 불러오고 있어요.")}</span>
       <div aria-hidden="true" inert>
         <div className={archive.search}>
-          <Search size={18} /><span className={styles.searchHint}>영화 제목, 장르, 감상 검색</span>
+          <Search size={18} /><span className={styles.searchHint}>{t("영화 제목, 장르, 감상 검색")}</span>
         </div>
         <div className={strip.controls}>
-          <PendingFilter label="본 날짜 순" />
-          <button className={strip.toggle} disabled>다시 본 영화 <b>…</b></button>
-          <PendingFilter label="10편씩" />
+          <PendingFilter label={t("본 날짜 순")} />
+          <button className={strip.toggle} disabled>{t("다시 본 영화")} <b>…</b></button>
+          <PendingFilter label={t("10편씩")} />
         </div>
-        <p className={archive.resultCount}>전체 …편</p>
+        <p className={archive.resultCount}>{t("전체 …편")}</p>
         <section className={archive.group}>
-          <div className={archive.month}><span className={styles.month} /><span>…편</span></div>
+          <div className={archive.month}><span className={styles.month} /><span>{t("…편")}</span></div>
           {Array.from({ length: 4 }, (_, index) => (
             <div className={archive.row} key={index}>
               <span className={styles.day} />

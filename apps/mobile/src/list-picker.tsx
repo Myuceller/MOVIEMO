@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TMDB_MOVIE_GENRES } from "@moviemo/domain";
@@ -19,6 +20,7 @@ interface ListPickerProps {
 const watchedPageSize = 10;
 
 export function ListPicker({ ranks, items, onAdd, onRemove }: ListPickerProps) {
+  const { t } = useI18n();
   const { archive, origin } = useArchive();
   const styles = useStyles();
   const ui = useUiStyles();
@@ -66,72 +68,72 @@ export function ListPicker({ ranks, items, onAdd, onRemove }: ListPickerProps) {
     <View style={styles.picker}>
       {ranks && (
         <>
-          <Text style={ui.subheading}>영화 추가 · {items.length}편</Text>
-          <Text style={ui.muted}>영화를 누르면 선택한 등급에 바로 담겨요.</Text>
+          <Text style={ui.subheading}>{t("영화 추가 · {count}편", { count: items.length })}</Text>
+          <Text style={ui.muted}>{t("영화를 누르면 선택한 등급에 바로 담겨요.")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.options}>
-            <Chip label="미분류" selected={targetRank === null} onPress={() => setRankId(null)} />
+            <Chip label={t("미분류")} selected={targetRank === null} onPress={() => setRankId(null)} />
             {ranks.map(rank => (
-              <Chip key={rank.id} label={rank.name || "이름 없는 등급"} selected={targetRank === rank.id}
+              <Chip key={rank.id} label={rank.name || t("이름 없는 등급")} selected={targetRank === rank.id}
                 onPress={() => setRankId(rank.id)} />
             ))}
           </ScrollView>
         </>
       )}
       <View style={ui.wrap}>
-        <Chip label="내가 본 영화" selected={watched} onPress={() => switchSource(true)} />
-        <Chip label="전체 검색" selected={!watched} onPress={() => switchSource(false)} />
+        <Chip label={t("내가 본 영화")} selected={watched} onPress={() => switchSource(true)} />
+        <Chip label={t("전체 검색")} selected={!watched} onPress={() => switchSource(false)} />
       </View>
       <SearchBox term={term} onChange={text => catalog.update({ term: text })} />
       {watched && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.options}>
-          <Chip label={"관람일순" + (order.startsWith("watched") ? (order === "watched-asc" ? " ↑" : " ↓") : "")}
+          <Chip label={t("관람일순") + (order.startsWith("watched") ? (order === "watched-asc" ? " ↑" : " ↓") : "")}
             selected={order.startsWith("watched")}
             onPress={() => changeOrder(order === "watched-desc" ? "watched-asc" : "watched-desc")} />
-          <Chip label={"내 별점순" + (order.startsWith("rating") ? (order === "rating-asc" ? " ↑" : " ↓") : "")}
+          <Chip label={t("내 별점순") + (order.startsWith("rating") ? (order === "rating-asc" ? " ↑" : " ↓") : "")}
             selected={order.startsWith("rating")}
             onPress={() => changeOrder(order === "rating-desc" ? "rating-asc" : "rating-desc")} />
-          <Chip label="가나다순" selected={order === "title"} onPress={() => changeOrder("title")} />
-          <Chip label="최근 기록순" selected={order === "recorded"} onPress={() => changeOrder("recorded")} />
+          <Chip label={t("가나다순")} selected={order === "title"} onPress={() => changeOrder("title")} />
+          <Chip label={t("최근 기록순")} selected={order === "recorded"} onPress={() => changeOrder("recorded")} />
         </ScrollView>
       )}
       {ranks && (
         <View style={styles.options}>
           <YearFilter key={String(watched)} year={year} onChange={value => catalog.update({ year: value })} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.options}>
-            <Chip label="모든 장르" selected={!genre} onPress={() => changeGenre()} />
+            <Chip label={t("모든 장르")} selected={!genre} onPress={() => changeGenre()} />
             {genres.map(name => (
-              <Chip key={name} label={name} selected={genre === name} onPress={() => changeGenre(genre === name ? undefined : name)} />
+              <Chip key={name} label={t(name)} selected={genre === name} onPress={() => changeGenre(genre === name ? undefined : name)} />
             ))}
           </ScrollView>
         </View>
       )}
       <View style={ui.between}>
-        <Text style={ui.muted}>{watched ? matches.length : results.length}편</Text>
+        <Text style={ui.muted}>{t("{count}편", { count: watched ? matches.length : results.length })}</Text>
         <Pressable disabled={!selectable.length} accessibilityRole="button" style={styles.bulk}
           onPress={() => onAdd(selectable.map(row => row.movie), targetRank)}>
           <Text style={selectable.length ? styles.bulkText : ui.muted}>
-            {watched && !ranks ? "전체 담기" : "이 페이지 담기"} · {selectable.length}편
+            {watched && !ranks ? t("전체 담기") : t("이 페이지 담기")} · {t("{count}편", { count: selectable.length })}
           </Text>
         </Pressable>
       </View>
       {!watched && <CatalogStatus catalog={catalog} />}
-      {watched && !matches.length && <Text style={ui.muted}>조건에 맞는 영화가 없어요.</Text>}
+      {watched && !matches.length && <Text style={ui.muted}>{t("조건에 맞는 영화가 없어요.")}</Text>}
       {results.map(({ movie, log }) => {
         const added = selected.has(movie.id);
         return (
           <Pressable key={movie.id} accessibilityRole="button" accessibilityState={{ selected: added }}
-            accessibilityLabel={movie.title + (added ? " 목록에서 제거" : " 담기")}
+            accessibilityLabel={added ? t("{title} 목록에서 제거", { title: movie.title }) : t("{title} 담기", { title: movie.title })}
             style={[styles.movie, added && styles.added]}
             onPress={() => added ? onRemove(movie.id) : onAdd([movie], targetRank)}>
             <Poster origin={origin} movie={movie} style={styles.poster} />
             <View style={styles.details}>
               <Text style={ui.subheading} numberOfLines={2}>{movie.title}</Text>
               <Text style={ui.muted}>
-                {log ? (log.watchedOn || "관람일 미정") + " · " + (log.rating === null ? "미평가" : "★ " + log.rating.toFixed(1))
-                  : movie.year ?? "개봉일 미정"}
+                {log ? (log.watchedOn || t("관람일 미정")) + " · " + (log.rating === null ? t("미평가") : "★ " + log.rating.toFixed(1))
+                  : movie.year ?? t("개봉일 미정")}
               </Text>
             </View>
-            <Text style={added ? styles.bulkText : ui.muted}>{added ? "✓ 담김" : "＋ 담기"}</Text>
+            <Text style={added ? styles.bulkText : ui.muted}>{added ? t("✓ 담김") : t("＋ 담기")}</Text>
           </Pressable>
         );
       })}

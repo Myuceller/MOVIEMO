@@ -1,8 +1,9 @@
 import "server-only";
+import type { Locale } from "@moviemo/i18n";
 import { z } from "zod";
 import { getTodayInSeoul } from "@/lib/scene-model";
 import { tmdbRequest } from "@/server/tmdb/client";
-import { mapMovie } from "@/server/tmdb/mapper";
+import { createMovieListMapper } from "@/server/tmdb/mapper";
 import { genresSchema, movieListItemSchema } from "@/server/tmdb/schemas";
 import type { CrewRole, CrewWorks } from "@moviemo/types";
 
@@ -35,12 +36,12 @@ function findPerson(crew: Credit[], role: CrewRole): Credit | undefined {
   return (role === "writer" && candidates.find(credit => directorIds.has(credit.id))) || candidates[0];
 }
 
-export async function getCrewWorks(movieId: number, roles: CrewRole[]): Promise<CrewWorks[]> {
+export async function getCrewWorks(movieId: number, roles: CrewRole[], language: Locale): Promise<CrewWorks[]> {
   const [{ crew }, { genres }] = await Promise.all([
-    tmdbRequest(`movie/${movieId}/credits`, creditsSchema, { revalidate: ONE_DAY_SECONDS }),
-    tmdbRequest("genre/movie/list", genresSchema, { revalidate: ONE_DAY_SECONDS }),
+    tmdbRequest(`movie/${movieId}/credits`, creditsSchema, { language, revalidate: ONE_DAY_SECONDS }),
+    tmdbRequest("genre/movie/list", genresSchema, { language, revalidate: ONE_DAY_SECONDS }),
   ]);
-  const genreNames = new Map(genres.map(genre => [genre.id, genre.name]));
+  const mapMovie = createMovieListMapper(genres, language);
   const today = getTodayInSeoul();
   const people = roles.flatMap(role => {
     const person = findPerson(crew, role);
@@ -48,7 +49,10 @@ export async function getCrewWorks(movieId: number, roles: CrewRole[]): Promise<
   });
 
   return Promise.all(people.map(async ({ role, person }) => {
-    const filmography = await tmdbRequest(`person/${person.id}/movie_credits`, filmographySchema, { revalidate: ONE_DAY_SECONDS });
+    const filmography = await tmdbRequest(`person/${person.id}/movie_credits`, filmographySchema, {
+      language,
+      revalidate: ONE_DAY_SECONDS,
+    });
     const works = filmography.crew.filter(work =>
       JOBS_BY_ROLE[role].includes(work.job)
       && work.id !== movieId
@@ -64,7 +68,7 @@ export async function getCrewWorks(movieId: number, roles: CrewRole[]): Promise<
     return {
       role,
       person: { id: person.id, name: person.name },
-      movies: uniqueWorks.map(work => mapMovie(work, work.genre_ids.flatMap(genreId => genreNames.get(genreId) ?? []))),
+      movies: uniqueWorks.map(mapMovie),
     };
   }));
 }

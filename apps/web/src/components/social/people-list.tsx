@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { PeopleSkeletons } from "./people-skeletons";
@@ -27,6 +28,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
   emptyContent: ReactNode;
   onOpenProfile: (profileId: string) => void;
 }) {
+  const { t } = useI18n();
   const { list, page, setPage, retry } = people;
   const listTop = useRef<HTMLDivElement>(null);
 
@@ -37,7 +39,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
   }
 
   return <div ref={listTop} className={styles.results} tabIndex={-1}>
-    {list.error && <div className={styles.error} role="alert">{list.error} <button type="button" onClick={retry}>다시 시도</button></div>}
+    {list.error && <div className={styles.error} role="alert">{list.error} <button type="button" onClick={retry}>{t("다시 시도")}</button></div>}
     {list.loading && <PeopleSkeletons tab={people.tab} count={loadingCount} />}
     {list.data && <>
       <div className={styles.people}>
@@ -46,7 +48,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
             <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
             <span>
               <strong>{person.displayName}</strong>
-              <small>{person.canViewCollection ? `평가 ${person.ratedCount ?? 0}편 · 리뷰 ${person.reviewCount ?? 0}개` : "비공개 컬렉션"}</small>
+              <small>{person.canViewCollection ? t("평가 {movies}편 · 리뷰 {reviews}개", { movies: person.ratedCount ?? 0, reviews: person.reviewCount ?? 0 }) : t("비공개 컬렉션")}</small>
             </span>
           </button>
           <FriendshipActions userId={userId} person={person} />

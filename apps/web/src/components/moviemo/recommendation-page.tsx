@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useNewGenreMovies } from "@/hooks/use-new-genre-movies";
@@ -30,7 +31,8 @@ function SectionHeading({ title, children }: { title: string; children?: React.R
 }
 
 function RefreshButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" className={styles.textButton} onClick={onClick}>새로 고르기 <RefreshCw size={14} /></button>;
+  const { t } = useI18n();
+  return <button type="button" className={styles.textButton} onClick={onClick}>{t("새로 고르기")} <RefreshCw size={14} /></button>;
 }
 
 /** The recommendation that weighs every category, plus films from genres not watched yet. */
@@ -68,33 +70,35 @@ interface CombinedProps {
 }
 
 function CombinedTop({ history, picks, watchlist, onOpenMovie }: CombinedProps & { history: ViewingHistory }) {
+  const { t } = useI18n();
   const { hasSeeds, recommendations, failed, retry, hero, followedTitle } = picks;
   return <>
     <RecommendationHeader>
       {hasSeeds
         ? <Basis categories={history.categories} />
-        : <p className={styles.lead}>별점을 남기면 취향에 맞는 영화를 골라드릴게요.</p>}
+        : <p className={styles.lead}>{t("별점을 남기면 취향에 맞는 영화를 골라드릴게요.")}</p>}
     </RecommendationHeader>
 
     {picks.isLoading && <RecommendationHeroSkeleton />}
     {failed && <LoadState failed retry={retry} />}
-    {hasSeeds && recommendations?.length === 0 && !failed && <p className={styles.notice}>새로 고를 영화를 찾지 못했어요.</p>}
+    {hasSeeds && recommendations?.length === 0 && !failed && <p className={styles.notice}>{t("새로 고를 영화를 찾지 못했어요.")}</p>}
     {hero && <RecommendationHero recommendation={hero} followedTitle={followedTitle(hero.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />}
   </>;
 }
 
 function CombinedLists({ picks, watchlist, onOpenMovie }: CombinedProps) {
+  const { t } = useI18n();
   const { rest, newPicks, followedTitle, showNextPage } = picks;
   if (picks.isLoading) return <RecommendationListSkeleton />;
   return <>
     {rest.length > 0 && <section>
-      <SectionHeading title="취향에 맞는 영화"><RefreshButton onClick={showNextPage} /></SectionHeading>
+      <SectionHeading title={t("취향에 맞는 영화")}><RefreshButton onClick={showNextPage} /></SectionHeading>
       {rest.map(item => <RecommendationRow key={item.movie.id} recommendation={item} followedTitle={followedTitle(item.links[0].movieId)} watchlist={watchlist} onOpenMovie={onOpenMovie} />)}
     </section>}
 
     {newPicks.length > 0 && <section>
-      <SectionHeading title="오늘은 새롭게">
-        {rest.length > 0 ? <small>평소에 안 보던 장르</small> : <RefreshButton onClick={showNextPage} />}
+      <SectionHeading title={t("오늘은 새롭게")}>
+        {rest.length > 0 ? <small>{t("평소에 안 보던 장르")}</small> : <RefreshButton onClick={showNextPage} />}
       </SectionHeading>
       <NewGenrePicks picks={newPicks} watchlist={watchlist} onOpenMovie={onOpenMovie} />
     </section>}

@@ -1,27 +1,36 @@
+import { getTranslator, type Locale } from "@moviemo/i18n";
 import { publicPageMetadata } from "@/lib/public-metadata";
 import { siteUrl } from "@/lib/site-url";
 import type { MovieDetail } from "@/types/movie";
 
 function getSynopsis(movie: MovieDetail) {
   const synopsis = movie.description.trim();
-  return synopsis && synopsis !== "아직 등록된 줄거리가 없습니다." ? synopsis : undefined;
+  const t = getTranslator("en");
+  const placeholder = t("아직 등록된 줄거리가 없습니다.");
+  if (!synopsis || synopsis === placeholder || synopsis === "아직 등록된 줄거리가 없습니다.") {
+    return undefined;
+  }
+  return synopsis;
 }
 
-export function buildMovieMetadata(movie: MovieDetail) {
+export function buildMovieMetadata(movie: MovieDetail, locale: Locale = "ko") {
+  const t = getTranslator(locale);
   const year = movie.year ? ` (${movie.year})` : "";
   const synopsis = getSynopsis(movie);
   const description = synopsis?.slice(0, 160) ||
-    `영화 ‘${movie.title}’의 작품 정보를 확인하고 나만의 별점과 감상을 기록해 보세요.`;
+    t("영화 ‘{title}’의 작품 정보를 확인하고 나만의 별점과 감상을 기록해 보세요.", { title: movie.title });
 
   return publicPageMetadata({
-    title: `${movie.title}${year} — 영화 정보와 감상 기록`,
+    locale,
+    title: t("{title}{year} — 영화 정보와 감상 기록", { title: movie.title, year }),
     description,
     path: `/movies/${movie.id}`,
-    image: movie.poster ? { url: movie.poster, alt: `${movie.title} 포스터` } : undefined,
+    image: movie.poster ? { url: movie.poster, alt: t("{title} 포스터", { title: movie.title }) } : undefined,
   });
 }
 
-export function buildMovieStructuredData(movie: MovieDetail) {
+export function buildMovieStructuredData(movie: MovieDetail, locale: Locale = "ko") {
+  const t = getTranslator(locale);
   const directors = movie.director?.split(", ").map(name => ({ "@type": "Person", name }));
   return {
     "@context": "https://schema.org",
@@ -32,7 +41,7 @@ export function buildMovieStructuredData(movie: MovieDetail) {
     datePublished: movie.year?.toString(),
     director: directors,
     duration: movie.runtime ? `PT${movie.runtime}M` : undefined,
-    genre: movie.genres.length ? movie.genres : undefined,
+    genre: movie.genres.length ? movie.genres.map(genre => t(genre)) : undefined,
     image: movie.poster ?? undefined,
     description: getSynopsis(movie),
   };
