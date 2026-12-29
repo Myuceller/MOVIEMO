@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { networkInterfaces } from "node:os";
+import { posterWidth, thumbnailWidths } from "./src/lib/image-loader";
 
 // Allow phones on the same network to load dev assets using this computer's IP.
 const localAddresses = Object.values(networkInterfaces()).flatMap((addresses) =>
@@ -17,13 +18,10 @@ const nextConfig: NextConfig = {
     turbopackChunking: { minChunkSize: 100_000 },
   },
   images: {
-    imageSizes: [32, 48, 64, 96, 128, 256, 320, 384],
-    qualities: [65, 75],
-    remotePatterns: [
-      { protocol: "https", hostname: "image.tmdb.org", pathname: "/t/p/w500/**", search: "" },
-      { protocol: "https", hostname: "image.tmdb.org", pathname: "/t/p/w92/**", search: "" },
-      { protocol: "https", hostname: "images.justwatch.com", pathname: "/icon/**", search: "" },
-    ],
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
+    imageSizes: thumbnailWidths,
+    deviceSizes: [posterWidth],
   },
 };
 export default nextConfig;
