@@ -13,6 +13,7 @@
 .logoMark { display:grid; grid-template-columns:repeat(2,1fr); gap:3px; margin-right:9px; width:29px; height:29px; background:var(--accent); padding:5px; transform:rotate(-6deg); }
 .logoMark i { background:#fff; border-radius:50%; }
 
+.requestBadge { position:absolute; top:-5px; right:-3px; display:grid; place-items:center; min-width:19px; height:19px; padding:0 5px; border-radius:999px; background:#df3232; color:#fff; border:2px solid var(--surface); font-size:11px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; pointer-events:none; }
 .nav { display:flex; gap:28px; align-items:center; }
 .nav a { font-size:var(--fs-14); font-weight:600; position:relative; padding:10px 0; white-space:nowrap; }
 @media(hover:hover) { .nav a:hover { color:var(--accent); } }
@@ -86,6 +87,7 @@
 /* DIRECTION A · header + navigation: pill tabs in the header, floating bottom tab bar on small screens. */
 .app .header { border-bottom:0; background:transparent; }
 .app .headerInner { padding:18px 44px; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); flex-wrap:nowrap; }
+.app .logo:lang(en) { padding-inline-end:6px; }
 .app .logo { font-size:23px; font-weight:800; letter-spacing:-.6px; justify-self:start; }
 .app .logoMark { width:26px; height:26px; border-radius:8px; padding:5px; gap:3px; margin-right:9px; transform:none; }
 .app .headerActions { gap:8px; margin-left:0; justify-self:end; }
@@ -102,6 +104,9 @@
 .app .nav .activeNav { background:light-dark(#fff, #41414a); color:var(--ink); box-shadow:0 1px 4px #0000001a; }
 .app .activeNav::after { display:none; }
 .app .nav svg,.navShort { display:none; }
+@media(min-width:901px) and (max-width:1024px) {
+  .app .nav:lang(en) a { padding-inline:11px; }
+}
 @media(max-width:900px) {
   .app .headerInner { padding:14px 20px; display:flex; }
   .app { padding-bottom:calc(98px + env(safe-area-inset-bottom)); }
@@ -119,6 +124,12 @@
   .app .logoMark { width:24px; height:24px; margin-right:7px; }
   .app .headerActions { flex-shrink:0; gap:6px; }
   .app .headerActions > .blackButton { padding-inline:16px; }
+}
+@media(max-width:360px) {
+  .app .nav:lang(en) a { font-size:11px; }
+  .app .headerInner:lang(en) { padding-inline:12px; gap:6px; }
+  .app .logo:lang(en) { font-size:18px; }
+  .app .headerActions:lang(en) > .blackButton { padding-inline:10px; }
 }
 
 .blackButton,.outlineButton { min-height:48px; padding:0 22px; border:0; border-radius:999px; font-size:var(--fs-13); font-weight:700; letter-spacing:-.2px; transition:transform .2s var(--ease),background .2s,box-shadow .2s,opacity .2s; }

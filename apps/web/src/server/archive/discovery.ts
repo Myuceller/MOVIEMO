@@ -1,4 +1,6 @@
 import "server-only";
+import { getTranslator } from "@moviemo/i18n";
+import { localizeTasteCards } from "@/lib/taste-labels";
 import { movies as sampleCatalog } from "@/data/movies";
 import { mergeMovieCatalog, normalizeMovie } from "@/lib/archive-movies";
 import { buildDiscoveryHero } from "@/lib/discovery-hero";
@@ -82,14 +84,31 @@ type Dependencies = {
   read: (userId: string, timing: ServerTiming) => Promise<DiscoveryOverview>;
 };
 
+// 앱은 언어를 전환해도 전체 관람 기록을 다시 내려받지 않는다.
+// 상세 분석 대신 카드 순서와 일치하는 ID만 보내고 원본 캐시는 그대로 둔다.
+function buildMobilePreview(overview: DiscoveryOverview) {
+  const { hero } = overview;
+  const { cards: englishCards } = localizeTasteCards(hero, "en", getTranslator("en"));
+  return {
+    ...overview,
+    hero: {
+      ...hero,
+      englishCards,
+      insights: hero.insights?.map(({ id }) => ({ id })),
+    },
+  };
+}
+
 export function createDiscoveryHandler({ authenticate, read }: Dependencies) {
   return async (request: Request) => {
     const timing = new ServerTiming();
     try {
       const user = await timing.measure("auth", () => authenticate(request));
       const overview = await timing.measure("archive", () => read(user.id, timing));
+      const isPreview = new URL(request.url).searchParams.get("view") === "preview";
+      const payload = isPreview ? buildMobilePreview(overview) : overview;
       const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
-      return timing.finish(timing.measureSync("serialize", () => Response.json(overview, { headers })));
+      return timing.finish(timing.measureSync("serialize", () => Response.json(payload, { headers })));
     } catch (error) {
       return timing.finish(errorResponse(error));
     }

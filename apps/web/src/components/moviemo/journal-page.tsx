@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { FilmLog } from "@/lib/scene-model";
@@ -19,6 +20,7 @@ export function JournalPageView({
   book?: FilmJournal;
   readonly?: boolean;
 }) {
+  const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -45,7 +47,7 @@ export function JournalPageView({
   }, [page, number, movies, logs, book]);
   return (
     <div className={styles.paper}>
-      <canvas ref={canvas} width={900} height={1200} aria-label={`${number}쪽`} />
+      <canvas ref={canvas} width={900} height={1200} aria-label={t("{number}쪽", { number })} />
       {error && (
         <p className={styles.pageError} role="alert">
           {error}

@@ -1,3 +1,4 @@
+import { getTranslator, type Translator } from "@moviemo/i18n";
 import { ratingToTier } from "@moviemo/domain";
 import {
   defaultTierListRanks, type ArchiveMovie, type FilmList, type FilmListContent,
@@ -48,16 +49,37 @@ export function listContent(kind: ListKind, draft: BoardDraft): FilmListContent 
   return { title, visibility, ranks: draft.ranks, items };
 }
 
-export function defaultBoard(archive: PersonalArchive): TierListContent {
+export function defaultBoard(archive: PersonalArchive, t: Translator = getTranslator("ko")): TierListContent {
   const items = collectionRows(archive, "rating", false).flatMap(({ movie, log }) => {
     if (!log || (log.rating === null && !log.tier)) return [];
     return [{ movie, rankId: log.tier ?? ratingToTier(log.rating) }];
   });
-  return { title: "나의 영화 티어표", visibility: "private", ranks: defaultTierListRanks, items };
+  return { title: t("나의 영화 티어표"), visibility: "private", ranks: defaultTierListRanks, items };
 }
 
-export function makeGuestTier(archive: PersonalArchive): BoardDraft {
-  const tier = defaultBoard(archive);
+// 다른 기기가 기본 표를 먼저 만들면 서버는 그 표를 그대로 돌려준다.
+// 별점 기록으로 추가된 영화는 허용하되 지금 옮기는 영화의 등급은 모두 같아야 한다.
+export function defaultListContainsGuestDraft(board: SavedBoard, draft: TierListContent) {
+  if (!("isDefault" in board) || !board.isDefault) return false;
+  if (board.title !== draft.title.trim() || board.visibility !== draft.visibility) return false;
+  if (board.ranks.length !== draft.ranks.length) return false;
+  const sameRanks = board.ranks.every((rank, index) =>
+    rank.id === draft.ranks[index].id && rank.name === draft.ranks[index].name.trim());
+  if (!sameRanks) return false;
+  // 자동으로 추가된 작품은 건너뛰되, 같은 등급에서 사용자가 정한 포스터 순서는 보존해야 한다.
+  const savedPositions = new Map(board.items.map((item, index) => [item.movie.id, { rankId: item.rankId, index }]));
+  const previousIndex = new Map<string | null, number>();
+  for (const item of draft.items) {
+    const saved = savedPositions.get(item.movie.id);
+    if (!saved || saved.rankId !== item.rankId) return false;
+    if (saved.index <= (previousIndex.get(item.rankId) ?? -1)) return false;
+    previousIndex.set(item.rankId, saved.index);
+  }
+  return true;
+}
+
+export function makeGuestTier(archive: PersonalArchive, t?: Translator): BoardDraft {
+  const tier = defaultBoard(archive, t);
   return {
     ...tier,
     description: "",

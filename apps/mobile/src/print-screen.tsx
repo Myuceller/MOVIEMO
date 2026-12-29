@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentRef } from "react";
 import {
   AccessibilityInfo, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   useWindowDimensions,
@@ -10,6 +12,7 @@ import { Action, LoadNotice, Poster, accent, useUiStyles } from "./archive/compo
 import { createThemedStyles, useAppearance } from "./appearance";
 import { GuestNotice } from "./workspace-header";
 import { usePrintCompletion } from "./print-completion";
+import { initialPrintJob, printDurationMs, updatePrintJob } from "./print-job";
 import {
   canCapturePaper, printItems, printLayout, printPage, printRowHeight, rowsPerPage,
   type Edition, type PrintItem, type PrintTheme,
@@ -19,7 +22,7 @@ import { shareImage } from "./share-image";
 const defaultTitle = "MY SCENE COLLECTION";
 const previewPadding = 17;
 const paperInset = 24;
-const criteria = [{ key: "overall", label: "전체 별점" } as const, ...themes];
+const criteria = [{ key: "overall", label: defineMessage("전체 별점") } as const, ...themes];
 
 interface ReceiptProps {
   sheet: ReturnType<typeof printPage>;
@@ -33,6 +36,9 @@ interface ReceiptProps {
   printId: number;
   onComplete: (printId: number) => void;
   onSplit: () => void;
+  onCancel: () => void;
+  sharing: boolean;
+  setSharing: (value: boolean) => void;
 }
 
 function FilmRow({ item, rank, onReady }: {
@@ -40,6 +46,7 @@ function FilmRow({ item, rank, onReady }: {
   rank: string;
   onReady: (movieId: string) => void;
 }) {
+  const { t } = useI18n();
   const { origin } = useArchive();
   const { movie, score, watchedOn } = item;
   const ready = useCallback(() => onReady(movie.id), [movie.id, onReady]);
@@ -50,9 +57,9 @@ function FilmRow({ item, rank, onReady }: {
       <View style={styles.details}>
         <Text allowFontScaling={false} style={styles.filmTitle} numberOfLines={2} adjustsFontSizeToFit>{movie.title}</Text>
         <Text allowFontScaling={false} style={styles.detail} numberOfLines={1}>
-          {movie.year ?? "개봉일 미정"} · {movie.director || movie.genres.join(" / ")}
+          {movie.year ?? t("개봉일 미정")} · {movie.director || movie.genres.map(genre => t(genre)).join(" / ")}
         </Text>
-        <Text allowFontScaling={false} style={styles.detail}>{watchedOn || "관람일 미정"}</Text>
+        <Text allowFontScaling={false} style={styles.detail}>{watchedOn || t("관람일 미정")}</Text>
       </View>
       <Text allowFontScaling={false} style={styles.score}>{score?.toFixed(1) ?? "—"}</Text>
     </View>
@@ -61,16 +68,19 @@ function FilmRow({ item, rank, onReady }: {
 
 function Receipt({
   sheet, accountName, title, edition, theme, total, turnPage, paperWidth, printId, onComplete, onSplit,
+  sharing, setSharing, onCancel,
 }: ReceiptProps) {
+  const { t } = useI18n();
   const uiStyles = useUiStyles();
   const { scale } = useWindowDimensions();
   const paper = useRef<ComponentRef<typeof View>>(null);
   const [slide] = useState(() => new Animated.Value(0));
   const [printing, setPrinting] = useState(true);
-  const [sharing, setSharing] = useState(false);
+  const sharePending = useRef(false);
   const [paperHeight, setPaperHeight] = useState(0);
   const [loaded, setLoaded] = useState(() => new Set<string>());
-  const ready = !printing && paperHeight > 0 && sheet.rows.every(item => loaded.has(item.movie.id));
+  const idle = printId === 0;
+  const ready = !idle && !printing && paperHeight > 0 && sheet.rows.every(item => loaded.has(item.movie.id));
   const single = sheet.count === 1;
   useEffect(() => {
     if (ready) onComplete(printId);
@@ -82,13 +92,14 @@ function Receipt({
   }, []);
 
   useEffect(() => {
+    if (idle) return;
     let active = true;
     async function feedPaper() {
       const reduceMotion = await AccessibilityInfo.isReduceMotionEnabled().catch(() => true);
       if (!active) return;
       Animated.timing(slide, {
         toValue: 1,
-        duration: reduceMotion ? 0 : 950,
+        duration: printDurationMs(reduceMotion),
         useNativeDriver: true,
       }).start(({ finished }) => {
         if (active && finished) setPrinting(false);
@@ -99,25 +110,26 @@ function Receipt({
       active = false;
       slide.stopAnimation();
     };
-  }, [slide]);
+  }, [idle, slide]);
 
   function reportShareError() {
     if (single && total > rowsPerPage) {
-      Alert.alert("한 장으로 만들지 못했어요", "여러 장으로 나눠서 모든 영화를 공유할 수 있어요.", [
-        { text: "취소", style: "cancel" },
-        { text: "나눠서 보기", onPress: onSplit },
+      Alert.alert(t("한 장으로 만들지 못했어요"), t("여러 장으로 나눠서 모든 영화를 공유할 수 있어요."), [
+        { text: t("취소"), style: "cancel" },
+        { text: t("나눠서 보기"), onPress: onSplit },
       ]);
       return;
     }
-    Alert.alert("이미지를 공유하지 못했어요", "공유 기능을 사용할 수 있는지 확인한 후 다시 시도해 주세요.");
+    Alert.alert(t("이미지를 공유하지 못했어요"), t("공유 기능을 사용할 수 있는지 확인한 후 다시 시도해 주세요."));
   }
 
   async function share() {
-    if (!ready || sharing) return;
+    if (!ready || sharing || sharePending.current) return;
     if (!canCapturePaper(paperWidth, paperHeight, scale)) {
       reportShareError();
       return;
     }
+    sharePending.current = true;
     setSharing(true);
     try {
       // iOS의 기본 스크린 캡처는 화면보다 긴 이미지의 뒷부분을 비울 수 있다.
@@ -125,29 +137,39 @@ function Receipt({
     } catch {
       reportShareError();
     } finally {
+      sharePending.current = false;
       setSharing(false);
     }
   }
 
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [-130, 0] });
-  const shareLabel = single ? "한 장의 PNG로 저장" : `${sheet.page}번째 장을 PNG로 저장`;
+  const shareLabel = single ? t("한 장의 PNG로 저장") : t("{page}번째 장을 PNG로 저장", { page: sheet.page });
   return (
     <>
-      <Action secondary label={sharing ? "이미지 만드는 중…" : shareLabel} disabled={!ready || sharing} onPress={share} />
+      {!idle && !printing && !ready ? (
+        <Action secondary label={t("포스터 대기 취소")} onPress={onCancel} />
+      ) : (
+        <Action secondary label={sharing ? t("이미지 만드는 중…") : shareLabel} disabled={!ready || sharing} onPress={share} />
+      )}
       <Text style={uiStyles.muted} accessibilityLiveRegion="polite">
-        {!ready && "포스터를 불러와 한 장에 담고 있어요."}
-        {ready && single && `출력 완료. ${total}편을 모두 한 장에 담았어요.`}
-        {ready && !single && `출력 완료. 전체 ${total}편 중 ${sheet.offset + 1}–${sheet.offset + sheet.rows.length}번째 영화를 담았어요.`}
+        {idle && t("옵션을 고르고 프린트 버튼을 눌러보세요.")}
+        {!idle && !ready && (printing ? t("잠시만요, 장면이 나오고 있어요.") : t("포스터를 불러와 한 장에 담고 있어요."))}
+        {ready && single && t("출력 완료. {total}편을 모두 한 장에 담았어요.", { total })}
+        {ready && !single && t("출력 완료. 전체 {total}편 중 {first}–{last}번째 영화를 담았어요.", {
+          total,
+          first: sheet.offset + 1,
+          last: sheet.offset + sheet.rows.length,
+        })}
       </Text>
       <View style={styles.tray}>
         <View style={styles.printer}>
           <View style={uiStyles.between}>
             <Text style={styles.wordmark}>Moviemo.</Text>
-            <Text style={styles.indicator}>{ready ? "●  PRINT COMPLETE" : "●  PRINTING"}</Text>
+            <Text style={styles.indicator}>●  {idle ? "READY" : ready ? "PRINT COMPLETE" : "PRINTING"}</Text>
           </View>
           <View style={styles.slot} />
         </View>
-        <View style={styles.window}>
+        {!idle && <View style={styles.window}>
           <Animated.View style={{ transform: [{ translateY }], opacity: slide }}>
             <View ref={paper} collapsable={false} style={[styles.paper, { width: paperWidth }]}
               onLayout={event => setPaperHeight(event.nativeEvent.layout.height)}>
@@ -159,7 +181,7 @@ function Receipt({
               <View style={uiStyles.between}>
                 <Text allowFontScaling={false} style={styles.meta} numberOfLines={2} adjustsFontSizeToFit>
                   {accountName.toUpperCase()} / {total} {total === 1 ? "FILM" : "FILMS"} / {category}
-                  {criterion && ` / ${criterion}`}
+                  {criterion && ` / ${t(criterion)}`}
                 </Text>
                 {!single && <Text allowFontScaling={false} style={styles.meta}>{sheet.page} / {sheet.count}</Text>}
               </View>
@@ -181,20 +203,21 @@ function Receipt({
               </View>
             </View>
           </Animated.View>
-        </View>
+        </View>}
       </View>
-      {sheet.count > 1 && (
+      {!idle && sheet.count > 1 && (
         <View style={uiStyles.between}>
-          <Action label="이전 장" secondary disabled={sheet.page === 1 || sharing} onPress={() => turnPage(sheet.page - 1)} />
+          <Action label={t("이전 장")} secondary disabled={!ready || sheet.page === 1 || sharing} onPress={() => turnPage(sheet.page - 1)} />
           <Text style={uiStyles.muted}>{sheet.page} / {sheet.count}</Text>
-          <Action label="다음 장" secondary disabled={sheet.page === sheet.count || sharing} onPress={() => turnPage(sheet.page + 1)} />
+          <Action label={t("다음 장")} secondary disabled={!ready || sheet.page === sheet.count || sharing} onPress={() => turnPage(sheet.page + 1)} />
         </View>
       )}
     </>
   );
 }
 
-export function PrintScreen({ accountName = "나의 계정" }: { accountName?: string }) {
+export function PrintScreen({ accountName }: { accountName?: string }) {
+  const { t } = useI18n();
   const form = useFormStyles();
   const { colors } = useAppearance();
   const { width, scale } = useWindowDimensions();
@@ -211,13 +234,23 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
   const [theme, setTheme] = useState<PrintTheme>("overall");
   const [title, setTitle] = useState(defaultTitle);
   const [page, setPage] = useState(1);
-  const nextPrintId = useRef(0);
-  const [printNumber, setPrintNumber] = useState(0);
+  const [job, dispatch] = useReducer(updatePrintJob, initialPrintJob);
+  const [sharing, setSharing] = useState(false);
+  const printing = job.status === "printing";
+  const optionsLocked = printing || sharing;
+  const printNumber = job.status === "idle" ? 0 : job.id;
+  const finishPrint = useCallback((id: number) => dispatch({ type: "complete", id }), []);
+  useEffect(() => {
+    if (job.status === "done") notifyCompletion(job.id);
+  }, [job, notifyCompletion]);
   const items = useMemo(() => printItems(archive, edition, theme), [archive, edition, theme]);
   const availableWidth = contentWidth - 2 * (previewPadding + paperInset);
   const { paperWidth, fitsOneSheet } = printLayout(items.length, availableWidth, scale);
   const format = fitsOneSheet && !separatePages ? "single" : "pages";
   const sheet = printPage(items, page, format);
+  const printAction = printNumber ? t("한 번 더 프린트") : t("프린트 시작");
+  const printLabel = printing ? t("장면을 인쇄하고 있어요…") : printAction;
+  const canPrint = ready && items.length > 0 && !optionsLocked;
 
   function setPageFormat(split: boolean) {
     setSeparatePages(split);
@@ -236,7 +269,7 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
     setSeparatePages(false);
     if (next === "tier") setTheme("overall");
     setPage(1);
-    setPrintNumber(0);
+    dispatch({ type: "reset" });
   }
 
   function chooseTheme(next: PrintTheme) {
@@ -244,15 +277,15 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
     setTheme(next);
     setSeparatePages(false);
     setPage(1);
-    setPrintNumber(0);
+    dispatch({ type: "reset" });
   }
 
   function print() {
+    if (!canPrint) return;
     Keyboard.dismiss();
     setChoicesOpen(false);
     if (printNumber > 0) scroll.current?.scrollTo({ y: previewTop.current });
-    nextPrintId.current += 1;
-    setPrintNumber(nextPrintId.current);
+    dispatch({ type: "start" });
   }
 
   return (
@@ -262,93 +295,95 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
       <GuestNotice />
       <View style={form.intro}>
         <Text style={form.caption}>06 / THE PRINT ROOM</Text>
-        <Text style={form.title}>취향을 한 장에. <Text style={form.english}>Print it.</Text></Text>
-        <Text style={form.lead}>모아둔 장면을 꺼내어, 나만의 영화 포스터로.</Text>
+        <Text style={form.title}>{t("취향을 한 장에.")} <Text style={form.english}>Print it.</Text></Text>
+        <Text style={form.lead}>{t("모아둔 장면을 꺼내어, 나만의 영화 포스터로.")}</Text>
       </View>
-      <LoadNotice loading={loading} error={error} refresh={refresh} />
-      {ready && (
+      {error && <LoadNotice loading={loading} error={error} refresh={refresh} />}
+      {(ready || loading) && (
         <View style={form.options}>
           <Text style={form.caption}>PRINT OPTIONS</Text>
-          <Text style={form.label}>프린트 제목</Text>
-          <TextInput accessibilityLabel="프린트 제목" value={title} style={form.input} maxLength={36}
-            onChangeText={text => { setTitle(text); setPrintNumber(0); }}
+          <Text style={form.label}>{t("프린트 제목")}</Text>
+          <TextInput accessibilityLabel={t("프린트 제목")} value={title} style={form.input} maxLength={36}
+            editable={!optionsLocked}
+            onChangeText={text => { setTitle(text); dispatch({ type: "reset" }); }}
             placeholder={defaultTitle} placeholderTextColor={colors.muted} returnKeyType="done" />
-          <Text style={form.label}>어떻게 모아볼까요?</Text>
+          <Text style={form.label}>{t("어떻게 모아볼까요?")}</Text>
           <View style={form.switch} accessibilityRole="radiogroup">
             {(["rating", "tier"] as const).map(value => (
-              <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: edition === value }}
+              <Pressable key={value} disabled={optionsLocked} accessibilityRole="radio" accessibilityState={{ checked: edition === value }}
                 style={[form.option, edition === value && form.checked]} onPress={() => chooseEdition(value)}>
-                <Text style={[form.choice, edition === value && form.bold]}>{value === "rating" ? "별점순" : "티어별"}</Text>
+                <Text style={[form.choice, edition === value && form.bold]}>{value === "rating" ? t("별점순") : t("티어별")}</Text>
               </Pressable>
             ))}
           </View>
           {edition === "rating" && (
             <>
-              <Text style={form.label}>평가 기준</Text>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: choicesOpen }} style={form.selector}
+              <Text style={form.label}>{t("평가 기준")}</Text>
+              <Pressable accessibilityRole="button" disabled={optionsLocked} accessibilityState={{ expanded: choicesOpen }} style={form.selector}
                 onPress={() => setChoicesOpen(value => !value)}>
-                <Text style={form.bold}>{criteria.find(item => item.key === theme)?.label}</Text>
+                <Text style={form.bold}>{t(criteria.find(item => item.key === theme)?.label ?? "")}</Text>
                 <Feather name={choicesOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.text} />
               </Pressable>
               {choicesOpen && criteria.map(item => (
                 <Pressable key={item.key} accessibilityRole="button" accessibilityState={{ selected: theme === item.key }}
                   style={form.selector} onPress={() => chooseTheme(item.key)}>
-                  <Text style={form.bold}>{item.label}</Text>
+                  <Text style={form.bold}>{t(item.label)}</Text>
                   {item.key === theme && <Feather name="check" size={18} color={colors.accentText} />}
                 </Pressable>
               ))}
             </>
           )}
           <Text style={form.hint}>
-            {edition === "tier" ? "직접 정한 티어를 우선해요. 지정하지 않은 영화는 전체 별점으로 분류해요."
-              : "평가를 남긴 영화가 높은 점수부터 차례로 담겨요."}
+            {edition === "tier" ? t("직접 정한 티어를 우선해요. 지정하지 않은 영화는 전체 별점으로 분류해요.")
+              : t("평가를 남긴 영화가 높은 점수부터 차례로 담겨요.")}
           </Text>
           <View style={form.feedbackRow}>
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: soundEnabled }}
               onPress={() => setSoundEnabled(value => !value)} style={form.feedback}>
               <Feather name={soundEnabled ? "check-square" : "square"} size={16} color={soundEnabled ? colors.accentText : colors.muted} />
               <Feather name={soundEnabled ? "volume-2" : "volume-x"} size={15} color={colors.text} />
-              <Text style={form.body}>출력 완료 소리</Text>
+              <Text style={form.body}>{t("출력 완료 소리")}</Text>
             </Pressable>
             {Platform.OS === "ios" && (
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: vibrate }} onPress={() => setVibrate(value => !value)}
                 style={form.feedback}>
                 <Feather name={vibrate ? "check-square" : "square"} size={16} color={vibrate ? colors.accentText : colors.muted} />
                 <Feather name="smartphone" size={15} color={colors.text} />
-                <Text style={form.body}>출력 완료 진동</Text>
+                <Text style={form.body}>{t("출력 완료 진동")}</Text>
               </Pressable>
             )}
           </View>
           {items.length > rowsPerPage && (fitsOneSheet ? (
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: separatePages }}
+            <Pressable accessibilityRole="checkbox" disabled={optionsLocked} accessibilityState={{ checked: separatePages }}
               onPress={() => setPageFormat(!separatePages)} style={form.feedback}>
               <Feather name={separatePages ? "check-square" : "square"} size={16} color={separatePages ? colors.accentText : colors.muted} />
-              <Text style={form.body}>{rowsPerPage}편씩 나눠서 출력</Text>
+              <Text style={form.body}>{t("{count}편씩 나눠서 출력", { count: rowsPerPage })}</Text>
             </Pressable>
           ) : (
-            <Text style={form.splitNotice}>한 장에 담기엔 이미지가 커서 {rowsPerPage}편씩 나눠요. 각 장을 따로 저장해 주세요.</Text>
+            <Text style={form.splitNotice}>{t("한 장에 담기엔 이미지가 커서 {count}편씩 나눠요. 각 장을 따로 저장해 주세요.", { count: rowsPerPage })}</Text>
           ))}
           <View style={form.summary}>
-            <Text style={form.body}>선택한 영화</Text>
-            <Text style={form.bold}>{sheet.count > 1 && `총 ${sheet.count}장 · `}{items.length} {items.length === 1 ? "FILM" : "FILMS"}</Text>
+            <Text style={form.body}>{t("선택한 영화")}</Text>
+            <Text style={form.bold}>{ready && sheet.count > 1 && t("총 {count}장", { count: sheet.count }) + " · "}{ready ? items.length : "…"} {items.length === 1 ? "FILM" : "FILMS"}</Text>
           </View>
-          <Pressable accessibilityRole="button" disabled={!items.length} accessibilityState={{ disabled: !items.length }}
-            style={[form.print, !items.length && form.disabled]} onPress={print}>
+          <Pressable accessibilityRole="button" disabled={!canPrint} accessibilityState={{ disabled: !canPrint, busy: printing }}
+            style={[form.print, !canPrint && form.disabled]} onPress={print}>
             <Feather name="printer" size={17} color="#fff" />
-            <Text style={form.buttonText}>{printNumber ? "한 번 더 프린트" : "프린트 시작"}</Text>
+            <Text style={form.buttonText}>{printLabel}</Text>
           </Pressable>
-          {!items.length && <Text style={form.hint}>이 기준으로 평가한 영화가 없어요. 먼저 영화에 점수를 남겨 주세요.</Text>}
+          {ready && !items.length && <Text style={form.hint}>{t("이 기준으로 평가한 영화가 없어요. 먼저 영화에 점수를 남겨 주세요.")}</Text>}
         </View>
       )}
-      {ready && items.length > 0 && printNumber > 0 && (
+      {(ready || loading) && (
         <View style={form.preview} onLayout={event => {
           previewTop.current = event.nativeEvent.layout.y;
-          scroll.current?.scrollTo({ y: previewTop.current });
+          if (printNumber > 0) scroll.current?.scrollTo({ y: previewTop.current });
         }}>
-          <Receipt key={JSON.stringify([printNumber, sheet.page, sheet.rows.map(item => [item.movie.id, item.movie.poster])])}
-            title={title} accountName={accountName} edition={edition} theme={theme} total={items.length}
+          <Receipt key={printNumber ? JSON.stringify([printNumber, sheet.page, sheet.rows.map(item => [item.movie.id, item.movie.poster])]) : "idle"}
+            title={title} accountName={accountName ?? t("나의 계정")} edition={edition} theme={theme} total={items.length}
             sheet={sheet} turnPage={turnPage} paperWidth={paperWidth} printId={printNumber}
-            onComplete={notifyCompletion} onSplit={() => setPageFormat(true)} />
+            sharing={sharing} setSharing={setSharing} onCancel={() => dispatch({ type: "reset" })}
+            onComplete={finishPrint} onSplit={() => setPageFormat(true)} />
         </View>
       )}
     </ScrollView>

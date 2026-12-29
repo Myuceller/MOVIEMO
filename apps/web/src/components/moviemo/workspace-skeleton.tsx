@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import dynamic from "next/dynamic";
 import { memo, Suspense, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import app from "./workspace-shell.module.css";
@@ -11,14 +12,23 @@ import { readListLocation } from "@/lib/list-navigation";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { RecommendationSessionSkeleton } from "./recommendation-heading";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
-import { loadMemberModule, loadWorkspaceModule } from "./workspace-tab-modules";
+import { loadFriendsTab, loadPublicCommunity, loadWorkspaceModule } from "./workspace-tab-modules";
 import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
 
 // 첫 HTML에는 주소 해시를 확인하기 전에도 표시할 수 있는 화면만 포함한다.
 const DiscoveryPlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.DiscoveryPlaceholder));
 const ArchivePlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.ArchivePlaceholder));
-const PublicCommunitySkeleton = dynamic(() => loadWorkspaceModule().then(module => module.PublicCommunitySkeleton));
-const FriendsTabSkeleton = dynamic(() => loadMemberModule().then(module => module.FriendsTabSkeleton));
+function PendingCommunity() {
+  return <div className={styles.pendingView}><LoadingIndicator compact /></div>;
+}
+
+export const PublicCommunitySkeleton = dynamic(
+  () => loadPublicCommunity().then(module => module.PublicCommunitySkeleton),
+  { loading: PendingCommunity },
+);
+const FriendsTabSkeleton = dynamic(() => loadFriendsTab().then(module => module.FriendsTabSkeleton), {
+  loading: PendingCommunity,
+});
 
 export function FriendsWorkspaceSkeleton() {
   const hash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
@@ -42,7 +52,7 @@ export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { i
       const href = link.getAttribute("href");
       queueMicrotask(() => {
         if (link.isConnected || document.activeElement !== document.body) return;
-        const tabs = document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="주 메뉴"] a');
+        const tabs = document.querySelectorAll<HTMLAnchorElement>('nav[data-main-nav] a');
         Array.from(tabs).find(tab => tab.getAttribute("href") === href)?.focus({ preventScroll: true });
       });
     };
@@ -79,9 +89,10 @@ export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { i
 });
 
 function PendingMain({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <main id="main" className={app.main} aria-busy="true">
-      <p className="sr-only" role="status">기록을 불러오는 중입니다.</p>
+      <p className="sr-only" role="status">{t("기록을 불러오는 중입니다.")}</p>
       {/* 탭의 로딩 화면을 받는 동안에도 메뉴가 바로 바뀌어야 한다. */}
       <Suspense fallback={<div className={styles.pendingView} aria-hidden="true"><LoadingIndicator compact /></div>}>
         {children}

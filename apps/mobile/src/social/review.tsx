@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -24,6 +25,7 @@ export function Review({ record, onProfile }: {
   record: SocialRecord;
   onProfile?: (id: string) => void;
 }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const { colors } = useAppearance();
   const { onMovie } = useAccount();
@@ -41,17 +43,17 @@ export function Review({ record, onProfile }: {
         <RecordPoster record={record} />
         <View style={styles.grow}>
           <Text style={[styles.title, { fontSize: 17 }]}>{record.movie.title}</Text>
-          <Text style={styles.caption}>{record.movie.year ?? "개봉일 미정"}</Text>
+          <Text style={styles.caption}>{record.movie.year ?? t("개봉일 미정")}</Text>
           <View style={[styles.row, { gap: 4 }]}>
             <Ionicons name="star" color={colors.accent} size={14} />
-            <Text style={styles.label}>{record.rating === null ? "미평가" : record.rating.toFixed(1)}</Text>
+            <Text style={styles.label}>{record.rating === null ? t("미평가") : record.rating.toFixed(1)}</Text>
           </View>
         </View>
       </Pressable>
       {!!record.review && (
         !record.spoiler || revealed
           ? <Text style={[styles.note, { fontSize: 14, lineHeight: 25 }]}>{record.review}</Text>
-          : <Action label="스포일러가 포함된 리뷰 보기" onPress={() => setRevealed(true)} />
+          : <Action label={t("스포일러가 포함된 리뷰 보기")} onPress={() => setRevealed(true)} />
       )}
       <SafetyActions
         name={record.displayName}
@@ -62,11 +64,12 @@ export function Review({ record, onProfile }: {
 }
 
 export function ReviewPlaceholders() {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const { colors } = useAppearance();
   const bar = { backgroundColor: colors.subtle, borderRadius: 6, height: 14 };
   return (
-    <View accessible accessibilityLabel="공개 기록을 불러오는 중" style={{ gap: 16 }}>
+    <View accessible accessibilityLabel={t("공개 기록을 불러오는 중")} style={{ gap: 16 }}>
       {[1, 2].map(index => (
         <View key={index} style={styles.card}>
           <View style={styles.row}>

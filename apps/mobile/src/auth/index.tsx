@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
@@ -11,6 +12,7 @@ import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
 import { BackupUnavailable, LoginSheet } from "./login-sheet";
 import { recoveryProject } from "./recovery";
+import { loginMethods } from "./login-methods";
 
 interface AuthValue {
   deviceArchive: LocalArchive;
@@ -19,6 +21,7 @@ interface AuthValue {
   loading: boolean;
   loginVisible: boolean;
   openLogin: () => void;
+  openPasswordReset: () => void;
   openWithdrawal: () => void;
   signOut: () => Promise<void>;
 }
@@ -32,12 +35,14 @@ export function useAuth() {
 }
 
 export function AuthProvider({ origin, children }: { origin: string; children: ReactNode }) {
+  const { t } = useI18n();
   const [deviceArchive] = useState(() => createDeviceArchive(origin, () => createArchiveStorage(origin)));
   const [account, setAccount] = useState<Account | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [loginVisible, setLoginVisible] = useState(false);
   const [withdrawalId, setWithdrawalId] = useState<string>();
+  const [resetUserId, setResetUserId] = useState<string>();
   const [problem, setProblem] = useState<{ message: string; project?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -56,18 +61,19 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const storage = await createDeviceStorage(origin, project);
       if (!active) return;
       const current = createAccount(origin, config, storage);
-      const { auth, guests } = current;
+      const { auth } = current;
       disconnect = () => { void auth.dispose(); };
-      // 기존 회원 계정만 복원하고, 처음 방문한 사람은 별도 가입 없이 기기에 기록한다.
-      const restored = await guests.open({ createAnonymous: false });
+      const restored = await current.openSession(deviceArchive);
       if (!active) return;
       setAccount(current);
       setSession(restored);
-      if (restored && !restored.user.is_anonymous) setLoginVisible(false);
+      if (current.guests.mergeLoginRequired || current.signupLoginRequired) setLoginVisible(true);
+      if (restored && !restored.user.is_anonymous) setLoginVisible(Boolean(current.passwordSetupUserId));
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
         if (event === "SIGNED_OUT") {
+          setResetUserId(undefined);
           setLoading(true);
           setWithdrawalId(undefined);
           setAccount(null);
@@ -101,6 +107,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }, [origin, attempt, deviceArchive]);
 
   function retry() {
+    setResetUserId(undefined);
     setLoading(true);
     setProblem(null);
     setAccount(null);
@@ -110,11 +117,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
 
   function confirmFreshLogin(project: string) {
     Alert.alert(
-      "계정 연결을 다시 시작할까요?",
-      "기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요.",
+      t("계정 연결을 다시 시작할까요?"),
+      t("기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요."),
       [
-        { text: "취소", style: "cancel" },
-        { text: "새로 연결", style: "destructive", onPress: () => void startFresh(project) },
+        { text: t("취소"), style: "cancel" },
+        { text: t("새로 연결"), style: "destructive", onPress: () => void startFresh(project) },
       ],
     );
   }
@@ -128,12 +135,18 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       setLoginVisible(true);
     } catch {
       setLoading(false);
-      Alert.alert("기존 파일을 보관하지 못했어요", "계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요.");
+      Alert.alert(t("기존 파일을 보관하지 못했어요"), t("계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요."));
     }
   }
 
   function openLogin() {
     setLoginVisible(true);
+  }
+
+  function openPasswordReset() {
+    if (!session || loading || loginVisible || withdrawalId) return;
+    if (!loginMethods(session.user).recoveryEmail) return;
+    setResetUserId(session.user.id);
   }
 
   function openWithdrawal() {
@@ -151,20 +164,28 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const { error } = await account.auth.signOut({ scope: "local" });
       if (error) throw error;
     } catch {
-      Alert.alert("로그아웃하지 못했어요", "연결 상태를 확인한 뒤 다시 시도해 주세요.");
+      Alert.alert(t("로그아웃하지 못했어요"), t("연결 상태를 확인한 뒤 다시 시도해 주세요."));
     }
   }
 
   const damagedProject = problem?.project;
+  const recoveryEmail = session && session.user.id === resetUserId && !session.user.is_anonymous
+    ? loginMethods(session.user).recoveryEmail : undefined;
   return (
     <AuthContext.Provider value={{
       session, loading, deviceArchive,
-      loginVisible: loginVisible || Boolean(withdrawalId),
+      loginVisible: loginVisible || Boolean(withdrawalId || recoveryEmail),
+      openPasswordReset,
       openLogin, openWithdrawal, signOut, project: account?.project,
     }}>
       {session && !session.user.is_anonymous ? (
         <MembershipBoundary key={session.user.id} member={session} origin={origin} onExit={signOut}>
           {children}
+          {account && recoveryEmail && (
+            <LoginSheet key={recoveryEmail} account={account} deviceArchive={deviceArchive}
+              recoveryMember={{ id: session.user.id, email: recoveryEmail }}
+              onClose={() => setResetUserId(undefined)} onRetrySession={retry} />
+          )}
           {withdrawalId === session.user.id && (
             <WithdrawalSheet key={withdrawalId} member={session} origin={origin}
               onClose={() => setWithdrawalId(undefined)}
@@ -187,10 +208,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
           deviceArchive={deviceArchive}
           guestId={session?.user.is_anonymous ? session.user.id : undefined}
           onClose={() => setLoginVisible(false)}
-          onResumeMerge={() => {
-            setLoginVisible(false);
-            retry();
-          }}
+          onRetrySession={retry}
         />
       )}
     </AuthContext.Provider>

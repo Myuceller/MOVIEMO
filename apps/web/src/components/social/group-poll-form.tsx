@@ -1,4 +1,7 @@
 "use client";
+
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
@@ -16,10 +19,10 @@ export interface PollDraft {
 type DeadlineChoice = "threeDays" | "oneWeek" | "date" | "none";
 
 const deadlineChoices: { id: DeadlineChoice; label: string }[] = [
-  { id: "threeDays", label: "3일 뒤" },
-  { id: "oneWeek", label: "일주일 뒤" },
-  { id: "date", label: "날짜 직접" },
-  { id: "none", label: "마감 없음" },
+  { id: "threeDays", label: defineMessage("3일 뒤") },
+  { id: "oneWeek", label: defineMessage("일주일 뒤") },
+  { id: "date", label: defineMessage("날짜 직접") },
+  { id: "none", label: defineMessage("마감 없음") },
 ];
 
 function formatDateInput(date: Date): string {
@@ -41,6 +44,7 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
   onCreate: (poll: PollDraft) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [title, setTitle] = useState("");
   const [deadlineChoice, setDeadlineChoice] = useState<DeadlineChoice>("threeDays");
   const [dateValue, setDateValue] = useState(() => formatDateInput(deadlineAfterDays(7, new Date())));
@@ -61,32 +65,32 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
     });
   }
 
-  return <Modal title="새 투표" onClose={onClose}>
+  return <Modal title={t("새 투표")} onClose={onClose}>
     <form className={styles.sheet} onSubmit={handleSubmit}>
-      <p className={styles.sheetNote}>투표를 만든 뒤에는 그룹원 누구나 후보를 넣을 수 있어요.</p>
+      <p className={styles.sheetNote}>{t("투표를 만든 뒤에는 그룹원 누구나 후보를 넣을 수 있어요.")}</p>
       {errorMessage && <p role="alert" className={styles.alert}>{errorMessage}</p>}
       <label className={styles.field}>
-        <span>제목</span>
-        <input value={title} maxLength={60} placeholder="예: 크리스마스에 볼 영화"
+        <span>{t("제목")}</span>
+        <input value={title} maxLength={60} placeholder={t("예: 크리스마스에 볼 영화")}
           onChange={(event) => setTitle(event.target.value)} />
       </label>
-      <span className={styles.label}>마감</span>
-      <div className={`${styles.chips} ${pollStyles.deadlines}`} role="group" aria-label="투표 마감">
+      <span className={styles.label}>{t("마감")}</span>
+      <div className={`${styles.chips} ${pollStyles.deadlines}`} role="group" aria-label={t("투표 마감")}>
         {deadlineChoices.map((choice) =>
           <button type="button" key={choice.id} aria-pressed={deadlineChoice === choice.id}
             onClick={() => setDeadlineChoice(choice.id)}>
-            {choice.label}
+            {t(choice.label)}
           </button>)}
       </div>
       <div className={styles.when}>
-        {deadlineChoice === "date" && <input type="date" aria-label="마감 날짜" value={dateValue}
+        {deadlineChoice === "date" && <input type="date" aria-label={t("마감 날짜")} value={dateValue}
           min={formatDateInput(new Date())} onChange={(event) => setDateValue(event.target.value)} />}
         {isDeadlineMissing
-          ? "지금보다 뒤의 날짜를 골라 주세요."
+          ? t("지금보다 뒤의 날짜를 골라 주세요.")
           : formatPollDeadline(deadline?.toISOString() ?? null)}
       </div>
       <fieldset className={pollStyles.visibility} disabled={isSaving}>
-        <legend className={styles.label}>투표 방식</legend>
+        <legend className={styles.label}>{t("투표 방식")}</legend>
         <div className={pollStyles.choices}>
           <label>
             <input
@@ -97,7 +101,7 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
               onChange={() => setAnonymous(false)}
             />
             <Eye size={17} aria-hidden="true" />
-            공개 투표
+            {t("공개 투표")}
           </label>
           <label>
             <input
@@ -108,23 +112,23 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
               onChange={() => setAnonymous(true)}
             />
             <EyeOff size={17} aria-hidden="true" />
-            익명 투표
+            {t("익명 투표")}
           </label>
         </div>
         <p aria-live="polite">
           {isAnonymous
-            ? "그룹에는 영화별 득표수만 보여요. 마감 후에도 누가 어떤 영화를 골랐는지는 공개되지 않아요."
-            : "투표 중에는 참여한 멤버끼리, 마감 후에는 모든 그룹원이 서로의 선택을 볼 수 있어요."}
+            ? t("그룹에는 영화별 득표수만 보여요. 마감 후에도 누가 어떤 영화를 골랐는지는 공개되지 않아요.")
+            : t("투표 중에는 참여한 멤버끼리, 마감 후에는 모든 그룹원이 서로의 선택을 볼 수 있어요.")}
         </p>
       </fieldset>
       <button type="button" className={styles.switch} aria-pressed={allowsMultiple}
         onClick={() => setAllowsMultiple((value) => !value)}>
-        여러 편 고를 수 있게<i />
+        {t("여러 편 고를 수 있게")}<i />
       </button>
       <div className={styles.foot}>
         <button type="submit" className={styles.main}
           disabled={isSaving || !title.trim() || isDeadlineMissing}>
-          만들고 후보 넣기
+          {t("만들고 후보 넣기")}
         </button>
       </div>
     </form>

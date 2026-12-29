@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { ArrowRight, Mail } from "lucide-react";
 import {
@@ -10,6 +11,8 @@ import { FriendsHeader, type FriendsMenu } from "./friends-header";
 import { FriendsDirectorySkeleton, GroupsPanelSkeleton } from "./friends-tab-skeleton";
 import { ProfilePageSkeleton } from "./user-profile-skeleton";
 import styles from "./friends-tab.module.css";
+
+export { FriendsTabSkeleton } from "./friends-tab-skeleton";
 
 // 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
 const FriendsDirectory = lazy(async () => {
@@ -40,6 +43,7 @@ export function FriendsTab({
   isSummaryPending: boolean;
   onOpenMovie: (movie: ArchiveMovie) => void;
 }) {
+  const { t } = useI18n();
   const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
   const groupLocation = parseGroupLocation(locationHash);
   const profileId = parseProfileLocation(locationHash);
@@ -60,7 +64,7 @@ export function FriendsTab({
 
   if (profileId) {
     return (
-      <section className={`${styles.page} ${styles.profilePage}`} aria-label="친구들의 장면">
+      <section className={`${styles.page} ${styles.profilePage}`} aria-label={t("친구들의 장면")}>
         <Suspense fallback={<ProfilePageSkeleton onBack={leaveProfile} />}>
           <FriendProfilePage
             key={profileId}
@@ -78,14 +82,14 @@ export function FriendsTab({
     <div aria-live="polite" aria-atomic="true">
       {incomingGroupInvitations > 0 && (
         <a className={styles.invitationNotice} href={groupListHash}>
-          <span><Mail size={18} aria-hidden="true" />받은 그룹 초대 {incomingGroupInvitations}개</span>
-          <span>초대 확인 <ArrowRight size={15} aria-hidden="true" /></span>
+          <span><Mail size={18} aria-hidden="true" />{t("받은 그룹 초대 {count}개", { count: incomingGroupInvitations })}</span>
+          <span>{t("초대 확인")}{" "}<ArrowRight size={15} aria-hidden="true" /></span>
         </a>
       )}
     </div>
   );
 
-  return <section className={styles.page} aria-label={isInsideGroup ? "내 그룹" : "친구들의 장면"}>
+  return <section className={styles.page} aria-label={isInsideGroup ? t("내 그룹") : t("친구들의 장면")}>
     {!isInsideGroup && (
       <FriendsHeader selectedMenu={selectedMenu} incomingRequests={incomingRequests} onSelect={selectMenu} />
     )}

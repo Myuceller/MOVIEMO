@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { ArrowUpRight, ChevronRight, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fetchAwardCompetition } from "@/lib/api/list-discovery";
@@ -26,11 +27,12 @@ function CompetitionRow({ entry, onSelect }: {
   entry: CompetitionMovie;
   onSelect: (entry: CompetitionMovie) => void;
 }) {
+  const { t } = useI18n();
   const content = (
     <>
       <ListPosterThumbnail poster={getPoster(entry)} />
       {entry.title}
-      {entry.won && <span><Trophy size={14} aria-hidden="true" />수상</span>}
+      {entry.won && <span><Trophy size={14} aria-hidden="true" />{t("수상")}</span>}
     </>
   );
   if (!entry.movieId) return <div className={styles.unlinkedMovie}>{content}</div>;
@@ -38,6 +40,7 @@ function CompetitionRow({ entry, onSelect }: {
 }
 
 function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<CompetitionProps, "listTitle">) {
+  const { t } = useI18n();
   const [competition, setCompetition] = useState<AwardCompetition | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -73,10 +76,10 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
     }));
   }
 
-  if (failed) return <LoadError message="명단을 불러오지 못했어요." retry={retry} />;
+  if (failed) return <LoadError message={t("명단을 불러오지 못했어요.")} retry={retry} />;
   if (!competition) {
     return (
-      <div role="status" aria-label="명단을 불러오는 중" className={styles.competitors}>
+      <div role="status" aria-label={t("명단을 불러오는 중")} className={styles.competitors}>
         {Array.from({ length: 6 }, (_, index) => <div className={styles.loadingCompetitor} key={index} />)}
       </div>
     );
@@ -85,9 +88,9 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
   return (
     <>
       <div className={styles.competitionInfo}>
-        <span>수상작 포함 {competition.items.length}편</span>
+        <span>{t("수상작 포함 {count}편", { count: competition.items.length })}</span>
         <a href={competition.source} target="_blank" rel="noopener noreferrer">
-          출처 보기 <ArrowUpRight size={15} aria-hidden="true" />
+          {t("출처 보기")} <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
       <ul className={styles.competitors}>
@@ -103,11 +106,13 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
 }
 
 export function AwardCompetitionButton({
-  listTitle, listId, competitionKey, winner, onOpen, label = "후보작",
+  listTitle, listId, competitionKey, winner, onOpen, label: competitionLabel,
 }: CompetitionProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const edition = winner.awardEdition ? ` 제${winner.awardEdition}회` : "";
-  const title = `${winner.awardYear}년${edition} ${listTitle} ${label}`;
+  const label = competitionLabel === "경쟁작" ? t("경쟁작") : t("후보작");
+  const edition = winner.awardEdition ? t(" 제{edition}회", { edition: winner.awardEdition }) : "";
+  const title = t("{year}년{edition} {listTitle} {label}", { year: winner.awardYear ?? "—", edition, listTitle, label });
 
   function handleMovieOpen(movie: DiscoveryListItem["movie"]) {
     setOpen(false);
@@ -116,9 +121,9 @@ export function AwardCompetitionButton({
 
   return (
     <>
-      <button type="button" className={styles.competitionButton} aria-label={title + " 보기"}
+      <button type="button" className={styles.competitionButton} aria-label={t("{title} 보기", { title })}
         aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {winner.awardEdition && `${winner.awardEdition}회 `}{label}<ChevronRight size={14} aria-hidden="true" />
+        {winner.awardEdition && t("{edition}회 ", { edition: winner.awardEdition })}{label}<ChevronRight size={14} aria-hidden="true" />
       </button>
       {open && (
         <Modal title={title} onClose={() => setOpen(false)} wide>

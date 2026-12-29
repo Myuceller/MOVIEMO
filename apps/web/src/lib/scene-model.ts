@@ -1,6 +1,7 @@
 import type { AccountId, FilmLog } from "@moviemo/domain/film-log";
 import type { FilmJournal } from "./journal-model";
 import type { ArchiveMovie } from "./archive-movies";
+import { SEOUL_OFFSET_MS } from "./korean-format";
 
 export { personalTiers, ratingToTier, type Tier } from "@moviemo/domain/tier";
 
@@ -66,16 +67,8 @@ export interface SceneState {
 }
 export const STORAGE_KEY = "moviemo.archive.v1";
 
-let seoulDateFormatter: Intl.DateTimeFormat | undefined;
-
 export function getTodayInSeoul() {
-  seoulDateFormatter ??= new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  return seoulDateFormatter.format(new Date());
+  return new Date(Date.now() + SEOUL_OFFSET_MS).toISOString().slice(0, 10);
 }
 export { newId } from "./id";
 export function getAcceptedFriendIds(state: SceneState): AccountId[] {

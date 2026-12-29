@@ -1,21 +1,24 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import { Star } from "lucide-react";
 import { getPointerRating, getRatingGesture, roundRating } from "@/lib/rating-gesture";
 import styles from "./precision-rating.module.css";
 
 function caption(value: number) {
-  if (value === 0) return "나와는 맞지 않았어요";
-  if (value < 2) return "아쉬움이 남아요";
-  if (value < 3) return "괜찮았어요";
-  if (value < 4) return "좋았어요";
-  if (value < 5) return "오래 기억하고 싶어요";
-  return "나의 인생 영화";
+  if (value === 0) return defineMessage("나와는 맞지 않았어요");
+  if (value < 2) return defineMessage("아쉬움이 남아요");
+  if (value < 3) return defineMessage("괜찮았어요");
+  if (value < 4) return defineMessage("좋았어요");
+  if (value < 5) return defineMessage("오래 기억하고 싶어요");
+  return defineMessage("나의 인생 영화");
 }
 
 type PrecisionRatingProps = {
   value: number;
+  starsRef?: Ref<HTMLDivElement>;
   onChange: (value: number) => void;
   onAdjustingChange?: (isAdjusting: boolean) => void;
   label?: string;
@@ -33,8 +36,10 @@ type RatingPointer = {
 };
 
 export function PrecisionRating({
-  value, onChange, onAdjustingChange, label = "내 별점", inline = false, disabled = false, unselected = false,
+  value, starsRef, onChange, onAdjustingChange, label: inputLabel, inline = false, disabled = false, unselected = false,
 }: PrecisionRatingProps) {
+  const { t } = useI18n();
+  const label = inputLabel ?? t("내 별점");
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [dragRating, setDragRating] = useState<number | null>(null);
   const [numberDraft, setNumberDraft] = useState<string | null>(null);
@@ -118,6 +123,7 @@ export function PrecisionRating({
 
   const stars = (
     <div
+      ref={starsRef}
       className={styles.stars}
       role="slider"
       tabIndex={disabled ? -1 : 0}
@@ -125,7 +131,7 @@ export function PrecisionRating({
       aria-valuemin={0}
       aria-valuemax={5}
       aria-valuenow={displayedRating}
-      aria-valuetext={isUnrated ? "평가 전" : `${displayedRating.toFixed(1)}점`}
+      aria-valuetext={isUnrated ? t("평가 전") : t("{rating}점", { rating: displayedRating.toFixed(1) })}
       aria-disabled={disabled || undefined}
       data-dragging={dragRating !== null || undefined}
       onPointerDown={handlePointerDown}
@@ -153,7 +159,7 @@ export function PrecisionRating({
   const numberInput = (
     <input
       className={inline ? styles.value : undefined}
-      aria-label={`${label} 숫자 입력`}
+      aria-label={t("{label} 숫자 입력", { label })}
       data-display
       type="number"
       min="0"
@@ -184,9 +190,9 @@ export function PrecisionRating({
   if (inline) {
     return <div className={`${styles.inline} ${disabled ? styles.disabled : ""}`}>{stars}{numberInput}</div>;
   }
-  let ratingCaption = caption(starRating);
-  if (disabled) ratingCaption = "별점은 천천히 남겨도 좋아요";
-  else if (isUnrated && hoverRating === null) ratingCaption = "아직 별점을 남기지 않았어요";
+  let ratingCaption = t(caption(starRating));
+  if (disabled) ratingCaption = t("별점은 천천히 남겨도 좋아요");
+  else if (isUnrated && hoverRating === null) ratingCaption = t("아직 별점을 남기지 않았어요");
 
   return (
     <div className={`${styles.control} ${disabled ? styles.disabled : ""}`}>
@@ -196,7 +202,7 @@ export function PrecisionRating({
       </div>
       {stars}
       <div className={styles.fine}>
-        <button type="button" className={styles.zero} disabled={disabled} onClick={() => adjustRating(0)}>0점</button>
+        <button type="button" className={styles.zero} disabled={disabled} onClick={() => adjustRating(0)}>{t("0점")}</button>
       </div>
     </div>
   );

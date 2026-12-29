@@ -1,15 +1,17 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type {
-  AwardCompetition, DiscoveryList, DiscoveryListDetail, DiscoveryListItem, DiscoveryOverview, FilmList,
+  AwardCompetition, DiscoveryList, DiscoveryListDetail, DiscoveryListItem, FilmList,
 } from "@moviemo/types";
 import { useArchive } from "./archive";
+import { Poster } from "./archive/components";
 import { useAuth } from "./auth";
+import { ListBrowser } from "./list-browser";
 import {
-  competitionPath, discoveryPath, fetchListExposure, filterByViewing, listPath, listsForSection,
-  setListExposure, withDeviceViewings,
-  type ListSection, type ViewingFilter,
+  competitionPath, discoveryListTitle, discoveryMoviePage, fetchListExposure, listPath, setListExposure, withDeviceViewings,
+  type ListViewOptions, type ViewingFilter,
 } from "./list-discovery-model";
 import type { AppRoutes } from "./navigation";
 import { watchedPercentage } from "./list-model";
@@ -27,6 +29,7 @@ interface ExposureProps {
 }
 
 export function ListExposure({ list, token, saving, onSavingChange }: ExposureProps) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const { origin } = useArchive();
   const [listed, setListed] = useState<boolean>();
@@ -57,7 +60,7 @@ export function ListExposure({ list, token, saving, onSavingChange }: ExposurePr
       });
       setListed(exposure.listed);
     } catch (error) {
-      Alert.alert("소개 설정을 변경하지 못했어요", error instanceof ApiError ? error.message : "연결 상태를 확인해 주세요.");
+      Alert.alert(t("소개 설정을 변경하지 못했어요"), error instanceof ApiError ? error.message : t("연결 상태를 확인해 주세요."));
     } finally {
       onSavingChange(false);
     }
@@ -72,21 +75,21 @@ export function ListExposure({ list, token, saving, onSavingChange }: ExposurePr
   if (failed) {
     return (
       <View style={styles.card}>
-        <Text style={styles.note}>소개 설정을 불러오지 못했어요.</Text>
-        <Action label="다시 확인" onPress={retryExposure} />
+        <Text style={styles.note}>{t("소개 설정을 불러오지 못했어요.")}</Text>
+        <Action label={t("다시 확인")} onPress={retryExposure} />
       </View>
     );
   }
 
-  const label = listed ? "소개 취소" : "발견에 이 리스트 소개하기";
+  const label = listed ? t("소개 취소") : t("발견에 이 리스트 소개하기");
   const notice = listed
-    ? "소개를 취소하면 다른 사람의 저장 목록에서도 사라져요."
-    : "무비모 회원 리스트에 올라가고 누구나 닉네임과 영화별 메모를 볼 수 있어요.";
+    ? t("소개를 취소하면 다른 사람의 저장 목록에서도 사라져요.")
+    : t("무비모 회원 리스트에 올라가고 누구나 닉네임과 영화별 메모를 볼 수 있어요.");
   return (
     <View style={styles.card}>
       <Text style={styles.note}>{notice}</Text>
       <Action
-        label={listed === undefined ? "소개 설정 확인 중" : label}
+        label={listed === undefined ? t("소개 설정 확인 중") : label}
         disabled={saving || listed === undefined}
         onPress={() => confirmAction(label, notice, toggleExposure, listed ? "destructive" : "default")}
       />
@@ -97,10 +100,11 @@ export function ListExposure({ list, token, saving, onSavingChange }: ExposurePr
 interface ListDiscoveryProps {
   navigation: NativeStackNavigationProp<AppRoutes, "Lists">;
   discoveryId?: string;
+  browseLists?: boolean;
   children: ReactNode;
 }
 
-export function ListDiscovery({ navigation, discoveryId, children }: ListDiscoveryProps) {
+export function ListDiscovery({ navigation, discoveryId, browseLists, children }: ListDiscoveryProps) {
   const { origin } = useArchive();
   return (
     <AccountBoundary
@@ -110,105 +114,36 @@ export function ListDiscovery({ navigation, discoveryId, children }: ListDiscove
       onOpenTier={id => navigation.push("Lists", { kind: "tier-lists", id })}
     >
       {discoveryId ? (
-        <Resource<DiscoveryListDetail> path={listPath(discoveryId)} refreshWhileVisible>
-          {list => (
-            <ListDetail
-              list={list}
-              onCategory={categoryId => navigation.setParams({ discoveryId: categoryId })}
-            />
-          )}
-        </Resource>
+        <DetailResource key={discoveryId} id={discoveryId}
+          onCategory={categoryId => navigation.setParams({ discoveryId: categoryId })} />
       ) : (
-        <Browser onOpen={id => navigation.push("Lists", { kind: "lists", discoveryId: id })}>
+        <ListBrowser browseLists={browseLists} onOpen={id => navigation.push("Lists", { kind: "lists", discoveryId: id })}>
           {children}
-        </Browser>
+        </ListBrowser>
       )}
     </AccountBoundary>
   );
 }
 
-type Section = ListSection | "mine";
-const sections: Record<Section, string> = {
-  award: "수상작", director: "감독", members: "회원", mine: "내 리스트", saved: "저장", recommended: "추천",
-};
-
-function Browser({ onOpen, children }: { onOpen: (id: string) => void; children: ReactNode }) {
-  const styles = useSocialStyles();
-  const { userId } = useAccount();
-  const { openLogin } = useAuth();
-  const { saving } = useArchive();
-  const [section, setSection] = useState<Section>("award");
-  const needsAccount = !userId && ["mine", "saved", "recommended"].includes(section);
-
-  function renderSection() {
-    if (needsAccount) {
-      return (
-        <View style={styles.center}>
-          <Text style={styles.note}>계정을 연결하면 리스트를 만들고 저장하거나 내 취향에 맞는 추천을 받을 수 있어요.</Text>
-          <Action primary label="계정 연결하기" disabled={saving} onPress={openLogin} />
-        </View>
-      );
-    }
-    if (section === "mine") return children;
-    return (
-      <Resource<DiscoveryOverview> path={discoveryPath} refreshWhileVisible>
-        {overview => (
-          <FlatList
-            key={section}
-            contentContainerStyle={styles.content}
-            data={listsForSection(overview, section)}
-            ListEmptyComponent={
-              <Text style={styles.note}>
-                {section === "members" && overview.membersUnavailable
-                  ? "회원 리스트를 불러오지 못했어요. 잠시 후 다시 확인해 주세요."
-                  : "아직 표시할 리스트가 없어요."}
-              </Text>
-            }
-            renderItem={({ item }) => <ListCard list={item} onOpen={onOpen} />}
-          />
-        )}
-      </Resource>
-    );
-  }
-
-  return (
-    <View style={styles.page}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10 }}
-      >
-        <Choices labels={sections} selected={section} onSelect={setSection} />
-      </ScrollView>
-      {renderSection()}
-    </View>
-  );
+interface DetailProps {
+  onCategory: (id: string) => void;
 }
 
-function ListCard({ list, onOpen }: { list: DiscoveryList; onOpen: (id: string) => void }) {
-  const styles = useSocialStyles();
-  const { userId } = useAccount();
+function DetailResource({ id, onCategory }: DetailProps & { id: string }) {
+  // 접근 권한을 다시 확인하는 동안 영화·메모는 지우고, 선택한 조건만 유지한다.
+  const [options, setOptions] = useState<ListViewOptions>({
+    filter: "all", decade: 0, order: "original", layout: "row", page: 1,
+  });
   return (
-    <Pressable accessibilityRole="button" style={styles.card} onPress={() => onOpen(list.id)}>
-      <Text style={styles.title}>{list.title}</Text>
-      <Text style={styles.caption}>
-        {list.ownerName} · {list.itemCount}편
-        {userId && " · " + list.watchedCount + "편 관람 (" + watchedPercentage(list.watchedCount, list.itemCount) + "%)"}
-        {list.saved && " · 저장됨"}
-      </Text>
-      <View style={styles.wrap}>
-        {list.posters.map((poster, index) => poster.poster.startsWith("https://") && (
-          <Image key={poster.id + "-" + index} source={{ uri: poster.poster }} style={styles.poster} />
-        ))}
-      </View>
-      {!!list.description && <Text numberOfLines={2} style={styles.note}>{list.description}</Text>}
-    </Pressable>
+    <Resource<DiscoveryListDetail> path={listPath(id)} refreshWhileVisible revalidateAccess>
+      {list => <ListDetail list={list} options={options} onChange={setOptions} onCategory={onCategory} />}
+    </Resource>
   );
 }
 
 function Bookmark({ list }: { list: DiscoveryList }) {
-  const { userId } = useAccount();
+  const { t } = useI18n();
+  const { isMember } = useAccount();
   const { openLogin } = useAuth();
   const { saving: savingArchive } = useArchive();
   const { save, saving } = useMutation();
@@ -219,27 +154,43 @@ function Bookmark({ list }: { list: DiscoveryList }) {
     void save(listPath(list.id) + "/saved", "PUT", body, () => setSaved(body.saved));
   }
 
-  if (!userId) return <Action label="계정 연결하고 저장하기" disabled={savingArchive} onPress={openLogin} />;
-  return <Action label={saved ? "저장 취소" : "리스트 저장"} primary={!saved} disabled={saving} onPress={toggleBookmark} />;
+  if (!isMember) return <Action label={t("계정 연결하고 저장하기")} disabled={savingArchive} onPress={openLogin} />;
+  return <Action label={saved ? t("저장 취소") : t("리스트 저장")} primary={!saved} disabled={saving} onPress={toggleBookmark} />;
 }
 
-function ListDetail({ list, onCategory }: { list: DiscoveryListDetail; onCategory: (id: string) => void }) {
+interface ListDetailProps extends DetailProps {
+  list: DiscoveryListDetail;
+  options: ListViewOptions;
+  onChange: (options: ListViewOptions) => void;
+}
+
+function ListDetail({ list, onCategory, options, onChange }: ListDetailProps) {
   const styles = useSocialStyles();
-  const { userId } = useAccount();
+  const { isMember } = useAccount();
   const { archive } = useArchive();
-  const [filter, setFilter] = useState<ViewingFilter>("all");
-  const items = userId ? list.items : withDeviceViewings(list.items, archive.logs);
-  const watchedCount = items.filter(item => item.watched).length;
+  const { t } = useI18n();
+  const items = isMember ? list.items : withDeviceViewings(list.items, archive.logs);
+  const { watched, decades, matchingCount, pageItems, page, totalPages } = discoveryMoviePage(items, options);
+  const posters = options.layout === "poster";
+  const pagination = totalPages > 1 ? (
+    <PageControls page={page} total={totalPages} onSelect={next => onChange({ ...options, page: next })} />
+  ) : undefined;
   return (
     <FlatList
+      key={options.layout + "-" + page}
       contentContainerStyle={styles.content}
-      data={filterByViewing(items, filter)}
+      data={pageItems}
+      numColumns={posters ? 2 : 1}
+      columnWrapperStyle={posters ? { gap: 12 } : undefined}
       keyExtractor={item => [item.movie.id, item.awardYear, item.awardEdition].join("-")}
       ListHeaderComponent={
         <View style={styles.stack}>
-          <Text style={styles.heading}>{list.title}</Text>
-          <Text style={styles.caption}>{list.ownerName} · {items.length}편 중 {watchedCount}편 관람 · {watchedPercentage(watchedCount, items.length)}%</Text>
-          {!!list.description && <Text style={styles.note}>{list.description}</Text>}
+          <Text style={styles.heading}>{discoveryListTitle(list, t)}</Text>
+          <Text style={styles.caption}>
+            {list.kind === "member" ? list.ownerName : t(list.ownerName)} · {t("{total}편 중 {watched}편 관람", { total: items.length, watched })}
+            {" · "}{watchedPercentage(watched, items.length)}%
+          </Text>
+          {!!list.description && <Text style={styles.note}>{list.kind === "member" ? list.description : t(list.description)}</Text>}
           {list.ownerId && (
             <SafetyActions name={list.ownerName} target={{ targetType: "profile", targetUserId: list.ownerId }} />
           )}
@@ -248,7 +199,7 @@ function ListDetail({ list, onCategory }: { list: DiscoveryListDetail; onCategor
               {list.award.categories.map(category => (
                 <Action
                   key={category.id}
-                  label={category.label + " " + category.itemCount}
+                  label={t(category.label) + " " + category.itemCount}
                   selected={category.id === list.id}
                   onPress={() => onCategory(category.id)}
                 />
@@ -257,43 +208,93 @@ function ListDetail({ list, onCategory }: { list: DiscoveryListDetail; onCategor
           )}
           {list.unlinkedWinners?.map(winner => (
             <Text style={styles.caption} key={winner.title + winner.awardYear}>
-              {winner.awardYear}년 수상 · {winner.title} (영화 정보 미등록)
+              {t("{year}년 수상 · {title} (영화 정보 미등록)", { year: winner.awardYear, title: winner.title })}
             </Text>
           ))}
           <Bookmark key={String(list.saved)} list={list} />
           <Choices<ViewingFilter>
-            labels={{ all: "전체", watched: "본 영화", unseen: "안 본 영화" }}
-            selected={filter}
-            onSelect={setFilter}
+            labels={{ all: t("전체"), watched: t("본 영화"), unseen: t("안 본 영화") }}
+            selected={options.filter}
+            onSelect={filter => onChange({ ...options, filter, page: 1 })}
           />
+          {(decades.length > 1 || !!options.decade) && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+              <Action label={list.award ? t("전체 수상 연대") : t("전체 개봉 연대")} selected={!options.decade}
+                onPress={() => onChange({ ...options, decade: 0, page: 1 })} />
+              {decades.map(decade => (
+                <Action key={decade} label={t("{decade}년대", { decade })} selected={options.decade === decade}
+                  onPress={() => onChange({ ...options, decade, page: 1 })} />
+              ))}
+            </ScrollView>
+          )}
+          <Choices<ListViewOptions["order"]> labels={{ original: t("기본 순서"), year: t("최신 개봉순"), rating: t("내 별점순") }}
+            selected={options.order} onSelect={order => onChange({ ...options, order, page: 1 })} />
+          <View style={styles.wrap}>
+            <Choices<ListViewOptions["layout"]> labels={{ row: t("목록"), poster: t("포스터") }}
+              selected={options.layout} onSelect={layout => onChange({ ...options, layout })} />
+            <Text style={styles.caption}>{t("{count}편", { count: matchingCount })}{totalPages > 1 && " · " + t("{page}/{total}쪽", { page, total: totalPages })}</Text>
+          </View>
+          {pagination}
         </View>
       }
-      ListEmptyComponent={<Text style={styles.note}>조건에 맞는 영화가 없어요.</Text>}
-      renderItem={({ item }) => <DiscoveryMovie item={item} list={list} />}
+      ListEmptyComponent={<Text style={styles.note}>{t("조건에 맞는 영화가 없어요.")}</Text>}
+      renderItem={({ item }) => <DiscoveryMovie item={item} list={list} poster={posters} />}
+      ListFooterComponent={pagination}
     />
   );
 }
 
-function DiscoveryMovie({ item, list }: { item: DiscoveryListItem; list: DiscoveryList }) {
+function PageControls({ page, total, onSelect }: { page: number; total: number; onSelect: (page: number) => void }) {
   const styles = useSocialStyles();
+  const { t } = useI18n();
+  const { fontScale } = useWindowDimensions();
+  const buttonWidth = Math.max(44, 16 + fontScale * String(total).length * 11);
+  return (
+    <View style={styles.row}>
+      <Action label={t("이전")} disabled={page === 1} onPress={() => onSelect(page - 1)} />
+      <ScrollView horizontal contentContainerStyle={styles.row} showsHorizontalScrollIndicator={false}
+        contentOffset={{ x: Math.max(0, page - 2) * (buttonWidth + styles.row.gap), y: 0 }}>
+        {Array.from({ length: total }, (_, index) => (
+          <Pressable key={index} accessibilityLabel={t("{page}쪽", { page: index + 1 })} accessibilityRole="button"
+            accessibilityState={{ selected: page === index + 1 }} onPress={() => onSelect(index + 1)}
+            style={[styles.button, { width: buttonWidth, paddingHorizontal: 4 }, page === index + 1 && styles.active]}>
+            <Text style={[styles.buttonLabel, page === index + 1 && styles.light]}>{index + 1}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Action label={t("다음")} disabled={page === total} onPress={() => onSelect(page + 1)} />
+    </View>
+  );
+}
+
+function DiscoveryMovie({ item, list, poster }: { item: DiscoveryListItem; list: DiscoveryList; poster: boolean }) {
+  const styles = useSocialStyles();
+  const { t } = useI18n();
   const { onMovie } = useAccount();
-  const { archive, ready, saving, toggleWatchlist } = useArchive();
+  const { archive, origin, ready, saving, toggleWatchlist } = useArchive();
   const [expanded, setExpanded] = useState(false);
   const watchlisted = archive.watchlist.includes(item.movie.id);
   const competitionLabel = list.award?.competitionLabel;
   const detail = [
-    item.awardYear && item.awardYear + "년 수상",
-    item.watched && "관람",
+    poster && item.movie.year && t("{year}년 개봉", { year: item.movie.year }),
+    item.awardYear && t("{year}년 수상", { year: item.awardYear }),
+    item.watched && t("관람"),
     item.rating !== null && "★ " + item.rating.toFixed(1),
   ].filter(Boolean).join(" · ");
   return (
-    <View style={styles.card}>
-      <MovieRow movie={item.movie} onPress={onMovie} detail={detail} />
+    <View style={[styles.card, poster && { flex: 1, maxWidth: "49%", padding: 10 }]}>
+      {poster ? (
+        <Pressable style={styles.stack} accessibilityRole="button" onPress={() => onMovie(item.movie.id)}>
+          <Poster movie={item.movie} origin={origin} style={{ width: "100%" }} />
+          <Text style={styles.label}>{item.movie.title}</Text>
+          {!!detail && <Text style={styles.caption}>{detail}</Text>}
+        </Pressable>
+      ) : <MovieRow movie={item.movie} onPress={onMovie} detail={detail} />}
       {!!item.note && <Text style={styles.note}>{item.note}</Text>}
       <View style={styles.wrap}>
         {!item.watched && (
           <Action
-            label={watchlisted ? "찜 해제" : "찜하기"}
+            label={watchlisted ? t("찜 해제") : t("찜하기")}
             disabled={!ready || saving}
             selected={watchlisted}
             onPress={() => void toggleWatchlist(item.movie)}
@@ -301,16 +302,16 @@ function DiscoveryMovie({ item, list }: { item: DiscoveryListItem; list: Discove
         )}
         {competitionLabel && item.competitionKey && (
           <Action
-            label={competitionLabel + (expanded ? " 닫기" : " 보기")}
+            label={expanded ? t("{category} 닫기", { category: t(competitionLabel) }) : t("{category} 보기", { category: t(competitionLabel) })}
             onPress={() => setExpanded(!expanded)}
           />
         )}
       </View>
       {expanded && item.competitionKey && (
-        <Resource<AwardCompetition> path={competitionPath(list.id, item.competitionKey)}>
+        <Resource<AwardCompetition> path={competitionPath(list.id, item.competitionKey)} memberTokenOnly>
           {competition => competition.items.flatMap(entry => [entry, entry.secondPart]).map((movie, index) => {
             if (!movie) return null;
-            const title = movie.title + (movie.won ? " · 수상" : "");
+            const title = movie.title + (movie.won ? " · " + t("수상") : "");
             const movieId = movie.movieId;
             if (!movieId) return <Text key={index} style={styles.caption}>{title}</Text>;
             return <Action key={index} label={title} onPress={() => onMovie(movieId)} />;

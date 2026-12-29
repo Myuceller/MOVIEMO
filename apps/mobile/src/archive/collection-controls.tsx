@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import Feather from "@expo/vector-icons/Feather";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
@@ -10,19 +11,20 @@ interface CollectionNavigation {
 }
 
 export function CollectionTabs({ onOpenLists, onOpenTiers }: CollectionNavigation) {
+  const { t } = useI18n();
   const { colors } = useAppearance();
   const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
   const showIcons = width >= 360 && fontScale <= 1.15;
   const tabs = [
-    { label: "기록", icon: "list", onPress: undefined },
-    { label: "리스트", icon: "book-open", onPress: onOpenLists },
-    { label: "티어표 만들기", icon: "sliders", onPress: onOpenTiers },
+    { label: t("기록"), icon: "list", onPress: undefined },
+    { label: t("리스트"), icon: "book-open", onPress: onOpenLists },
+    { label: t("티어표 만들기"), icon: "sliders", onPress: onOpenTiers },
   ] as const;
 
   return (
     <View style={styles.toolbar}>
-      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel="컬렉션 보기">
+      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel={t("컬렉션 보기")}>
         {tabs.map(tab => {
           const selected = !tab.onPress;
           return (
@@ -63,6 +65,7 @@ export function CollectionControls({ filters, repeatCount, onChange }: {
   repeatCount: number;
   onChange: (filters: CollectionFilters) => void;
 }) {
+  const { t } = useI18n();
   const { colors } = useAppearance();
   const styles = useStyles();
   const [menu, setMenu] = useState<"sort" | "size" | null>(null);
@@ -77,43 +80,43 @@ export function CollectionControls({ filters, repeatCount, onChange }: {
     <>
       <View style={styles.search}>
         <Feather name="search" color={colors.muted} size={18} />
-        <TextInput accessibilityLabel="영화 기록 검색" value={query} placeholder="영화 제목, 장르, 감상 검색"
+        <TextInput accessibilityLabel={t("영화 기록 검색")} value={query} placeholder={t("영화 제목, 장르, 감상 검색")}
           placeholderTextColor={colors.muted} style={styles.input} returnKeyType="search"
           onChangeText={text => update({ query: text })} onFocus={() => setMenu(null)} />
         {!!query && (
           <Pressable accessibilityRole="button" hitSlop={6} onPress={() => update({ query: "" })}>
-            <Text style={styles.clear}>지우기</Text>
+            <Text style={styles.clear}>{t("지우기")}</Text>
           </Pressable>
         )}
       </View>
       <View style={styles.strip}>
-        <Pressable accessibilityRole="button" accessibilityLabel={"정렬 " + sortLabels[order]}
+        <Pressable accessibilityRole="button" accessibilityLabel={t("정렬 {order}", { order: t(sortLabels[order]) })}
           accessibilityState={{ expanded: menu === "sort" }}
           style={[styles.dropdown, styles.sort, menu === "sort" && styles.active]}
           onPress={() => setMenu(menu === "sort" ? null : "sort")}>
-          <Text style={styles.controlText} numberOfLines={1} adjustsFontSizeToFit>{sortLabels[order]}</Text>
+          <Text style={styles.controlText} numberOfLines={1} adjustsFontSizeToFit>{t(sortLabels[order])}</Text>
           <Feather name={menu === "sort" ? "chevron-up" : "chevron-down"} size={17} color={colors.muted} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityState={{ selected: repeatOnly }}
           style={[styles.repeat, repeatOnly && styles.active]} onPress={() => update({ repeatOnly: !repeatOnly })}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.controlText, !repeatOnly && styles.inactive]}>
-            다시 본 영화  {repeatCount}
+            {t("다시 본 영화 {count}", { count: repeatCount })}
           </Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={"한 페이지에 " + pageSize + "편씩 보기"}
+        <Pressable accessibilityRole="button" accessibilityLabel={t("한 페이지에 {count}편씩 보기", { count: pageSize })}
           accessibilityState={{ expanded: menu === "size" }}
           style={[styles.dropdown, menu === "size" && styles.active]}
           onPress={() => setMenu(menu === "size" ? null : "size")}>
-          <Text style={styles.controlText} numberOfLines={1} adjustsFontSizeToFit>{pageSize}편씩</Text>
+          <Text style={styles.controlText} numberOfLines={1} adjustsFontSizeToFit>{t("{count}편씩", { count: pageSize })}</Text>
           <Feather name={menu === "size" ? "chevron-up" : "chevron-down"} size={17} color={colors.muted} />
         </Pressable>
       </View>
       {menu && (
         <View style={styles.panel}>
           {menu === "sort" ? (Object.keys(sortLabels) as SortOrder[]).map(key => (
-            <MenuOption key={key} label={sortLabels[key]} selected={order === key} onSelect={() => update({ order: key })} />
+            <MenuOption key={key} label={t(sortLabels[key])} selected={order === key} onSelect={() => update({ order: key })} />
           )) : [10, 20, 50].map(size => (
-            <MenuOption key={size} label={size + "편씩 보기"} selected={pageSize === size} onSelect={() => update({ pageSize: size })} />
+            <MenuOption key={size} label={t("{count}편씩 보기", { count: size })} selected={pageSize === size} onSelect={() => update({ pageSize: size })} />
           ))}
         </View>
       )}

@@ -41,6 +41,8 @@ export function beginAccountCleanup(pool: DatabasePool, userId: string) {
       throw new ApiError(503, "CLEANUP_UNAVAILABLE", "계정 정리를 시작할 수 없어요. 계정 문의를 이용해 주세요.");
     }
     // 외부 API를 호출하기 전에 복구 단서를 커밋한다. 끊긴 요청은 5분 뒤 다시 시도할 수 있다.
+    // 병합이 먼저 시작되었다면 두 계정의 데이터 이전이 끝날 때까지 기다린다.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
     const reservation = await client.query(`
       INSERT INTO moviemo.pending_account_cleanups (user_id) VALUES ($1)
       ON CONFLICT (user_id) DO UPDATE SET requested_at = now()

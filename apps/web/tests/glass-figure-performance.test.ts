@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
+import sharp from "sharp";
 
 const source = readFileSync(new URL("../public/glass-figure/glass-figure.js", import.meta.url), "utf8");
 const rendererSource = readFileSync(new URL("../public/glass-figure/glass-figure-renderer.js", import.meta.url), "utf8");
@@ -173,6 +174,13 @@ function renderer({
     workerDraws: () => workers.flatMap(worker => worker.sent.filter(message => message.type === "draw")),
   };
 }
+
+test("발견 화면의 모바일 첫 이미지는 800px 해상도를 유지하고 14KiB를 넘지 않는다", async () => {
+  const portrait = readFileSync(new URL("../public/glass-figure/resting-portrait.webp", import.meta.url));
+  const { width, height, format } = await sharp(portrait).metadata();
+  assert.deepEqual({ width, height, format }, { width: 800, height: 800, format: "webp" });
+  assert.ok(portrait.byteLength <= 14 * 1024, `Mobile portrait is ${portrait.byteLength} bytes`);
+});
 
 test("tapping the 3D head opens the app's cards once or the standalone demo deck", () => {
   let openedCards = 0;

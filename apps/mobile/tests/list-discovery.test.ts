@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTranslator } from "@moviemo/i18n";
 import type { ArchiveLog, DiscoveryList, DiscoveryListItem, FilmList } from "@moviemo/types";
 import {
-  canManageExposure, competitionPath, discoveryPath, fetchListExposure, filterByViewing, listPath,
-  listsForSection, setListExposure, withDeviceViewings,
+  canManageExposure, competitionPath, directoryGroups, discoveryListTitle, discoveryMoviePage, discoveryPath, fetchListExposure,
+  fetchListPreview, filterByViewing, listPath, listsForSection, setListExposure, withDeviceViewings, type ListViewOptions,
 } from "../src/list-discovery-model";
 import { requestJson } from "../src/native-api";
-import { socialViewer } from "../src/social/model";
+import { getMemberToken, socialViewer } from "../src/social/model";
 
 test("소유자의 영화가 담긴 전체 공개 리스트에서만 소개를 선택할 수 있다", () => {
   const list: FilmList = {
@@ -55,6 +56,22 @@ function preview(id: string, kind: DiscoveryList["kind"]): DiscoveryList {
   };
 }
 
+test("발견은 미리보기만 한 번 요청하고 전체 응답을 주는 구버전 서버에서도 추가 요청하지 않는다", async context => {
+  const featured = preview("director", "director");
+  const oldResponse = { curated: [featured], recommended: [], members: [], saved: [] };
+  const requests: string[] = [];
+  context.mock.method(globalThis, "fetch", async (url: string) => {
+    requests.push(url);
+    return Response.json(requests.length === 1 ? { lists: [featured] } : oldResponse);
+  });
+  const signal = new AbortController().signal;
+  const origin = "https://example.test";
+  assert.deepEqual(await fetchListPreview(origin, undefined, signal), [featured]);
+  assert.deepEqual(await fetchListPreview(origin, "account", signal), [featured]);
+  const previewPath = origin + "/api/list-discovery?view=preview";
+  assert.deepEqual(requests, [previewPath, previewPath]);
+});
+
 test("수상작과 감독을 나누고, 저장한 개별 부문과 회원 리스트는 서버 순서대로 유지한다", () => {
   const award = preview("festival", "award");
   const category = preview("festival-category", "award");
@@ -68,6 +85,48 @@ test("수상작과 감독을 나누고, 저장한 개별 부문과 회원 리스
   assert.deepEqual(listsForSection(overview, "saved"), [category, member]);
   assert.deepEqual(listsForSection(overview, "members"), [member]);
   assert.deepEqual(listsForSection(overview, "recommended"), [award]);
+});
+
+test("둘러보기에서 시상식과 영화제를 구분하고 BIFF, 시상 부문, 한글·영문 감독 이름을 검색한다", () => {
+  const festival = preview("biff", "award");
+  festival.title = "부산국제영화제 대상";
+  festival.award = {
+    name: "부산국제영화제", primaryId: festival.id, competitionLabel: "경쟁작",
+    categories: [{ id: "new-currents", label: "뉴 커런츠상", itemCount: 5 }],
+  };
+  const director = { ...preview("alejandro-gonzalez", "director"), title: "알레한드로 곤살레스의 영화들" };
+  const overview = { curated: [festival, director, preview("oscar", "award")], members: [], saved: [], recommended: [] };
+  assert.deepEqual(directoryGroups(overview, "all", "").map(group => group.title), ["영화 시상식", "영화제", "감독별 장편 영화"]);
+  for (const query of ["BIFF", "부산 국제 영화제"]) {
+    assert.deepEqual(directoryGroups(overview, "all", query), [{ title: "영화제", data: [festival] }]);
+  }
+  assert.deepEqual(directoryGroups(overview, "award", "뉴커런츠")[0].data.map(entry => entry.id), ["new-currents"]);
+  for (const query of ["알레한드로곤살레스", "Alejandro González"]) {
+    assert.deepEqual(directoryGroups(overview, "all", query)[0].data, [director]);
+  }
+});
+
+test("영어 검색은 번역한 시상 부문과 원문을 찾고 회원이 직접 붙인 제목은 그대로 유지한다", () => {
+  const english = getTranslator("en");
+  const award = preview("biff", "award");
+  award.award = {
+    name: "부산국제영화제", primaryId: award.id, competitionLabel: "경쟁작",
+    categories: [{ id: "new-currents", label: "뉴 커런츠상", itemCount: 5 }],
+  };
+  const title = "크리스토퍼 놀란의 영화들";
+  const director = { ...preview("director", "director"), title };
+  const member = { ...preview("member", "member"), title };
+  const overview = { curated: [award, director], members: [member], saved: [], recommended: [] };
+  assert.equal(discoveryListTitle(member, english), title);
+  assert.deepEqual(directoryGroups(overview, "all", "Christopher Nolan", english)[0].data, [director]);
+  assert.deepEqual(directoryGroups(overview, "members", "Christopher Nolan", english), []);
+  assert.deepEqual(directoryGroups(overview, "all", "Busan", english), [{ title: "Film festivals", data: [award] }]);
+  for (const query of ["New Currents", "뉴 커런츠"]) {
+    const [group] = directoryGroups(overview, "award", query, english);
+    assert.deepEqual(group.data, [{
+      kind: "category", id: "new-currents", title: "Busan International Film Festival New Currents Award", itemCount: 5,
+    }]);
+  }
 });
 
 function listedMovie(id: string): DiscoveryListItem {
@@ -95,20 +154,47 @@ test("기기 기록에서는 마지막 재관람을 반영하고 별점 없는 �
   assert.equal(items[0].watched, false);
 });
 
-test("비회원과 익명 세션으로 둘러보기와 수상 후보 명단을 조회할 때 인증 정보와 기기 기록을 보내지 않는다", async context => {
+test("수상 연대로 좁혀도 전체 관람 수와 원래 순서를 유지하고 개봉 연도와 별점으로 정렬한다", () => {
+  const items = Array.from({ length: 15 }, (_, index) => ({
+    ...listedMovie(String(index)), awardYear: index === 14 ? 2000 : 1990,
+    watched: index === 14 || index < 2, rating: index < 2 ? index : null,
+  }));
+  items[2].movie.year = 1989;
+  items[3].movie.year = 1991;
+  const options: ListViewOptions = { filter: "all", decade: 1990, order: "year", layout: "poster", page: 2 };
+  const page = discoveryMoviePage(items, options);
+  assert.deepEqual(page.decades, [2000, 1990]);
+  assert.equal(page.watched, 3);
+  assert.equal(page.matchingCount, 14);
+  assert.equal(page.totalPages, 2);
+  assert.deepEqual(page.pageItems.map(item => item.movie.id), ["3", "2"]);
+  const rated = discoveryMoviePage(items, { ...options, order: "rating", filter: "watched" });
+  assert.equal(rated.page, 1);
+  assert.deepEqual(rated.pageItems.map(item => item.rating), [1, 0]);
+  assert.equal(rated.watched, 3);
+  assert.equal(items[0].movie.id, "0");
+});
+
+test("공개 리스트에는 차단 확인용 게스트 토큰만 보내고 방문자나 수상 후보 조회에는 보내지 않는다", async context => {
   const requests: { url: string; options: RequestInit }[] = [];
   context.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     requests.push({ url, options });
     return Response.json({});
   });
   const origin = "https://example.test";
-  const anonymous = { user: { id: "anonymous", is_anonymous: true }, access_token: "private" };
+  const guest = socialViewer({ user: { id: "anonymous", is_anonymous: true }, access_token: "guest-token" });
   await requestJson(origin, discoveryPath, socialViewer(null).token);
-  await requestJson(origin, competitionPath("a/b", "2020 #1"), socialViewer(anonymous).token);
+  await requestJson(origin, competitionPath("a/b", "2020 #1"), getMemberToken(guest));
+  await requestJson(origin, discoveryPath, guest.token);
+  await requestJson(origin, listPath("public"), guest.token);
+  const member = socialViewer({ user: { id: "member" }, access_token: "member-token" });
+  assert.equal(getMemberToken(member), "member-token");
   assert.equal(requests[0].url, origin + "/api/list-discovery");
   assert.equal(requests[1].url, origin + "/api/list-discovery/a%2Fb/competitions/2020%20%231");
+  assert.deepEqual(requests.map(({ options }) => new Headers(options.headers).get("Authorization")), [
+    null, null, "Bearer guest-token", "Bearer guest-token",
+  ]);
   for (const { options } of requests) {
-    assert.equal(new Headers(options.headers).has("Authorization"), false);
     assert.equal(options.body, undefined);
   }
   assert.equal(listPath("category"), "/api/list-discovery/category");

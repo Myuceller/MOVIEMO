@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { memo, useState, type ComponentProps } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -31,11 +32,12 @@ interface AvatarProps {
   size?: number;
   titleId?: string | null;
   animate?: boolean;
+  showGlow?: boolean;
 }
 
 type Design = ReturnType<typeof avatarDesign>;
 type Motion = ReturnType<typeof useAvatarMotion>;
-type PortraitProps = Pick<AvatarProps, "name" | "uri"> & {
+type PortraitProps = Pick<AvatarProps, "name" | "uri" | "showGlow"> & {
   size: number;
   title?: AchievementDefinition;
   design?: Design;
@@ -124,11 +126,12 @@ function Badge({ title, design, motion }: { title: AchievementDefinition; design
   );
 }
 
-function Decorations({ title, design, size, motion }: {
+function Decorations({ title, design, size, motion, showGlow }: {
   title: AchievementDefinition;
   design: Design;
   size: number;
   motion?: Motion;
+  showGlow: boolean;
 }) {
   const { isLarge, finish, accent, echoColor } = design;
   const echoSize = isLarge ? 17 : 10;
@@ -147,7 +150,7 @@ function Decorations({ title, design, size, motion }: {
           ? <MaterialCommunityIcons name={symbols[echoSymbol]} size={echoSize} color={echoColor} />
           : <Text allowFontScaling={false} style={[styles.mark, { fontSize: echoSize, color: echoColor }]}>{design.echo}</Text>}
       </Animated.View>
-      {finish && (
+      {showGlow && finish && (
         <Animated.View style={[styles.glint, { left: isLarge ? -11 : -6 }, motion?.glint]}>
           <Text allowFontScaling={false} style={[styles.star, {
             fontSize: isLarge ? 23 : 13, color: finish.highlight, textShadowColor: finish.glow,
@@ -158,7 +161,8 @@ function Decorations({ title, design, size, motion }: {
   );
 }
 
-function Portrait({ name, uri, title, design, size, motion }: PortraitProps) {
+function Portrait({ name, uri, title, design, size, motion, showGlow = true }: PortraitProps) {
+  const { t } = useI18n();
   const { colors } = useAppearance();
   const [failedUri, setFailedUri] = useState<string>();
   const circle = { width: size, height: size, borderRadius: size / 2 };
@@ -168,12 +172,12 @@ function Portrait({ name, uri, title, design, size, motion }: PortraitProps) {
     : <Text style={{ fontSize: size * 0.4, color: colors.accentText }}>{Array.from(name)[0]}</Text>;
   return (
     <View accessible accessibilityRole="image" pointerEvents="none"
-      accessibilityLabel={title ? name + "의 프로필 · " + title.title : name} style={circle}>
-      {design && <MetalAura size={size} design={design} motion={motion} />}
+      accessibilityLabel={title ? t("{name}의 프로필 · {title}", { name, title: t(title.title) }) : name} style={circle}>
+      {showGlow && design && <MetalAura size={size} design={design} motion={motion} />}
       {design && <Frame size={size} design={design} />}
       <View style={[circle, design && {
         padding: finish ? 3 : 2, backgroundColor: design.accent, backgroundImage: finish?.ring,
-        boxShadow: finish
+        boxShadow: finish && showGlow
           ? `0 0 0 1px ${finish.rim}, 0 0 0 2px ${finish.outline}, 0 0 9px ${finish.glow}aa`
           : "0 0 0 2px #ffffff",
       }]}>
@@ -183,7 +187,7 @@ function Portrait({ name, uri, title, design, size, motion }: PortraitProps) {
             : placeholder}
         </View>
       </View>
-      {design && title && <Decorations title={title} design={design} size={size} motion={motion} />}
+      {design && title && <Decorations title={title} design={design} size={size} motion={motion} showGlow={showGlow} />}
     </View>
   );
 }
@@ -193,11 +197,11 @@ function MovingPortrait(props: PortraitProps & { design: Design }) {
   return <Portrait {...props} motion={motion} />;
 }
 
-export const Avatar = memo(function Avatar({ uri, name, size = 46, titleId, animate = true }: AvatarProps) {
+export const Avatar = memo(function Avatar({ uri, name, size = 46, titleId, animate = true, showGlow }: AvatarProps) {
   if (titleId === undefined) return <Portrait name={name} uri={uri} size={size} />;
   const title = findAchievement(titleId);
   const design = avatarDesign(title, size);
-  const props = { name, uri, size, title, design };
+  const props = { name, uri, size, title, design, showGlow };
   // 수집 목록의 정적 미리보기는 애니메이션이나 포커스 리스너를 만들지 않는다.
   return animate ? <MovingPortrait key={title.id} {...props} /> : <Portrait {...props} />;
 });

@@ -1,4 +1,6 @@
-'use client';
+"use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import Image from 'next/image';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -26,6 +28,7 @@ function posterPageOffset(index: number) {
 export function ListCover({ list, userId, onRefresh }: {
   list: FilmListSummary; userId: string; onRefresh: () => void;
 }) {
+  const { t } = useI18n();
   const rail = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ left: 0, width: 320 });
   const [pages, setPages] = useState<Map<number, FilmListPoster[]>>(() => new Map());
@@ -69,12 +72,12 @@ export function ListCover({ list, userId, onRefresh }: {
         if (controller.signal.aborted) return;
         setFailure({
           offset: missingOffset,
-          message: error instanceof Error ? error.message : "포스터를 불러오지 못했어요.",
+          message: error instanceof Error ? error.message : t("포스터를 불러오지 못했어요."),
           needsRefresh: error instanceof FilmListRequestError && [404, 409].includes(error.status),
         });
       });
     return () => controller.abort();
-  }, [userId, id, revision, missingOffset, attempt]);
+  }, [userId, id, revision, missingOffset, attempt, t]);
 
   if (!itemCount) return null;
   const totalWidth = itemCount * POSTER_STEP - POSTER_GAP;
@@ -87,7 +90,7 @@ export function ListCover({ list, userId, onRefresh }: {
   const visibleError = failure?.offset === missingOffset ? failure : null;
 
   return <div className={styles.cover}>
-    <div ref={rail} className={styles.posterRail} role="region" aria-label={`${title} 영화 미리보기`} tabIndex={0}
+    <div ref={rail} className={styles.posterRail} role="region" aria-label={t("{title} 영화 미리보기", { title })} tabIndex={0}
       onScroll={event => setView({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth })}
       onKeyDown={event => {
         if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -111,11 +114,11 @@ export function ListCover({ list, userId, onRefresh }: {
       {visibleError.message} <button type="button" onClick={() => {
         if (visibleError.needsRefresh) onRefresh();
         else setAttempt(value => value + 1);
-      }}>다시 불러오기</button>
+      }}>{t("다시 불러오기")}</button>
     </p>}
     {totalWidth > view.width && <div className={styles.railControls}>
-      <button type="button" aria-label={`${title} 이전 포스터`} disabled={view.left <= 1} onClick={() => scrollPosters(-1)}><ChevronLeft size={16}/></button>
-      <button type="button" aria-label={`${title} 다음 포스터`} disabled={view.left + view.width >= totalWidth - 1} onClick={() => scrollPosters(1)}><ChevronRight size={16}/></button>
+      <button type="button" aria-label={t("{title} 이전 포스터", { title })} disabled={view.left <= 1} onClick={() => scrollPosters(-1)}><ChevronLeft size={16}/></button>
+      <button type="button" aria-label={t("{title} 다음 포스터", { title })} disabled={view.left + view.width >= totalWidth - 1} onClick={() => scrollPosters(1)}><ChevronRight size={16}/></button>
     </div>}
   </div>;
 }
@@ -142,10 +145,11 @@ function useFilmGalleryLayout() {
 }
 
 export function ListFilmsSkeleton({ itemCount }: { itemCount?: number }) {
+  const { t } = useI18n();
   const { container, columns, gridTemplateColumns } = useFilmGalleryLayout();
   const total = Math.min(itemCount ?? columns * 2, columns * 2);
   return (
-    <div ref={container} className={styles.filmGallery} role="status" aria-label="리스트를 불러오는 중" aria-busy="true">
+    <div ref={container} className={styles.filmGallery} role="status" aria-label={t("리스트를 불러오는 중")} aria-busy="true">
       {Array.from({ length: Math.ceil(total / columns) }, (_, rowIndex) => (
         <div key={rowIndex} className={styles.filmGridRow} style={{ gridTemplateColumns }} aria-hidden="true">
           {Array.from({ length: Math.min(columns, total - rowIndex * columns) }, (_, index) => (
@@ -162,6 +166,7 @@ export function ListFilmsSkeleton({ itemCount }: { itemCount?: number }) {
 }
 
 export function ListFilms({list,onOpen}:{list:FilmList;onOpen?:(movie:ArchiveMovie)=>void}) {
+  const { t } = useI18n();
   const { container, width, columns, gridTemplateColumns } = useFilmGalleryLayout();
   const rows=useMemo(()=>{
     const result:FilmGridRow[]=[];
@@ -169,8 +174,8 @@ export function ListFilms({list,onOpen}:{list:FilmList;onOpen?:(movie:ArchiveMov
     return result;
   },[list.items,columns]);
   const render=useCallback((row:FilmGridRow)=><div className={styles.filmGridRow} style={{ gridTemplateColumns }}>{row.items.map((item,index)=>{
-    const content=<><div className={styles.filmPoster}><LoadingPoster key={item.movie.poster} src={item.movie.poster} alt=""/><span>{row.start+index+1}</span></div><h3 title={item.movie.title}>{item.movie.title}</h3><small>{item.movie.year??'개봉일 미정'}</small></>;
+    const content=<><div className={styles.filmPoster}><LoadingPoster key={item.movie.poster} src={item.movie.poster} alt=""/><span>{row.start+index+1}</span></div><h3 title={item.movie.title}>{item.movie.title}</h3><small>{item.movie.year??t("개봉일 미정")}</small></>;
     return <article key={item.movie.id} className={styles.filmTile}>{onOpen?<button type="button" className={styles.filmTileButton} onClick={()=>onOpen(item.movie)}>{content}</button>:content}{item.note&&<p>{item.note}</p>}</article>;
-  })}</div>,[gridTemplateColumns,onOpen]);
-  return <div ref={container} className={styles.filmGallery}><WindowedList key={columns} items={rows} itemKey={gridRowKey} estimate={Math.max(0,(width-12*(columns-1))/columns)*1.5+76} renderItem={render} label="리스트에 담긴 모든 영화"/></div>;
+  })}</div>,[gridTemplateColumns,onOpen, t]);
+  return <div ref={container} className={styles.filmGallery}><WindowedList key={columns} items={rows} itemKey={gridRowKey} estimate={Math.max(0,(width-12*(columns-1))/columns)*1.5+76} renderItem={render} label={t("리스트에 담긴 모든 영화")}/></div>;
 }

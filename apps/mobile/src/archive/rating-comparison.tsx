@@ -1,34 +1,114 @@
-import { memo, useMemo, useState } from "react";
+import { useI18n } from "@moviemo/i18n/client";
+import { memo, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import type { PersonalArchive } from "@moviemo/types";
 import { createThemedStyles } from "../appearance";
-import { Poster, useUiStyles } from "./components";
+import { useAuth } from "../auth";
+import { Poster, SkeletonBlock, useUiStyles } from "./components";
 import { indexRatingPeers } from "./model";
+import type { ArchiveOverview } from "./overview";
+import { fetchRatingPeers, indexPeerCounts, ratingPeersPath, type RatingPeer } from "./rating-peers";
 
 interface ComparisonProps {
   origin: string;
   archive: PersonalArchive;
+  overview?: ArchiveOverview;
   movieId: string;
   rating: number;
+  isAdjusting: boolean;
 }
 
-export const RatingComparison = memo(function RatingComparison({ origin, archive, movieId, rating }: ComparisonProps) {
+const comparisonDelayMs = 150;
+
+function useRemotePeers(origin: string, path: string | null, revision?: number) {
+  const { session } = useAuth();
+  const token = session?.access_token;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ key: string; peers: RatingPeer[] | null }>();
+  const key = JSON.stringify([origin, session?.user.id, path, revision, attempt]);
+  useEffect(() => {
+    if (!path || !token) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setResult({ key, peers: null });
+    }, 30_000);
+    void fetchRatingPeers(origin, path, token, controller.signal)
+      .then(peers => {
+        if (!controller.signal.aborted) setResult({ key, peers });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ key, peers: null });
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [origin, path, token, key]);
+  const peers = !token ? null : result?.key === key ? result.peers : undefined;
+  return { peers, retry: () => setAttempt(value => value + 1) };
+}
+
+export const RatingComparison = memo(function RatingComparison({
+  origin, archive, overview, movieId, rating: inputRating, isAdjusting,
+}: ComparisonProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const ui = useUiStyles();
   const [selectedId, setSelectedId] = useState<string>();
-  const ratings = useMemo(() => indexRatingPeers(archive, movieId), [archive, movieId]);
-  const peers = ratings.get(Math.round(rating * 10)) ?? [];
+  const [rating, setRating] = useState<number | null>(overview ? null : inputRating);
+  useEffect(() => {
+    if (isAdjusting || inputRating === rating) return;
+    const timer = setTimeout(() => {
+      setRating(inputRating);
+      setSelectedId(undefined);
+    }, comparisonDelayMs);
+    return () => clearTimeout(timer);
+  }, [inputRating, rating, isAdjusting]);
+  const localIndex = useMemo(() => overview ? null : indexRatingPeers(archive, movieId), [archive, movieId, overview]);
+  const counts = useMemo(() => overview && indexPeerCounts(overview.watchedRatings, movieId), [overview, movieId]);
+  const tenths = rating === null ? -1 : Math.round(rating * 10);
+  const expectedCount = counts?.get(tenths) ?? 0;
+  const path = ratingPeersPath(movieId, tenths, expectedCount);
+  const remote = useRemotePeers(origin, path, overview?.revision);
+  if (rating === null) return null;
+
+  const loading = !!path && remote.peers === undefined;
+  const failed = !!path && remote.peers === null;
+  const peers: RatingPeer[] = localIndex?.get(tenths) ?? remote.peers ?? [];
+  const count = loading || failed ? expectedCount : peers.length;
   const selected = peers.find(({ log }) => log.id === selectedId);
 
   return (
     <View style={styles.block}>
-      <Text style={ui.subheading}>내 {rating.toFixed(1)}점은 이런 영화 · {peers.length}편</Text>
-      <Text style={ui.muted}>{peers.length ? "포스터를 눌러 지난 감상과 비교해 보세요." : "아직 같은 점수를 준 다른 영화가 없어요."}</Text>
+      <Text style={ui.subheading}>{t("내 {rating}점은 이런 영화 · {count}편", { rating: rating.toFixed(1), count })}</Text>
+      {loading && (
+        <>
+          <Text accessibilityLiveRegion="polite" style={ui.muted}>{t("같은 별점의 영화를 불러오고 있어요.")}</Text>
+          <View style={styles.loading}>
+            {Array.from({ length: Math.min(5, count) }, (_, index) => (
+              <View key={index} style={styles.tile}>
+                <SkeletonBlock style={{ width: 64, aspectRatio: 2 / 3 }} />
+                <SkeletonBlock style={{ width: 60, height: 19 }} />
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+      {failed && (
+        <Pressable accessibilityRole="button" onPress={remote.retry} style={styles.retry}>
+          <Text style={ui.muted}>{t("비교할 영화를 불러오지 못했어요.")}{" "}<Text style={styles.active}>{t("다시 시도")}</Text></Text>
+        </Pressable>
+      )}
+      {!loading && !failed && (
+        <Text style={ui.muted}>{peers.length ? t("포스터를 눌러 지난 감상과 비교해 보세요.") : t("아직 같은 점수를 준 다른 영화가 없어요.")}</Text>
+      )}
       {peers.length > 0 && (
         <FlatList horizontal key={rating} data={peers} keyExtractor={item => item.movie.id}
           keyboardShouldPersistTaps="handled" initialNumToRender={5} showsHorizontalScrollIndicator={false}
           renderItem={({ item }) => (
-            <Pressable style={styles.tile} accessibilityRole="button" accessibilityLabel={item.movie.title + " 감상 비교"}
+            <Pressable style={styles.tile} accessibilityRole="button" accessibilityLabel={t("{title} 감상 비교", { title: item.movie.title })}
               accessibilityState={{ selected: selectedId === item.log.id }}
               onPress={() => setSelectedId(selectedId === item.log.id ? undefined : item.log.id)}>
               <Poster movie={item.movie} origin={origin} />
@@ -39,12 +119,12 @@ export const RatingComparison = memo(function RatingComparison({ origin, archive
       {selected && (
         <View style={styles.review}>
           <View style={ui.between}>
-            <Text style={ui.muted}>{selected.log.watchedOn || "관람일 미정"}{selected.log.spoiler ? " · 스포일러 포함" : ""}</Text>
+            <Text style={ui.muted}>{selected.log.watchedOn || t("관람일 미정")}{selected.log.spoiler ? " · " + t("스포일러 포함") : ""}</Text>
             <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setSelectedId(undefined)}>
-              <Text style={styles.active}>감상 접기</Text>
+              <Text style={styles.active}>{t("감상 접기")}</Text>
             </Pressable>
           </View>
-          <Text style={styles.text}>{selected.log.review || "별점만 남긴 영화예요."}</Text>
+          <Text style={styles.text}>{selected.log.review || t("별점만 남긴 영화예요.")}</Text>
         </View>
       )}
     </View>
@@ -53,6 +133,8 @@ export const RatingComparison = memo(function RatingComparison({ origin, archive
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   block: { gap: 6 },
+  loading: { flexDirection: "row", overflow: "hidden" },
+  retry: { minHeight: 44, justifyContent: "center" },
   tile: { width: 70, gap: 4, marginRight: 8 },
   review: { backgroundColor: colors.subtle, padding: 14, gap: 8, borderRadius: 14 },
   active: { color: colors.accent, fontSize: 14, fontWeight: "700" },

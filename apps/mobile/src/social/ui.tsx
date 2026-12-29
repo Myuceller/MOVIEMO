@@ -1,5 +1,10 @@
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { AppRoutes } from "../navigation";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
@@ -42,21 +47,40 @@ export const useSocialStyles = createThemedStyles(colors => StyleSheet.create({
   center: { padding: 20, alignItems: "center", gap: 12 },
 }));
 
-export function Page({ children, floatingMenu, onRefresh }: {
+function BackToTopButton({ scroll }: { scroll: RefObject<ComponentRef<typeof ScrollView> | null> }) {
+  const { t } = useI18n();
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <IconButton icon="arrow-up" label={t("맨 위로")} onPress={() => scroll.current?.scrollTo({ y: 0 })} />,
+    });
+    return () => navigation.setOptions({ headerRight: undefined });
+  }, [navigation, scroll, t]);
+  return null;
+}
+
+export function Page({ children, floatingMenu, onRefresh, backToTop }: {
   children: ReactNode;
   floatingMenu?: boolean;
   onRefresh?: () => void;
+  backToTop?: boolean;
 }) {
   const styles = useSocialStyles();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   return (
     <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView
+        ref={scroll}
+        scrollEventThrottle={backToTop ? 100 : undefined}
+        onScroll={backToTop ? event => setShowBackToTop(event.nativeEvent.contentOffset.y > 180) : undefined}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={false} onRefresh={onRefresh} /> : undefined}
         contentContainerStyle={[styles.content, floatingMenu && { paddingBottom: 108 }]}
       >
         {children}
       </ScrollView>
+      {backToTop && showBackToTop && <BackToTopButton scroll={scroll} />}
     </KeyboardAvoidingView>
   );
 }
@@ -151,6 +175,7 @@ export function SearchField({ placeholder, initialQuery = "", onSearch }: {
   placeholder: string;
   onSearch: (text: string) => void;
 }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const { colors } = useAppearance();
   const [query, setQuery] = useState(initialQuery);
@@ -174,7 +199,7 @@ export function SearchField({ placeholder, initialQuery = "", onSearch }: {
         clearButtonMode="while-editing"
       />
       <Pressable accessibilityRole="button" onPress={submit} hitSlop={10}>
-        <Text style={styles.label}>검색</Text>
+        <Text style={styles.label}>{t("검색")}</Text>
       </Pressable>
     </View>
   );
@@ -185,13 +210,14 @@ export function Pager({ page, hasNext, onPage }: {
   hasNext: boolean;
   onPage: (page: number) => void;
 }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   if (!hasNext && page === 1) return null;
   return (
     <View style={styles.row}>
-      <Action label="이전" disabled={page === 1} onPress={() => onPage(page - 1)} />
+      <Action label={t("이전")} disabled={page === 1} onPress={() => onPage(page - 1)} />
       <Text style={[styles.label, { flex: 1, textAlign: "center" }]}>{page}</Text>
-      <Action label="다음" disabled={!hasNext} onPress={() => onPage(page + 1)} />
+      <Action label={t("다음")} disabled={!hasNext} onPress={() => onPage(page + 1)} />
     </View>
   );
 }
@@ -201,6 +227,7 @@ export function MovieRow({ movie, onPress, detail }: {
   onPress: (id: string) => void;
   detail?: string;
 }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   return (
     <Pressable accessibilityRole="button" style={styles.row} onPress={() => onPress(movie.id)}>
@@ -209,7 +236,7 @@ export function MovieRow({ movie, onPress, detail }: {
       )}
       <View style={styles.grow}>
         <Text style={styles.label}>{movie.title}</Text>
-        <Text style={styles.caption}>{[movie.year, ...movie.genres].filter(Boolean).join(" · ")}</Text>
+        <Text style={styles.caption}>{[movie.year, ...movie.genres.map(genre => t(genre))].filter(Boolean).join(" · ")}</Text>
         {!!detail && <Text style={styles.accent}>{detail}</Text>}
       </View>
     </Pressable>
@@ -222,13 +249,15 @@ export function confirmAction(
   onConfirm: () => void,
   style: "destructive" | "default" = "destructive",
 ) {
+  const t = getTranslator(getClientLocale());
   Alert.alert(label, message, [
-    { text: "취소", style: "cancel" },
+    { text: t("취소"), style: "cancel" },
     { text: label, style, onPress: onConfirm },
   ]);
 }
 
 export function Loading() {
+  const { t } = useI18n();
   const styles = useSocialStyles();
-  return <ActivityIndicator style={styles.center} color="#ff4b21" accessibilityLabel="불러오는 중" />;
+  return <ActivityIndicator style={styles.center} color="#ff4b21" accessibilityLabel={t("불러오는 중")} />;
 }

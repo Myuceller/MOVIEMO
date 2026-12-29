@@ -585,6 +585,25 @@ test("발견 요약은 전체 회차를 집계하고 영화별 최신 별점과 
   assert.equal(new Map(overview.watchedRatings).get(catalog[16].id), null);
   assert.equal(overview.reviewCount, 9);
   assert.equal(overview.hero.ratedCount, 15);
+  const preview = await handler(new Request("http://localhost/api/archive/discovery?view=preview"));
+  assert.equal(preview.headers.get("Cache-Control"), "private, no-store");
+  assert.ok(overview.hero.insights?.length);
+  const previewData = await preview.json();
+  const { englishCards } = previewData.hero;
+  assert.equal(englishCards.length, overview.hero.cards.length);
+  assert.match(englishCards[0].label, /[a-z]/i);
+  assert.doesNotMatch(englishCards[0].label, /[가-힣]/);
+  assert.deepEqual(previewData, {
+    ...overview,
+    hero: {
+      ...overview.hero,
+      englishCards,
+      insights: overview.hero.insights.map(({ id }) => ({ id })),
+    },
+  });
+  assert.ok(JSON.stringify(previewData).length < JSON.stringify(overview).length);
+  const web = await handler(new Request("http://localhost/api/archive/discovery"));
+  assert.deepEqual(await web.json(), overview);
   assert.deepEqual(overview.watchlistIds, [catalog[17].id]);
   assert.deepEqual(overview.firstWatchedMovies.map(movie => movie.id), [catalog[16].id, ...catalog.slice(0, 14).map(movie => movie.id)]);
   assert.ok(!JSON.stringify(overview).includes("개인 감상문"));

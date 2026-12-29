@@ -1,3 +1,4 @@
+import { defineMessage } from "@moviemo/i18n";
 import type {
   ArchiveLog as FilmLog,
   ArchiveMovie,
@@ -7,6 +8,15 @@ import type {
 } from "@moviemo/types";
 
 import { themes } from "@moviemo/domain";
+
+// 게스트가 같은 ID로 계정을 연결해도 초안과 기록 저장소는 회원용으로 다시 만든다.
+export function archiveSessionKey(
+  origin: string,
+  project: string | undefined,
+  user: { id: string; is_anonymous?: boolean } | undefined,
+) {
+  return JSON.stringify([origin, project, user?.id, user?.is_anonymous === true]);
+}
 
 // 서버의 strict 영화 스키마에 맞춰 검색 결과나 추천 카드에 붙은 부가 필드를 제외한다.
 export function toArchiveMovie(movie: Movie | MovieDetail, catalog: ArchiveMovie[]): ArchiveMovie {
@@ -73,10 +83,10 @@ export function isSameLog(previous: FilmLog | undefined, current: FilmLog | unde
 }
 
 export const sortLabels = {
-  watched: "본 날짜 순",
-  recorded: "기록한 순",
-  rating: "별점 높은 순",
-  count: "많이 본 순",
+  watched: defineMessage("본 날짜 순"),
+  recorded: defineMessage("기록한 순"),
+  rating: defineMessage("별점 높은 순"),
+  count: defineMessage("많이 본 순"),
 };
 
 export type SortOrder = keyof typeof sortLabels;
@@ -125,11 +135,17 @@ export function collectionRows(
   });
 }
 
-export function matchesQuery(movie: Movie, entries: FilmLog[], query: string) {
+export function matchesDiscoveryQuery(movie: Movie & { director?: string | null }, query: string) {
+  const term = query.trim().toLowerCase();
+  return !term || `${movie.title} ${movie.originalTitle} ${movie.director ?? ""}`.toLowerCase().includes(term);
+}
+
+export function matchesQuery(movie: Movie, entries: FilmLog[], query: string, genreLabel?: (genre: string) => string) {
   const term = query.trim().toLowerCase();
   if (!term) return true;
   const fields = [movie.title, movie.originalTitle, ...movie.genres];
   return fields.some(text => text.toLowerCase().includes(term))
+    || movie.genres.some(genre => genreLabel?.(genre).toLowerCase().includes(term))
     || entries.some(entry => entry.review.toLowerCase().includes(term));
 }
 

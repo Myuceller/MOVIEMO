@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import type { GroupLocation, GroupSection } from "@/lib/group-navigation";
 import shimmer from "@/components/ui/content-skeleton.module.css";
 import { GroupBackButton, GroupTabs } from "./group-navigation";
@@ -24,11 +27,12 @@ function GroupPhotoPlaceholder() {
 }
 
 export function GroupListSkeleton({ invitationCount = 0 }: { invitationCount?: number }) {
+  const { t } = useI18n();
   return (
-    <LoadingRegion label="그룹을 불러오는 중">
+    <LoadingRegion label={t("그룹을 불러오는 중")}>
       {invitationCount > 0 && (
         <div className={styles.invitations}>
-          <h2>받은 초대 <em>{invitationCount}</em></h2>
+          <h2>{t("받은 초대")}{" "}<em>{invitationCount}</em></h2>
           {Array.from({ length: Math.min(invitationCount, 5) }, (_, index) => (
             <div className={styles.invitation} key={index}>
               <GroupRowText />
@@ -133,8 +137,9 @@ function GroupContentPlaceholder({ section }: { section: GroupSection }) {
 }
 
 export function GroupDetailSkeleton({ section }: { section: GroupSection }) {
+  const { t } = useI18n();
   return (
-    <LoadingRegion label="그룹을 불러오는 중">
+    <LoadingRegion label={t("그룹을 불러오는 중")}>
       <div className={styles.identity}>
         <GroupPhotoPlaceholder />
         <div className={styles.identityText}>
@@ -161,6 +166,7 @@ export function GroupsPanelSkeleton({ groupLocation, incomingInvitations }: {
   groupLocation: GroupLocation;
   incomingInvitations?: number;
 }) {
+  const { t } = useI18n();
   if (groupLocation.groupId) {
     return (
       <div className={styles.screen}>
@@ -173,7 +179,7 @@ export function GroupsPanelSkeleton({ groupLocation, incomingInvitations }: {
     <section className={styles.screen}>
       <div inert aria-hidden="true" className={styles.bar}>
         <TextPlaceholder width="4em" />
-        <button type="button">＋ 새 그룹</button>
+        <button type="button">{t("＋ 새 그룹")}</button>
       </div>
       <GroupListSkeleton invitationCount={incomingInvitations} />
     </section>

@@ -1,9 +1,10 @@
 import "server-only";
+import { getTranslator, type Locale } from "@moviemo/i18n";
 import { z } from "zod";
 import { ApiError } from "@/server/http/errors";
 import { tmdbRequest } from "@/server/tmdb/client";
 import { genresSchema, movieListItemSchema } from "@/server/tmdb/schemas";
-import { mapMovie } from "@/server/tmdb/mapper";
+import { createMovieListMapper } from "@/server/tmdb/mapper";
 import type { PersonDetail } from "@/types/person";
 
 const personSchema = z.object({
@@ -18,21 +19,26 @@ const personSchema = z.object({
   }),
 });
 
-export function parsePersonId(value: string): number {
+export function parsePersonId(value: string, language: Locale = "ko"): number {
   const id = Number(value);
   if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id) || id > 2_147_483_647) {
-    throw new ApiError(400, "INVALID_PERSON_ID", "올바른 인물 ID가 아닙니다.");
+    const t = getTranslator(language);
+    throw new ApiError(400, "INVALID_PERSON_ID", t("올바른 인물 ID가 아닙니다."));
   }
   return id;
 }
 
-export async function getPerson(id: number): Promise<PersonDetail> {
+export async function getPerson(id: number, language: Locale = "ko"): Promise<PersonDetail> {
   try {
     const [person, { genres }] = await Promise.all([
-      tmdbRequest(`person/${id}`, personSchema, { params: { append_to_response: "movie_credits" }, revalidate: 3_600 }),
-      tmdbRequest("genre/movie/list", genresSchema, { revalidate: 86_400 }),
+      tmdbRequest(`person/${id}`, personSchema, {
+        params: { append_to_response: "movie_credits" },
+        language,
+        revalidate: 3_600,
+      }),
+      tmdbRequest("genre/movie/list", genresSchema, { language, revalidate: 86_400 }),
     ]);
-    const genreNames = new Map(genres.map(genre => [genre.id, genre.name]));
+    const mapMovie = createMovieListMapper(genres, language);
     const movies = new Map<string, PersonDetail["movies"][number]>();
     const credits = person.movie_credits.cast.filter(movie => !movie.adult).sort((a, b) =>
       (b.release_date ?? "").localeCompare(a.release_date ?? "") || a.id - b.id,
@@ -47,7 +53,7 @@ export async function getPerson(id: number): Promise<PersonDetail> {
         }
       } else {
         movies.set(movieId, {
-          ...mapMovie(credit, credit.genre_ids.flatMap(genre => genreNames.has(genre) ? [genreNames.get(genre)!] : [])),
+          ...mapMovie(credit),
           character,
         });
       }
@@ -61,7 +67,8 @@ export async function getPerson(id: number): Promise<PersonDetail> {
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      throw new ApiError(404, "PERSON_NOT_FOUND", "인물을 찾을 수 없습니다.");
+      const t = getTranslator(language);
+      throw new ApiError(404, "PERSON_NOT_FOUND", t("인물을 찾을 수 없습니다."));
     }
     throw error;
   }

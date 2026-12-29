@@ -1,4 +1,4 @@
-import { personalArchiveState } from "@moviemo/domain";
+import { personalArchiveState } from "@moviemo/domain/personal-archive";
 import type { SceneState } from "./scene-model";
 import type { PersonalArchive, RecordResponse } from "@/types/archive";
 import { mergeMovieCatalog } from "./archive-movies";

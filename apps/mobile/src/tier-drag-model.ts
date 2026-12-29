@@ -7,6 +7,7 @@ export const captionHeight = 34;
 export const labelWidth = 58;
 export const holdDurationMs = 250;
 export const movementThreshold = 7;
+export const rankColors = ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"];
 const scrollEdge = 55;
 
 export interface TierRow {
@@ -17,8 +18,13 @@ export interface TierRow {
 
 export interface TierTarget {
   rankId: string | null;
-  // 드래그 중 출발 칸을 유지하므로 이 칸 앞에 삽입한 다음 출발 칸을 뺀다.
+  // 드래그 전 배열의 삽입 위치다. 이동하는 항목은 삽입한 뒤 제거한다.
   slot: number;
+}
+
+interface TierDragPreview {
+  entry: BoardEntry;
+  target: TierTarget | null;
 }
 
 interface TierFrame {
@@ -36,9 +42,28 @@ export function groupTierRows(ranks: TierListRank[], items: BoardEntry[]): TierR
   return rows;
 }
 
+// null은 드롭 칸이다. 원래 타일은 손가락을 뗄 때까지 같은 행에 마운트한 채 레이아웃에서만 뺀다.
+export function tierPreviewSlots(row: TierRow, target: TierTarget | null): (BoardEntry | null)[] {
+  if (!target || target.rankId !== row.rankId) return row.entries;
+  return [...row.entries.slice(0, target.slot), null, ...row.entries.slice(target.slot)];
+}
+
+function originalSlot(row: TierRow, slot: number, preview?: TierDragPreview) {
+  if (!preview?.target) return slot;
+  const sourceIndex = row.entries.indexOf(preview.entry);
+  if (preview.target.rankId === row.rankId) {
+    const gap = preview.target.slot;
+    const visibleGap = sourceIndex >= 0 && sourceIndex < gap ? gap - 1 : gap;
+    if (slot > visibleGap) slot--;
+  }
+  if (sourceIndex >= 0 && slot > sourceIndex) slot++;
+  return slot;
+}
+
 // 행은 실제 레이아웃에서 찾고, 칸은 각 포스터의 가운데를 경계로 나눈다.
 export function findTierTarget(
   rows: TierRow[], frames: ReadonlyMap<string | null, TierFrame>, x: number, y: number,
+  preview?: TierDragPreview,
 ): TierTarget | null {
   for (const row of rows) {
     const frame = frames.get(row.rankId);
@@ -49,7 +74,8 @@ export function findTierTarget(
     const columns = Math.max(1, Math.floor((frame.width - labelWidth - tileGap) / columnStride));
     const line = Math.max(0, Math.floor((y - frame.y - tileGap / 2) / lineStride));
     const slotInLine = Math.round((x - labelWidth - tileGap / 2) / columnStride);
-    const slot = line * columns + Math.min(columns, Math.max(0, slotInLine));
+    const displaySlot = line * columns + Math.min(columns, Math.max(0, slotInLine));
+    const slot = originalSlot(row, displaySlot, preview);
     return { rankId: row.rankId, slot: Math.min(row.entries.length, slot) };
   }
   return null;

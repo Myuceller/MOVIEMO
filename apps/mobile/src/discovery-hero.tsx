@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useI18n } from "@moviemo/i18n/client";
+import { formatMonth } from "./language-preference";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MIN_RATED } from "@moviemo/domain/taste-insights";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { useArchive } from "./archive";
 import { Poster } from "./archive/components";
 import { seoulDate } from "./archive/model";
-import { monthlyPreview } from "./discovery-model";
+import { buildHeroData } from "./hero-data";
 import { InteractiveFigure } from "./figure/interactive-figure";
 import { TasteDeck } from "./taste-deck";
+import { tasteDeckLayout } from "./taste-deck-layout";
 import type { useTaste } from "./use-taste";
 
 const navigationSpace = 94;
@@ -25,30 +28,38 @@ interface HeroProps {
   onFigureLayout: (bottom: number) => void;
 }
 
-function speech(ratedCount: number, hasCards: boolean) {
-  if (hasCards) return { text: "내 머릿속이 궁금해요?", action: "눌러서 취향 보기" };
-  if (!ratedCount) return { text: "기록이 쌓이면\n알려줄게요", action: "눌러서 예시 보기" };
+function useSpeech(ratedCount: number, hasCards: boolean) {
+  const { t } = useI18n();
+  if (hasCards) return { text: t("내 머릿속이 궁금해요?"), action: t("눌러서 취향 보기") };
+  if (!ratedCount) return { text: t("기록이 쌓이면\n알려줄게요"), action: t("눌러서 예시 보기") };
   const remaining = MIN_RATED - ratedCount;
-  const goal = remaining > 0 ? `${remaining}편만 더` : "조금 더";
-  return { text: `${goal} 알려주면 취향을 읽어볼게요`, action: "눌러서 내 기록 보기" };
+  const text = remaining > 0
+    ? t("{remaining}편만 더 알려주면 취향을 읽어볼게요", { remaining })
+    : t("조금 더 알려주면 취향을 읽어볼게요");
+  return { text, action: t("눌러서 내 기록 보기") };
 }
 
 export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, onSearch, onDiary, onTaste, onFigureLayout }: HeroProps) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
-  const { archive, origin } = useArchive();
+  const { archive, origin, overview } = useArchive();
   const [deckOpen, setDeckOpen] = useState(false);
   const [seenBubble, setSeenBubble] = useState("");
   const month = seoulDate().slice(0, 7);
-  const preview = useMemo(() => monthlyPreview(archive.logs, archive.catalog, month), [archive.logs, archive.catalog, month]);
-  const { ratedCount, insights } = taste;
-  const hasCards = insights.length > 0;
-  const bubble = speech(ratedCount, hasCards);
-  const canRecommend = insights.some(insight => insight.id === "rank" || insight.id === "like");
+  const hero = useMemo(
+    () => buildHeroData(overview?.hero, archive, taste, month, locale),
+    [overview, archive, taste, month, locale],
+  );
+  const { ratedCount, cards, monthlyCount, monthPosters } = hero;
+  const hasCards = cards.length > 0;
+  const bubble = useSpeech(ratedCount, hasCards);
+  const canRecommend = cards.some(card => card.id === "rank" || card.id === "like");
   const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [bubbleHeight, setBubbleHeight] = useState(0);
   const [stageTop, setStageTop] = useState(126);
   const stageHeight = Math.min(520, Math.max(332, availableHeight - stageTop - navigationSpace));
+  const deckHeight = Math.max(stageHeight, tasteDeckLayout(width).minHeight);
   const showingRecommendation = canRecommend && thought === "showing";
   const placement = width >= 590
     ? { left: width / 2 + 112, top: 191, width: Math.min(188, width / 2 - 124) }
@@ -72,6 +83,8 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
     setDeckOpen(true);
   }
 
+  const closeDeck = useCallback(() => setDeckOpen(false), []);
+
   function recordMovie() {
     setDeckOpen(false);
     onSearch();
@@ -79,53 +92,79 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
 
   return (
     <View style={styles.hero}>
-      <Text style={styles.eyebrow}>{hasCards ? `${ratedCount}편의 별점으로 분석했어요` : "나의 취향 분석"}</Text>
+      <Text style={styles.eyebrow}>{hasCards ? t("{ratedCount}편의 별점으로 분석했어요", { ratedCount }) : t("나의 취향 분석")}</Text>
       <Text style={styles.headline} accessibilityRole="header">
-        {hasCards ? "내가 몰랐던 내 취향\n" : "기록이 쌓이면,\n"}
-        <Text style={styles.accent}>{hasCards ? `${insights.length}가지` : "내 취향"}</Text>
-        {hasCards ? "를 찾았어요" : "이 보여요"}
+        {locale === "ko" ? (
+          <>
+            {hasCards ? "내가 몰랐던 내 취향\n" : "기록이 쌓이면,\n"}
+            <Text style={styles.accent}>{hasCards ? `${cards.length}가지` : "내 취향"}</Text>
+            {hasCards ? "를 찾았어요" : "이 보여요"}
+          </>
+        ) : (
+          <Text style={styles.accent}>
+            {hasCards
+              ? t("내가 몰랐던 내 취향 {count}가지를 찾았어요", { count: cards.length })
+              : t("기록이 쌓이면, 내 취향이 보여요")}
+          </Text>
+        )}
       </Text>
-      <View style={[styles.stage, { height: deckOpen ? Math.max(stageHeight, 472) : stageHeight }]}
+      <View style={[styles.stage, { height: deckOpen ? deckHeight : stageHeight }]}
         onLayout={({ nativeEvent: { layout } }) => {
           setStageTop(layout.y);
           onFigureLayout(layout.y + layout.height);
         }}>
         {availableHeight > 0 && (
-          <InteractiveFigure key={width + "/" + stageHeight} width={width} height={stageHeight}
-            active={active && !deckOpen} onDrag={onDrag} onHeadTap={openDeck} />
+          <View style={deckOpen && styles.hiddenFigure} accessibilityElementsHidden={deckOpen}>
+            <InteractiveFigure key={width + "/" + stageHeight} width={width} height={stageHeight}
+              active={active && !deckOpen} onDrag={onDrag} onHeadTap={openDeck} />
+          </View>
         )}
         {!deckOpen && (showingRecommendation || seenBubble !== bubble.text) && (
           <Pressable style={[styles.bubble, placement]} onPress={showingRecommendation ? openRecommendations : openDeck}
             accessibilityRole="button" onLayout={event => setBubbleHeight(event.nativeEvent.layout.height)}>
             <View style={width >= 590 ? styles.sideTail : styles.tail} />
             <Text style={[styles.bubbleText, { color: isDark ? "#e6e7ff" : "#0d0f2e" }]}>
-              {showingRecommendation ? "오늘은 뭐 보지…?" : bubble.text}
+              {showingRecommendation ? t("오늘은 뭐 보지…?") : bubble.text}
             </Text>
-            <Text style={styles.bubbleAction}>{showingRecommendation ? "눌러서 추천받기" : bubble.action}</Text>
+            <Text style={styles.bubbleAction}>{showingRecommendation ? t("눌러서 추천받기") : bubble.action}</Text>
           </Pressable>
         )}
         {deckOpen && (
-          <TasteDeck width={width} taste={taste} onClose={() => setDeckOpen(false)} onSearch={recordMovie} onOpenInsight={onTaste} />
+          <>
+            <Image
+              // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
+              source={require("../assets/figure.webp")}
+              accessible={false}
+              blurRadius={5}
+              resizeMode={width > deckHeight ? "contain" : "cover"}
+              style={{ width, height: deckHeight, opacity: 0.9 }}
+            />
+            <TasteDeck width={width} hero={hero} onClose={closeDeck} onSearch={recordMovie}
+              onOpenInsight={onTaste} onDrag={onDrag} />
+          </>
         )}
       </View>
       {deckOpen ? (
         <View style={styles.hint}>
-          {hasCards && <Text style={styles.hintText}>카드를 누르면 자세히 볼 수 있어요</Text>}
+          {hasCards && <Text style={styles.hintText}>{t("카드를 누르면 자세히 볼 수 있어요")}</Text>}
         </View>
       ) : (
         <Pressable accessibilityRole="button" onPress={openDeck} style={styles.hint}>
-          <Text style={[styles.hintText, styles.underline]}>머리를 콕 눌러도 돼요. 안 아파요</Text>
+          <Text style={[styles.hintText, styles.underline]}>{t("머리를 콕 눌러도 돼요. 안 아파요")}</Text>
         </Pressable>
       )}
       <Pressable style={styles.primary} onPress={recordMovie} accessibilityRole="button">
         <Ionicons name="add" size={23} color={colors.onAction} />
-        <Text style={styles.primaryText}>영화 기록하기</Text>
+        <Text style={styles.primaryText}>{t("영화 기록하기")}</Text>
       </Pressable>
       <Pressable style={styles.month} onPress={onDiary} accessibilityRole="button">
-        <Text style={styles.monthTitle}>{Number(month.slice(5))}월의 장면  <Text style={styles.monthCount}>{preview.count}회</Text></Text>
-        {preview.posters.length > 0 && (
+        <Text style={styles.monthTitle}>
+          {t("{month}의 장면", { month: formatMonth(month, locale) })}{"  "}
+          <Text style={styles.monthCount}>{t("{count}회", { count: monthlyCount })}</Text>
+        </Text>
+        {monthPosters.length > 0 && (
           <View style={styles.posters}>
-            {preview.posters.map(movie => <Poster key={movie.id} movie={movie} origin={origin} style={styles.thumbnail} />)}
+            {monthPosters.map(movie => <Poster key={movie.id} movie={movie} origin={origin} style={styles.thumbnail} />)}
           </View>
         )}
         <Ionicons name="arrow-forward" size={17} color={colors.secondary} />
@@ -140,6 +179,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   headline: { fontSize: 27, lineHeight: 34, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 14 },
   accent: { color: colors.accent },
   stage: { borderRadius: 32, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#ebe8fb" },
+  hiddenFigure: { position: "absolute", opacity: 0 },
   bubble: {
     position: "absolute", gap: 3, paddingHorizontal: 16, paddingVertical: 13,
     backgroundColor: colors.card, borderRadius: 22, shadowColor: "#282c82", shadowOpacity: 0.28,
@@ -156,7 +196,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   bubbleText: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
   bubbleAction: { fontSize: 16, fontWeight: "600", color: colors.accentText },
   hint: { minHeight: 44, marginTop: 4, alignItems: "center", justifyContent: "center" },
-  hintText: { fontSize: 17, color: colors.muted, textAlign: "center" },
+  hintText: { fontSize: 14, fontWeight: "600", color: colors.muted, textAlign: "center" },
   underline: { textDecorationLine: "underline", fontWeight: "600", color: colors.text },
   primary: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 18, gap: 8,

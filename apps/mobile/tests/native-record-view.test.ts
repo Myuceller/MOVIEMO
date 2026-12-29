@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ArchiveLog } from "@moviemo/types";
-import { mergeRecordDraft, recordSummary, viewingHistory } from "../src/archive/record-model";
+import { mergeRecordDraft, recordForSave, recordSummary, viewingHistory } from "../src/archive/record-model";
 
 const first: ArchiveLog = {
   id: "first", movieId: "1", watchedOn: "2026-01-10", rating: 4.5, review: "", spoiler: false,
   createdAt: "2026-02-01T10:00:00.000Z", themes: { ost: 4.1 },
 };
+
+test("새 기록은 저장 시각을 쓰고 수정은 원래 생성 시각과 ID를 유지한다", () => {
+  const submitted = new Date("2026-02-01T12:00:00.000Z");
+  const draft = { ...first, createdAt: "", review: "관람 후기" };
+  const created = recordForSave(draft, undefined, submitted);
+  assert.equal(created.createdAt, submitted.toISOString());
+  assert.equal(created.id, first.id);
+  assert.deepEqual(recordForSave(draft, first, submitted), { ...first, review: draft.review });
+  assert.equal(draft.createdAt, "");
+});
 
 test("저장 기록의 자동 티어는 별점에 따르고 수동 티어와 0점 평가를 보존한다", () => {
   assert.equal(recordSummary(first).tier, "S");

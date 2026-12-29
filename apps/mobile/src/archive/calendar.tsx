@@ -1,3 +1,5 @@
+import { formatMonth } from "../language-preference";
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -5,34 +7,44 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { calendarCells, seoulDate, shiftMonth } from "./model";
 import { accent, useUiStyles } from "./components";
 
-const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+export const weekdaysByLocale = {
+  ko: ["일", "월", "화", "수", "목", "금", "토"],
+  en: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+};
 
-export function Calendar({ month, onMonth, selected, onDay }: {
+export function Calendar({
+  month, onMonth, selected, onDay, today = seoulDate(), minDate = "0001-01-01", maxDate = today,
+}: {
   month: string;
   onMonth: (month: string) => void;
   selected?: string;
   onDay: (date: string) => void;
+  today?: string;
+  minDate?: string;
+  maxDate?: string;
 }) {
+  const { t, locale } = useI18n();
+  const weekdays = weekdaysByLocale[locale];
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
-  const today = seoulDate();
-  const firstMonth = month === "0001-01";
-  const latestMonth = month >= today.slice(0, 7);
+  const firstMonth = month <= minDate.slice(0, 7);
+  const latestMonth = month >= maxDate.slice(0, 7);
+  const currentMonth = (today < minDate ? minDate : today).slice(0, 7);
   return (
     <View style={styles.board}>
       <View style={uiStyles.between}>
         <Pressable
-          accessibilityRole="button" accessibilityLabel="이전 달" style={styles.monthControl}
+          accessibilityRole="button" accessibilityLabel={t("이전 달")} style={styles.monthControl}
           disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}
         >
           <Ionicons name="chevron-back" size={22} color={firstMonth ? colors.border : colors.text} />
         </Pressable>
-        <Pressable accessibilityLabel="이번 달로 돌아가기" accessibilityRole="button" onPress={() => onMonth(today.slice(0, 7))}>
-          <Text style={uiStyles.heading}>{month.slice(0, 4)}년 {Number(month.slice(5))}월</Text>
+        <Pressable accessibilityLabel={t("이번 달로 돌아가기")} accessibilityRole="button" onPress={() => onMonth(currentMonth)}>
+          <Text style={uiStyles.heading}>{formatMonth(month, locale, true)}</Text>
         </Pressable>
         <Pressable
-          accessibilityRole="button" accessibilityLabel="다음 달" style={styles.monthControl}
+          accessibilityRole="button" accessibilityLabel={t("다음 달")} style={styles.monthControl}
           disabled={latestMonth} onPress={() => onMonth(shiftMonth(month, 1))}
         >
           <Ionicons name="chevron-forward" size={22} color={latestMonth ? colors.border : colors.text} />
@@ -42,19 +54,20 @@ export function Calendar({ month, onMonth, selected, onDay }: {
         {weekdays.map(day => <Text key={day} style={[styles.column, styles.weekday]}>{day}</Text>)}
         {calendarCells(month).map((day, index) => {
           if (!day) return <View key={"gap-" + index} style={styles.column} />;
+          const disabled = day < minDate || day > maxDate;
           return (
             <Pressable
               key={day}
               accessibilityRole="button"
               accessibilityLabel={day}
-              accessibilityState={{ selected: day === selected, disabled: day > today }}
-              disabled={day > today}
+              accessibilityState={{ selected: day === selected, disabled }}
+              disabled={disabled}
               onPress={() => onDay(day)}
               style={[styles.column, styles.day]}
             >
               <View style={[styles.tile, day === today && styles.today, selected === day && styles.selected]}>
                 <Text style={[
-                  styles.number, day === today && styles.bold, day > today && styles.disabled,
+                  styles.number, day === today && styles.bold, disabled && styles.disabled,
                   day === selected && styles.highlight,
                 ]}>
                   {Number(day.slice(-2))}
@@ -87,8 +100,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   disabled: { color: colors.border },
 }));
 
-const diaryWeekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-
 export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay, disabled }: {
   month: string;
   onMonth: (month: string) => void;
@@ -97,6 +108,7 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
   posterForDay: (day: string) => ReactNode;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   const styles = useDiaryStyles();
   const { colors } = useAppearance();
   const today = seoulDate();
@@ -112,22 +124,22 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
           </Text>
         </View>
         <View style={styles.controls}>
-          <Pressable accessibilityRole="button" accessibilityLabel="이전 달" style={styles.arrow}
+          <Pressable accessibilityRole="button" accessibilityLabel={t("이전 달")} style={styles.arrow}
             disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}>
             <Ionicons name="chevron-back" size={20} color={firstMonth ? colors.border : colors.text} />
           </Pressable>
           <Pressable accessibilityRole="button" disabled={disabled}
             style={styles.reset} onPress={() => onMonth(today.slice(0, 7))}>
-            <Text style={styles.resetText} maxFontSizeMultiplier={1.2}>이번 달</Text>
+            <Text style={styles.resetText} maxFontSizeMultiplier={1.2}>{t("이번 달")}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="다음 달" style={styles.arrow}
+          <Pressable accessibilityRole="button" accessibilityLabel={t("다음 달")} style={styles.arrow}
             disabled={lastMonth} onPress={() => onMonth(shiftMonth(month, 1))}>
             <Ionicons name="chevron-forward" size={20} color={lastMonth ? colors.border : colors.text} />
           </Pressable>
         </View>
       </View>
       <View style={styles.weekdays}>
-        {diaryWeekdays.map((day, index) => (
+        {weekdaysByLocale.en.map((day, index) => (
           <Text key={day} style={[styles.weekday, index === 0 && styles.sunday]} maxFontSizeMultiplier={1.1}>
             {day}
           </Text>
@@ -140,7 +152,7 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
           const poster = posterForDay(day);
           return (
             <Pressable key={day} accessibilityRole="button" disabled={disabled}
-              accessibilityLabel={day + ", " + count + "편 기록"}
+              accessibilityLabel={t("{day}, {count}편 기록", { day, count })}
               style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
               onPress={() => onDay(day)}>
               {poster}

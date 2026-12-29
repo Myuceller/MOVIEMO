@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { SOCIAL_UPDATED } from "@/lib/api/social";
 import { useEffect, useState } from "react";
 import { trackFeature } from "@/lib/analytics/events";
@@ -37,6 +39,7 @@ export function GroupsPanel({
   groupLocation: GroupLocation;
   incomingInvitations: number;
 }) {
+  const { t } = useI18n();
   const [groupOverview, setGroupOverview] = useState<GroupOverview | null>(null);
   const [groupOverviewError, setGroupOverviewError] = useState("");
   const { groupId, section } = groupLocation;
@@ -137,7 +140,7 @@ export function GroupsPanel({
       setRevision((value) => value + 1);
       return response;
     } catch (error) {
-      setError(error instanceof Error ? error.message : "요청에 실패했어요.");
+      setError(error instanceof Error ? error.message : t("요청에 실패했어요."));
       return null;
     } finally {
       setSubmittingGroupAction(false);
@@ -158,7 +161,7 @@ export function GroupsPanel({
       selectGroup(null);
       setRevision((value) => value + 1);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "요청에 실패했어요.");
+      setError(error instanceof Error ? error.message : t("요청에 실패했어요."));
     } finally {
       setSubmittingGroupAction(false);
     }
@@ -268,7 +271,7 @@ export function GroupsPanel({
         {currentGroupDetailError ? (
           <p role="alert" className={styles.alert}>
             {currentGroupDetailError}{" "}
-            <button type="button" className={styles.link} onClick={retryGroupLoad}>다시 시도</button>
+            <button type="button" className={styles.link} onClick={retryGroupLoad}>{t("다시 시도")}</button>
           </p>
         ) : (
           <GroupDetailSkeleton section={section} />

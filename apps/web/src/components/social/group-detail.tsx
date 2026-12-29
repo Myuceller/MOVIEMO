@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Modal } from "@/components/moviemo/ui";
@@ -30,7 +32,8 @@ function PastPolls({ polls, onOpen, onClose }: {
   onOpen: (pollId: string) => void;
   onClose: () => void;
 }) {
-  return <Modal title="지난 투표" onClose={onClose}>
+  const { t } = useI18n();
+  return <Modal title={t("지난 투표")} onClose={onClose}>
     <div className={styles.sheet}>
       {polls.map((poll) => {
         const winner = findPollWinner(poll);
@@ -40,7 +43,7 @@ function PastPolls({ polls, onOpen, onClose }: {
             : <span />}
           <span className={styles.listText}>
             <strong>{poll.title}</strong>
-            <small>{winner ? `${winner.movie.title} · 함께 봤어요` : "후보 없이 끝났어요"}</small>
+            <small>{winner ? t("{title} · 함께 봤어요", { title: winner.movie.title }) : t("후보 없이 끝났어요")}</small>
           </span>
         </button>;
       })}
@@ -67,6 +70,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
   onList: (shareId: string) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<OpenSheet | null>(null);
+  const [selectedTab, setSelectedTab] = useState<GroupSection | null>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const groupId = detail.group.id;
@@ -96,6 +100,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
         - tabBarRef.current.offsetHeight - 14;
       if (window.scrollY > stuckFrom) window.scrollTo({ top: stuckFrom, behavior: "instant" });
     }
+    if (nextSection !== section) setSelectedTab(nextSection);
     onSectionChange(nextSection);
   }
 
@@ -135,7 +140,9 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
       onBack={onBack} onOpenMembers={() => showSheet({ type: "members" })} />
     {errorMessage && !openSheet && <p role="alert" className={styles.alert}>{errorMessage}</p>}
     <GroupTabs section={section} tabBarRef={tabBarRef} hasPollToVote={hasPollToVote} onSelect={selectTab} />
-    <div ref={pageRef} key={section} className={styles.page}>{renderTab()}</div>
+    <div ref={pageRef} key={section} className={styles.page} data-entering={selectedTab === section || undefined}>
+      {renderTab()}
+    </div>
 
     {openSheet?.type === "newPoll" && <GroupPollForm isSaving={isSaving} errorMessage={errorMessage}
       onCreate={(poll) => void handleCreatePoll(poll)} onClose={closeSheet} />}

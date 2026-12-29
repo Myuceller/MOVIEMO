@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
 import { HomeLogo } from "@/components/layout/home-logo";
 import { useEffect, useState } from "react";
@@ -16,6 +17,7 @@ export function SharedTierList({
 }: {
   id: string;
 }) {
+  const { t } = useI18n();
   const {
     user,
     loading
@@ -61,7 +63,7 @@ export function SharedTierList({
       {current?.error && (
         <>
           <p role="alert">{current.error}</p>
-          {!user && <Link href={loginHref(`/tier-lists/${encodeURIComponent(id)}`)}>로그인하고 다시 보기</Link>}
+          {!user && <Link href={loginHref(`/tier-lists/${encodeURIComponent(id)}`)}>{t("로그인하고 다시 보기")}</Link>}
         </>
       )}
       {current?.list && !current.error && (
@@ -69,10 +71,10 @@ export function SharedTierList({
           <div className={styles.heading}>
             <div>
               <h1>{current.list.title}</h1>
-              <p>{current.list.ownerName} · {current.list.items.length}편</p>
-          <SafetyActions viewerId={user?.id} label={`${current.list.ownerName} 회원`}
+              <p>{current.list.ownerName} · {t("{count}편", { count: current.list.items.length })}</p>
+          <SafetyActions viewerId={user?.id} label={t("{name} 회원", { name: current.list.ownerName })}
             target={{ targetType: "profile", targetUserId: current.list.ownerId }}
-            onBlocked={() => setResult({ key, error: "작성자를 차단해 이 목록을 숨겼어요." })} />
+            onBlocked={() => setResult({ key, error: t("작성자를 차단해 이 목록을 숨겼어요.") })} />
             </div>
           </div>
           <TierListBoard content={current.list} />

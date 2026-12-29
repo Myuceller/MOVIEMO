@@ -1,14 +1,14 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { DiscoveryList, DiscoveryOverview } from "@moviemo/types";
+import type { DiscoveryList } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { useArchive } from "./archive";
 import { useAuth } from "./auth";
-import { listPreview, watchedPercent } from "./discovery-model";
-import { discoveryPath } from "./list-discovery-model";
+import { watchedPercent } from "./discovery-model";
+import { fetchListPreview } from "./list-discovery-model";
 import { getHttpsUrl } from "./movie-detail/watch-providers";
-import { requestJson } from "./native-api";
 import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 
@@ -18,6 +18,7 @@ interface ListProps {
 }
 
 export function DiscoveryLists({ enabled, onBrowseLists }: ListProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const { revision } = useSocialRefresh();
@@ -26,9 +27,9 @@ export function DiscoveryLists({ enabled, onBrowseLists }: ListProps) {
   return (
     <View style={styles.preview}>
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={styles.heading}>영화 리스트 둘러보기</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t("영화 리스트 둘러보기")}</Text>
         <Pressable style={styles.all} onPress={() => onBrowseLists()} accessibilityRole="button">
-          <Text style={styles.link}>전체보기</Text>
+          <Text style={styles.link}>{t("전체보기")}</Text>
           <Ionicons name="arrow-forward" size={17} color={colors.muted} />
         </Pressable>
       </View>
@@ -38,10 +39,12 @@ export function DiscoveryLists({ enabled, onBrowseLists }: ListProps) {
 }
 
 function ListCards({ enabled, onBrowseLists }: ListProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { session } = useAuth();
-  const { origin, archive } = useArchive();
-  const { userId, token } = socialViewer(session);
+  const { origin, revision } = useArchive();
+  const viewer = socialViewer(session);
+  const { token } = viewer;
   const { width } = useWindowDimensions();
   const [lists, setLists] = useState<DiscoveryList[]>();
   const [attempt, setAttempt] = useState(0);
@@ -51,21 +54,21 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
     if (!enabled) return;
     const controller = new AbortController();
     const { signal } = controller;
-    requestJson<DiscoveryOverview>(origin, discoveryPath, token, { signal })
+    fetchListPreview(origin, token, signal)
       .then(data => {
-        if (!signal.aborted) setLists(listPreview(data));
+        if (!signal.aborted) setLists(data);
       })
       .catch(() => {
         if (!signal.aborted) setLists([]);
       });
     return () => controller.abort();
-  }, [enabled, origin, token, attempt, archive.logs]);
+  }, [enabled, origin, token, attempt, revision]);
 
   if (!lists) return <View style={styles.placeholder} />;
   if (!lists.length) {
     return (
       <Pressable style={styles.placeholder} accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}>
-        <Text style={styles.link}>리스트 다시 불러오기</Text>
+        <Text style={styles.link}>{t("리스트 다시 불러오기")}</Text>
       </Pressable>
     );
   }
@@ -74,7 +77,7 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
       {lists.slice(0, displayCount).map(list => {
         const { itemCount, watchedCount, award } = list;
         const percentage = watchedPercent(watchedCount, itemCount);
-        const credit = list.kind === "member" ? list.ownerName : "무비모 · " + (list.kind === "award" ? "영화상" : "감독");
+        const credit = list.kind === "member" ? list.ownerName : t("무비모") + " · " + (list.kind === "award" ? t("영화상") : t("감독"));
         return (
           <Pressable key={list.id} onPress={() => onBrowseLists(list.id)} accessibilityRole="button" style={styles.card}>
             <View style={styles.posters}>
@@ -90,14 +93,14 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
             </View>
             <View style={styles.body}>
               {!award && <Text style={styles.meta} numberOfLines={1}>{credit}</Text>}
-              <Text style={styles.title} numberOfLines={2}>{award?.name || list.title}</Text>
-              {award && <Text style={styles.meta} numberOfLines={1}>{award.categories[0]?.label} 외 {award.categories.length - 1}개 부문</Text>}
+              <Text style={styles.title} numberOfLines={2}>{list.kind === "member" ? list.title : t(award?.name || list.title)}</Text>
+              {award && <Text style={styles.meta} numberOfLines={1}>{t("{category} 외 {count}개 부문", { category: t(award.categories[0]?.label ?? ""), count: award.categories.length - 1 })}</Text>}
               <View style={styles.row}>
-                <Text style={styles.meta}>{userId ? `${watchedCount} / ${itemCount}편 관람` : `전체 ${itemCount}편`}</Text>
-                <Text style={styles.meta}>{userId ? `${percentage}%` : "—%"}</Text>
+                <Text style={styles.meta}>{viewer.isMember ? t("{watchedCount} / {itemCount}편 관람", { watchedCount, itemCount }) : t("전체 {itemCount}편", { itemCount })}</Text>
+                <Text style={styles.meta}>{viewer.isMember ? `${percentage}%` : "—%"}</Text>
               </View>
               <View style={styles.track}>
-                {userId && <View style={[styles.progress, { width: `${percentage}%` }]} />}
+                {viewer.isMember && <View style={[styles.progress, { width: `${percentage}%` }]} />}
               </View>
             </View>
           </Pressable>

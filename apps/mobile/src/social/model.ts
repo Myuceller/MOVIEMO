@@ -1,6 +1,7 @@
-import { deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
+import { countVotes, deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
+import { getTranslator } from "@moviemo/i18n";
 import type {
-  FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
+  ArchiveMovie, FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
 } from "@moviemo/types";
 
 export interface SocialScreenProps {
@@ -32,13 +33,35 @@ export function toggleSelection(ids: string[], id: string, multiple = true) {
   return multiple ? [...ids, id] : [id];
 }
 
+export function availablePollSuggestions(
+  shares: Pick<GroupShare, "movie" | "movieCategory">[],
+  candidates: Pick<GroupPollCandidate, "movie">[],
+) {
+  const excluded = new Set(candidates.map(candidate => candidate.movie.id));
+  const suggestions: ArchiveMovie[] = [];
+  for (const { movie, movieCategory } of shares) {
+    if (movieCategory !== "recommendation" || !movie || excluded.has(movie.id)) continue;
+    suggestions.push(movie);
+    excluded.add(movie.id);
+  }
+  return suggestions;
+}
+
+export function orderedCandidates<Candidate extends Pick<GroupPollCandidate, "id" | "voteCount">>(
+  candidates: Candidate[], isClosed: boolean,
+) {
+  if (!isClosed) return candidates;
+  return [...candidates].sort((left, right) => countVotes(right) - countVotes(left));
+}
+
 export function describePollVotes(
   candidate: Pick<GroupPollCandidate, "voteCount" | "voterIds">,
   isAnonymous: boolean,
   memberNames: ReadonlyMap<string, string>,
+  t = getTranslator("ko"),
 ) {
   if (typeof candidate.voteCount !== "number") return undefined;
-  const count = candidate.voteCount + "표";
+  const count = t("{count}표", { count: candidate.voteCount });
   if (isAnonymous || !candidate.voterIds) return count;
   const names = candidate.voterIds.map(id => memberNames.get(id)).filter(Boolean);
   return [count, ...names].join(" · ");
@@ -62,6 +85,14 @@ export function hasWatcherListChanged(expectedIds: string[], watchers: GroupMemb
 }
 
 export type Deadline = "threeDays" | "week" | "date" | "none";
+
+// 투표는 관람일과 달리 웹과 동일하게 기기 현지 시각 18시에 마감한다.
+export function pollDate(daysFromToday: number, now: Date) {
+  const date = deadlineAfterDays(daysFromToday, now);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return [date.getFullYear(), month, day].join("-");
+}
 
 // Date가 2월 31일처럼 잘못된 날짜를 자동으로 다음 달로 넘기므로 입력값과 다시 비교한다.
 export function pollDeadline(choice: Deadline, date: string, now: Date) {
@@ -95,8 +126,18 @@ export function socialViewer(session: {
   user: { id: string; is_anonymous?: boolean };
   access_token: string;
 } | null) {
-  if (!session || session.user.is_anonymous) return { userId: null, token: undefined };
-  return { userId: session.user.id, token: session.access_token };
+  // 서버 게스트도 본인 ID로 친구·그룹을 이용하고 차단 관계를 적용한다.
+  if (!session) return { userId: null, token: undefined, isMember: false };
+  return {
+    userId: session.user.id,
+    token: session.access_token,
+    isMember: !session.user.is_anonymous,
+  };
+}
+
+// 회원 전용 작업에 사용한다. 차단 관계를 확인하는 공개 조회에는 게스트 토큰도 필요하다.
+export function getMemberToken(viewer: { isMember: boolean; token?: string }) {
+  return viewer.isMember ? viewer.token : undefined;
 }
 
 export function publicQuery(query: string, profileId?: string, cursor?: string) {

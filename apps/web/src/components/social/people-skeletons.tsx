@@ -1,12 +1,16 @@
+"use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import type { SocialTab } from "@moviemo/types";
 import { AvatarPlaceholder, LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import styles from "./friends-tab.module.css";
 
 export function FriendsListSkeleton() {
+  const { t } = useI18n();
   return (
     <section aria-busy="true">
-      <h2 className={styles.sectionLabel}>친구</h2>
-      <PeopleSkeletons tab="friends" label="친구 요청과 초대를 확인하는 중" />
+      <h2 className={styles.sectionLabel}>{t("친구")}</h2>
+      <PeopleSkeletons tab="friends" label={t("친구 요청과 초대를 확인하는 중")} />
     </section>
   );
 }
@@ -29,8 +33,9 @@ export function PeopleSkeletons({ tab, count = 4, label = "친구 정보를 불�
   count?: number;
   label?: string;
 }) {
+  const { t } = useI18n();
   return (
-    <LoadingRegion label={label}>
+    <LoadingRegion label={t(label)}>
       <div className={styles.people}>
         {Array.from({ length: count }, (_, index) => (
           <div key={index} className={styles.person}>

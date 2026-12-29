@@ -1,6 +1,6 @@
 import { errorResponse } from "@/server/http/errors";
 import { getCrewWorks } from "@/server/movies/crew-works";
-import { parseCrewRoles, parseMovieId } from "@/server/movies/validation";
+import { parseCrewRoles, parseMovieId, parseMovieLanguage } from "@/server/movies/validation";
 
 export async function GET(
   request: Request,
@@ -8,8 +8,11 @@ export async function GET(
 ): Promise<Response> {
   try {
     const { id } = await params;
-    const roles = parseCrewRoles(new URL(request.url).searchParams);
-    return Response.json({ data: await getCrewWorks(parseMovieId(id), roles) }, { headers: { "Cache-Control": "no-store" } });
+    const searchParams = new URL(request.url).searchParams;
+    const language = parseMovieLanguage(searchParams);
+    const roles = parseCrewRoles(searchParams, language);
+    const works = await getCrewWorks(parseMovieId(id, language), roles, language);
+    return Response.json({ data: works }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);
   }

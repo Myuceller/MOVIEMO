@@ -1,5 +1,11 @@
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale } from "@moviemo/i18n/store";
 import { ratingToTier, themes } from "@moviemo/domain";
 import type { ArchiveLog } from "@moviemo/types";
+
+export function recordForSave(draft: ArchiveLog, original: ArchiveLog | undefined, now = new Date()) {
+  return { ...draft, createdAt: original?.createdAt ?? now.toISOString() };
+}
 
 export function recordSummary(entry: ArchiveLog) {
   const tier = entry.tier ?? (entry.rating === null ? null : ratingToTier(entry.rating));
@@ -26,6 +32,7 @@ export interface RecordConflict {
 
 // 같은 관람 회차에서 손대지 않은 항목만 다른 기기의 값으로 갱신한다.
 export function mergeRecordDraft(initial: ArchiveLog, draft: ArchiveLog, latest: ArchiveLog) {
+  const t = getTranslator(getClientLocale());
   const conflicts: RecordConflict[] = [];
   function merge<T>(label: string, original: T, local: T, remote: T, latestValue: string): T {
     if (local === original) return remote;
@@ -36,16 +43,16 @@ export function mergeRecordDraft(initial: ArchiveLog, draft: ArchiveLog, latest:
   const scores: ArchiveLog["themes"] = {};
   for (const { key, label } of themes) {
     const value = latest.themes[key];
-    const score = merge(label, initial.themes[key], draft.themes[key], value, value?.toFixed(1) ?? "미평가");
+    const score = merge(t(label), initial.themes[key], draft.themes[key], value, value?.toFixed(1) ?? t("미평가"));
     if (score !== undefined) scores[key] = score;
   }
   const merged: ArchiveLog = {
     ...latest,
-    rating: merge("별점", initial.rating, draft.rating, latest.rating, latest.rating?.toFixed(1) ?? "미평가"),
-    watchedOn: merge("관람일", initial.watchedOn, draft.watchedOn, latest.watchedOn, latest.watchedOn || "미정"),
-    review: merge("리뷰", initial.review, draft.review, latest.review, latest.review || "내용 없음"),
-    spoiler: merge("스포일러", initial.spoiler, draft.spoiler, latest.spoiler, latest.spoiler ? "있음" : "없음"),
-    tier: merge("티어", initial.tier, draft.tier, latest.tier, latest.tier ?? "자동 분류"),
+    rating: merge(t("별점"), initial.rating, draft.rating, latest.rating, latest.rating?.toFixed(1) ?? t("미평가")),
+    watchedOn: merge(t("관람일"), initial.watchedOn, draft.watchedOn, latest.watchedOn, latest.watchedOn || t("미정")),
+    review: merge(t("리뷰"), initial.review, draft.review, latest.review, latest.review || t("내용 없음")),
+    spoiler: merge(t("스포일러"), initial.spoiler, draft.spoiler, latest.spoiler, latest.spoiler ? t("있음") : t("없음")),
+    tier: merge(t("티어"), initial.tier, draft.tier, latest.tier, latest.tier ?? t("자동 분류")),
     themes: scores,
   };
   if (merged.tier === undefined) delete merged.tier;

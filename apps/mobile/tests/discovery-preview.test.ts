@@ -3,7 +3,16 @@ import { test } from "node:test";
 import type { FilmLog } from "@moviemo/domain";
 import { buildTasteInsightsFromLatestLogs } from "@moviemo/domain/taste-insights";
 import type { ArchiveMovie, DiscoveryList } from "@moviemo/types";
-import { figureCard, listPreview, watchedPercent } from "../src/discovery-model";
+import { figureCard, getCatalogReleaseLabel, listPreview, watchedPercent } from "../src/discovery-model";
+
+test("영화가 공개되는 지역과 화면 언어는 독립적으로 바꿀 수 있다", () => {
+  assert.equal(getCatalogReleaseLabel("auto", "ko"), "내 지역 공개작");
+  assert.match(getCatalogReleaseLabel("auto", "en"), /your region/i);
+  assert.equal(getCatalogReleaseLabel("US", "ko"), "미국 공개작");
+  assert.match(getCatalogReleaseLabel("US", "en"), /United States/);
+  assert.equal(getCatalogReleaseLabel("KR", "ko"), "국내 공개작");
+  assert.match(getCatalogReleaseLabel("KR", "en"), /Korea/);
+});
 
 test("취향 미리보기는 실제 장르 순위와 공동 최고점 영화 세 편, 나머지 편수를 보여준다", () => {
   const catalog: ArchiveMovie[] = ["SF", "SF", "SF", "SF", "코미디", "코미디"].map((genre, index) => ({

@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import {
   createContext,
   useCallback,
@@ -11,10 +12,15 @@ import { Alert, AppState } from "react-native";
 import type { ArchiveLog, Movie, PersonalArchive } from "@moviemo/types";
 import { useAuth } from "../auth";
 import { requestJson } from "../native-api";
+import { archiveSessionKey } from "./model";
 import { createArchiveStore } from "./store";
+import type { ArchiveOverview } from "./overview";
 import { RecordDialog } from "./record-dialog";
 
 interface ArchiveContextValue {
+  overview?: ArchiveOverview;
+  revision: number | null;
+  requireFullArchive: () => void;
   origin: string;
   archive: PersonalArchive;
   ready: boolean;
@@ -42,25 +48,31 @@ interface ArchiveProviderProps {
 
 const ArchiveContext = createContext<ArchiveContextValue | null>(null);
 
-export function useArchive() {
+export function useArchive(scope: "full" | "current" = "current") {
   const value = useContext(ArchiveContext);
+  const requireFullArchive = value?.requireFullArchive;
+  useEffect(() => {
+    if (scope === "full") requireFullArchive?.();
+  }, [scope, requireFullArchive]);
   if (!value) throw new Error("ArchiveProvider가 필요해요.");
   return value;
 }
 
 export function ArchiveProvider(props: ArchiveProviderProps) {
-  const { session } = useAuth();
-  // 로그인·로그아웃 시 이전 계정의 초안, 화면 기록과 저장소를 한 번에 폐기한다.
-  return <ArchiveSession key={props.origin + "/" + (session?.user.id ?? "public")} {...props} />;
+  const { session, project } = useAuth();
+  const key = archiveSessionKey(props.origin, project, session?.user);
+  return <ArchiveSession key={key} {...props} />;
 }
 
 function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
+  const { t } = useI18n();
   const { session, loading, deviceArchive } = useAuth();
   const token = session?.access_token;
   const [store] = useState(() => createArchiveStore(
     (path, accessToken, options) => requestJson(origin, path, accessToken, options),
     token,
     session ? undefined : deviceArchive,
+    Boolean(session && !session.user.is_anonymous),
   ));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selection, setSelection] = useState<EditorSelection | null>(null);
@@ -71,7 +83,7 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
 
   useEffect(() => {
     const listener = AppState.addEventListener("change", state => {
-      if (!loading && state === "active") void store.refresh();
+      if (!loading && state === "active") void store.revalidate();
     });
     return () => {
       listener.remove();
@@ -80,38 +92,44 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
   }, [store, loading]);
 
   const openMovie = useCallback((movie: Movie, entry?: ArchiveLog) => {
+    store.selectMovie(movie.id);
     setSelection({ movie, entryId: entry?.id });
-  }, []);
+  }, [store]);
 
   const addViewing = useCallback((movie: Movie, initialDate: string) => {
+    store.selectMovie(movie.id);
     setSelection({ movie, initialDate });
-  }, []);
+  }, [store]);
 
   const toggleWatchlist = useCallback(async (movie: Movie) => {
     if (loading) {
-      Alert.alert("기록을 준비하고 있어요", "잠시 후 다시 눌러 주세요.");
+      Alert.alert(t("기록을 준비하고 있어요"), t("잠시 후 다시 눌러 주세요."));
       return;
     }
     const current = store.getSnapshot();
     if (current.saving) return;
     if (current.revision === null) {
-      Alert.alert("찜 목록을 먼저 확인해 주세요.", current.error || "기록을 불러오는 중이에요.");
+      Alert.alert(t("찜 목록을 먼저 확인해 주세요."), current.error ? t(current.error) : t("기록을 불러오는 중이에요."));
       if (!current.loading) await store.refresh();
       return;
     }
     const shouldSave = !current.archive.watchlist.includes(movie.id);
     const succeeded = await store.saveWatchlist(movie, shouldSave);
     if (!succeeded && store.isActive()) {
-      Alert.alert("찜 목록을 확인해 주세요.", store.getSnapshot().error || "변경 사항을 확인할 수 없어요.");
+      const message = store.getSnapshot().error;
+      Alert.alert(t("찜 목록을 확인해 주세요."), message ? t(message) : t("변경 사항을 확인할 수 없어요."));
       await store.refresh();
     }
-  }, [store, loading]);
+  }, [store, loading, t]);
 
   return (
     <ArchiveContext.Provider value={{
       origin,
       archive: snapshot.archive,
-      ready: snapshot.revision !== null,
+      ready: snapshot.revision !== null && !snapshot.overview,
+      overview: snapshot.overview,
+      revision: snapshot.revision,
+      requireFullArchive: store.requireFullArchive,
       loading: loading || snapshot.loading,
       saving: snapshot.saving,
       error: snapshot.error,
@@ -127,9 +145,13 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
           key={selection.movie.id}
           {...selection}
           origin={origin}
-          snapshot={snapshot}
+          snapshot={snapshot.overview && snapshot.historyMovieId !== selection.movie.id
+            ? { ...snapshot, revision: null } : snapshot}
           store={store}
-          onClose={() => setSelection(null)}
+          onClose={() => {
+            store.clearSelection();
+            setSelection(null);
+          }}
           onDetails={onDetails}
         />
       )}

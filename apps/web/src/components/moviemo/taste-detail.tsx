@@ -1,7 +1,9 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
@@ -15,8 +17,9 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 type LoadRemainingFilms = (signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
 
 /** The detail keeps its controls in place while the card content fades between pages. */
-export function TasteDetail({ cards, insights, revision, index, archiveError, onRetry, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
+export function TasteDetail({ cards, insights, revision, index, origin, archiveError, onRetry, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
   cards: FigureCard[];
+  origin?: DOMRect;
   insights?: TasteCardDetail[];
   archiveError?: string | null;
   onRetry: () => void;
@@ -27,13 +30,31 @@ export function TasteDetail({ cards, insights, revision, index, archiveError, on
   onOpenMovie: (movieId: string) => void;
   onLoadRemainingFilms: LoadRemainingFilms;
 }) {
+  const { t } = useI18n();
   const panel = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const count = (insights ?? cards).length;
   const active = insights?.[index];
   const preview = cards[index];
+
+  // 처음 탭한 카드에서만 확대한다. 하단 화살표와 페이지 전환은 같은 자리를 유지한다.
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!element || !origin?.width || reducedMotion()) return;
+    const bounds = element.getBoundingClientRect();
+    const offsetX = origin.left + origin.width / 2 - (bounds.left + bounds.width / 2);
+    const offsetY = origin.top + origin.height / 2 - (bounds.top + bounds.height / 2);
+    const scale = Math.min(.86, origin.width / bounds.width);
+    const entrance = element.animate([
+      { transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`, opacity: .35 },
+      { transform: "none", opacity: 1 },
+    ], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    return () => entrance.cancel();
+  }, [origin]);
+
   // Keep the title list when paging between cards in the same archive revision.
   const remainingFilmsCache = useRef<{ loader: LoadRemainingFilms; films: TasteCardFilmTitle[] } | null>(null);
   const loadRemainingFilms = useCallback<LoadRemainingFilms>(async signal => {
@@ -89,9 +110,9 @@ export function TasteDetail({ cards, insights, revision, index, archiveError, on
   if (!active && !preview) return null;
   return createPortal(<>
     <div className={styles.veil} onClick={close} />
-    <button ref={closeButton} className={styles.close} onClick={close} aria-label="닫기"><X size={20} /></button>
+    <button ref={closeButton} className={styles.close} onClick={close} aria-label={t("닫기")}><X size={20} /></button>
     <div ref={panel} className={styles.detail} role="dialog" aria-modal="true" aria-label={active?.label ?? preview.label}>
-      <div className={styles.sheet}
+      <div ref={sheet} className={styles.sheet}
         onTouchStart={event => {
           const touch = event.touches[0];
           touchStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
@@ -116,9 +137,9 @@ export function TasteDetail({ cards, insights, revision, index, archiveError, on
         </div>
       </div>
       <div className={styles.nav}>
-        <button onClick={() => step(-1)} aria-label="이전 카드"><ArrowLeft size={20} /></button>
+        <button onClick={() => step(-1)} aria-label={t("이전 카드")}><ArrowLeft size={20} /></button>
         <span aria-live="polite" aria-atomic="true">{index + 1} / {count}</span>
-        <button onClick={() => step(1)} aria-label="다음 카드"><ArrowRight size={20} /></button>
+        <button onClick={() => step(1)} aria-label={t("다음 카드")}><ArrowRight size={20} /></button>
       </div>
     </div>
   </>, document.body);
@@ -129,9 +150,10 @@ function PendingInsightCard({ card, error, onRetry }: {
   error?: string | null;
   onRetry: () => void;
 }) {
+  const { t } = useI18n();
   // Older previews contain only the visible card text, without an insight ID.
-  const isRanking = card.label === "나의 장르 순위";
-  const isHighestRating = card.label === "가장 높게 준 영화";
+  const isRanking = card.label === t("나의 장르 순위");
+  const isHighestRating = card.label === t("가장 높게 준 영화");
   const posterCount = isHighestRating ? Math.min(card.lines.length, TASTE_CARD_POSTER_COUNT) : TASTE_CARD_POSTER_COUNT;
   return (
     <article className={`${styles.card} ${styles.pending}`}>
@@ -145,10 +167,10 @@ function PendingInsightCard({ card, error, onRetry }: {
       {error ? (
         <div className={`${styles.body} ${styles.remainingFilms}`}>
           <p role="alert">{error}</p>
-          <button type="button" onClick={onRetry}>다시 불러오기</button>
+          <button type="button" onClick={onRetry}>{t("다시 불러오기")}</button>
         </div>
       ) : (
-        <div className={styles.body} role="status" aria-busy="true" aria-label="카드의 영화 기록을 불러오고 있어요">
+        <div className={styles.body} role="status" aria-busy="true" aria-label={t("카드의 영화 기록을 불러오고 있어요")}>
           <div className={styles.summary}><div className={skeleton.block} /></div>
           <div className={styles.metrics} aria-hidden="true">
             {isRanking ? <div className={`${styles.pendingToggle} ${skeleton.block}`} /> : !isHighestRating && (
@@ -196,8 +218,8 @@ function PendingInsightCard({ card, error, onRetry }: {
 
 type RankMode = "liked" | "watched";
 const rankHeadings = {
-  liked: "별점으로 본 내 장르 순위",
-  watched: "시청 편수로 본 내 장르 순위",
+  liked: defineMessage("별점으로 본 내 장르 순위"),
+  watched: defineMessage("시청 편수로 본 내 장르 순위"),
 };
 
 function InsightCard({ insight, insights, onOpenMovie, onLoadRemainingFilms }: {
@@ -206,14 +228,15 @@ function InsightCard({ insight, insights, onOpenMovie, onLoadRemainingFilms }: {
   onOpenMovie: (movieId: string) => void;
   onLoadRemainingFilms: LoadRemainingFilms;
 }) {
+  const { t } = useI18n();
   const [rankMode, setRankMode] = useState<RankMode>("liked");
   const [showRemainingFilms, setShowRemainingFilms] = useState(false);
   const ranking = insight.rank;
   const isHighestRating = insight.id === "best";
   const remainingFilmCount = isHighestRating ? insight.totalFilmCount - insight.films.length : 0;
   const lead = insight.films[0];
-  const headerName = ranking?.[rankMode][0]?.name ?? insight.name;
-  const heading = ranking ? rankHeadings[rankMode] : insight.sentence;
+  const headerName = ranking ? t(ranking[rankMode][0]?.name ?? insight.name) : insight.name;
+  const heading = ranking ? t(rankHeadings[rankMode]) : insight.sentence;
 
   return <article className={styles.card} style={{ "--hue": insight.hue } as CSSProperties}>
     <header className={styles.hero}>
@@ -225,27 +248,27 @@ function InsightCard({ insight, insights, onOpenMovie, onLoadRemainingFilms }: {
       <div className={styles.summary}>
         <h2>{heading}</h2>
         {/* Only text shares this grid cell so each summary has room at the current font size and width. */}
-        {insights.flatMap(card => card.rank ? Object.values(rankHeadings) : [card.sentence])
+        {insights.flatMap(card => card.rank ? Object.values(rankHeadings).map(heading => t(heading)) : [card.sentence])
           .filter(sentence => sentence !== heading)
           .map((sentence, index) => <span key={index} aria-hidden="true">{sentence}</span>)}
       </div>
       <div className={styles.metrics}>
         {ranking
-          ? <div className={styles.toggle} role="group" aria-label="순위 기준">
+          ? <div className={styles.toggle} role="group" aria-label={t("순위 기준")}>
               <span className={styles.thumb} style={{ transform: `translateX(${rankMode === "liked" ? 0 : 100}%)` }} />
-              <button aria-pressed={rankMode === "liked"} onClick={() => setRankMode("liked")}>좋아한 순</button>
-              <button aria-pressed={rankMode === "watched"} onClick={() => setRankMode("watched")}>많이 본 순</button>
+              <button aria-pressed={rankMode === "liked"} onClick={() => setRankMode("liked")}>{t("좋아한 순")}</button>
+              <button aria-pressed={rankMode === "watched"} onClick={() => setRankMode("watched")}>{t("많이 본 순")}</button>
             </div>
           : <RatingChart insight={insight} />}
       </div>
       {ranking ? <>
         <ol className={styles.ranking}>
           {ranking[rankMode].map((row, index) => <li key={row.name}>
-            <span className={styles.rankNo}>{index + 1}위</span>
-            <span>{row.name}</span>
+            <span className={styles.rankNo}>{t("{rank}위", { rank: index + 1 })}</span>
+            <span>{t(row.name)}</span>
             <span className={styles.rankValue}>
-              <b>{rankMode === "liked" ? `★ ${row.average.toFixed(1)}` : `${row.count}편`}</b>
-              {" "}{rankMode === "liked" ? `${row.count}편` : `★ ${row.average.toFixed(1)}`}
+              <b>{rankMode === "liked" ? `★ ${row.average.toFixed(1)}` : t("{count}편", { count: row.count })}</b>
+              {" "}{rankMode === "liked" ? t("{count}편", { count: row.count }) : `★ ${row.average.toFixed(1)}`}
             </span>
           </li>)}
         </ol>
@@ -256,14 +279,14 @@ function InsightCard({ insight, insights, onOpenMovie, onLoadRemainingFilms }: {
       </> : <>
         <div className={styles.more}>
           {insight.films.map((movie) => <button key={movie.id}
-            onClick={() => onOpenMovie(movie.id)} aria-label={isHighestRating ? `${movie.title} 기록 열기` : `${movie.title} ${movie.rating?.toFixed(1)}점 기록 열기`}>
+            onClick={() => onOpenMovie(movie.id)} aria-label={isHighestRating ? t("{title} 기록 열기", { title: movie.title }) : t("{title} {rating}점 기록 열기", { title: movie.title, rating: movie.rating?.toFixed(1) ?? "—" })}>
             <Image src={movie.poster} width={120} height={180} sizes="120px" alt="" />
             <small><span>{movie.title}</span>{!isHighestRating && <b>★{movie.rating?.toFixed(1)}</b>}</small>
           </button>)}
         </div>
         {remainingFilmCount > 0 && <div className={styles.remainingFilms}>
           <button type="button" aria-expanded={showRemainingFilms} onClick={() => setShowRemainingFilms(!showRemainingFilms)}>
-            {showRemainingFilms ? "접기" : `나머지 ${remainingFilmCount}편 보기`}
+            {showRemainingFilms ? t("접기") : t("나머지 {count}편 보기", { count: remainingFilmCount })}
           </button>
           {showRemainingFilms && (
             <RemainingFilmTitles count={remainingFilmCount} loadFilms={onLoadRemainingFilms} onOpenMovie={onOpenMovie} />
@@ -286,6 +309,7 @@ function RemainingFilmTitles({ count, loadFilms, onOpenMovie }: {
   loadFilms: LoadRemainingFilms;
   onOpenMovie: (movieId: string) => void;
 }) {
+  const { t } = useI18n();
   const [result, setResult] = useState<RemainingFilmsResult>();
   const [attempt, setAttempt] = useState(0);
 
@@ -297,11 +321,11 @@ function RemainingFilmTitles({ count, loadFilms, onOpenMovie }: {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        const message = error instanceof Error ? error.message : "영화 목록을 불러오지 못했어요.";
+        const message = error instanceof Error ? error.message : t("영화 목록을 불러오지 못했어요.");
         setResult({ loader: loadFilms, message });
       });
     return () => controller.abort();
-  }, [loadFilms, attempt]);
+  }, [loadFilms, attempt, t]);
 
   function retry() {
     setResult(undefined);
@@ -310,7 +334,7 @@ function RemainingFilmTitles({ count, loadFilms, onOpenMovie }: {
 
   if (result?.loader !== loadFilms) {
     return (
-      <div role="status" aria-label="영화 목록을 불러오는 중" aria-busy="true">
+      <div role="status" aria-label={t("영화 목록을 불러오는 중")} aria-busy="true">
         <ul aria-hidden="true">
           {Array.from({ length: Math.min(count, 8) }, (_, index) => (
             <li key={index} className={styles.pendingFilmTitle}>
@@ -323,10 +347,10 @@ function RemainingFilmTitles({ count, loadFilms, onOpenMovie }: {
   }
   if ("message" in result) return <>
     <p role="alert">{result.message}</p>
-    <button type="button" onClick={retry}>다시 불러오기</button>
+    <button type="button" onClick={retry}>{t("다시 불러오기")}</button>
   </>;
   return <ul>{result.films.map(movie => <li key={movie.id}>
-    <button type="button" onClick={() => onOpenMovie(movie.id)} aria-label={`${movie.title} 기록 열기`}>{movie.title}</button>
+    <button type="button" onClick={() => onOpenMovie(movie.id)} aria-label={t("{title} 기록 열기", { title: movie.title })}>{movie.title}</button>
   </li>)}</ul>;
 }
 

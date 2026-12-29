@@ -1,3 +1,4 @@
+import { getTranslator } from "@moviemo/i18n";
 import {
   achievementCatalogVersion, achievements, findLeadingCandidates, findPollWinner,
   type AchievementCollection, type AchievementProgress,
@@ -16,8 +17,8 @@ export function hasCurrentCatalog(collection: AchievementCollection) {
   return achievements.every(item => available.has(item.id));
 }
 
-export function filterTitles(collection: AchievementCollection, filter: TitleFilter, search: string) {
-  const term = search.trim().toLocaleLowerCase("ko-KR");
+export function filterTitles(collection: AchievementCollection, filter: TitleFilter, search: string, t = getTranslator("ko")) {
+  const term = search.trim().toLowerCase();
   const progressById = new Map(collection.achievements.map(progress => [progress.id, progress]));
   return achievements.flatMap(title => {
     const progress = progressById.get(title.id);
@@ -25,7 +26,11 @@ export function filterTitles(collection: AchievementCollection, filter: TitleFil
     if (filter === "획득" && !progress.unlockedAt) return [];
     if (filter === "황금" && title.ornament?.metal !== "gold") return [];
     if (filter !== "전체" && filter !== "획득" && filter !== "황금" && filter !== title.category) return [];
-    if (!(title.title + " " + title.condition).toLocaleLowerCase("ko-KR").includes(term)) return [];
+    if (term) {
+      const original = title.title + " " + title.condition;
+      const translated = t(title.title) + " " + t(title.condition);
+      if (!original.toLowerCase().includes(term) && !translated.toLowerCase().includes(term)) return [];
+    }
     return [{ title, progress }];
   });
 }
@@ -50,16 +55,16 @@ export function needsMyVote(poll: GroupPoll) {
   return !poll.isClosed && poll.candidates.length > 0 && !poll.candidates.some(candidate => candidate.isMyVote);
 }
 
-export function pollStanding(poll: GroupPoll) {
+export function pollStanding(poll: GroupPoll, t = getTranslator("ko")) {
   if (poll.isClosed) {
     const winner = findPollWinner(poll);
-    if (winner) return "결정 · " + winner.movie.title;
-    if (!poll.candidates.length) return "후보 없이 끝났어요";
-    return poll.voterCount ? "동점이에요" : "아무도 투표하지 않았어요";
+    if (winner) return t("결정 · {title}", { title: winner.movie.title });
+    if (!poll.candidates.length) return t("후보 없이 끝났어요");
+    return poll.voterCount ? t("동점이에요") : t("아무도 투표하지 않았어요");
   }
   // 개표 전에 가려진 득표수를 0표 동점으로 표시하지 않는다.
   if (needsMyVote(poll) || poll.candidates.some(candidate => candidate.voteCount === null)) return null;
   if (!poll.candidates.some(candidate => (candidate.voteCount ?? 0) > 0)) return null;
   const leaders = findLeadingCandidates(poll.candidates);
-  return leaders.length === 1 ? "1등 · " + leaders[0].movie.title : leaders.length + "편이 동점";
+  return leaders.length === 1 ? t("1등 · {title}", { title: leaders[0].movie.title }) : t("{count}편이 동점", { count: leaders.length });
 }

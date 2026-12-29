@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { readJsonBody } from "@/server/archive/schema";
-import { authenticateMember } from "@/server/auth/authenticate";
+import { verifyMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { blockMember, listBlockedMembers, unblockMember } from "@/server/social/blocks";
 
@@ -13,7 +13,7 @@ const blockSchema = z.strictObject({
 
 export async function GET(request: Request) {
   try {
-    const actor = await authenticateMember(request);
+    const actor = await verifyMemberOrGuest(request);
     const blocks = await listBlockedMembers(actor.id);
     return Response.json({ blocks }, { headers });
   } catch (error) {
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
 
 async function changeBlock(request: Request, action: "block" | "unblock") {
   try {
-    const actor = await authenticateMember(request);
+    const actor = await verifyMemberOrGuest(request);
     const mediaType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
     if (mediaType !== "application/json") {
       throw new ApiError(415, "JSON_REQUIRED", "JSON 형식으로 요청해 주세요.");
