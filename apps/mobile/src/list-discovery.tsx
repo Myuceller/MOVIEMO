@@ -110,7 +110,7 @@ export function ListDiscovery({ navigation, discoveryId, children }: ListDiscove
       onOpenTier={id => navigation.push("Lists", { kind: "tier-lists", id })}
     >
       {discoveryId ? (
-        <Resource<DiscoveryListDetail> path={listPath(discoveryId)} memberTokenOnly refreshWhileVisible>
+        <Resource<DiscoveryListDetail> path={listPath(discoveryId)} refreshWhileVisible>
           {list => (
             <ListDetail
               list={list}
@@ -151,7 +151,7 @@ function Browser({ onOpen, children }: { onOpen: (id: string) => void; children:
     }
     if (section === "mine") return children;
     return (
-      <Resource<DiscoveryOverview> path={discoveryPath} memberTokenOnly refreshWhileVisible>
+      <Resource<DiscoveryOverview> path={discoveryPath} refreshWhileVisible>
         {overview => (
           <FlatList
             key={section}

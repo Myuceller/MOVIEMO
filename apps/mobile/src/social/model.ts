@@ -104,7 +104,7 @@ export function socialViewer(session: {
   };
 }
 
-// 영화 리스트처럼 게스트에게 공개 조회만 허용하는 API에는 게스트 토큰을 보내지 않는다.
+// 회원 전용 작업에 사용한다. 차단 관계를 확인하는 공개 조회에는 게스트 토큰도 필요하다.
 export function getMemberToken(viewer: { isMember: boolean; token?: string }) {
   return viewer.isMember ? viewer.token : undefined;
 }

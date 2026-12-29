@@ -13,6 +13,7 @@ const messages: Record<string, string> = {
   anonymous_provider_disabled: "지금은 게스트 계정을 만들 수 없어요. 기기에 계속 기록하거나 계정을 연결해 주세요.",
   merge_pending: "연결 결과를 확인할 수 없어요. 같은 계정으로 다시 시도해 주세요.",
   signup_pending: "인증은 마쳤지만 가입 동의를 확인하지 못했어요. 연결 상태를 확인한 뒤 가입을 마쳐 주세요.",
+  signup_account_mismatch: "가입할 때 인증한 계정과 달라요. 처음 인증한 계정으로 다시 로그인해 주세요.",
   merge_failed: "기록을 합치지 못했어요. 계정을 확인하고 다시 시도해 주세요.",
   merge_conflict: "다른 계정에 합친 기록이에요. 처음 연결한 계정으로 다시 시도해 주세요.",
   manual_linking_disabled: "‘기존 계정 연결’을 선택해 기록을 합칠 수 있어요.",

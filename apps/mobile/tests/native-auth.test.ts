@@ -51,6 +51,7 @@ function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, aut
   const updates: Request[] = [];
   let signups = 0;
   let interruptMerge = false;
+  let memberLookupError: "session_not_found" | "over_request_rate_limit" | undefined;
 
   const request: typeof fetch = async (input, init) => {
     const incoming = new Request(input, init);
@@ -97,6 +98,11 @@ function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, aut
         exchanges.push(await incoming.json());
         return Response.json(member);
       case "/auth/v1/user":
+        if (incoming.method === "GET" && memberLookupError &&
+            incoming.headers.get("authorization") === "Bearer " + member.access_token) {
+          const status = memberLookupError === "session_not_found" ? 403 : 429;
+          return Response.json({ error_code: memberLookupError }, { status });
+        }
         if (incoming.method === "PUT") {
           updates.push(incoming);
           if (autoConfirm) return Response.json(member.user);
@@ -137,6 +143,7 @@ function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, aut
     guest, member, updates,
     get signups() { return signups; },
     setInterrupted(value: boolean) { interruptMerge = value; },
+    setMemberLookupError(code?: typeof memberLookupError) { memberLookupError = code; },
   };
 }
 
@@ -328,6 +335,74 @@ test("카카오 계정은 승인하기 전까지 기기의 게스트로 남고, 
   for (const header of ["authorization", "x-anonymous-authorization"]) {
     assert.equal(scenario.merges[1].get(header), scenario.merges[0].get(header));
   }
+  assert.equal(scenario.signups, 1);
+});
+
+test("병합 복원 중 SDK가 폐기된 세션을 감지하면 처음 승인한 계정으로만 다시 로그인한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  await account.openSession(emptyDevice);
+  const member = await account.signInWithProvider("google", state, scenario.consent);
+  scenario.setInterrupted(true);
+  await assert.rejects(account.acceptSession(member, "guest"), { code: "merge_pending" });
+  scenario.setInterrupted(false);
+  scenario.setMemberLookupError("session_not_found");
+  const restarted = scenario.start();
+  assert.equal((await restarted.openSession(emptyDevice))?.user.is_anonymous, true);
+  assert.equal(restarted.guests.mergeLoginRequired, true);
+  const otherMember = { ...member, user: { ...member.user, id: "other" } };
+  await assert.rejects(restarted.acceptSession(otherMember, "guest"), { code: "merge_conflict" });
+  assert.equal(scenario.merges.length, 1);
+
+  scenario.setMemberLookupError();
+  const confirmed = await restarted.signInWithProvider("google", state, scenario.consent);
+  assert.equal((await restarted.acceptSession(confirmed, "guest")).user.id, "member");
+  assert.equal(restarted.guests.mergeLoginRequired, false);
+  assert.equal(scenario.merges.length, 2);
+});
+
+test("가입 복원 중 일시 오류는 대기값을 지키고 세션 폐기 후에는 같은 ID로만 동의를 저장한다", async context => {
+  const scenario = fixture({ sameId: true });
+  const account = scenario.start();
+  await account.openSession(emptyDevice);
+  let offline = true;
+  const membership = context.mock.method(globalThis, "fetch", async (url: string) => {
+    if (offline) throw new Error("offline");
+    if (url === origin + "/api/auth/me") {
+      return Response.json({ error: { code: "SIGNUP_CONSENT_REQUIRED" } }, { status: 403 });
+    }
+    assert.equal(url, origin + "/api/auth/signup-consent");
+    return new Response(null, { status: 204 });
+  });
+  await assert.rejects(account.signInWithProvider("google", state, scenario.consent, guestSignup), {
+    code: "signup_pending",
+  });
+  offline = false;
+  scenario.setMemberLookupError("over_request_rate_limit");
+  const limited = scenario.start();
+  await assert.rejects(limited.openSession(emptyDevice), { code: "over_request_rate_limit" });
+  assert.equal(limited.signupLoginRequired, false);
+
+  scenario.setMemberLookupError("session_not_found");
+  const restarted = scenario.start();
+  assert.equal((await restarted.openSession(emptyDevice))?.user.is_anonymous, true);
+  assert.equal(restarted.signupLoginRequired, true);
+  scenario.setMemberLookupError();
+  const confirmed = await restarted.signInWithProvider("google", state, scenario.consent);
+  const otherMember = { ...confirmed, user: { ...confirmed.user, id: "other" } };
+  await assert.rejects(restarted.resumeGuestSignup(otherMember, guestSignup.signal), {
+    code: "signup_account_mismatch",
+  });
+  await assert.rejects(restarted.acceptSession(otherMember, "guest"), { code: "account_changed" });
+  assert.equal(membership.mock.callCount(), 1);
+  assert.equal(restarted.signupLoginRequired, true);
+  const linked = await restarted.resumeGuestSignup(confirmed, guestSignup.signal);
+  assert.equal(linked.user.id, "guest");
+  assert.equal(linked.user.is_anonymous, false);
+  assert.equal(restarted.signupLoginRequired, false);
+  assert.equal((await scenario.restart())?.user.is_anonymous, false);
+  assert.equal(membership.mock.callCount(), 3);
+  assert.equal(scenario.merges.length, 0);
   assert.equal(scenario.signups, 1);
 });
 

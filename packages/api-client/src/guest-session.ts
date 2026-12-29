@@ -1,4 +1,6 @@
-import type { Session, SupabaseClient, SupportedStorage } from "@supabase/supabase-js";
+import {
+  isAuthSessionMissingError, type Session, type SupabaseClient, type SupportedStorage,
+} from "@supabase/supabase-js";
 
 type SessionTokens = Pick<Session, "access_token" | "refresh_token">;
 type SessionAuth = Pick<SupabaseClient["auth"], "getSession" | "signInAnonymously" | "setSession">;
@@ -31,8 +33,10 @@ function readTokens(session: Session): SessionTokens {
   return { access_token: session.access_token, refresh_token: session.refresh_token };
 }
 
-function needsNewLogin(error: unknown) {
+export function requiresSessionReauthentication(error: unknown) {
   if (!error || typeof error !== "object") return false;
+  // Supabase SDK는 session_not_found 응답을 원래 코드가 없는 전용 오류로 변환한다.
+  if (isAuthSessionMissingError(error)) return true;
   if ("status" in error && (error.status === 401 || error.status === 403)) return true;
   return "code" in error && [
     "bad_jwt", "session_expired", "session_not_found", "refresh_token_not_found", "refresh_token_already_used",
@@ -137,7 +141,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
         try {
           target = await restoreTarget(pending.tokens);
         } catch (error) {
-          if (!needsNewLogin(error)) throw error;
+          if (!requiresSessionReauthentication(error)) throw error;
           // 인증만 다시 받는다. 사용자가 승인한 두 ID는 보존해 다른 계정으로의 재시도를 막는다.
           mergeLoginRequired = true;
           return session;

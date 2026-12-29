@@ -271,12 +271,14 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
   const [cooldown, setCooldown] = useState<ReturnType<typeof createSignupCooldown>>();
   const [resent, setResent] = useState(false);
   const mergeLoginRequired = account.guests.mergeLoginRequired;
+  const signupLoginRequired = account.signupLoginRequired;
+  const needsReauthentication = mergeLoginRequired || signupLoginRequired;
   const firstScreen = guestId ? "link" : "backup";
   const [screen, setScreen] = useState<Screen>(() => {
     if (account.passwordSetupUserId) {
       return { type: "password", client: account.auth, linkedUserId: account.passwordSetupUserId };
     }
-    return { type: mergeLoginRequired ? "login" : firstScreen };
+    return { type: needsReauthentication ? "login" : firstScreen };
   });
   const [agreements, setAgreements] = useState(emptyAgreements);
   const [email, setEmail] = useState("");
@@ -360,6 +362,11 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
 
   async function finish(member: Session, signal: AbortSignal, accepted?: Agreements) {
     if (signal.aborted) return;
+    if (signupLoginRequired) {
+      await account.resumeGuestSignup(member, signal);
+      if (!signal.aborted) onClose();
+      return;
+    }
     const status = await prepareMembership(account.origin, member, signal, accepted);
     if (signal.aborted) return;
     if (status === "consent") {
@@ -596,6 +603,12 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
                 <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
               </>
             )}
+            {isLogin && signupLoginRequired && (
+              <Text style={styles.hint}>
+                가입할 때 인증한 계정으로 다시 로그인해 주세요.
+                이메일로 가입하고 비밀번호를 아직 정하지 않았다면 ‘비밀번호 재설정’을 눌러 주세요.
+              </Text>
+            )}
             {isLogin && mergeLoginRequired && (
               <Text style={styles.hint}>이전에 기록과 친구, 그룹을 합치기로 한 계정으로 다시 로그인해 주세요.</Text>
             )}
@@ -634,6 +647,9 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
                     새로 추가된 친구나 다른 사람에게도 별점과 감상이 보일 수 있어요.
                   </Text>
                 )}
+                <Text style={styles.hint}>
+                  컬렉션이 비공개여도 기존 계정의 기본 티어표를 공유하고 있다면 새로 합친 영화와 등급이 그 표에 자동으로 추가될 수 있어요.
+                </Text>
                 <Button disabled={busy} onPress={merge}>
                   {screen.source === "guest" ? "합치고 로그인" : "기록 합치고 백업하기"}
                 </Button>
@@ -709,7 +725,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
             {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
             {isLogin && (
               <View style={styles.row}>
-                {!mergeLoginRequired && (
+                {!needsReauthentication && (
                   <Button disabled={busy} tone="text" onPress={() => show({ type: guestId ? "link" : "signup" })}>
                     처음이신가요?　<Text style={styles.underline}>회원가입</Text>
                   </Button>
@@ -721,9 +737,11 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
               <>
                 <SocialButtons busy={socialDisabled} isLink={isLink} onSignIn={social} />
                 <AppleSignInButton disabled={socialDisabled} onPress={connectApple} />
-                <Text style={styles.loginNote}>
-                  {isLink ? "이미 가입한 소셜 계정은 ‘기존 계정 연결’에서 로그인해 주세요." : "첫 소셜 로그인 시 가입 절차가 시작돼요."}
-                </Text>
+                {!needsReauthentication && (
+                  <Text style={styles.loginNote}>
+                    {isLink ? "이미 가입한 소셜 계정은 ‘기존 계정 연결’에서 로그인해 주세요." : "첫 소셜 로그인 시 가입 절차가 시작돼요."}
+                  </Text>
+                )}
               </>
             )}
             {isBackup && (
@@ -739,7 +757,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
                 <ServiceInfo />
               </>
             )}
-            {!isBackup && canGoBack && !(isLogin && mergeLoginRequired) && (
+            {!isBackup && canGoBack && !(isLogin && needsReauthentication) && (
               <Button disabled={busy} tone="text" onPress={() => show({ type: isLogin ? firstScreen : "login" })}>
                 {isLogin ? "계정 연결로 돌아가기" : "로그인으로 돌아가기"}
               </Button>

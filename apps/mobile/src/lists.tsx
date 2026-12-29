@@ -184,6 +184,8 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const focused = useIsFocused();
   const [foreground, setForeground] = useState(AppState.currentState !== "background");
   const canReadShared = focused && foreground;
+  // 공유 링크는 게스트의 차단 관계도 확인한다. 편집과 저장에는 회원 토큰만 사용한다.
+  const viewerToken = session?.access_token;
   const [loaded, setLoaded] = useState<{ board: SavedBoard; socialRevision: number }>();
   // 회원 차단 뒤 타인의 공유 내용은 재확인한다. 내가 편집 중인 초안은 유지한다.
   const ownBoard = session && session.user.id === loaded?.board.ownerId;
@@ -265,7 +267,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
     // 토큰 갱신으로 편집 중인 초안을 덮어쓰지 않는다.
     if (isNew || ownBoard || !canReadShared) return;
     const controller = new AbortController();
-    requestJson<SavedBoard>(origin, endpoint, token, { signal: controller.signal })
+    requestJson<SavedBoard>(origin, endpoint, viewerToken, { signal: controller.signal })
       .then(response => {
         if (controller.signal.aborted) return;
         setLoaded({ board: response, socialRevision });
@@ -281,7 +283,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
         if (!controller.signal.aborted) setError(failureMessage(reason));
       });
     return () => controller.abort();
-  }, [isNew, ownBoard, canReadShared, origin, endpoint, token, attempt, socialRevision, pending, session?.user.id]);
+  }, [isNew, ownBoard, canReadShared, origin, endpoint, viewerToken, attempt, socialRevision, pending, session?.user.id]);
 
   function update(changes: Partial<BoardDraft>) {
     if (saving) return;

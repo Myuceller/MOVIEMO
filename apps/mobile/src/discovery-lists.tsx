@@ -9,7 +9,7 @@ import { listPreview, watchedPercent } from "./discovery-model";
 import { discoveryPath } from "./list-discovery-model";
 import { getHttpsUrl } from "./movie-detail/watch-providers";
 import { requestJson } from "./native-api";
-import { getMemberToken, socialViewer } from "./social/model";
+import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 
 interface ListProps {
@@ -42,7 +42,7 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
   const { session } = useAuth();
   const { origin, archive } = useArchive();
   const viewer = socialViewer(session);
-  const token = getMemberToken(viewer);
+  const { token } = viewer;
   const { width } = useWindowDimensions();
   const [lists, setLists] = useState<DiscoveryList[]>();
   const [attempt, setAttempt] = useState(0);

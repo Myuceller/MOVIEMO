@@ -1,5 +1,5 @@
 import { AuthClient, type Session, type SupportedStorage } from "@supabase/supabase-js";
-import { createGuestSessionManager } from "@moviemo/api-client/guest-session";
+import { createGuestSessionManager, requiresSessionReauthentication } from "@moviemo/api-client/guest-session";
 import { signupDocuments } from "@moviemo/domain/signup-documents";
 import { authFailure, type PublicConfig } from "./config";
 import { hasAllAgreements, prepareMembership, type Agreements } from "./membership";
@@ -61,6 +61,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
   };
   const auth = new AuthClient({ ...options, storageKey, storage, persistSession: true });
   const pendingSignupKey = storageKey + "-pending-signup";
+  let signupAwaitingLogin: PendingSignup | undefined;
   let passwordSetupUserId: string | undefined;
 
   // 인증 중인 계정이 현재 세션을 덮어쓰지 않도록 로그인과 인증번호 교환은 메모리에서 처리한다.
@@ -95,10 +96,18 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
       if (signal.aborted || status !== "ready") throw authFailure("CONSENT_REQUIRED");
       const linked = await guests.acceptLinkedSession(guestId, member);
       await storage.removeItem(pendingSignupKey);
+      signupAwaitingLogin = undefined;
       return linked;
     } catch {
       throw authFailure("signup_pending");
     }
+  }
+
+  async function resumeGuestSignup(member: Session, signal: AbortSignal) {
+    const pending = signupAwaitingLogin;
+    if (!pending) throw authFailure("account_changed");
+    if (member.user.id !== pending.guestId) throw authFailure("signup_account_mismatch");
+    return completeGuestSignup(pending, member, pending.method, signal);
   }
 
   async function openSession(deviceArchive: Pick<LocalArchive, "read">) {
@@ -119,7 +128,15 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     const signal = new AbortController().signal;
     let linked = restored;
     if (restored.user.is_anonymous) {
-      const member = await installSession(createCandidate(), pending.tokens);
+      let member: Session;
+      try {
+        member = await installSession(createCandidate(), pending.tokens);
+      } catch (error) {
+        if (!requiresSessionReauthentication(error)) throw error;
+        // 가입 시 확인한 ID와 동의를 그대로 두고, 해당 계정의 인증만 다시 받는다.
+        signupAwaitingLogin = pending;
+        return restored;
+      }
       linked = await completeGuestSignup(pending, member, pending.method, signal);
     } else {
       // 재실행 중 SDK가 이미 갱신한 동일 계정도 동의 확인을 마쳐야 한다.
@@ -132,6 +149,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
   }
 
   async function createLinkCandidate({ guestId, agreements }: GuestSignup) {
+    if (signupAwaitingLogin) throw authFailure("account_changed");
     if (!hasAllAgreements(agreements)) throw authFailure("CONSENT_REQUIRED");
     const guest = await guests.requireLinkableGuest(guestId);
     const candidate = createCandidate();
@@ -143,7 +161,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
   }
 
   async function acceptSession(member: Session, guestId?: string) {
-    if (member.user.is_anonymous) throw authFailure("account_changed");
+    if (signupAwaitingLogin || member.user.is_anonymous) throw authFailure("account_changed");
     if (guestId) return guests.merge(guestId, member);
     const { data, error } = await auth.getSession();
     if (error) throw error;
@@ -189,6 +207,8 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
 
   return {
     auth, guests, openSession, createCandidate, createLinkCandidate, completeGuestSignup,
+    resumeGuestSignup,
+    get signupLoginRequired() { return Boolean(signupAwaitingLogin); },
     get passwordSetupUserId() { return passwordSetupUserId; },
     acceptSession, signInWithProvider, origin, project: config.url,
   };

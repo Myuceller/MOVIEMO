@@ -62,7 +62,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       if (!active) return;
       setAccount(current);
       setSession(restored);
-      if (current.guests.mergeLoginRequired) setLoginVisible(true);
+      if (current.guests.mergeLoginRequired || current.signupLoginRequired) setLoginVisible(true);
       if (restored && !restored.user.is_anonymous) setLoginVisible(Boolean(current.passwordSetupUserId));
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
