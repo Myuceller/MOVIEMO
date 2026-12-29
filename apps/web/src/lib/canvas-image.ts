@@ -22,9 +22,9 @@ export function paletteFor(style: ImageStyle): Palette {
   return style === "black" ? PALETTES.dark : PALETTES.light;
 }
 
-/** Posters keyed by movie id. `sourceWidth` is the size requested from the image optimizer. */
+/** Posters keyed by movie id. `sourceWidth` selects the poster resolution. */
 export async function loadPosters(movies: ArchiveMovie[], sourceWidth: number) {
-  // Reuse Next.js same-origin poster URLs so remote CORS rules cannot taint the canvas.
+  // TMDB 주소는 브라우저가 캔버스를 저장할 수 있도록 익명 CORS로 읽는다.
   const { getImageProps } = await import("next/image");
   const entries = await Promise.all(movies.map(async movie => {
     const poster = await new Promise<HTMLImageElement>((resolve, reject) => {

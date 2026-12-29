@@ -23,6 +23,7 @@ export async function checkGuestSettingsLayout(page, base) {
   const scripts = Promise.withResolvers();
   const posterList = Promise.withResolvers();
   const posterRequests = [];
+  const optimizerRequests = [];
   const posters = Array.from({ length: 20 }, (_, index) => ({
     movieId: 800000 + index,
     title: `영화 ${index}`,
@@ -36,9 +37,13 @@ export async function checkGuestSettingsLayout(page, base) {
       await posterList.promise;
       return request.respond({ contentType: "application/json", body: JSON.stringify({ posters }) });
     }
-    const image = url.searchParams.get("url");
-    if (url.pathname === "/_next/image" && image) posterRequests.push(request.url());
-    if (url.pathname === "/_next/image" && image?.startsWith("https://image.tmdb.org/")) {
+    if (url.pathname === "/_next/image") {
+      optimizerRequests.push(request.url());
+      return request.respond({ status: 402 });
+    }
+    const isTmdb = url.origin === "https://image.tmdb.org";
+    if (isTmdb || url.pathname.startsWith("/images/")) posterRequests.push(request.url());
+    if (isTmdb) {
       return request.respond({
         contentType: "image/svg+xml",
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="240"></svg>',
@@ -71,7 +76,7 @@ export async function checkGuestSettingsLayout(page, base) {
     const hasSessionKey = await page.$eval('script[data-src-set]', script => !!script.dataset.storageKey);
     if (hasSessionKey) {
       await page.waitForFunction(() => performance.getEntriesByType("resource")
-        .some(entry => entry.initiatorType === "link" && new URL(entry.name).pathname === "/_next/image"));
+        .some(entry => entry.initiatorType === "link" && new URL(entry.name).pathname === "/images/interstellar.jpg"));
     }
     const earlyRequests = posterRequests.slice();
 
@@ -88,6 +93,7 @@ export async function checkGuestSettingsLayout(page, base) {
       .some(image => image.offsetWidth > 0 && image.complete && image.naturalWidth > 0),
       {}, posterSelector + '[src*="fixture"]');
     const updated = await readSettingsLayout(page);
+    assert.deepEqual(optimizerRequests, [], "Poster requests must bypass the image optimizer");
     const shiftSum = await shifts.evaluate(readSum => readSum());
     console.log("AUTH_LAYOUT", JSON.stringify({ loading, fallback, updated, shiftSum }));
     assert.equal(updated.leadingPoster, fallback.leadingPoster);
