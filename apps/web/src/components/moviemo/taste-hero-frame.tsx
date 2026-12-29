@@ -1,9 +1,10 @@
 import Image from "next/image";
-import type { ReactNode, Ref } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import { getTodayInSeoul } from "@/lib/scene-model";
 import { MIN_RATINGS_FOR_INSIGHTS, type DiscoveryHero } from "@/types/discovery";
 import { GlassFigure } from "./glass-figure";
+import { RecordHint } from "./record-guide";
 import styles from "./taste-hero.module.css";
 
 interface HeroActions {
@@ -14,6 +15,7 @@ interface HeroActions {
 interface TasteHeroFrameProps extends HeroActions {
   children: ReactNode;
   heroRef?: Ref<HTMLElement>;
+  onDismissGuide?: () => void;
   cardCount: number;
   ratedCount: number;
   monthlyCount: number;
@@ -21,8 +23,9 @@ interface TasteHeroFrameProps extends HeroActions {
 }
 
 export function TasteHeroFrame({
-  children, heroRef, cardCount, ratedCount, monthlyCount, monthPosters, onRecord, onDiary,
+  children, heroRef, onDismissGuide, cardCount, ratedCount, monthlyCount, monthPosters, onRecord, onDiary,
 }: TasteHeroFrameProps) {
+  const recordButton = useRef<HTMLButtonElement>(null);
   const month = getTodayInSeoul().slice(0, 7);
   return (
     <section ref={heroRef} className={styles.hero} aria-label="나의 영화 취향 분석">
@@ -41,7 +44,8 @@ export function TasteHeroFrame({
       </div>
       {children}
       <div className={styles.actions}>
-        <button className={styles.primary} onClick={onRecord}><Plus size={20} />영화 기록하기</button>
+        <button ref={recordButton} className={styles.primary} onClick={onRecord}><Plus size={20} />영화 기록하기</button>
+        {onDismissGuide && <RecordHint step="start" target={recordButton} onDismiss={onDismissGuide} />}
         <button className={styles.monthLink} onClick={() => onDiary(month)}>
           <span>{Number(month.slice(5))}월의 장면 <strong>{monthlyCount}회</strong></span>
           <span className={styles.miniShelf}>

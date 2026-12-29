@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import { Star } from "lucide-react";
 import { getPointerRating, getRatingGesture, roundRating } from "@/lib/rating-gesture";
 import styles from "./precision-rating.module.css";
@@ -16,6 +16,7 @@ function caption(value: number) {
 
 type PrecisionRatingProps = {
   value: number;
+  starsRef?: Ref<HTMLDivElement>;
   onChange: (value: number) => void;
   onAdjustingChange?: (isAdjusting: boolean) => void;
   label?: string;
@@ -33,7 +34,7 @@ type RatingPointer = {
 };
 
 export function PrecisionRating({
-  value, onChange, onAdjustingChange, label = "내 별점", inline = false, disabled = false, unselected = false,
+  value, starsRef, onChange, onAdjustingChange, label = "내 별점", inline = false, disabled = false, unselected = false,
 }: PrecisionRatingProps) {
   const [hoverRating, setHoverRating] = useState<number | null>(null);
   const [dragRating, setDragRating] = useState<number | null>(null);
@@ -118,6 +119,7 @@ export function PrecisionRating({
 
   const stars = (
     <div
+      ref={starsRef}
       className={styles.stars}
       role="slider"
       tabIndex={disabled ? -1 : 0}

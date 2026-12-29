@@ -56,14 +56,14 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const storage = await createDeviceStorage(origin, project);
       if (!active) return;
       const current = createAccount(origin, config, storage);
-      const { auth, guests } = current;
+      const { auth } = current;
       disconnect = () => { void auth.dispose(); };
-      // 기존 회원 계정만 복원하고, 처음 방문한 사람은 별도 가입 없이 기기에 기록한다.
-      const restored = await guests.open({ createAnonymous: false });
+      const restored = await current.openSession(deviceArchive);
       if (!active) return;
       setAccount(current);
       setSession(restored);
-      if (restored && !restored.user.is_anonymous) setLoginVisible(false);
+      if (current.guests.mergeLoginRequired || current.signupLoginRequired) setLoginVisible(true);
+      if (restored && !restored.user.is_anonymous) setLoginVisible(Boolean(current.passwordSetupUserId));
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
@@ -187,10 +187,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
           deviceArchive={deviceArchive}
           guestId={session?.user.is_anonymous ? session.user.id : undefined}
           onClose={() => setLoginVisible(false)}
-          onResumeMerge={() => {
-            setLoginVisible(false);
-            retry();
-          }}
+          onRetrySession={retry}
         />
       )}
     </AuthContext.Provider>

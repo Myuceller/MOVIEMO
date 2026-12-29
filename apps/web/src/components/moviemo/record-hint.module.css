@@ -1,0 +1,151 @@
+@font-face {
+  font-family: "Moviemo Guide";
+  src: url("/fonts/journal/NanumPenScript-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+.layer {
+  --yellow: #ffdc64;
+  --right: calc(var(--x) + var(--w));
+  --bottom: calc(var(--y) + var(--h));
+  --ink: #fffaf0;
+  --arrow-size: clamp(39px, var(--space) * .205, 122px);
+  --gap: calc(var(--arrow-size) + 38px);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  margin: 0;
+  color: var(--ink);
+  background: transparent;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  text-align: center;
+}
+.layer[data-ready] { visibility: visible; }
+.layer::backdrop { background: transparent; pointer-events: none; }
+.layer button {
+  color: inherit;
+  background: transparent;
+  pointer-events: auto;
+  font: 600 15px "Moviemo Sans", sans-serif;
+  min-height: 44px;
+}
+.layer button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; }
+
+/* 실제 버튼과 슬라이더 영역만 뚫어 클릭과 포인터 캡처를 그대로 전달한다. */
+.shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    var(--x) var(--y), var(--right) var(--y), var(--right) var(--bottom), var(--x) var(--bottom), var(--x) var(--y));
+}
+.spotlight {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  border-radius: 999px;
+  box-shadow: 0 0 0 150vmax rgb(4 4 8 / 85%);
+}
+.layer[data-guide-step="rate"] .spotlight, .layer[data-guide-step="search"] .spotlight {
+  border-radius: 12px;
+}
+.spotlight::after {
+  content: "";
+  position: absolute;
+  inset: -24% max(-23px, -4%);
+  background: url("/guide/ring.png") center / 100% 100% no-repeat;
+}
+.header {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  inset-inline: clamp(16px, 4vw, 60px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 15px "Moviemo Sans", sans-serif;
+}
+.header strong { margin-left: 8px; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.header button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 17px;
+  border: 1px solid #ffffff60;
+  border-radius: 99px;
+}
+.header button:hover { background: #ffffff19; }
+
+.note {
+  position: absolute;
+  left: var(--center);
+  transform: translateX(-50%) rotate(-3deg);
+  width: min(440px, 100% - 24px);
+  font-family: "Moviemo Guide", cursive;
+  font-weight: 400;
+  font-size: clamp(30px, min(11vw, var(--space) * .123), 62px);
+  line-height: 1.04;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.icon { display: block; margin: 0 auto .2em; width: 2.15em; height: 1.4em; object-fit: contain; }
+.note p { margin: 0; }
+.title em { color: var(--yellow); position: relative; font-style: normal; white-space: nowrap; }
+.title em::after {
+  content: "";
+  position: absolute;
+  inset: auto -10% -.08em;
+  height: .22em;
+  background: url("/guide/underline.png") center / 100% 100% no-repeat;
+}
+.note .detail { margin-top: .85em; font-size: .58em; line-height: 1.12; }
+.note button {
+  border: 0;
+  margin-top: 10px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.arrow {
+  position: absolute;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
+  left: calc(var(--target-center) - var(--arrow-size) / 2);
+  background: url("/guide/arrow.png") center / contain no-repeat;
+}
+.layer[data-side="above"] .note { bottom: calc(100% - var(--y) + var(--gap)); }
+.layer[data-side="above"] .arrow { bottom: calc(100% - var(--y) + 19px); }
+.layer[data-side="below"] .note { top: calc(var(--bottom) + var(--gap)); }
+.layer[data-side="below"] .arrow { top: calc(var(--bottom) + 19px); transform: scaleY(-1); }
+.layer[data-guide-step="save"] .note { font-size: clamp(30px, min(10vw, var(--space) * .12), 54px); }
+
+.layer[data-side="beside"] .note {
+  left: min(100% - 234px, var(--right) + 392px);
+  top: clamp(50%, var(--y) - 58px, 100% - 180px);
+  transform: translate(-50%, -50%) rotate(-4deg);
+}
+.layer[data-side="beside"] .arrow {
+  left: calc(var(--right) + 26px);
+  top: calc(var(--y) - 80px);
+  width: 148px;
+  height: 148px;
+  transform: rotate(57deg);
+}
+.layer[data-compact] .icon { display: none; }
+.layer[data-compact] .note { font-size: min(10vw, 38px); }
+.layer[data-compact] .note .detail { margin-top: .7em; }
+@media (max-height: 530px) {
+  .layer { --arrow-size: 35px; --gap: 48px; }
+  .layer .note, .layer[data-guide-step="save"] .note { font-size: 30px; }
+  .icon { display: none; }
+  .note button { min-height: 36px; margin-top: 2px; }
+}

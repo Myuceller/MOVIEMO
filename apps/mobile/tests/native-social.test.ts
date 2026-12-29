@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { searchMembersAndMovies } from "../src/member-search-api";
 import { requestJson } from "../src/native-api";
 import {
   achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner,
@@ -115,7 +116,7 @@ test("명단 편집 중 다른 멤버가 빠지거나 교체되면 저장을 막
   assert.equal(hasWatcherListChanged(expected, [me, { ...friend, id: "another" }]), true);
 });
 
-test("회원은 공개 피드에도 차단 적용을 위해 인증하고, 기기·익명 게스트는 인증 없이 읽는다", async context => {
+test("공개 피드에서 회원과 서버 게스트의 차단을 적용하고, 기기만 쓰는 방문자는 인증 없이 읽는다", async context => {
   const headers: (string | null)[] = [];
   context.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
     headers.push(new Headers(init.headers).get("Authorization"));
@@ -123,14 +124,39 @@ test("회원은 공개 피드에도 차단 적용을 위해 인증하고, 기기
   });
   const member = socialViewer({ user: { id: "viewer" }, access_token: "member-session" });
   const anonymous = socialViewer({ user: { id: "guest", is_anonymous: true }, access_token: "anonymous-session" });
-  const guest = socialViewer(null);
-  assert.equal(member.userId, "viewer");
-  assert.equal(anonymous.userId, null);
-  assert.equal(guest.userId, null);
-  for (const viewer of [member, anonymous, guest]) {
+  const visitor = socialViewer(null);
+  assert.deepEqual(member, { userId: "viewer", token: "member-session", isMember: true });
+  assert.deepEqual(anonymous, { userId: "guest", token: "anonymous-session", isMember: false });
+  assert.deepEqual(visitor, { userId: null, token: undefined, isMember: false });
+  for (const viewer of [member, anonymous, visitor]) {
     await requestJson("https://unit.test", publicQuery(""), viewer.token);
   }
-  assert.deepEqual(headers, ["Bearer member-session", null, null]);
+  assert.deepEqual(headers, ["Bearer member-session", "Bearer anonymous-session", null]);
+});
+
+test("게스트로 친구를 찾고 같은 ID로 가입하면 새 인증 정보로 기존 그룹을 조회한다", async context => {
+  const requests: { path: string; authorization: string | null }[] = [];
+  context.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const { pathname, search } = new URL(url);
+    requests.push({ path: pathname + search, authorization: new Headers(init.headers).get("Authorization") });
+    return Response.json({});
+  });
+  const origin = "https://unit.test";
+  const guest = socialViewer({ user: { id: "viewer", is_anonymous: true }, access_token: "first" });
+  assert.ok(guest.token);
+  await searchMembersAndMovies(origin, guest.token, "kim", "user", 1, new AbortController().signal);
+  await requestJson(origin, socialQuery("discover", "kim", 1), guest.token);
+  await requestJson(origin, "/api/groups", guest.token);
+  const linked = socialViewer({ user: { id: "viewer", is_anonymous: false }, access_token: "linked" });
+  assert.equal(linked.userId, guest.userId);
+  assert.equal(linked.isMember, true);
+  await requestJson(origin, "/api/groups", linked.token);
+  assert.deepEqual(requests, [
+    { path: "/api/search?q=kim&category=user&page=1", authorization: "Bearer first" },
+    { path: "/api/social?tab=discover&page=1&q=kim", authorization: "Bearer first" },
+    { path: "/api/groups", authorization: "Bearer first" },
+    { path: "/api/groups", authorization: "Bearer linked" },
+  ]);
 });
 
 test("앱과 웹이 같은 칭호 장식과 카탈로그를 사용한다", () => {

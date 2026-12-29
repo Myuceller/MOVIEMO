@@ -1,5 +1,5 @@
 import { requireShareableList } from "@/server/moderation/content-filter";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticate, verifyMemberOrGuest } from "@/server/auth/authenticate";
 import { readJsonBody } from "@/server/archive/schema";
 import {
   filmListIdSchema,
@@ -21,7 +21,7 @@ async function idOf(context: Context) {
 export async function GET(request: Request, context: Context) {
   try {
     const id = await idOf(context);
-    const user = request.headers.has("authorization") ? await authenticate(request) : null;
+    const user = request.headers.has("authorization") ? await verifyMemberOrGuest(request) : null;
     return Response.json(await createListRepository().read(id, user?.id ?? null), { headers });
   } catch (error) {
     return errorResponse(error);

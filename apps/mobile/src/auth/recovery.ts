@@ -39,12 +39,11 @@ export async function checkStoredAccount(
   storage: { getItem(key: string): Promise<string | null> },
   sessionKey: string,
 ) {
-  let legacyGuest = false;
+  let legacyTransfer = false;
   try {
     const current = await storage.getItem(sessionKey);
     if (current !== null) {
       const session = JSON.parse(current);
-      legacyGuest = session?.user?.is_anonymous === true;
       if (!hasTokens(session) || typeof session.expires_at !== "number" ||
           typeof session.user?.id !== "string" || !session.user.id) {
         throw new Error();
@@ -52,16 +51,16 @@ export async function checkStoredAccount(
     }
     const pending = await storage.getItem(sessionKey + "-pending-account");
     if (pending !== null) {
-      legacyGuest = true;
       const transfer = JSON.parse(pending);
       if (!hasTokens(transfer?.tokens) || typeof transfer.sourceId !== "string" ||
           typeof transfer.targetId !== "string" || !transfer.sourceId || !transfer.targetId) {
         throw new Error();
       }
+      legacyTransfer = transfer.scope !== "account";
     }
   } catch {
     throw authFailure("session_storage_unavailable");
   }
-  // 이전 개발 빌드의 익명 세션을 회원 API에 보내거나 미완료 서버 이전을 자동 재시도하지 않는다.
-  if (legacyGuest) throw authFailure("legacy_guest_session");
+  // 예전 개발판에서 기록 이전만 승인했다면 친구와 그룹까지 자동으로 옮기지 않는다.
+  if (legacyTransfer) throw authFailure("legacy_guest_session");
 }

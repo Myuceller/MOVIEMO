@@ -4,7 +4,7 @@
 
 ## 회원 신고
 
-- 가입을 완료한 회원은 Bearer 인증으로 `POST /api/reports`에 JSON을 보낸다. `targetUserId`는 작성자 ID이고 `reason`은 `abuse`, `privacy`, `spam`, `copyright`, `other` 중 하나다. 선택 항목인 `details`는 500자 이내로 적는다. 연락처, 비밀번호, 제3자 개인정보를 넣지 않는다.
+- 가입을 완료한 회원과 인증된 앱 게스트는 Bearer 인증으로 `POST /api/reports`에 JSON을 보낸다. `targetUserId`는 작성자 ID이고 `reason`은 `abuse`, `privacy`, `spam`, `copyright`, `other` 중 하나다. 선택 항목인 `details`는 500자 이내로 적는다. 연락처, 비밀번호, 제3자 개인정보를 넣지 않는다.
 - `targetType`이 `profile`이면 `targetId`를 생략한다. `review`에는 시청 기록 ID, `group_post`에는 그룹 공유 글 UUID가 필요하다. 서버가 공개 범위, 친구 관계, 실제 가입 상태와 글 작성자를 확인한다. 본인 신고는 거절하고, 볼 수 없는 대상은 없는 대상과 같은 404로 응답한다.
 - 새 접수는 201과 `{ "id": "신고 UUID" }`를 반환한다. 같은 회원이 처리 대기 중인 같은 대상을 다시 신고하면 200과 기존 번호를 반환한다. 최근 한 시간에 신규 10건을 넘으면 429를 반환한다.
 - `GET /api/reports`는 본인의 최근 50건을 `reports` 배열로 반환한다. 각 항목에는 `id`, `targetType`, `reason`, `status`, `createdAt`, `decidedAt`만 담긴다. 상태는 접수 대기 `pending`, 처리 완료 `resolved`, 기각 `dismissed`다.

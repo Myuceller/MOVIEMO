@@ -6,7 +6,7 @@ import {
   listsForSection, setListExposure, withDeviceViewings,
 } from "../src/list-discovery-model";
 import { requestJson } from "../src/native-api";
-import { socialViewer } from "../src/social/model";
+import { getMemberToken, socialViewer } from "../src/social/model";
 
 test("소유자의 영화가 담긴 전체 공개 리스트에서만 소개를 선택할 수 있다", () => {
   const list: FilmList = {
@@ -95,20 +95,26 @@ test("기기 기록에서는 마지막 재관람을 반영하고 별점 없는 �
   assert.equal(items[0].watched, false);
 });
 
-test("비회원과 익명 세션으로 둘러보기와 수상 후보 명단을 조회할 때 인증 정보와 기기 기록을 보내지 않는다", async context => {
+test("공개 리스트에는 차단 확인용 게스트 토큰만 보내고 방문자나 수상 후보 조회에는 보내지 않는다", async context => {
   const requests: { url: string; options: RequestInit }[] = [];
   context.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     requests.push({ url, options });
     return Response.json({});
   });
   const origin = "https://example.test";
-  const anonymous = { user: { id: "anonymous", is_anonymous: true }, access_token: "private" };
+  const guest = socialViewer({ user: { id: "anonymous", is_anonymous: true }, access_token: "guest-token" });
   await requestJson(origin, discoveryPath, socialViewer(null).token);
-  await requestJson(origin, competitionPath("a/b", "2020 #1"), socialViewer(anonymous).token);
+  await requestJson(origin, competitionPath("a/b", "2020 #1"), getMemberToken(guest));
+  await requestJson(origin, discoveryPath, guest.token);
+  await requestJson(origin, listPath("public"), guest.token);
+  const member = socialViewer({ user: { id: "member" }, access_token: "member-token" });
+  assert.equal(getMemberToken(member), "member-token");
   assert.equal(requests[0].url, origin + "/api/list-discovery");
   assert.equal(requests[1].url, origin + "/api/list-discovery/a%2Fb/competitions/2020%20%231");
+  assert.deepEqual(requests.map(({ options }) => new Headers(options.headers).get("Authorization")), [
+    null, null, "Bearer guest-token", "Bearer guest-token",
+  ]);
   for (const { options } of requests) {
-    assert.equal(new Headers(options.headers).has("Authorization"), false);
     assert.equal(options.body, undefined);
   }
   assert.equal(listPath("category"), "/api/list-discovery/category");

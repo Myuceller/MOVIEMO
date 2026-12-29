@@ -15,7 +15,7 @@ export function DeviceBackupNotice() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (!session || session.user.is_anonymous) return;
+    if (!session) return;
     let active = true;
     void deviceArchive.read().then(snapshot => {
       if (active && hasDeviceRecords(snapshot)) setRevision(snapshot.revision);
@@ -25,9 +25,11 @@ export function DeviceBackupNotice() {
     return () => { active = false; };
   }, [deviceArchive, session]);
 
-  if (!session || session.user.is_anonymous || !project || revision === undefined) return null;
+  if (!session || !project || revision === undefined) return null;
   const target = { project, userId: session.user.id, accessToken: session.access_token };
-  const name = session.user.email || session.user.user_metadata?.name || "현재 연결된 계정";
+  const name = session.user.is_anonymous
+    ? "현재 게스트 계정"
+    : session.user.email || session.user.user_metadata?.name || "현재 연결된 계정";
 
   async function upload(approvedRevision: number) {
     setUploading(true);
@@ -43,7 +45,11 @@ export function DeviceBackupNotice() {
   }
 
   function confirm(approvedRevision: number) {
-    Alert.alert("기기 기록을 합칠까요?", name + "에 이 기기의 관람 기록과 찜을 추가해요. 합친 기록은 계정의 공개 설정을 따라요.", [
+    let message = name + "에 이 기기의 관람 기록과 찜을 추가해요. 합친 기록은 계정의 공개 설정을 따라요.";
+    if (session?.user.is_anonymous) {
+      message += " 게스트로는 앱을 지우거나 기기를 바꾼 뒤 기록을 다시 열 수 없어요. 그 전에 계정을 연결해 주세요.";
+    }
+    Alert.alert("기기 기록을 합칠까요?", message, [
       { text: "나중에", style: "cancel" },
       { text: "백업하기", onPress: () => void upload(approvedRevision) },
     ]);

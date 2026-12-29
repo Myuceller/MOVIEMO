@@ -3,7 +3,7 @@
 import { lazy, Suspense, useState } from "react";
 import { AccountHeader } from "@/components/layout/account-header";
 import type { User } from "@supabase/supabase-js";
-import { UserRound, Settings2 } from "lucide-react";
+import { BookOpen, ChevronRight, UserRound, Settings2 } from "lucide-react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
 import { AppearancePicker } from "@/components/appearance/appearance-picker";
 import { PolicyLinks } from "@/components/policies/policy-links";
@@ -66,7 +66,10 @@ export function AccountSettings({ user }: { user: User }) {
             </h2>
             <AppearancePicker />
           </section>
-          <section className={`${styles.card} ${styles.accountMenu}`} aria-label="보안 및 계정 관리">
+          <section className={`${styles.card} ${styles.accountMenu}`} aria-label="사용법 및 계정 관리">
+            <a className={styles.row} href="/app?guide=record">
+              <BookOpen aria-hidden="true" />사용법 다시 보기<ChevronRight aria-hidden="true" />
+            </a>
             <SafetyHistory viewerId={user.id} />
             <AnalyticsPreferences variant="settings" />
             <AccountActions user={user} />

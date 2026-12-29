@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GET as getOverview } from "../src/app/api/list-discovery/route";
 import { GET as getDetail } from "../src/app/api/list-discovery/[id]/route";
+import { GET as getSharedList, PUT as editList } from "../src/app/api/lists/[id]/route";
+import { GET as getSharedTierList, PUT as editTierList } from "../src/app/api/tier-lists/[id]/route";
 import { PUT as saveList } from "../src/app/api/list-discovery/[id]/saved/route";
 import {
   GET as getExposure,
@@ -10,6 +12,7 @@ import {
 import { curatedLists } from "../src/server/film-lists/curated";
 import { createDiscoveryRepository } from "../src/server/film-lists/discovery";
 import { createListRepository } from "../src/server/film-lists/repository";
+import { createTierListRepository } from "../src/server/tier-lists/repository";
 import { ApiError } from "../src/server/http/errors";
 import type { DatabasePool } from "../src/server/db/pool";
 import { getSupabaseAuth } from "../src/server/supabase/auth";
@@ -268,7 +271,7 @@ test("인증된 API에서 계정별로 저장하며 제재 중에는 게시 취�
     process.env = previousEnv;
   });
   t.mock.method(getSupabaseAuth(), "getUser", async (userId: string) => ({
-    data: { user: { id: userId, created_at: "2025-01-01T00:00:00Z" } },
+    data: { user: { id: userId, is_anonymous: userId === "guest", created_at: "2025-01-01T00:00:00Z" } },
     error: null,
   }));
   function request(userId: string, body?: object) {
@@ -295,6 +298,38 @@ test("인증된 API에서 계정별로 저장하며 제재 중에는 게시 취�
   const initialTag = initial.headers.get("etag");
   assert.ok(initialTag);
   const overview: DiscoveryOverview = await initial.json();
+
+  await t.test("게스트는 차단한 작성자의 리스트와 티어표를 볼 수 없고 저장과 게시는 회원만 할 수 있다", async () => {
+    const tierList = await createTierListRepository().create("author", {
+      title: "공개 티어표",
+      visibility: "public",
+      ranks: [{ id: "s", name: "최고" }],
+      items: [],
+    });
+    const tierContext = { params: Promise.resolve({ id: tierList.id }) };
+    const guestOverview = await getOverview(request("guest"));
+    assert.equal(guestOverview.status, 200);
+    assert.equal((await guestOverview.json()).members[0].id, list.id);
+    const guestTag = guestOverview.headers.get("etag");
+    assert.ok(guestTag);
+    assert.equal((await getDetail(request("guest"), context)).status, 200);
+    assert.equal((await getSharedList(request("guest"), context)).status, 200);
+    assert.equal((await getSharedTierList(request("guest"), tierContext)).status, 200);
+    assert.equal((await saveList(request("guest", { saved: true }), context)).status, 401);
+    assert.equal((await changeExposure(request("guest", options), context)).status, 401);
+    assert.equal((await editList(request("guest", {}), context)).status, 401);
+    assert.equal((await editTierList(request("guest", {}), tierContext)).status, 401);
+
+    await db.exec("INSERT INTO moviemo.member_blocks(blocker_id, blocked_id) VALUES ('guest', 'author')");
+    const blocked = await revalidateOverview("guest", guestTag);
+    assert.equal(blocked.status, 200);
+    assert.deepEqual((await blocked.json()).members, []);
+    assert.equal((await getDetail(request("guest"), context)).status, 404);
+    assert.equal((await getSharedList(request("guest"), context)).status, 404);
+    assert.equal((await getSharedTierList(request("guest"), tierContext)).status, 404);
+    const visitor = new Request("http://localhost/api/list-discovery/" + list.id);
+    assert.equal((await getDetail(visitor, context)).status, 200);
+  });
 
   await t.test("미리보기에는 선정작, 감독, 공개 회원 리스트 세 장만 순서대로 담는다", async () => {
     const preview = await getOverview(new Request("http://localhost/api/list-discovery?view=preview"));

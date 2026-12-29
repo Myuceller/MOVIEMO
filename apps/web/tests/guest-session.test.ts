@@ -147,8 +147,21 @@ test("양쪽 세션을 검증하는 API가 성공할 때까지 게스트 세션�
   assert.equal(await manager.merge("guest", member), member);
   assert.equal(fixture.requests[0].get("Authorization"), "Bearer " + member.access_token);
   assert.equal(fixture.requests[0].get("X-Anonymous-Authorization"), "Bearer " + guest.access_token);
+  assert.equal(fixture.requests[0].get("X-Merge-Scope"), "account");
   assert.equal(fixture.stored.size, 0);
   assert.equal(fixture.switches, 1);
+});
+
+test("이전 버전의 기록 이전 동의만으로 친구와 그룹을 합치지 않는다", async () => {
+  const fixture = createFixture();
+  fixture.stored.set("test-account-pending-account", JSON.stringify({
+    sourceId: guest.user.id, targetId: member.user.id,
+    tokens: { access_token: member.access_token, refresh_token: member.refresh_token },
+  }));
+  await assert.rejects(fixture.start().open(), { code: "legacy_guest_session" });
+  assert.equal(fixture.session, guest);
+  assert.equal(fixture.requests.length, 0);
+  assert.equal(fixture.stored.size, 1);
 });
 
 test("서버에서 이전을 거절하면 복구 대기값을 지우고 기존 게스트를 유지한다", async () => {
@@ -176,6 +189,26 @@ test("서버의 응답을 받지 못해도 처음 확인한 계정끼리만 다�
   assert.equal(fixture.requests.length, 1);
   assert.equal(fixture.stored.size, 0);
   assert.equal(fixture.switches, 1);
+});
+
+test("병합 중 대상 계정의 인증이 만료되면 같은 회원으로만 다시 인증해 마친다", async () => {
+  const fixture = createFixture();
+  const successfulRequest = fixture.options.request;
+  fixture.options.request = async () => { throw new Error("disconnected"); };
+  await assert.rejects(fixture.start().merge("guest", member), { code: "merge_pending" });
+  fixture.options.request = successfulRequest;
+  fixture.options.restoreTarget = async () => {
+    throw new AuthApiError("expired", 400, "refresh_token_not_found");
+  };
+  const restarted = fixture.start();
+  assert.equal(await restarted.open(), guest);
+  assert.equal(restarted.mergeLoginRequired, true);
+  await assert.rejects(restarted.merge("guest", otherMember), { code: "merge_conflict" });
+  await assert.rejects(restarted.acceptLinkedSession("guest", upgraded), { code: "merge_pending" });
+  assert.equal(fixture.requests.length, 0);
+  assert.equal(await restarted.merge("guest", member), member);
+  assert.equal(restarted.mergeLoginRequired, false);
+  assert.equal(fixture.stored.size, 0);
 });
 
 test("응답 대기 중 계정이 바뀌면 다른 사용자의 세션 위에 이전 결과를 덮어쓰지 않는다", async () => {

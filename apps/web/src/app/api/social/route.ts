@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireShareableText } from "@/server/moderation/content-filter";
 import { validateNickname } from "@/lib/profile-name";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { listSocial, readSocialProfile, saveFriendship, saveSocialProfile, readSocialSummary } from "@/server/social/repository";
 
@@ -43,7 +43,7 @@ async function readBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
 
 export async function GET(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const params = new URL(request.url).searchParams;
     if ([...params.keys()].some(key => params.getAll(key).length > 1)) throw new ApiError(400, "INVALID_QUERY", "검색 조건을 확인해 주세요.");
     const result = querySchema.safeParse(Object.fromEntries(params));
@@ -55,7 +55,7 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const { displayName, collectionVisibility } = await readBody(request, profileSchema);
     if (displayName !== undefined) {
       requireShareableText(displayName);
@@ -69,7 +69,7 @@ export async function PATCH(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const data = await readBody(request, friendshipSchema);
     return Response.json(await saveFriendship(user, data.userId, data.action), { headers });
   } catch (error) { return errorResponse(error); }
