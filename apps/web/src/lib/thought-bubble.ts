@@ -1,8 +1,9 @@
+import { SEOUL_OFFSET_MS } from "./korean-format";
+
 /** "오늘은 뭐 보지…?" 말풍선을 언제 띄울지 정한다. 하루 첫 방문에 한 번, 금·토 저녁에 한 번 더. */
 export type ThoughtSlot = { day: string; weekendEvening: boolean };
 export type ThoughtSeen = { day: string; eveningDay: string };
 
-const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
 const EVENING_HOUR = 18;
 
 /** 한국 시간 기준의 날짜와, 금·토 저녁인지 여부. 한국은 서머타임이 없어 9시간을 더하면 된다. */

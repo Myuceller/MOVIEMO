@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
+import { formatKoreanInteger } from "@/lib/korean-format";
 import type { AccountId, FilmLog } from "@/lib/scene-model";
 import { viewingArchive, type RecordFilter, type ViewingArchiveSort } from "@/lib/collection-insights";
 import { Popover } from "./tool-strip";
@@ -82,7 +83,7 @@ export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRe
         <div className={strip.list}>{PAGE_SIZES.map(size => <button type="button" key={size} data-current={pageSize === size || undefined} onClick={() => { setPageSize(size); resetPage(); closeMenu(); }}>{size}편씩 보기{pageSize === size && <Check size={16} aria-hidden="true" />}</button>)}</div>
       </Popover>
     </div>
-    <p ref={resultsRef} tabIndex={-1} className={styles.resultCount} aria-live="polite" aria-atomic="true">전체 {visible.length.toLocaleString("ko-KR")}편{visible.length > 0 && <> 중 {start + 1}–{start + pageItems.length}편 <span>· {currentPage} / {totalPages} 페이지</span></>}</p>
+    <p ref={resultsRef} tabIndex={-1} className={styles.resultCount} aria-live="polite" aria-atomic="true">전체 {formatKoreanInteger(visible.length)}편{visible.length > 0 && <> 중 {start + 1}–{start + pageItems.length}편 <span>· {currentPage} / {totalPages} 페이지</span></>}</p>
 
     {groups.map(group => <section className={styles.group} key={group.key || "all"} data-flat={!group.label || undefined} aria-label={group.label || undefined}>
       {group.label && <h3 className={styles.month}>{group.label}<span>{group.items.length}편</span></h3>}

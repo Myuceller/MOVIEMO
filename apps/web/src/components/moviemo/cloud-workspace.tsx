@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
+import { formatKoreanInteger } from "@/lib/korean-format";
 import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
@@ -428,7 +429,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     discoveryLoadingSlots = previousPageLayout?.slots || 12;
   }
   let discoveryCount = resultCount.toString().padStart(2, "0");
-  if (isLiveCatalog && catalogPagination) discoveryCount = catalogPagination.totalResults.toLocaleString("ko-KR");
+  if (isLiveCatalog && catalogPagination) discoveryCount = formatKoreanInteger(catalogPagination.totalResults);
   if ((isLoadingCatalog && !catalogPagination) || (isWatchedPageLoading && searchTerm)) discoveryCount = "…";
 
   function changeCatalogPage(nextPage: number) {

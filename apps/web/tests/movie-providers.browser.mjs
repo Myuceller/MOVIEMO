@@ -54,6 +54,10 @@ export async function checkMovieProvidersLayout(page, base) {
     await initialRequest.respond({ contentType: "application/json", body: JSON.stringify(offers) });
     await page.waitForSelector(providers + " dl", { visible: true });
     assert.equal(await page.$$eval(providers + " dt", (rows) => rows.length), 3);
+    const prices = await page.$$eval(providers + " dd", rows =>
+      rows.map(row => row.innerText.match(/[\d,]+원/)?.[0] ?? ""),
+    );
+    assert.deepEqual(prices, ["", "1,500원", "4,500원"]);
     const populatedTop = await recordPosition(page);
 
     const [refreshRequest] = await Promise.all([
