@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PublicLayout } from "@/components/public/public-layout";
+import { publicPageMetadata } from "@/lib/public-metadata";
 import { getMovies } from "@/server/movies/service";
 import { parseMovieListParams } from "@/server/movies/validation";
 import { notFound } from "next/navigation";
@@ -18,7 +19,20 @@ async function parameters(searchParams: Props["searchParams"]) {
 }
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { query, page } = await parameters(searchParams);
-  return { title: query ? `${query} 영화 검색` : "영화 둘러보기", description: "로그인 없이 영화 정보와 줄거리를 살펴보고 다음에 볼 영화를 찾아보세요.", robots: query ? { index: false, follow: true } : undefined, alternates: { canonical: query ? undefined : `/films${page > 1 ? `?page=${page}` : ""}` } };
+  if (query) {
+    return {
+      title: `‘${query}’ 영화 검색 결과`,
+      description: "영화 제목으로 작품을 찾고 줄거리와 개봉 연도, 장르를 확인하세요.",
+      robots: { index: false, follow: true },
+    };
+  }
+
+  const pageLabel = page > 1 ? ` · ${page}페이지` : "";
+  return publicPageMetadata({
+    title: `인기 영화 둘러보기 · 영화 검색${pageLabel}`,
+    description: "인기 영화를 포스터로 둘러보거나 영화 제목으로 검색하세요. 줄거리와 감독, 장르를 확인하고 본 영화에 별점과 감상을 남겨보세요.",
+    path: page > 1 ? `/films?page=${page}` : "/films",
+  });
 }
 export default async function FilmsPage({ searchParams }: Props) {
   const params = await parameters(searchParams); const result = await getMovies(params);

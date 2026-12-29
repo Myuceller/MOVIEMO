@@ -15,7 +15,7 @@
 
 EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 확인한다. 기존 `com.myuceller.scenelog` 번들 ID·패키지명·복귀 스킴 및 slug를 유지했다. 새 앱으로 잘못 등록하지 않도록 App Store Connect·Play Console의 기존 등록 내역과 대조한다. 원격 버전 번호를 처음 쓰는 경우 [Expo 버전 관리](https://docs.expo.dev/build-reference/app-versions/)에 따라 기존 스토어의 마지막 번호를 확인한다. 앱 아이콘은 웹 로고를 1024px 불투명 PNG로 변환한 파일이다. 마켓별 마스크와 배경은 기기에서 확인한다.
 
-서명 프로필은 명시적인 HTTPS API 주소가 필요하다. `preview`는 두 개의 기존 운영 호스트를 거부한다. 다른 도메인의 실제 연결 대상까지 자동 판별하지 않으므로 앱과 웹의 환경을 직접 대조한다. 별도의 Supabase 값을 생략하면 `GET /api/auth/mobile-config`가 공개 URL과 publishable key를 제공한다.
+서명 프로필은 명시적인 HTTPS API 주소가 필요하다. EAS `production` 환경에 `EXPO_PUBLIC_API_URL=https://moviemo.app`을 설정한다. `preview`는 대표 주소, `www.moviemo.app`과 두 기존 Vercel 운영 주소를 거부한다. 다른 도메인의 실제 연결 대상까지 자동 판별하지 않으므로 앱과 웹의 환경을 직접 대조한다. 별도의 Supabase 값을 생략하면 `GET /api/auth/mobile-config`가 공개 URL과 publishable key를 제공한다.
 
 ## 2. 인증과 계정
 
@@ -57,10 +57,10 @@ EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 �
 
 | 용도 | 후보 주소 |
 | --- | --- |
-| 개인정보 처리방침 | [개인정보 처리방침](https://moviemo-app.vercel.app/privacy) |
-| 약관 | [이용약관](https://moviemo-app.vercel.app/terms) |
-| 지원·권리침해 신고 | [문의와 신고](https://moviemo-app.vercel.app/support) |
-| 앱 외부에서 삭제 요청 | [계정 삭제](https://moviemo-app.vercel.app/account/delete) |
+| 개인정보 처리방침 | [개인정보 처리방침](https://moviemo.app/privacy) |
+| 약관 | [이용약관](https://moviemo.app/terms) |
+| 지원·권리침해 신고 | [문의와 신고](https://moviemo.app/support) |
+| 앱 외부에서 삭제 요청 | [계정 삭제](https://moviemo.app/account/delete) |
 
 - [ ] 마켓에 등록할 제목과 소개, 영화 기록·캘린더·공유 화면의 실제 스크린샷, 아이콘, 연락처, 연령·콘텐츠 등급, 출시 국가와 가격을 확인한다. 실제 회원 데이터가 보이는 이미지는 쓰지 않는다.
 - [ ] [개인정보 표시](https://developer.apple.com/app-store/app-privacy-details/)와 [데이터 보안](https://support.google.com/googleplay/android-developer/answer/10787469?hl=ko)에 인증 ID·이메일, 사진, 기록·친구·그룹·신고, 서버 접속 정보와 외부 SDK를 각각 대조한다. 기기 밖 전송 여부, 계정과 연결되는지, 목적, 선택 가능 여부, 삭제 범위를 확인한다. 웹의 선택 통계를 네이티브 앱에 그대로 적용하지 않는다.

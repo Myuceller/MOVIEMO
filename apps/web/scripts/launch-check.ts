@@ -2,6 +2,7 @@ import { loadEnvConfig } from "@next/env";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { readPostHogConfig } from "../src/lib/analytics/policy";
+import { productionSiteUrl } from "../src/lib/site-url";
 import { findDatabaseSchemaProblem, loadMigrations } from "../src/server/db/migrate";
 import { getDatabasePool, type DatabasePool } from "../src/server/db/pool";
 import { inTransaction } from "../src/server/db/transaction";
@@ -69,7 +70,7 @@ function checkDatabaseAddress(address: string, project: URL | undefined, report:
 }
 
 function checkMobileSettings(env: Environment, report: LaunchReport) {
-  const site = parseHttpsOrigin(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://moviemo-app.vercel.app");
+  const site = parseHttpsOrigin(env.NEXT_PUBLIC_SITE_URL?.trim() || productionSiteUrl);
   const mobileApi = env.EXPO_PUBLIC_API_URL?.trim();
   const api = parseHttpsOrigin(mobileApi);
   if (!mobileApi) {

@@ -25,12 +25,13 @@ Session pooler는 IPv4에서도 연결할 수 있어 로컬 개발 기본값으�
 
 Authentication에서 Email과 이메일 확인(Confirm email)을 활성화합니다. 최소 비밀번호 길이는 8자 이상을 권장합니다. 이메일로 가입할 때는 메일의 **6자리 인증번호**를 무비모에 입력합니다. 다른 기기에서 메일을 읽어도 가입을 시작한 화면에 번호를 입력할 수 있습니다. 기존 회원은 계속 이메일과 비밀번호로 로그인합니다.
 
-운영 프로젝트의 Authentication → URL Configuration에서 Site URL을 `https://moviemo-app.vercel.app`으로 설정하고 아래 주소를 Redirect URLs에 등록합니다.
+운영 프로젝트의 **Authentication → URL Configuration**에서 아래 주소를 Redirect URLs에 등록하고 Site URL을 `https://moviemo.app`으로 설정합니다. 기존 주소에서 시작한 로그인과 비밀번호 재설정도 완료할 수 있도록 두 Vercel 주소를 유지합니다.
 
 | 환경 | 소셜 로그인과 기존 가입 링크 | 비밀번호 재설정 |
 | --- | --- | --- |
-| 무비모 | `https://moviemo-app.vercel.app/auth/callback` | `https://moviemo-app.vercel.app/auth/reset-password` |
-| 기존 주소 | `https://scenelog-nine.vercel.app/auth/callback` | `https://scenelog-nine.vercel.app/auth/reset-password` |
+| 무비모 | `https://moviemo.app/auth/callback` | `https://moviemo.app/auth/reset-password` |
+| 기존 무비모 주소 | `https://moviemo-app.vercel.app/auth/callback` | `https://moviemo-app.vercel.app/auth/reset-password` |
+| 기존 Scenelog 주소 | `https://scenelog-nine.vercel.app/auth/callback` | `https://scenelog-nine.vercel.app/auth/reset-password` |
 | 로컬 | `http://localhost:3000/auth/callback` | `http://localhost:3000/auth/reset-password` |
 
 로컬 전용 Supabase 프로젝트의 Site URL은 `http://localhost:3000`입니다. 다른 포트를 쓰면 같은 두 경로를 추가합니다. 소셜 로그인, 비밀번호 재설정, 전환 전에 받은 가입 링크는 PKCE를 사용하므로 요청한 브라우저와 주소에서 엽니다.

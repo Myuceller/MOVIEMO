@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ImageDown } from "lucide-react";
 import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
+import { getShareOrigin } from "@/lib/site-url";
 import { listStoredKeys, readStoredValue, removeStoredValue } from "@/lib/browser-storage";
 import { TierListCardsSkeleton, TierListsHeading } from "./list-loading";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -354,7 +355,7 @@ export function TopicTierLists({
   }
   async function copyShareLink() {
     if (!activeList || isRefreshingOpenedList) return;
-    const shareLink = `${window.location.origin}/tier-lists/${activeList.id}`;
+    const shareLink = `${getShareOrigin(window.location.origin)}/tier-lists/${activeList.id}`;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(shareLink);

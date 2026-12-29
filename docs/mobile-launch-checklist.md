@@ -14,8 +14,8 @@
 | 빌드 | 지난 검사에서 웹 빌드, 타입 검사, 린트, 자동 검사, iOS 시뮬레이터·Android 에뮬레이터 빌드와 두 플랫폼의 JS 번들 생성을 통과했다. | 서명한 배포 후보를 두 실기기에 설치한다. |
 | 화면과 저장 | 로컬 테스트 서버로 Android에서 3.8점과 감상이 재실행·업데이트 후 유지됐다. 별점 비교와 JSON 공유 취소도 확인했다. iOS는 첫 빌드에서 사용법과 홈을 확인하고 #79 반영 후 다시 빌드했다. | 최종 버전에서 실제 인증, 백업, 탈퇴와 기기 성능을 확인한다. |
 | 영화 리스트 | Pixel 에뮬레이터에서 로컬 웹 빌드에 비회원으로 접속했다. 감독별 목록, 아카데미 부문 전환과 후보작을 열었다. 앱을 다시 열어 찜 1편이 남았고 해제하면 0편으로 돌아왔다. | 영화 정보 API가 연결된 서버에서 영화 상세와 회원 저장·소개를 확인한다. |
-| 운영 웹 | [대표 주소](https://moviemo-app.vercel.app)에서 로그인 없이 `/privacy`, `/terms`, `/support`, `/account/delete`를 조회해 모두 HTTP 200을 받았다. | 문서 버전, 실제 문의 접수와 앱 없이 삭제를 요청하는 경로를 확인한다. |
-| **운영 앱 API** | `/api/auth/mobile-config`와 `/api/public/policy-contact`가 12월 26일 점검에서 두 번 모두 **404**를 반환했다. 통합 코드에는 두 경로가 모두 있다. | 앱용 웹 API를 먼저 배포한다. 두 경로가 200과 올바른 JSON을 반환하고 앱에서 인증과 문의가 열려야 한다. |
+| 운영 웹 | 12월 29일 [대표 주소](https://moviemo.app)에서 로그인 없이 `/privacy`, `/terms`, `/support`, `/account/delete`를 조회해 모두 HTTP 200을 받았다. | 문서 버전, 실제 문의 접수와 앱 없이 삭제를 요청하는 흐름을 확인한다. |
+| **운영 앱 API** | 12월 29일 대표 주소에서 `/api/auth/mobile-config`와 `/api/public/policy-contact`가 모두 HTTP 200을 반환했다. 응답의 `url`, `key`, `policyContact`가 비어 있지 않은 문자열임을 확인했다. | 앱에서 인증과 문의가 열리는지 실기기로 확인한다. |
 
 스토어 계정 상태, EAS 원격 설정과 운영 DB 적용 이력은 확인 전이다. 아래 항목은 해당 환경에서 결과를 기록한 뒤 체크한다. 출시 후보가 바뀌면 영향을 받는 항목을 다시 검사한다.
 
@@ -24,7 +24,7 @@
 - [ ] **스토어 계정과 일정**. Apple Developer·App Store Connect, Play Console, Expo 조직의 소유자와 서명·제출 권한을 확인한다. 2023년 11월 13일 이후 만든 Google Play 개인 개발자 계정이라면 [비공개 테스트 요건](https://support.google.com/googleplay/android-developer/answer/14151465?hl=ko)을 확인한다. 대상이면 최소 12명이 14일 연속 참여 상태를 유지하도록 모집하고 피드백과 수정 내역을 남겨 프로덕션 액세스를 신청한다. EAS 내부 배포와 Play 비공개 테스트는 별도다.
 - [ ] **iOS 로그인**. [Apple 로그인 설정과 연결 해제](mobile-release.md#iphone에서-apple-로그인-테스트)에 따라 개발용 App ID, Supabase, 탈퇴용 서버 키와 iOS 빌드를 확인한다. 기본 설정은 꺼져 있다. 운영 적용 전 [Apple 심사 지침 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services)과 미구현 상태인 [서버 간 알림](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)을 점검한다.
 - [ ] **표시 이름과 앱 식별자**. 홈 아이콘, Google·카카오 동의 화면, 인증 메일, 공유 문구와 마켓에서 '무비모'로 보이는지 확인한다. [앱 설정](../apps/mobile/app.json)의 `com.myuceller.scenelog`와 `scenelog` slug는 기존 등록·서명·로그인 복귀 주소와 대조한 뒤 유지 여부를 정한다. 이름을 바꿀 때 저장 키까지 일괄 변경하지 않는다.
-- [ ] **운영 API 주소**. 첫 배포 전에 HTTPS 주소를 확정한다. [비회원 기록](../apps/mobile/src/session-crypto.ts)과 [캘린더 대표 포스터](../apps/mobile/src/archive/calendar-covers.ts)는 서버 주소별로 분리된다. 같은 주소에서 업데이트 후 유지되는지 확인하고 주소를 옮길 때는 기존 기록 이전 방법을 먼저 정한다.
+- [ ] **운영 API 주소**. EAS `production` 환경에서 `EXPO_PUBLIC_API_URL=https://moviemo.app`을 확인한다. [비회원 기록](../apps/mobile/src/session-crypto.ts)과 [캘린더 대표 포스터](../apps/mobile/src/archive/calendar-covers.ts)는 서버 주소별로 분리된다. 같은 주소에서 업데이트 후 유지되는지 확인하고 주소를 옮길 때는 기존 기록 이전 방법을 먼저 정한다.
 
 ## 2. 실기기에 올릴 버전 만들기
 
