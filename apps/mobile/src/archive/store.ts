@@ -1,3 +1,4 @@
+import { defineMessage } from "@moviemo/i18n";
 import type {
   ArchiveLog as FilmLog,
   ArchiveMovie,
@@ -81,10 +82,10 @@ function applyDeviceChange(archive: PersonalArchive, change: ArchiveChange): Per
 function deviceFailureMessage(error: unknown, fallback: string) {
   if (!error || typeof error !== "object" || !("code" in error)) return fallback;
   if (error.code === "device_archive_conflict") {
-    return "다른 작업으로 기록이 바뀌었어요. 새로고침한 뒤 확인해 주세요.";
+    return defineMessage("다른 작업으로 기록이 바뀌었어요. 새로고침한 뒤 확인해 주세요.");
   }
   if (error.code === "device_backup_pending") {
-    return "백업 중인 기기 기록이에요. 같은 계정으로 연결해 백업을 마쳐 주세요.";
+    return defineMessage("백업 중인 기기 기록이에요. 같은 계정으로 연결해 백업을 마쳐 주세요.");
   }
   return fallback;
 }
@@ -144,8 +145,8 @@ export function createArchiveStore(
     } catch (error) {
       if (!controller.signal.aborted) {
         const message = source.kind === "device"
-          ? deviceFailureMessage(error, "기기 기록을 읽지 못했어요. 잠금을 해제한 뒤 다시 시도해 주세요.")
-          : cloudFailureMessage(error, "기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.");
+          ? deviceFailureMessage(error, defineMessage("기기 기록을 읽지 못했어요. 잠금을 해제한 뒤 다시 시도해 주세요."))
+          : cloudFailureMessage(error, defineMessage("기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."));
         update({ error: message });
       }
     } finally {
@@ -200,8 +201,8 @@ export function createArchiveStore(
       if (controller.signal.aborted) return false;
       // 네트워크가 끊겨도 서버는 저장했을 수 있다. 실패를 성공으로 간주하거나 자동 재전송하지 않는다.
       const message = target.kind === "device"
-        ? deviceFailureMessage(error, "기기에 저장하지 못했어요. 저장 공간과 잠금 상태를 확인해 주세요.")
-        : cloudFailureMessage(error, "저장 결과를 확인할 수 없어요. 최신 기록을 불러와 확인해 주세요.");
+        ? deviceFailureMessage(error, defineMessage("기기에 저장하지 못했어요. 저장 공간과 잠금 상태를 확인해 주세요."))
+        : cloudFailureMessage(error, defineMessage("저장 결과를 확인할 수 없어요. 최신 기록을 불러와 확인해 주세요."));
       update({ error: message });
       return false;
     } finally {
@@ -217,11 +218,11 @@ export function createArchiveStore(
     // 다른 기기에서 같은 기록을 변경한 뒤 새로고침했더라도 열린 편집기의 초안으로 덮지 않는다.
     const current = state.archive.logs.find(entry => entry.id === log.id);
     if (!isSameLog(original, current)) {
-      update({ error: "저장된 내용이 바뀌었어요. 최신 기록을 확인한 뒤 다시 편집해 주세요." });
+      update({ error: defineMessage("저장된 내용이 바뀌었어요. 최신 기록을 확인한 뒤 다시 편집해 주세요.") });
       return false;
     }
     if (log.movieId !== movie.id || (current && current.movieId !== movie.id)) {
-      update({ error: "기록과 영화 정보가 일치하지 않아요. 다시 확인해 주세요." });
+      update({ error: defineMessage("기록과 영화 정보가 일치하지 않아요. 다시 확인해 주세요.") });
       return false;
     }
     return write({

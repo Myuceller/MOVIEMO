@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import type { CSSProperties } from "react";
 import { themes, type ThemeKey } from "@/lib/scene-model";
 import { RecommendationHeader } from "./recommendation-heading";
@@ -8,12 +9,13 @@ export { RecommendationHeader };
 
 // No recommendation data or tab controls are needed for an empty archive.
 export function FirstRecordPrompt({ onRecord }: { onRecord: () => void }) {
+  const { t } = useI18n();
   return <div className={styles.page}>
     <div className={styles.spotlight}>
       <RecommendationHeader>
-        <p className={styles.lead}>본 영화를 기록하면 취향에 맞춰 골라드려요.</p>
+        <p className={styles.lead}>{t("본 영화를 기록하면 취향에 맞춰 골라드려요.")}</p>
       </RecommendationHeader>
-      <button type="button" className={`${styles.pill} ${styles.firstRecord}`} onClick={onRecord}>첫 영화 기록하기</button>
+      <button type="button" className={`${styles.pill} ${styles.firstRecord}`} onClick={onRecord}>{t("첫 영화 기록하기")}</button>
     </div>
   </div>;
 }
@@ -23,9 +25,10 @@ export function CategoryTabs({ selected, onSelect }: {
   selected: ThemeKey | null;
   onSelect?: (category: ThemeKey | null) => void;
 }) {
-  const tabs = [{ key: null, label: "전체" }, ...themes];
+  const { t } = useI18n();
+  const tabs = [{ key: null, label: t("전체") }, ...themes];
   const selectedIndex = tabs.findIndex(tab => tab.key === selected);
-  return <nav className={styles.tabs} aria-label="추천 항목">
+  return <nav className={styles.tabs} aria-label={t("추천 항목")}>
     {tabs.map(tab => <button
       type="button"
       key={tab.key ?? "all"}
@@ -33,15 +36,16 @@ export function CategoryTabs({ selected, onSelect }: {
       aria-pressed={selected === tab.key}
       onClick={() => onSelect?.(tab.key)}
     >
-      {tab.label}
+      {t(tab.label)}
     </button>)}
     <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
   </nav>;
 }
 
 export function RecommendationHeroSkeleton() {
+  const { t } = useI18n();
   return <div className={styles.hero} role="status">
-    <span className="sr-only">영화를 고르는 중이에요</span>
+    <span className="sr-only">{t("영화를 고르는 중이에요")}</span>
     <div className={styles.heroPoster} aria-hidden="true" />
     <div className={styles.heroText} aria-hidden="true">
       <span className={styles.tags}><span className={styles.pendingTag} /></span>
@@ -56,8 +60,9 @@ export function RecommendationHeroSkeleton() {
 }
 
 export function RecommendationRowsSkeleton({ count }: { count: number }) {
+  const { t } = useI18n();
   return (
-    <div role="status" aria-label="추천 영화를 불러오는 중" aria-busy="true">
+    <div role="status" aria-label={t("추천 영화를 불러오는 중")} aria-busy="true">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className={styles.rowItem} aria-hidden="true">
           <div className={styles.row}>
@@ -76,8 +81,9 @@ export function RecommendationRowsSkeleton({ count }: { count: number }) {
 }
 
 export function RecommendationListSkeleton() {
+  const { t } = useI18n();
   return <section>
-    <div className={styles.sectionHeading}><h2>취향에 맞는 영화</h2></div>
+    <div className={styles.sectionHeading}><h2>{t("취향에 맞는 영화")}</h2></div>
     <RecommendationRowsSkeleton count={4} />
   </section>;
 }

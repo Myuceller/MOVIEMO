@@ -1,6 +1,10 @@
+import { useI18n } from "@moviemo/i18n/client";
+import { useIsFocused } from "@react-navigation/native";
 import Feather from "@expo/vector-icons/Feather";
 import { useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { useGuide } from "../onboarding";
+import { ScreenHint } from "../onboarding/screen-hint";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { ArchiveEmpty, ArchiveHeading } from "./archive-heading";
 import { CollectionControls, CollectionTabs, type CollectionFilters } from "./collection-controls";
@@ -14,6 +18,7 @@ function CollectionPagination({ page, onChange }: {
   page: ReturnType<typeof collectionPage>;
   onChange: (number: number) => void;
 }) {
+  const { t } = useI18n();
   const { colors } = useAppearance();
   const styles = useStyles();
   const { currentPage, totalPages, pageNumbers } = page;
@@ -22,7 +27,7 @@ function CollectionPagination({ page, onChange }: {
   const last = currentPage === totalPages;
   return (
     <View style={styles.pagination}>
-      <Pressable accessibilityRole="button" accessibilityLabel="이전 페이지" disabled={first}
+      <Pressable accessibilityRole="button" accessibilityLabel={t("이전 페이지")} disabled={first}
         onPress={() => onChange(currentPage - 1)} style={[styles.pageButton, first && styles.disabled]}>
         <Feather name="chevron-left" size={18} color={colors.secondary} />
       </Pressable>
@@ -30,7 +35,7 @@ function CollectionPagination({ page, onChange }: {
         const selected = currentPage === number;
         return (
           <Pressable key={number} accessibilityRole="button" accessibilityState={{ selected }}
-            accessibilityLabel={number + "페이지"} onPress={() => onChange(number)}
+            accessibilityLabel={t("{page} 페이지", { page: number })} onPress={() => onChange(number)}
             style={[styles.pageButton, selected && styles.selectedPage]}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.pageNumber, selected && styles.selectedNumber]}>
               {number}
@@ -38,7 +43,7 @@ function CollectionPagination({ page, onChange }: {
           </Pressable>
         );
       })}
-      <Pressable accessibilityRole="button" accessibilityLabel="다음 페이지" disabled={last}
+      <Pressable accessibilityRole="button" accessibilityLabel={t("다음 페이지")} disabled={last}
         onPress={() => onChange(currentPage + 1)} style={[styles.pageButton, last && styles.disabled]}>
         <Feather name="chevron-right" size={18} color={colors.secondary} />
       </Pressable>
@@ -46,16 +51,36 @@ function CollectionPagination({ page, onChange }: {
   );
 }
 
-export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter = "all", onShowAll }: {
+function AddMovieButton({ highlighted, onPress }: { highlighted?: boolean; onPress: () => void }) {
+  const { t } = useI18n();
+  const { colors } = useAppearance();
+  const styles = useStyles();
+  const color = highlighted ? "#141414" : colors.onAction;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t("영화 추가하기")} onPress={onPress}
+      style={({ pressed }) => [styles.add, !highlighted && styles.primary, pressed && styles.pressed]}>
+      <Feather name="plus" size={21} color={color} />
+      <Text style={[styles.addLabel, { color }]}>{t("영화 추가하기")}</Text>
+    </Pressable>
+  );
+}
+
+export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenTiers, filter = "all", onShowAll }: {
   profileName?: string;
   filter?: "all" | "reviews";
   onShowAll: () => void;
+  onAddMovie?: () => void;
   onOpenLists: () => void;
   onOpenTiers: () => void;
 }) {
+  const { t } = useI18n();
   const uiStyles = useUiStyles();
   const styles = useStyles();
-  const { archive, error, ready, loading, refresh } = useArchive();
+  const { archive, error, ready, loading, refresh, dialogVisible } = useArchive();
+  const { pendingHints, dismissHint, isGuideVisible } = useGuide();
+  const focused = useIsFocused();
+  const showHint = focused && !!onAddMovie && pendingHints.collection && !isGuideVisible && !dialogVisible;
+
   const [filters, setFilters] = useState<CollectionFilters>({
     order: "watched", repeatOnly: false, query: "", pageSize: 10,
   });
@@ -68,9 +93,18 @@ export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter
   const repeatCount = useMemo(() => rows.filter(row => row.entries.length > 1).length, [rows]);
   const visible = useMemo(() => rows.filter(row => {
     if (repeatOnly && row.entries.length < 2) return false;
-    return matchesQuery(row.movie, row.entries, query);
-  }), [rows, query, repeatOnly]);
+    return matchesQuery(row.movie, row.entries, query, t);
+  }), [rows, query, repeatOnly, t]);
   const page = useMemo(() => collectionPage(visible, order, pageNumber, pageSize), [visible, order, pageNumber, pageSize]);
+
+  function closeHint() {
+    dismissHint("collection");
+  }
+
+  function startAddingMovie() {
+    closeHint();
+    onAddMovie?.();
+  }
 
   function changeFilters(next: CollectionFilters) {
     setFilters(next);
@@ -87,17 +121,17 @@ export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter
   function renderEmpty() {
     if (!ready) return undefined;
     if (rows.length === 0) {
-      if (filter === "reviews") return <Empty>아직 작성한 리뷰가 없어요.</Empty>;
+      if (filter === "reviews") return <Empty>{t("아직 작성한 리뷰가 없어요.")}</Empty>;
       return (
         <View style={styles.empty}>
-          <ArchiveEmpty title="아직 비어 있는 컬렉션" description="첫 영화에 별점을 남겨보세요." />
+          <ArchiveEmpty title={t("아직 비어 있는 컬렉션")} description={t("첫 영화에 별점을 남겨보세요.")} />
         </View>
       );
     }
-    return <Empty>{query.trim() ? "제목이나 감상에 일치하는 기록이 없어요." : "아직 다시 본 영화가 없어요."}</Empty>;
+    return <Empty>{query.trim() ? t("제목이나 감상에 일치하는 기록이 없어요.") : t("아직 다시 본 영화가 없어요.")}</Empty>;
   }
 
-  return (
+  const collectionList = (
     <FlatList
       ref={list}
       style={uiStyles.page}
@@ -110,15 +144,23 @@ export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter
       onRefresh={refresh}
       ListHeaderComponent={(
         <View>
-          <ArchiveHeading label={"03 / COLLECTED BY " + (profileName?.toUpperCase() || "나의 계정")}
-            title="나의 영화" emphasis="컬렉션."
-            description={"좋아하는 만큼, 나만의 순서로. " + (ready ? rows.length : "…") + "편의 취향이 모였어요."} />
+          <ArchiveHeading label={"03 / COLLECTED BY " + (profileName?.toUpperCase() || t("나의 계정"))}
+            title={t("나의 영화")} emphasis={t("컬렉션.")}
+            description={ready
+              ? t("좋아하는 만큼, 나만의 순서로. {count}편의 취향이 모였어요.", { count: rows.length })
+              : t("좋아하는 만큼, 나만의 순서로. …편의 취향이 모였어요.")}>
+            {onAddMovie && (
+              <View style={showHint && styles.hidden}>
+                <AddMovieButton onPress={onAddMovie} />
+              </View>
+            )}
+          </ArchiveHeading>
           <CollectionTabs onOpenLists={onOpenLists} onOpenTiers={onOpenTiers} />
           {filter === "reviews" && (
             <View style={styles.reviewBanner}>
-              <Text style={styles.reviewTitle}>작성한 리뷰</Text>
+              <Text style={styles.reviewTitle}>{t("작성한 리뷰")}</Text>
               <Pressable accessibilityRole="button" onPress={onShowAll} style={styles.clearReviews}>
-                <Text style={styles.pageNumber}>전체 기록 보기</Text>
+                <Text style={styles.pageNumber}>{t("전체 기록 보기")}</Text>
               </Pressable>
             </View>
           )}
@@ -128,10 +170,15 @@ export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter
               <CollectionControls filters={filters} repeatCount={repeatCount} onChange={changeFilters} />
               <View onLayout={event => { resultsOffset.current = event.nativeEvent.layout.y; }}>
                 <Text accessibilityLiveRegion="polite" style={styles.resultCount}>
-                  전체 {visible.length.toLocaleString("ko-KR")}편
-                  {visible.length > 0 && (
-                    <Text> 중 {page.start + 1}–{page.start + page.rows.length}편 · {page.currentPage} / {page.totalPages} 페이지</Text>
-                  )}
+                  {visible.length > 0
+                    ? t("전체 {total, number}편 중 {first}–{last}편 · {page} / {pages} 페이지", {
+                        total: visible.length,
+                        first: page.start + 1,
+                        last: page.start + page.rows.length,
+                        page: page.currentPage,
+                        pages: page.totalPages,
+                      })
+                    : t("전체 {itemCount}편", { itemCount: 0 })}
                 </Text>
                 {visible.length > 0 && !page.rows[0].heading && <View style={styles.rule} />}
               </View>
@@ -147,9 +194,26 @@ export function CollectionScreen({ profileName, onOpenLists, onOpenTiers, filter
       )}
     />
   );
+
+  if (!showHint) return collectionList;
+  return (
+    <>
+      {collectionList}
+      <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeHint}>
+        <ScreenHint name="collection" onClose={closeHint}>
+          <AddMovieButton highlighted onPress={startAddingMovie} />
+        </ScreenHint>
+      </Modal>
+    </>
+  );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
+  add: { minHeight: 56, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
+  primary: { marginTop: 18, borderRadius: 30, backgroundColor: colors.action },
+  addLabel: { fontSize: 18, fontWeight: "700" },
+  hidden: { opacity: 0 },
+  pressed: { opacity: 0.7 },
   content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 17, paddingBottom: 108 },
   resultCount: { paddingHorizontal: 2, paddingTop: 24, marginBottom: 4, fontSize: 14, lineHeight: 23, color: colors.muted },
   rule: { marginTop: 14, borderTopColor: colors.text, borderTopWidth: 2 },

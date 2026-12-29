@@ -362,7 +362,12 @@ async function checkMovieLoginAndFocus(page, device) {
   await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 }
 
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || getChromePath(), headless: true });
+// 한글 접근성 이름으로 검사하므로 실행 기기의 브라우저 언어에 의존하지 않는다.
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || getChromePath(),
+  headless: true,
+  args: ['--accept-lang=ko-KR'],
+});
 try {
   for (const device of devices) {
     const context = await browser.createBrowserContext();

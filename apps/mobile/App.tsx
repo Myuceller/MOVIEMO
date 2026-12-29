@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, type RefObject } from "react";
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -20,7 +21,9 @@ import { ListsScreen } from "./src/lists";
 import { MemberDraftProvider } from "./src/member-draft-provider";
 import { SettingsScreen } from "./src/settings";
 import { AppearanceProvider, useAppearance } from "./src/appearance";
-import { GuideProvider } from "./src/onboarding";
+import { LanguageProvider } from "./src/language";
+import { GuideProvider, useGuide } from "./src/onboarding";
+import { isFullCollection } from "./src/onboarding/hints";
 
 const Stack = createNativeStackNavigator<AppRoutes>();
 type AccountScreenProps =
@@ -87,8 +90,10 @@ function NativeApp({ origin, pendingTierRef }: {
   origin: string;
   pendingTierRef: RefObject<BoardDraft | null>;
 }) {
+  const { t } = useI18n();
   const { colors, isDark } = useAppearance();
   const navigation = useNavigationContainerRef<AppRoutes>();
+  const { pendingHints } = useGuide();
   const { session, openLogin, loginVisible, loading } = useAuth();
 
   // 계정 연결 시 ArchiveProvider가 이전 계정의 화면을 초기화한다.
@@ -120,25 +125,29 @@ function NativeApp({ origin, pendingTierRef }: {
       <MemberDraftProvider>
       <NavigationContainer ref={navigation} onReady={resumeTier} theme={isDark ? DarkTheme : DefaultTheme}>
         <Stack.Navigator screenOptions={{
+          statusBarStyle: isDark ? "light" : "dark",
           headerTintColor: colors.text,
           headerStyle: { backgroundColor: colors.background },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: colors.background },
         }}>
-          <Stack.Screen name="Home" component={MainTabs} options={{ headerShown: false }} />
+          <Stack.Screen name="Home" component={MainTabs} options={({ route }) => {
+            const showHint = pendingHints.collection && isFullCollection(route.params);
+            return { headerShown: false, statusBarStyle: isDark || showHint ? "light" : "dark" };
+          }} />
           <Stack.Screen name="Taste" component={TasteDialog} options={{
             headerShown: false, presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" },
           }} />
-          <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: "영화 검색" }} />
-          <Stack.Screen name="Movie" component={MovieScreen} options={{ title: "영화 상세" }} />
-          <Stack.Screen name="Community" component={AccountScreen} options={{ title: "공개 기록" }} />
-          <Stack.Screen name="MemberProfile" component={AccountScreen} options={{ title: "회원 프로필" }} />
-          <Stack.Screen name="Group" component={AccountScreen} options={{ title: "그룹" }} />
-          <Stack.Screen name="Profile" component={AccountScreen} options={{ title: session ? "내 프로필" : "내 계정" }} />
-          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "설정" }} />
+          <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: t("영화 검색") }} />
+          <Stack.Screen name="Movie" component={MovieScreen} options={{ title: t("영화 상세") }} />
+          <Stack.Screen name="Community" component={AccountScreen} options={{ title: t("공개 기록") }} />
+          <Stack.Screen name="MemberProfile" component={AccountScreen} options={{ title: t("회원 프로필") }} />
+          <Stack.Screen name="Group" component={AccountScreen} options={{ title: t("그룹") }} />
+          <Stack.Screen name="Profile" component={AccountScreen} options={{ title: session ? t("내 프로필") : t("내 계정") }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t("설정") }} />
           <Stack.Screen name="Lists" options={({ route }) => ({
-            title: route.params.kind === "lists" ? "영화 리스트" : "티어표",
+            title: route.params.kind === "lists" ? t("영화 리스트") : t("티어표"),
           })}>
             {props => <ListsScreen {...props} onConnectForTier={connectForTier} />}
           </Stack.Screen>
@@ -150,6 +159,7 @@ function NativeApp({ origin, pendingTierRef }: {
 }
 
 function Root() {
+  const { t } = useI18n();
   const pendingTierRef = useRef<BoardDraft | null>(null);
   const { isDark } = useAppearance();
   return (
@@ -165,7 +175,7 @@ function Root() {
         </GuideProvider>
       ) : (
         <SafeAreaView style={styles.screen}>
-          <Text style={styles.error}>EXPO_PUBLIC_API_URL에 올바른 서버 주소를 입력해 주세요.</Text>
+          <Text style={styles.error}>{t("EXPO_PUBLIC_API_URL에 올바른 서버 주소를 입력해 주세요.")}</Text>
         </SafeAreaView>
       )}
     </SafeAreaProvider>
@@ -173,7 +183,13 @@ function Root() {
 }
 
 export default function App() {
-  return <AppearanceProvider><Root /></AppearanceProvider>;
+  return (
+    <AppearanceProvider>
+      <LanguageProvider>
+        <Root />
+      </LanguageProvider>
+    </AppearanceProvider>
+  );
 }
 
 const styles = StyleSheet.create({

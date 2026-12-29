@@ -1,3 +1,4 @@
+import { getTranslator } from "@moviemo/i18n";
 import { deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
 import type {
   FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
@@ -36,9 +37,10 @@ export function describePollVotes(
   candidate: Pick<GroupPollCandidate, "voteCount" | "voterIds">,
   isAnonymous: boolean,
   memberNames: ReadonlyMap<string, string>,
+  t = getTranslator("ko"),
 ) {
   if (typeof candidate.voteCount !== "number") return undefined;
-  const count = candidate.voteCount + "표";
+  const count = t("{count}표", { count: candidate.voteCount });
   if (isAnonymous || !candidate.voterIds) return count;
   const names = candidate.voterIds.map(id => memberNames.get(id)).filter(Boolean);
   return [count, ...names].join(" · ");
@@ -95,8 +97,18 @@ export function socialViewer(session: {
   user: { id: string; is_anonymous?: boolean };
   access_token: string;
 } | null) {
-  if (!session || session.user.is_anonymous) return { userId: null, token: undefined };
-  return { userId: session.user.id, token: session.access_token };
+  // 서버 게스트도 본인 ID로 친구·그룹을 이용하고 차단 관계를 적용한다.
+  if (!session) return { userId: null, token: undefined, isMember: false };
+  return {
+    userId: session.user.id,
+    token: session.access_token,
+    isMember: !session.user.is_anonymous,
+  };
+}
+
+// 회원 전용 작업에 사용한다. 차단 관계를 확인하는 공개 조회에는 게스트 토큰도 필요하다.
+export function getMemberToken(viewer: { isMember: boolean; token?: string }) {
+  return viewer.isMember ? viewer.token : undefined;
 }
 
 export function publicQuery(query: string, profileId?: string, cursor?: string) {

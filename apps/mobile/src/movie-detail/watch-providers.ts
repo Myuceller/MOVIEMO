@@ -1,4 +1,6 @@
-import type { KoreanMovieWatchAvailability, WatchProvider } from "@moviemo/types";
+import { isRegionCode } from "@moviemo/i18n/region";
+import { defineMessage } from "@moviemo/i18n";
+import type { MovieWatchAvailability, WatchProvider } from "@moviemo/types";
 
 export function getHttpsUrl(value: string | null | undefined): string | null {
   if (!value || !value.startsWith("https://") || /[\s\\]/u.test(value)) {
@@ -29,8 +31,14 @@ function isWatchProvider(value: unknown): value is WatchProvider {
     (value.priceKrw === undefined || Number.isSafeInteger(value.priceKrw));
 }
 
-function isAvailability(value: unknown): value is KoreanMovieWatchAvailability {
+function isAvailability(value: unknown): value is MovieWatchAvailability {
   return isObject(value) &&
+    (value.region === undefined || isRegionCode(value.region)) &&
+    (value.theatricalReleaseDate == null || (
+      typeof value.theatricalReleaseDate === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value.theatricalReleaseDate) &&
+      Number.isFinite(Date.parse(value.theatricalReleaseDate))
+    )) &&
     typeof value.checkedAt === "string" &&
     typeof value.expiresAt === "string" &&
     (value.sourceUrl === null || typeof value.sourceUrl === "string") &&
@@ -45,10 +53,12 @@ export async function fetchWatchAvailability(
   baseUrl: string,
   movieId: string,
   signal: AbortSignal,
-): Promise<KoreanMovieWatchAvailability> {
+  region?: string,
+): Promise<MovieWatchAvailability> {
   const serverUrl = baseUrl.replace(/\/+$/, "");
+  const query = region ? "?region=" + encodeURIComponent(region) : "";
   const response = await fetch(
-    `${serverUrl}/api/movies/${encodeURIComponent(movieId)}/watch-providers`,
+    `${serverUrl}/api/movies/${encodeURIComponent(movieId)}/watch-providers${query}`,
     { signal, headers: { "Cache-Control": "no-store" } },
   );
   if (!response.ok) {
@@ -58,20 +68,23 @@ export async function fetchWatchAvailability(
   if (!isAvailability(availability) || !(Date.parse(availability.expiresAt) > Date.now())) {
     throw new Error("최신 시청처 정보를 불러오지 못했어요.");
   }
+  if (region && region !== "auto" && (availability.region ?? "KR") !== region) {
+    throw new Error("시청 지역이 일치하지 않습니다.");
+  }
   return availability;
 }
 
-export function getOfferGroups(availability: KoreanMovieWatchAvailability) {
+export function getOfferGroups(availability: MovieWatchAvailability) {
   return [
-    { label: "구독", providers: availability.subscriptions },
-    { label: "대여", providers: availability.rentals },
-    { label: "구매", providers: availability.purchases },
-    { label: "무료", providers: availability.free },
-    { label: "광고형", providers: availability.withAds },
+    { label: defineMessage("구독"), providers: availability.subscriptions },
+    { label: defineMessage("대여"), providers: availability.rentals },
+    { label: defineMessage("구매"), providers: availability.purchases },
+    { label: defineMessage("무료"), providers: availability.free },
+    { label: defineMessage("광고형"), providers: availability.withAds },
   ].filter(({ providers }) => providers.length > 0);
 }
 
-export function hasYouTubeOffer(availability: KoreanMovieWatchAvailability) {
+export function hasYouTubeOffer(availability: MovieWatchAvailability) {
   return [...availability.rentals, ...availability.purchases].some(
     (provider) => provider.id === 192 || /youtube|유튜브/i.test(provider.name),
   );

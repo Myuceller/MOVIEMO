@@ -1,3 +1,5 @@
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import {
   createContext, useContext, useEffect, useRef, useState,
   type ReactNode,
@@ -5,7 +7,7 @@ import {
 import { useIsFocused } from "@react-navigation/native";
 import { Alert, AppState, Text, View } from "react-native";
 import { ApiError, requestJson } from "../native-api";
-import type { SocialScreenProps } from "./model";
+import { getMemberToken, type SocialScreenProps } from "./model";
 import { Action, Loading, useSocialStyles } from "./ui";
 
 const SocialRefreshContext = createContext<{ revision: number; refresh: () => void } | null>(null);
@@ -29,6 +31,7 @@ export function useSocialRefresh() {
 export interface SocialAccount extends SocialScreenProps {
   userId: string | null;
   token?: string;
+  isMember: boolean;
 }
 
 export const SocialContext = createContext<SocialAccount | null>(null);
@@ -40,9 +43,10 @@ export function useAccount() {
 }
 
 function messageForError(error: unknown) {
-  if (!(error instanceof ApiError)) return "네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
-  if (error.status === 401) return "인증 시간이 만료됐어요. 계정을 다시 연결해 주세요.";
-  if (error.status === 429) return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
+  const t = getTranslator(getClientLocale());
+  if (!(error instanceof ApiError)) return t("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+  if (error.status === 401) return t("인증 시간이 만료됐어요. 계정을 다시 연결해 주세요.");
+  if (error.status === 429) return t("요청이 많아요. 잠시 후 다시 시도해 주세요.");
   return error.message;
 }
 
@@ -53,6 +57,7 @@ type ResponseState<T> =
 
 interface ResourceProps<T> {
   path: string;
+  memberTokenOnly?: boolean;
   placeholder?: ReactNode;
   refreshWhileVisible?: boolean;
   children: (result: T) => ReactNode;
@@ -70,9 +75,14 @@ export function Resource<T>(props: ResourceProps<T>) {
   );
 }
 
-function Request<T>({ path, placeholder, children, onRetry, refreshWhileVisible }: ResourceProps<T> & { onRetry: () => void }) {
+function Request<T>({
+  path, memberTokenOnly, placeholder, children, onRetry, refreshWhileVisible,
+}: ResourceProps<T> & { onRetry: () => void }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
-  const { origin, token } = useAccount();
+  const account = useAccount();
+  const { origin } = account;
+  const token = memberTokenOnly ? getMemberToken(account) : account.token;
   const [result, setResult] = useState<ResponseState<T>>({ status: "loading" });
   const focused = useIsFocused();
   const enabled = !refreshWhileVisible || focused;
@@ -85,7 +95,7 @@ function Request<T>({ path, placeholder, children, onRetry, refreshWhileVisible 
       if (loading || signal.aborted) return;
       loading = true;
       try {
-        // 공개 피드도 로그인한 회원은 차단 관계를 적용해야 한다.
+        // 공개 피드에도 게스트와 회원의 차단 관계를 적용한다.
         const data = await requestJson<T>(origin, path, token, { signal });
         if (!signal.aborted) setResult({ status: "ready", data });
       } catch (error) {
@@ -122,7 +132,7 @@ function Request<T>({ path, placeholder, children, onRetry, refreshWhileVisible 
     return (
       <View style={styles.center}>
         <Text accessibilityRole="alert" style={styles.caption}>{result.message}</Text>
-        <Action label="다시 시도" onPress={onRetry} />
+        <Action label={t("다시 시도")} onPress={onRetry} />
       </View>
     );
   }
@@ -135,6 +145,7 @@ function Request<T>({ path, placeholder, children, onRetry, refreshWhileVisible 
 }
 
 export function useMutation() {
+  const { t } = useI18n();
   const { origin, token } = useAccount();
   const active = useRef<AbortController | null>(null);
   const [saving, setSaving] = useState(false);
@@ -163,7 +174,7 @@ export function useMutation() {
       onSuccess?.();
       return data;
     } catch (error) {
-      if (!controller.signal.aborted) Alert.alert("저장하지 못했어요", messageForError(error));
+      if (!controller.signal.aborted) Alert.alert(t("저장하지 못했어요"), messageForError(error));
     } finally {
       if (!controller.signal.aborted) setSaving(false);
       active.current = null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { trackFeature } from "@/lib/analytics/events";
 
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -65,6 +66,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   speech?: FigureSpeech;
   isSessionChecking: boolean;
 }) {
+  const { t } = useI18n();
   const [deckState, setDeckState] = useState<"closed" | "open" | "closing">("closed");
   const cardsOpen = deckState !== "closed";
   const isClosing = deckState === "closing";
@@ -255,15 +257,15 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
       <div ref={deck} id={deckId} hidden={!cardsOpen} className={styles.deck} inert={isClosing}>
         {cardsOpen && <>
           <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={closeDeck}>
-            <X size={18} />닫기
+            <X size={18} />{t("닫기")}
           </button>
           {cards.length && onCardClick ? <TasteCardRail cards={cards} onCardClick={onCardClick} onClose={closeDeck} /> : <div className={styles.preview}>{preview}</div>}
         </>}
       </div>
     </div>
     {!cardsOpen && <button ref={trigger} type="button" className={styles.trigger}
-      aria-controls={deckId} aria-expanded={false} onClick={() => setDeckState("open")}>머리를 콕 눌러도 돼요. 안 아파요</button>}
-    {cardsOpen && cards.length > 0 && <p className={styles.hint}>카드를 누르면 자세히 볼 수 있어요</p>}
-    {sceneState === "failed" && <p role="status" className={styles.hint}>3D 그림을 표시할 수 없어요.</p>}
+      aria-controls={deckId} aria-expanded={false} onClick={() => setDeckState("open")}>{t("머리를 콕 눌러도 돼요. 안 아파요")}</button>}
+    {cardsOpen && cards.length > 0 && <p className={styles.hint}>{t("카드를 누르면 자세히 볼 수 있어요")}</p>}
+    {!cardsOpen && sceneState === "failed" && <p role="status" className={styles.hint}>{t("3D 그림을 표시할 수 없어요.")}</p>}
   </div>;
 }

@@ -1,5 +1,8 @@
 "use client";
 
+import { formatReleaseDate } from "@moviemo/i18n/region";
+import { RegionPicker } from "@/components/appearance/region-picker";
+import { useI18n } from "@moviemo/i18n/client";
 import { RefreshCw, Search } from "lucide-react";
 import Image from "next/image";
 import { useMovieWatchAvailability } from "@/hooks/use-watch-availability";
@@ -12,7 +15,8 @@ function ProviderOffer({ provider, sourceUrl }: {
   provider: WatchProvider;
   sourceUrl: string | null;
 }) {
-  const price = provider.priceKrw !== undefined ? `${formatKoreanInteger(provider.priceKrw)}원` : null;
+  const { t } = useI18n();
+  const price = provider.priceKrw !== undefined ? t("{price}원", { price: formatKoreanInteger(provider.priceKrw) }) : null;
   const accessibleName = price ? `${provider.name} ${price}` : provider.name;
   const offerUrl = provider.url ?? sourceUrl;
   const badge = (
@@ -32,7 +36,7 @@ function ProviderOffer({ provider, sourceUrl }: {
       href={offerUrl}
       target="_blank"
       rel="noreferrer"
-      title={provider.url ? accessibleName : `${accessibleName} 시청처 확인`}
+      title={provider.url ? accessibleName : t("{accessibleName} 시청처 확인", { accessibleName })}
       aria-label={accessibleName}
     >
       {badge}
@@ -64,10 +68,11 @@ function ProviderRow({ label, providers, sourceUrl }: {
 }
 
 export function WatchAvailabilitySkeleton() {
+  const { t } = useI18n();
   return (
     <section className={styles.availability} aria-hidden="true">
       <div className={styles.titleRow}>
-        <h2>국내 OTT 시청처</h2>
+        <h2>{t("OTT 시청처")}</h2>
         <span className={styles.refresh} />
       </div>
       <p className={styles.pendingLine} />
@@ -76,23 +81,25 @@ export function WatchAvailabilitySkeleton() {
 }
 
 export function MovieWatchAvailability({ movieId, title }: { movieId: string; title: string }) {
+  const { locale, region, t } = useI18n();
   const { availability, isLoading, recheck } = useMovieWatchAvailability(movieId);
   const offerGroups = availability ? [
-    { label: "구독", providers: availability.subscriptions },
-    { label: "대여", providers: availability.rentals },
-    { label: "구매", providers: availability.purchases },
-    { label: "무료", providers: availability.free },
-    { label: "광고형", providers: availability.withAds },
+    { label: t("구독"), providers: availability.subscriptions },
+    { label: t("대여"), providers: availability.rentals },
+    { label: t("구매"), providers: availability.purchases },
+    { label: t("무료"), providers: availability.free },
+    { label: t("광고형"), providers: availability.withAds },
   ] : [];
   const hasOffers = offerGroups.some(({ providers }) => providers.length > 0);
   const hasYouTubeOffer = [...(availability?.rentals ?? []), ...(availability?.purchases ?? [])]
     .some((provider) => provider.id === 192 || /youtube|유튜브/i.test(provider.name));
-  const youtubeSearch = new URLSearchParams({ search_query: title, gl: "KR", hl: "ko" });
+  const youtubeSearch = new URLSearchParams({ search_query: title, gl: region, hl: locale });
+  const releaseDate = availability?.theatricalReleaseDate;
 
   return (
-    <section className={styles.availability} aria-label="국내 OTT 시청처">
+    <section className={styles.availability} aria-label={t("OTT 시청처")}>
       <div className={styles.titleRow}>
-        <h2>국내 OTT 시청처</h2>
+        <h2>{t("OTT 시청처")}</h2>
         <div className={styles.titleActions}>
           {!isLoading && !hasYouTubeOffer && (
             <a
@@ -100,15 +107,15 @@ export function MovieWatchAvailability({ movieId, title }: { movieId: string; ti
               href={`https://www.youtube.com/results?${youtubeSearch}`}
               target="_blank"
               rel="noreferrer"
-              aria-label="YouTube 영화 검색"
+              aria-label={t("YouTube 영화 검색")}
             >
               <Search size={14} aria-hidden="true" />
-              YouTube 검색
+              {t("YouTube 검색")}
             </a>
           )}
           <button
-            aria-label="시청처 다시 확인"
-            title="시청처 다시 확인"
+            aria-label={t("시청처 다시 확인")}
+            title={t("시청처 다시 확인")}
             className={styles.refresh}
             type="button"
             onClick={recheck}
@@ -118,9 +125,17 @@ export function MovieWatchAvailability({ movieId, title }: { movieId: string; ti
           </button>
         </div>
       </div>
-      {isLoading && <p><LoadingIndicator size="small" label="시청처를 확인하고 있어요." /></p>}
+      <div className={styles.regionRow}>
+        <RegionPicker />
+        {releaseDate !== undefined && (
+          <span>
+            {releaseDate ? t("극장 개봉일 · {date}", { date: formatReleaseDate(releaseDate, locale) }) : t("극장 개봉일 정보 없음")}
+          </span>
+        )}
+      </div>
+      {isLoading && <p><LoadingIndicator size="small" label={t("시청처를 확인하고 있어요.")} /></p>}
       {!isLoading && !availability && (
-        <p role="status">시청처를 확인할 수 없어요. 잠시 후 다시 확인해 주세요.</p>
+        <p role="status">{t("시청처를 확인할 수 없어요. 잠시 후 다시 확인해 주세요.")}</p>
       )}
       {availability && (hasOffers ? (
         <>
@@ -147,7 +162,7 @@ export function MovieWatchAvailability({ movieId, title }: { movieId: string; ti
             )}
           </div>
         </>
-      ) : <p>확인된 국내 시청처가 없어요.</p>)}
+      ) : <p>{t("이 지역에서 확인된 시청처가 없어요.")}</p>)}
     </section>
   );
 }

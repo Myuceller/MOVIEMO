@@ -1,3 +1,4 @@
+import { getTranslator } from "@moviemo/i18n";
 import type { SocialProfile, SocialTasteSummary } from "@moviemo/types";
 
 interface ProfileTaste {
@@ -6,24 +7,27 @@ interface ProfileTaste {
   taste?: SocialTasteSummary | null;
 }
 
-export function getProfileTasteFacts({ profile, taste }: ProfileTaste) {
+export function getProfileTasteFacts({ profile, taste }: ProfileTaste, t = getTranslator("ko")) {
   const facts: { label: string; value: string }[] = [];
   if (!profile.canViewCollection || !taste) {
     return facts;
   }
 
   if (taste.favouriteGenres.length > 0) {
-    facts.push({ label: "가장 많이 본 장르", value: taste.favouriteGenres.join(" · ") });
+    facts.push({ label: t("가장 많이 본 장르"), value: taste.favouriteGenres.map(genre => t(genre)).join(" · ") });
   }
   if (taste.averageRating !== null) {
-    facts.push({ label: "평균 별점", value: taste.averageRating.toFixed(1) + "점" });
+    facts.push({ label: t("평균 별점"), value: t("{rating}점", { rating: taste.averageRating.toFixed(1) }) });
   }
   if (taste.topRated) {
     const { title, rating } = taste.topRated;
-    facts.push({ label: "가장 높게 준 영화", value: title + " · " + rating.toFixed(1) + "점" });
+    facts.push({
+      label: t("가장 높게 준 영화"),
+      value: t("{title} · {rating}점", { title, rating: rating.toFixed(1) }),
+    });
   }
   if (taste.sharedCount !== null) {
-    facts.push({ label: "나와 같이 본 영화", value: taste.sharedCount + "편" });
+    facts.push({ label: t("나와 같이 본 영화"), value: t("{count}편", { count: taste.sharedCount }) });
   }
   return facts;
 }

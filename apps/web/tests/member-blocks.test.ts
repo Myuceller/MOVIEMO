@@ -58,8 +58,10 @@ test("차단 API는 로그인한 본인의 목록만 반환하고 자기 자신�
   const { db } = await setupBlockApi(context);
   for (const method of ["GET", "POST", "DELETE"] as const) {
     assert.equal((await requestBlocks(method)).status, 401);
-    assert.equal((await requestBlocks(method, "guest")).status, 401);
   }
+  await changeBlock("POST", "guest", "bob");
+  assert.deepEqual((await (await requestBlocks("GET", "guest")).json()).blocks, [{ userId: "bob", displayName: "관객 둘" }]);
+  await changeBlock("DELETE", "guest", "bob");
   for (const body of ["{", "{}", '{"userId":"alice"}', '{"userId":"?"}', '{"userId":"bob","blockerId":"kim"}']) {
     assert.equal((await requestBlocks("POST", "alice", body)).status, 400);
   }

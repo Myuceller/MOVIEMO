@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
+import { formatMonth } from "./date-labels";
 import { useCallback } from "react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { ImageStyle } from "@/lib/canvas-image";
@@ -15,6 +17,7 @@ interface MonthImageDialogProps {
 }
 
 export function MonthImageDialog({ summary, movies, userName, onClose }: MonthImageDialogProps) {
+  const { locale, t } = useI18n();
   const createImage = useCallback(
     (style: ImageStyle) => createMonthImage({ summary, movies, userName, style }),
     [summary, movies, userName],
@@ -23,8 +26,8 @@ export function MonthImageDialog({ summary, movies, userName, onClose }: MonthIm
 
   return (
     <ImageSaveDialog
-      title={`${summary.monthNumber}월 달력 저장`}
-      previewAlt={`${summary.monthNumber}월 관람 달력 미리보기`}
+      title={t("{month}월 달력 저장", { month: formatMonth(summary.monthNumber, locale) })}
+      previewAlt={t("{month}월 관람 달력 미리보기", { month: formatMonth(summary.monthNumber, locale) })}
       fileName={`Moviemo-${month}`}
       createImage={createImage}
       onClose={onClose}

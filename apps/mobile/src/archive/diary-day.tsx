@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
 import { useRef, useState } from "react";
@@ -20,12 +21,18 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
   coverError?: string;
   onCover?: (day: string, logId: string) => void;
 }) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const { origin, openMovie, addViewing } = useArchive();
   const [visible, setVisible] = useState(true);
   const day = selection.day;
   const future = day > seoulDate();
+  const dateLabel = new Intl.DateTimeFormat(locale, {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(day + "T00:00:00Z"));
   const pendingEditor = useRef<(() => void) | null>(null);
 
   function finishDismissal() {
@@ -45,13 +52,13 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
   return (
     <Modal visible={visible} transparent animationType="fade" onDismiss={Platform.OS === "ios" ? finishDismissal : undefined} onRequestClose={() => dismiss()}>
       <View style={styles.backdrop}>
-        <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("닫기")} style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">
-              {selection.pickingMovie ? "영화 선택" : Number(day.slice(5, 7)) + "월 " + Number(day.slice(8)) + "일의 장면"}
+              {selection.pickingMovie ? t("영화 선택") : t("{date}의 장면", { date: dateLabel })}
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.close} onPress={() => dismiss()}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("닫기")} style={styles.close} onPress={() => dismiss()}>
               <Ionicons name="close" size={22} color={colors.text} />
             </Pressable>
           </View>
@@ -60,9 +67,9 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
               <MoviePicker exclude={new Set()} onAdd={movie => dismiss(() => addViewing(movie, day))} />
             ) : (
               <>
-                {entries.length > 1 && <Text style={styles.helper}>달력에 보여줄 대표 포스터를 골라주세요.</Text>}
+                {entries.length > 1 && <Text style={styles.helper}>{t("달력에 보여줄 대표 포스터를 골라주세요.")}</Text>}
                 {coverError && <Text style={styles.helper} accessibilityRole="alert">{coverError}</Text>}
-                {!entries.length && <ArchiveEmpty title="아직 붙이지 않은 포스터" description="이날 본 영화가 있다면 기록해 보세요." />}
+                {!entries.length && <ArchiveEmpty title={t("아직 붙이지 않은 포스터")} description={t("이날 본 영화가 있다면 기록해 보세요.")} />}
                 {entries.map(log => {
                   const movie = catalog.get(log.movieId);
                   if (!movie) return null;
@@ -74,18 +81,18 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
                         <Poster movie={movie} origin={origin} style={styles.poster} />
                         <View style={styles.details}>
                           <Text style={styles.movie}>{movie.title}</Text>
-                          <Text style={styles.rating}>★ {log.rating?.toFixed(1) ?? "미평가"}</Text>
+                          <Text style={styles.rating}>★ {log.rating?.toFixed(1) ?? t("미평가")}</Text>
                           <Text style={styles.review} numberOfLines={3}>
-                            {log.spoiler && log.review ? "스포일러가 포함된 감상" : log.review || "아직 남긴 리뷰가 없어요."}
+                            {log.spoiler && log.review ? t("스포일러가 포함된 감상") : log.review || t("아직 남긴 리뷰가 없어요.")}
                           </Text>
                         </View>
                       </Pressable>
                       {entries.length > 1 && onCover && (
                         <Pressable accessibilityRole="radio" accessibilityState={{ checked: isCover }}
-                          accessibilityLabel={movie.title + " 대표 포스터로 설정"} hitSlop={6}
+                          accessibilityLabel={t("{title} 대표 포스터로 설정", { title: movie.title })} hitSlop={6}
                           style={[styles.cover, isCover && styles.selected]}
                           onPress={() => onCover(day, log.id)}>
-                          <Text style={[styles.choice, isCover && styles.chosen]}>{isCover ? "표시중" : "표시"}</Text>
+                          <Text style={[styles.choice, isCover && styles.chosen]}>{isCover ? t("표시중") : t("표시")}</Text>
                         </Pressable>
                       )}
                     </View>
@@ -94,7 +101,7 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
                 <Pressable accessibilityRole="button" disabled={future} accessibilityState={{ disabled: future }}
                   style={[styles.add, future && styles.disabled]} onPress={() => onChange({ day, pickingMovie: true })}>
                   <Ionicons name="add" size={18} color={colors.onAction} />
-                  <Text style={styles.actionText}>{future ? "관람 후에 기록할 수 있어요" : "이 날짜에 영화 기록"}</Text>
+                  <Text style={styles.actionText}>{future ? t("관람 후에 기록할 수 있어요") : t("이 날짜에 영화 기록")}</Text>
                 </Pressable>
               </>
             )}

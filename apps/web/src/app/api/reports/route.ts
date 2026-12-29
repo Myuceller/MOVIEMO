@@ -1,5 +1,5 @@
 import { readJsonBody } from "@/server/archive/schema";
-import { authenticateMember } from "@/server/auth/authenticate";
+import { verifyMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { listOwnReports, reportSchema, submitReport } from "@/server/moderation/reports";
 
@@ -8,7 +8,7 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 
 export async function GET(request: Request) {
   try {
-    const actor = await authenticateMember(request);
+    const actor = await verifyMemberOrGuest(request);
     const reports = await listOwnReports(actor.id);
     return Response.json({ reports }, { headers });
   } catch (error) {
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const actor = await authenticateMember(request);
+    const actor = await verifyMemberOrGuest(request);
     const report = await readJsonBody(request, reportSchema, 4096);
     const { id, created } = await submitReport(actor, report);
     return Response.json({ id }, { status: created ? 201 : 200, headers });

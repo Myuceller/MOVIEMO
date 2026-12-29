@@ -15,12 +15,12 @@
 
 EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 확인한다. 기존 `com.myuceller.scenelog` 번들 ID·패키지명·복귀 스킴 및 slug를 유지했다. 새 앱으로 잘못 등록하지 않도록 App Store Connect·Play Console의 기존 등록 내역과 대조한다. 원격 버전 번호를 처음 쓰는 경우 [Expo 버전 관리](https://docs.expo.dev/build-reference/app-versions/)에 따라 기존 스토어의 마지막 번호를 확인한다. 앱 아이콘은 웹 로고를 1024px 불투명 PNG로 변환한 파일이다. 마켓별 마스크와 배경은 기기에서 확인한다.
 
-서명 프로필은 명시적인 HTTPS API 주소가 필요하다. `preview`는 두 개의 기존 운영 호스트를 거부한다. 다른 도메인의 실제 연결 대상까지 자동 판별하지 않으므로 앱과 웹의 환경을 직접 대조한다. 별도의 Supabase 값을 생략하면 `GET /api/auth/mobile-config`가 공개 URL과 publishable key를 제공한다.
+서명 프로필은 명시적인 HTTPS API 주소가 필요하다. EAS `production` 환경에 `EXPO_PUBLIC_API_URL=https://moviemo.app`을 설정한다. `preview`는 대표 주소, `www.moviemo.app`과 두 기존 Vercel 운영 주소를 거부한다. 다른 도메인의 실제 연결 대상까지 자동 판별하지 않으므로 앱과 웹의 환경을 직접 대조한다. 별도의 Supabase 값을 생략하면 `GET /api/auth/mobile-config`가 공개 URL과 publishable key를 제공한다.
 
 ## 2. 인증과 계정
 
 - Google·카카오는 Supabase의 허용된 복귀 주소에 각 대상의 `/auth/callback`을 등록한다. 로그인 시작 앱이 PKCE 검증값을 보관하고 HTTPS 웹 페이지는 고정 스킴으로 상태값과 일회용 코드 또는 실패 신호만 전달한다. 취소, 다른 앱 열기 차단, 콜백 재사용과 만료도 확인한다.
-- 이메일 가입·재인증, Google, 카카오 로그인을 실제 제공자에서 시험한다. 카카오 이메일이 없는 계정과 [외부 연결 해제](kakao-unlink.md)도 포함한다. 비회원은 기기에만 기록하고 별도 익명 Auth 계정을 만들지 않는다. 이전 개발판 익명 계정이나 진행 중인 서버 이전 정보가 있으면 원본 인증 파일을 보존하고 계정 문의로 안내한다. 해당 서버 기록은 자동 이관하지 않는다.
+- 이메일 가입·재인증, Google, 카카오 로그인을 실제 제공자에서 시험한다. 카카오 이메일이 없는 계정과 [외부 연결 해제](kakao-unlink.md)도 포함한다. [앱 게스트](supabase.md#앱-게스트-활성화)는 첫 실행 때 익명 계정을 받고 같은 ID로 가입한다. 기존 계정으로 로그인할 때는 대상과 공개 범위를 확인한 뒤 기록과 친구·그룹을 합친다. 기기에만 남은 기록은 별도로 백업 의사를 확인한다.
 - 가입 전 계정은 동의를 완료하기 전까지 회원 데이터를 사용하지 않는다. [공통 문서 버전](../packages/domain/src/signup-documents.ts)은 앱에도 들어간다. 문서 개정 시 구버전 앱에서 가입을 마칠 수 있는지 확인하고 업데이트를 안내한다.
 
 ### iPhone에서 Apple 로그인 테스트
@@ -30,7 +30,7 @@ EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 �
 1. [Apple Developer Program 팀](https://developer.apple.com/help/account/reference/supported-capabilities-ios/)에서 App ID `com.myuceller.scenelog`의 **Sign in with Apple**을 켠다. Xcode에서 같은 팀과 권한이 포함된 서명 프로필을 사용한다.
 2. [Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple)의 **Authentication → Providers → Apple**에서 **Client IDs**에 같은 번들 ID를 추가하고 제공자를 켠다. 이 네이티브 로그인에는 웹 OAuth용 Services ID와 Client Secret이 필요 없다.
 3. `apps/mobile/.env.local`에 `EXPO_PUBLIC_API_URL`과 `EXPO_PUBLIC_APPLE_SIGN_IN=true`를 설정한다. `apps/mobile`에서 `npx expo prebuild --platform ios` 후 `npx expo run:ios --device`로 연결한 iPhone을 선택한다. [네이티브 권한](https://docs.expo.dev/versions/latest/sdk/apple-authentication/)을 바꾸면 다시 빌드한다. Metro와 EAS 빌드에도 각 환경의 설정값을 동일하게 적용한다.
-4. 테스트 영화 한 편을 기기에 기록하고 **설정 → 계정 연결과 기록 백업**에서 Apple 버튼을 누른다. 취소하면 기기 기록이 그대로 남고, 처음 가입하면 약관 동의 후 기록 백업 여부를 선택할 수 있어야 한다. 재로그인과 **나의 이메일 가리기**도 확인한다. 무비모는 Expo Go와 Android에 이 버튼을 표시하지 않는다.
+4. 테스트 영화 한 편을 기기에 기록하고 **설정 → 계정 연결과 기록 백업**에서 Apple 버튼을 누른다. 취소하면 기기 기록이 그대로 남고, 게스트에서 처음 가입하면 같은 ID와 기록을 유지해야 한다. 재로그인과 **나의 이메일 가리기**도 확인한다. 무비모는 Expo Go와 Android에 이 버튼을 표시하지 않는다.
 
 ### Apple 연결 해제와 제출 전 확인
 
@@ -46,7 +46,7 @@ EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 �
 | 기기 저장 → 앱 종료 → 재시작 | 비회원 기록이 남는다. 백업을 미루고 로그인하면 회원 보관함에 자동 업로드되지 않는다. 나중에 본인이 선택할 때만 합친다. |
 | 백업 중 연결 끊김·충돌·한 번에 4,000,000바이트 초과 | 저장 완료로 오인하지 않는다. 원본을 유지하고 로그인만 진행할 수 있다. 같은 기록은 재시도 시 중복되지 않는다. |
 | 접근 권한 거부·철회 | 사진 선택을 취소해도 기록과 로그인은 동작한다. 설정에서 권한을 바꾸고 복귀해도 다른 사진이 올라가지 않는다. |
-| 친구·공개 피드·그룹 | 비회원은 회원 검색이 안 된다. 회원은 신고 결과를 보고 차단·해제를 한다. 다른 계정에서는 신고자와 신고 설명을 읽을 수 없다. 익명 투표는 다른 투표자의 선택을 표시하지 않는다. |
+| 친구·공개 피드·그룹 | 인증된 게스트와 회원은 닉네임을 검색하고 신고 결과를 보고 차단·해제를 한다. 세션 없는 검색은 거절된다. 다른 계정에서는 신고자와 신고 설명을 읽을 수 없다. 익명 투표는 다른 투표자의 선택을 표시하지 않는다. |
 | 미가입·회원 탈퇴 | 약관 동의 전에도 탈퇴를 열 수 있다. 오래된 로그인은 재인증하며 계정과 확인 문구가 맞아야 진행된다. 202 응답은 정리 중으로 표시한다. |
 | 로그아웃과 계정 전환 | 이전 회원의 감상평, 신고 내역, 프로필과 캐시가 다음 회원 화면에 보이지 않는다. 기기 보관분은 계정 자료와 분리한다. |
 | 접근성·화면 | 작은 화면, 가로·세로 변경, 큰 글자, VoiceOver·TalkBack, 키보드와 뒤로 가기, 오프라인 복귀에서 약관·신고·탈퇴 조작이 가능하다. |
@@ -57,10 +57,10 @@ EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 �
 
 | 용도 | 후보 주소 |
 | --- | --- |
-| 개인정보 처리방침 | [개인정보 처리방침](https://moviemo-app.vercel.app/privacy) |
-| 약관 | [이용약관](https://moviemo-app.vercel.app/terms) |
-| 지원·권리침해 신고 | [문의와 신고](https://moviemo-app.vercel.app/support) |
-| 앱 외부에서 삭제 요청 | [계정 삭제](https://moviemo-app.vercel.app/account/delete) |
+| 개인정보 처리방침 | [개인정보 처리방침](https://moviemo.app/privacy) |
+| 약관 | [이용약관](https://moviemo.app/terms) |
+| 지원·권리침해 신고 | [문의와 신고](https://moviemo.app/support) |
+| 앱 외부에서 삭제 요청 | [계정 삭제](https://moviemo.app/account/delete) |
 
 - [ ] 마켓에 등록할 제목과 소개, 영화 기록·캘린더·공유 화면의 실제 스크린샷, 아이콘, 연락처, 연령·콘텐츠 등급, 출시 국가와 가격을 확인한다. 실제 회원 데이터가 보이는 이미지는 쓰지 않는다.
 - [ ] [개인정보 표시](https://developer.apple.com/app-store/app-privacy-details/)와 [데이터 보안](https://support.google.com/googleplay/android-developer/answer/10787469?hl=ko)에 인증 ID·이메일, 사진, 기록·친구·그룹·신고, 서버 접속 정보와 외부 SDK를 각각 대조한다. 기기 밖 전송 여부, 계정과 연결되는지, 목적, 선택 가능 여부, 삭제 범위를 확인한다. 웹의 선택 통계를 네이티브 앱에 그대로 적용하지 않는다.

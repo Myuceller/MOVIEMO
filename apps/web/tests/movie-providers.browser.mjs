@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 const recordLink = 'main a[href*="action=record"]';
-const providers = 'main section[aria-label="국내 OTT 시청처"]';
-const refreshButton = providers + " button";
+const providers = 'main section[aria-label="OTT 시청처"]';
+const refreshButton = providers + ' button[aria-label="시청처 다시 확인"]';
 
 function createOffers() {
   const service = { id: 1, serviceId: 1, name: "검사 OTT", logoUrl: null };
@@ -26,6 +26,7 @@ async function recordPosition(page) {
 export async function checkMovieProvidersLayout(page, base) {
   const movieUrl = new URL("/movies/157336", base);
   const providersUrl = new URL("/api/movies/157336/watch-providers", base);
+  providersUrl.searchParams.set("region", "KR");
   const isProvidersRequest = (request) => request.url() === providersUrl.href;
   function holdProvidersRequest(request) {
     if (!isProvidersRequest(request)) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import {
   announceWatchAvailability,
@@ -10,14 +11,14 @@ import {
 } from "@/lib/api/watch-providers";
 import {
   WATCH_PROVIDER_BATCH_SIZE,
-  type KoreanMovieWatchAvailability,
-  type KoreanWatchAvailability,
+  type MovieWatchAvailability,
+  type WatchAvailability,
 } from "@/types/watch-providers";
 
 type AvailabilityRequest = { version: number; manual: boolean };
 type MovieAvailabilityResult = {
   key: string;
-  availability: KoreanMovieWatchAvailability | null;
+  availability: MovieWatchAvailability | null;
 };
 
 function useAvailabilityExpiration(expiresAtMs: number, onExpire: () => void) {
@@ -44,17 +45,18 @@ function useAvailabilityExpiration(expiresAtMs: number, onExpire: () => void) {
 export function useMovieWatchAvailability(movieId: string) {
   const [request, setRequest] = useState<AvailabilityRequest>({ version: 0, manual: false });
   const [result, setResult] = useState<MovieAvailabilityResult | null>(null);
-  const key = movieId + ":" + request.version;
+  const { region } = useI18n();
+  const key = region + ":" + movieId + ":" + request.version;
   const current = result?.key === key ? result : null;
 
   useEffect(() => {
     const controller = new AbortController();
     if (request.manual) {
-      announceWatchAvailability({ movieId, availability: null });
+      announceWatchAvailability({ movieId, region, availability: null });
     }
 
     async function loadAvailability() {
-      let availability: KoreanMovieWatchAvailability | null = null;
+      let availability: MovieWatchAvailability | null = null;
       try {
         availability = await requestMovieWatchAvailability(movieId, controller.signal);
       } catch {
@@ -65,13 +67,13 @@ export function useMovieWatchAvailability(movieId: string) {
 
       if (!controller.signal.aborted) {
         setResult({ key, availability });
-        announceWatchAvailability({ movieId, availability });
+        announceWatchAvailability({ movieId, region, availability });
       }
     }
 
     void loadAvailability();
     return () => controller.abort();
-  }, [key, movieId, request.manual]);
+  }, [key, movieId, region, request.manual]);
 
   useAvailabilityExpiration(
     Date.parse(current?.availability?.expiresAt ?? ""),
@@ -89,7 +91,7 @@ export function useMovieWatchAvailability(movieId: string) {
 
 interface WatchlistSnapshot {
   key: string;
-  movies: Map<string, KoreanWatchAvailability | null>;
+  movies: Map<string, WatchAvailability | null>;
   checkedCount: number;
   nowMs: number;
 }
@@ -103,7 +105,8 @@ export function useWatchlistAvailability(activeMovieIds: string) {
     setVersion((previous) => previous + 1);
   }
   const [snapshot, setSnapshot] = useState<WatchlistSnapshot | null>(null);
-  const key = activeMovieIds + ":" + version;
+  const { region } = useI18n();
+  const key = region + ":" + activeMovieIds + ":" + version;
   const current = activeMovieIds && snapshot?.key === key ? snapshot : null;
 
   useEffect(() => {
@@ -114,9 +117,9 @@ export function useWatchlistAvailability(activeMovieIds: string) {
     const controller = new AbortController();
     const movieIds = activeMovieIds.split(",");
     const activeIds = new Set(movieIds);
-    const newerChecks = new Map<string, KoreanWatchAvailability | null>();
+    const newerChecks = new Map<string, WatchAvailability | null>();
 
-    const publish = (entries: [string, KoreanWatchAvailability | null][], checkedCount: number) => {
+    const publish = (entries: [string, WatchAvailability | null][], checkedCount: number) => {
       const nowMs = Date.now();
       setSnapshot((previous) => {
         const currentSnapshot = previous?.key === key ? previous : null;
@@ -131,7 +134,7 @@ export function useWatchlistAvailability(activeMovieIds: string) {
     async function loadWatchlist() {
       for (let offset = 0; offset < movieIds.length; offset += WATCH_PROVIDER_BATCH_SIZE) {
         const batch = movieIds.slice(offset, offset + WATCH_PROVIDER_BATCH_SIZE);
-        let movies: Record<string, KoreanWatchAvailability | null> = {};
+        let movies: Record<string, WatchAvailability | null> = {};
         try {
           ({ movies } = await requestWatchlistAvailability(batch, controller.signal));
         } catch {
@@ -151,7 +154,8 @@ export function useWatchlistAvailability(activeMovieIds: string) {
     }
 
     function updateMovie(event: Event) {
-      const { movieId, availability } = (event as CustomEvent<WatchAvailabilityUpdate>).detail;
+      const { movieId, region: updatedRegion, availability } = (event as CustomEvent<WatchAvailabilityUpdate>).detail;
+      if (updatedRegion !== region) return;
       if (activeIds.has(movieId)) {
         newerChecks.set(movieId, availability);
         publish([[movieId, availability]], 0);
@@ -164,7 +168,7 @@ export function useWatchlistAvailability(activeMovieIds: string) {
       controller.abort();
       window.removeEventListener(WATCH_AVAILABILITY_UPDATED, updateMovie);
     };
-  }, [activeMovieIds, key]);
+  }, [activeMovieIds, key, region]);
 
   let expiresAtMs = Infinity;
   if (current) {

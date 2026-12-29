@@ -1,6 +1,7 @@
 import "server-only";
+import type { Locale } from "@moviemo/i18n";
 import { tmdbRequest } from "@/server/tmdb/client";
-import { mapMovie, mapMovieDetail } from "@/server/tmdb/mapper";
+import { createMovieListMapper, mapMovieDetail } from "@/server/tmdb/mapper";
 import { genresSchema, movieDetailSchema, movieListSchema } from "@/server/tmdb/schemas";
 import type { MovieDetail, MovieListResponse } from "@/types/movie";
 import type { MovieListParams } from "./validation";
@@ -15,12 +16,16 @@ export async function getMovies({
   year,
   genreId,
   sort,
+  language = "ko",
+  region,
 }: MovieListParams): Promise<MovieListResponse> {
   const hasFilters = year !== undefined || genreId !== undefined || sort !== undefined;
-  const isKoreanCatalog = !query && !hasFilters && scope === "korea";
-  const isDiscoverCatalog = !query && (isKoreanCatalog || hasFilters);
+  // 기존 앱의 scope=korea를 유지하고, 새 클라이언트는 시청 국가를 별도로 전달한다.
+  const isRegionalCatalog = !query && !hasFilters && scope === "korea";
+  const isDiscoverCatalog = !query && (isRegionalCatalog || hasFilters);
   const params: Record<string, string> = { page: String(page) };
   let endpoint = "movie/popular";
+  if (region) params.region = region;
 
   if (query) {
     endpoint = "search/movie";
@@ -35,9 +40,11 @@ export async function getMovies({
       params.sort_by = "vote_average.desc";
       params["vote_count.gte"] = String(MIN_ACCLAIMED_VOTE_COUNT);
     }
-    if (isKoreanCatalog) {
-      params.region = "KR";
-      params["release_date.lte"] = getTodayInSeoul();
+    if (isRegionalCatalog) {
+      params.region = region ?? "KR";
+      params["release_date.lte"] = params.region === "KR"
+        ? getTodayInSeoul()
+        : new Date().toISOString().slice(0, 10);
     }
   }
   if (year !== undefined) params.primary_release_year = year;
@@ -45,23 +52,17 @@ export async function getMovies({
   const [moviePage, { genres }] = await Promise.all([
     tmdbRequest(endpoint, movieListSchema, {
       params,
+      language,
       revalidate: query ? false : 300,
     }),
-    tmdbRequest("genre/movie/list", genresSchema, { revalidate: 86_400 }),
+    tmdbRequest("genre/movie/list", genresSchema, { language, revalidate: 86_400 }),
   ]);
-  const genreNames = new Map(genres.map((genre) => [genre.id, genre.name]));
   // 제목 검색 API에는 장르 필터가 없으므로 원본 페이지 범위를 유지하며 일치 항목만 보냅니다.
   const matchingMovies = query && genreId !== undefined
     ? moviePage.results.filter((movie) => movie.genre_ids.includes(genreId))
     : moviePage.results;
   return {
-    data: matchingMovies.map((movie) => {
-      const movieGenres = movie.genre_ids.flatMap((movieGenreId) => {
-        const genreName = genreNames.get(movieGenreId);
-        return genreName === undefined ? [] : [genreName];
-      });
-      return mapMovie(movie, movieGenres);
-    }),
+    data: matchingMovies.map(createMovieListMapper(genres, language)),
     pagination: {
       page: moviePage.page,
       totalPages: Math.min(moviePage.total_pages, 500),
@@ -70,10 +71,11 @@ export async function getMovies({
   };
 }
 
-export async function getMovie(id: number): Promise<MovieDetail> {
+export async function getMovie(id: number, language: Locale = "ko"): Promise<MovieDetail> {
   const movie = await tmdbRequest(`movie/${id}`, movieDetailSchema, {
     params: { append_to_response: "credits" },
+    language,
     revalidate: 3_600,
   });
-  return mapMovieDetail(movie);
+  return mapMovieDetail(movie, language);
 }

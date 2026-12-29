@@ -1,10 +1,12 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ImageDown } from "lucide-react";
 import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
+import { getShareOrigin } from "@/lib/site-url";
 import { listStoredKeys, readStoredValue, removeStoredValue } from "@/lib/browser-storage";
 import { TierListCardsSkeleton, TierListsHeading } from "./list-loading";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -123,13 +125,14 @@ function TierListCard({ title, description, ranks, isOpening, onOpen }: {
   isOpening: boolean;
   onOpen: () => void;
 }) {
+  const { t } = useI18n();
   const previewColors = ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"];
   return (
     <button className={styles.card} type="button" disabled={isOpening} onClick={onOpen}>
       <div className={styles.cardHeader}>
         <strong>{title}</strong>
         {isOpening
-          ? <LoadingIndicator size="small" label="불러오는 중…" />
+          ? <LoadingIndicator size="small" label={t("불러오는 중…")} />
           : <span>{description}</span>}
       </div>
       <div className={styles.preview} aria-hidden="true">
@@ -152,6 +155,7 @@ export function TopicTierLists({
   watchedLogs: FilmLog[];
   registerGuestLoginHandler?: (handler: ((sameTab: boolean) => string | null) | null) => void;
 }) {
+  const { t } = useI18n();
   const [lists, setLists] = useState<TierListSummary[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [listLoadError, setListLoadError] = useState("");
@@ -236,16 +240,16 @@ export function TopicTierLists({
           if (guestDraft) {
             accountDrafts.unshift({ draftList: guestDraft, activeList: null, guestDraftId: incomingDraftId });
           } else {
-            setError("이 브라우저에서 작성한 초안을 찾지 못했어요. 처음 작성한 브라우저에서 열어 주세요.");
+            setError(t("이 브라우저에서 작성한 초안을 찾지 못했어요. 처음 작성한 브라우저에서 열어 주세요."));
           }
         } catch {
-          setError("브라우저 저장소를 사용할 수 없어 초안을 불러오지 못했어요.");
+          setError(t("브라우저 저장소를 사용할 수 없어 초안을 불러오지 못했어요."));
         }
       }
       setResumableDrafts(accountDrafts);
     });
     return () => { isMounted = false; };
-  }, [userId]);
+  }, [userId, t]);
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
@@ -255,12 +259,12 @@ export function TopicTierLists({
       setLoading(false);
     }).catch(reason => {
       if (!controller.signal.aborted) {
-        setListLoadError(reason instanceof Error ? reason.message : "티어표 목록을 불러오지 못했어요.");
+        setListLoadError(reason instanceof Error ? reason.message : t("티어표 목록을 불러오지 못했어요."));
         setLoading(false);
       }
     });
     return () => controller.abort();
-  }, [userId, reload]);
+  }, [userId, reload, t]);
   function handleBoardChange(content: TierListContent) {
     if (selectedRankId && !content.ranks.some(rank => rank.id === selectedRankId)) {
       setSelectedRankId(null);
@@ -295,7 +299,7 @@ export function TopicTierLists({
   async function save() {
     if (saveInProgressRef.current) return;
     if (!draftList || !draftList.title.trim() || draftList.ranks.some(rank => !rank.name.trim())) {
-      setError("제목과 등급 이름을 입력해 주세요.");
+      setError(t("제목과 등급 이름을 입력해 주세요."));
       return;
     }
     saveInProgressRef.current = true;
@@ -312,7 +316,7 @@ export function TopicTierLists({
       const list = await requestTierLists<TierList>(userId, path, { method, body });
       setLists(previous => [toTierListSummary(list), ...previous.filter(item => item.id !== list.id)]);
       if (shouldCreateDefault && !defaultListContainsGuestDraft(list, draftList)) {
-        throw new Error("다른 기기에서 기본 티어표가 만들어졌어요. 작성한 내용은 새 티어표로 저장해 주세요.");
+        throw new Error(t("다른 기기에서 기본 티어표가 만들어졌어요. 작성한 내용은 새 티어표로 저장해 주세요."));
       }
       trackFeature(method === "PUT" ? "tier_list_updated" : "tier_list_created");
       recentlyOpenedListRef.current = { list, watchedLogs };
@@ -324,7 +328,7 @@ export function TopicTierLists({
         setSaveConflict(true);
         return;
       }
-      setError(reason instanceof Error ? reason.message : "저장하지 못했어요.");
+      setError(reason instanceof Error ? reason.message : t("저장하지 못했어요."));
     } finally {
       saveInProgressRef.current = false;
       setSaving(false);
@@ -332,7 +336,7 @@ export function TopicTierLists({
   }
   async function remove() {
     if (!activeList || isRefreshingOpenedList) return;
-    if (!window.confirm(`‘${activeList.title}’ 티어리스트를 삭제할까요?`)) return;
+    if (!window.confirm(t("‘{title}’ 티어리스트를 삭제할까요?", { title: activeList.title }))) return;
     setSaving(true);
     setError("");
     try {
@@ -347,14 +351,14 @@ export function TopicTierLists({
       setLists(previous => previous.filter(list => list.id !== activeList.id));
       setActiveList(null);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "삭제하지 못했어요.");
+      setError(reason instanceof Error ? reason.message : t("삭제하지 못했어요."));
     } finally {
       setSaving(false);
     }
   }
   async function copyShareLink() {
     if (!activeList || isRefreshingOpenedList) return;
-    const shareLink = `${window.location.origin}/tier-lists/${activeList.id}`;
+    const shareLink = `${getShareOrigin(window.location.origin)}/tier-lists/${activeList.id}`;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(shareLink);
@@ -363,7 +367,7 @@ export function TopicTierLists({
       setCopied(true);
     } catch {
       setManualShareLink(shareLink);
-      setError("아래 링크를 선택해서 직접 복사해 주세요.");
+      setError(t("아래 링크를 선택해서 직접 복사해 주세요."));
     }
   }
   const prepareGuestLogin = useCallback((sameTab: boolean): string | null => {
@@ -371,7 +375,7 @@ export function TopicTierLists({
     try {
       const draftId = guestDraftId ?? newId();
       if (!saveGuestTierDraft(localStorage, draftId, draftList)) {
-        setError("초안을 이 브라우저에 보관하지 못했어요. 저장 공간과 브라우저 설정을 확인해 주세요.");
+        setError(t("초안을 이 브라우저에 보관하지 못했어요. 저장 공간과 브라우저 설정을 확인해 주세요."));
         return null;
       }
       const returnPath = guestTierDraftReturnPath(draftId);
@@ -381,10 +385,10 @@ export function TopicTierLists({
       return returnPath;
     } catch {
       isTransferringToLoginRef.current = false;
-      setError("초안을 이 브라우저에 보관하지 못했어요. 저장 공간과 브라우저 설정을 확인해 주세요.");
+      setError(t("초안을 이 브라우저에 보관하지 못했어요. 저장 공간과 브라우저 설정을 확인해 주세요."));
       return null;
     }
-  }, [draftList, guestDraftId]);
+  }, [draftList, guestDraftId, t]);
   useEffect(() => {
     if (userId || !draftList || !registerGuestLoginHandler) return;
     registerGuestLoginHandler(prepareGuestLogin);
@@ -515,7 +519,7 @@ export function TopicTierLists({
       if (!controller.signal.aborted) {
         if (recentlyOpenedListRef.current?.list.id === summary?.id) recentlyOpenedListRef.current = null;
         if (recentList) setActiveList(null);
-        setError(reason instanceof Error ? reason.message : "선택한 티어표를 불러오지 못했어요.");
+        setError(reason instanceof Error ? reason.message : t("선택한 티어표를 불러오지 못했어요."));
       }
       return false;
     } finally {
@@ -526,7 +530,7 @@ export function TopicTierLists({
     }
   }
   function returnToTierLists() {
-    if (hasUnsavedChanges && !window.confirm("작성 중인 내용을 버리고 목록으로 돌아갈까요?")) return;
+    if (hasUnsavedChanges && !window.confirm(t("작성 중인 내용을 버리고 목록으로 돌아갈까요?"))) return;
     cancelOpeningList();
     clearCurrentDraft();
     setImageDialogOpen(false);
@@ -541,11 +545,11 @@ export function TopicTierLists({
   );
 
   function getSaveLabel() {
-    if (isPreviousDraft) return "비공개 사본 저장";
-    if (activeList) return "변경사항 저장";
-    if (guestDraftId && defaultList) return "새 티어표로 저장";
-    if (guestDraftId) return "내 별점 티어표로 저장";
-    return "티어리스트 만들기";
+    if (isPreviousDraft) return t("비공개 사본 저장");
+    if (activeList) return t("변경사항 저장");
+    if (guestDraftId && defaultList) return t("새 티어표로 저장");
+    if (guestDraftId) return t("내 별점 티어표로 저장");
+    return t("티어리스트 만들기");
   }
 
   if (!activeList && !draftList) {
@@ -563,14 +567,14 @@ export function TopicTierLists({
               setListLoadError("");
               setLoading(true);
               setReload((value) => value + 1);
-            }}>다시 시도</button>
+            }}>{t("다시 시도")}</button>
           </div>
         )}
         {canOpenLists && <div className={styles.cards}>
           {(userId || resumableDrafts.length === 0) && (
             <TierListCard
-              title={defaultList?.title ?? "내 별점 티어표"}
-              description={`${ratedMovieCount}편`}
+              title={defaultList?.title ?? t("내 별점 티어표")}
+              description={t("{count}편", { count: ratedMovieCount })}
               ranks={defaultList?.ranks ?? defaultTierListRanks}
               isOpening={openingListId === (defaultList?.id ?? "default")}
               onOpen={userId ? () => void openSavedTierList(defaultList ?? null) : startGuestRatingTierList}
@@ -580,7 +584,7 @@ export function TopicTierLists({
             <TierListCard
               key={list.id}
               title={list.title}
-              description={`${listVisibilityLabels[list.visibility]} · ${list.movieCount}편`}
+              description={t("{visibility} · {count}편", { visibility: t(listVisibilityLabels[list.visibility]), count: list.movieCount })}
               ranks={list.ranks}
               isOpening={openingListId === list.id}
               onOpen={() => void openSavedTierList(list)}
@@ -589,17 +593,17 @@ export function TopicTierLists({
           {resumableDrafts.map((draft) => (
             <TierListCard
               key={draft.guestDraftId ?? draft.storageKey}
-              title={draft.draftList.title.trim() || "제목 없는 티어표"}
+              title={draft.draftList.title.trim() || t("제목 없는 티어표")}
               description={isPreviousTierDraft(draft.activeList, lists)
-                ? "이전 초안 · 사본 편집"
-                : "초안 · 이어서 편집"}
+                ? t("이전 초안 · 사본 편집")
+                : t("초안 · 이어서 편집")}
               ranks={draft.draftList.ranks}
               isOpening={false}
               onOpen={() => openDraft(draft)}
             />
           ))}
         </div>}
-        {!userId && <p>로그인하면 나만의 티어표를 만들 수 있어요.</p>}
+        {!userId && <p>{t("로그인하면 나만의 티어표를 만들 수 있어요.")}</p>}
       </div>
     );
   }
@@ -607,25 +611,22 @@ export function TopicTierLists({
   return <div className={styles.root}>
     <button type="button" className={styles.back} disabled={isEditorBusy} onClick={returnToTierLists}>
       {isRefreshingOpenedList && !draftList
-        ? <LoadingIndicator size="small" compact label="티어표를 새로 불러오는 중…" />
-        : <BackIcon />} 내 티어표
-    </button>
+        ? <LoadingIndicator size="small" compact label={t("티어표를 새로 불러오는 중…")} />
+        : <BackIcon />}  {t("내 티어표")}</button>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {draftList ? <fieldset className={styles.editor} disabled={isEditorBusy}>
-      {isDraftStorageUnavailable && <p role="alert" className={styles.error}>임시 저장을 사용할 수 없어 화면을 벗어나면 작성 중인 내용이 사라질 수 있어요.</p>}
+      {isDraftStorageUnavailable && <p role="alert" className={styles.error}>{t("임시 저장을 사용할 수 없어 화면을 벗어나면 작성 중인 내용이 사라질 수 있어요.")}</p>}
       <div className={styles.editorMeta}>
         <label>
-          티어표 이름
-          <input
+          {t("티어표 이름")}<input
             value={draftList.title}
             maxLength={60}
-            placeholder="예: 2026 한국영화"
+            placeholder={t("예: 2026 한국영화")}
             onChange={(event) => setDraftList({ ...draftList, title: event.target.value })}
           />
         </label>
         <label>
-          공개 범위
-          <select
+          {t("공개 범위")}<select
             disabled={isPreviousDraft}
             value={isPreviousDraft ? "private" : draftList.visibility}
             onChange={(event) => setDraftList({
@@ -634,27 +635,27 @@ export function TopicTierLists({
             })}
           >
             {Object.entries(listVisibilityLabels).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{t(label)}</option>
             ))}
           </select>
         </label>
       </div>
       {isPreviousDraft && (
-        <p className={styles.autoNotice}>이전 초안을 편집하고 있어요. 저장하면 나만 볼 수 있는 새 티어표가 만들어져요.</p>
+        <p className={styles.autoNotice}>{t("이전 초안을 편집하고 있어요. 저장하면 나만 볼 수 있는 새 티어표가 만들어져요.")}</p>
       )}
-      {activeList?.isDefault && !isPreviousDraft && <p className={styles.autoNotice}>새로 별점을 남긴 영화는 이 티어표에 자동으로 추가되며, 선택한 공개 범위에 따라 보입니다.</p>}
-      {!userId && <p className={styles.autoNotice}>로그인하면 이 브라우저에서 작성한 티어표를 이어서 저장할 수 있어요.</p>}
-      {!!userId && guestDraftId && <p className={styles.autoNotice} role="status">로그인 전에 작성한 티어표를 불러왔어요. {defaultList ? "기존 기본 티어표는 그대로 두고 새 티어표로 저장합니다." : "저장하면 내 별점 티어표로 사용할 수 있어요."}</p>}
+      {activeList?.isDefault && !isPreviousDraft && <p className={styles.autoNotice}>{t("새로 별점을 남긴 영화는 이 티어표에 자동으로 추가되며, 선택한 공개 범위에 따라 보입니다.")}</p>}
+      {!userId && <p className={styles.autoNotice}>{t("로그인하면 이 브라우저에서 작성한 티어표를 이어서 저장할 수 있어요.")}</p>}
+      {!!userId && guestDraftId && <p className={styles.autoNotice} role="status">{t("로그인 전에 작성한 티어표를 불러왔어요.")} {defaultList ? t("기존 기본 티어표는 그대로 두고 새 티어표로 저장합니다.") : t("저장하면 내 별점 티어표로 사용할 수 있어요.")}</p>}
       <TierListBoard content={draftList} editable={!isEditorBusy} onChange={handleBoardChange} />
       <div className={styles.sectionHeading}>
         <div>
-          <h3>영화 추가 <span>{draftList.items.length}편</span></h3>
-          <p>포스터를 누르면 선택한 등급에 바로 담겨요.</p>
+          <h3>{t("영화 추가")} <span>{t("{count}편", { count: draftList.items.length })}</span></h3>
+          <p>{t("포스터를 누르면 선택한 등급에 바로 담겨요.")}</p>
         </div>
       </div>
-      <div className={styles.rankPicker} role="group" aria-label="영화를 담을 등급">
-        <button type="button" aria-pressed={selectedRankId === null} onClick={() => setSelectedRankId(null)}>미분류</button>
-        {draftList.ranks.map(rank => <button type="button" key={rank.id} aria-pressed={selectedRankId === rank.id} onClick={() => setSelectedRankId(rank.id)}>{rank.name || "이름 없는 등급"}</button>)}
+      <div className={styles.rankPicker} role="group" aria-label={t("영화를 담을 등급")}>
+        <button type="button" aria-pressed={selectedRankId === null} onClick={() => setSelectedRankId(null)}>{t("미분류")}</button>
+        {draftList.ranks.map(rank => <button type="button" key={rank.id} aria-pressed={selectedRankId === rank.id} onClick={() => setSelectedRankId(rank.id)}>{rank.name || t("이름 없는 등급")}</button>)}
       </div>
       <FilmListMoviePicker
         standalone
@@ -666,58 +667,56 @@ export function TopicTierLists({
       />
       {isPreviousDraft && (
         <p role="alert" className={styles.autoNotice}>
-          원본이 바뀌었거나 삭제되어 변경사항을 반영할 수 없어요.
-          최신본을 열어도 이 초안은 이 탭의 내 티어표에 남아요.
-        </p>
+          {t("원본이 바뀌었거나 삭제되어 변경사항을 반영할 수 없어요. 최신본을 열어도 이 초안은 이 탭의 내 티어표에 남아요.")}</p>
       )}
       <div className={styles.actions}>
         {isPreviousDraft && (
           <button className={styles.secondary} type="button" onClick={openLatestAndKeepDraft}>
             {isRefreshingOpenedList
-              ? <LoadingIndicator size="small" label="최신본 불러오는 중…" />
-              : "초안 보관하고 최신본 열기"}
+              ? <LoadingIndicator size="small" label={t("최신본 불러오는 중…")} />
+              : t("초안 보관하고 최신본 열기")}
           </button>
         )}
         {userId ? (
           <button className={styles.primary} type="button" onClick={() => void save()}>
             {isSaving
-              ? <LoadingIndicator size="small" label="저장 중…" />
+              ? <LoadingIndicator size="small" label={t("저장 중…")} />
               : getSaveLabel()}
           </button>
         ) : (
-          <button className={styles.primary} type="button" onClick={continueToLogin}>로그인하고 이어서 만들기</button>
+          <button className={styles.primary} type="button" onClick={continueToLogin}>{t("로그인하고 이어서 만들기")}</button>
         )}
       </div>
     </fieldset> : activeList && <>
       <div className={styles.heading}>
         <div>
           <h2>{activeList.title}</h2>
-          <p>{listVisibilityLabels[activeList.visibility]} · {activeList.items.length}편</p>
+          <p>{t(listVisibilityLabels[activeList.visibility])} · {t("{count}편", { count: activeList.items.length })}</p>
         </div>
         <div className={styles.actions} aria-busy={isRefreshingOpenedList}>
-          <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={editOpenedList}>편집</button>
+          <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={editOpenedList}>{t("편집")}</button>
           {hasRankedMovies && (
             <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={() => setImageDialogOpen(true)}>
-              <ImageDown size={16} aria-hidden="true" />이미지 저장
+              <ImageDown size={16} aria-hidden="true" />{t("이미지 저장")}
             </button>
           )}
           {activeList.visibility !== "private" && (
             <button type="button" className={styles.secondary} disabled={isRefreshingOpenedList} onClick={() => void copyShareLink()}>
-              {isCopied ? "복사됨" : "링크 복사"}
+              {isCopied ? t("복사됨") : t("링크 복사")}
             </button>
           )}
           {!activeList.isDefault && (
-            <button type="button" className={styles.secondary} disabled={isSaving || isRefreshingOpenedList} onClick={() => void remove()}>삭제</button>
+            <button type="button" className={styles.secondary} disabled={isSaving || isRefreshingOpenedList} onClick={() => void remove()}>{t("삭제")}</button>
           )}
         </div>
       </div>
       {hasPreviousDraft && !isRefreshingOpenedList && (
         <p className={styles.autoNotice}>
-          편집하면 최신본이 열려요. 이전 초안은 내 티어표에서 별도로 열어 사본으로 저장할 수 있어요.
+          {t("편집하면 최신본이 열려요. 이전 초안은 내 티어표에서 별도로 열어 사본으로 저장할 수 있어요.")}
         </p>
       )}
       {manualShareLink && (
-        <label className={styles.shareLink}>공유 링크<input readOnly value={manualShareLink} onFocus={(event) => event.currentTarget.select()} /></label>
+        <label className={styles.shareLink}>{t("공유 링크")}<input readOnly value={manualShareLink} onFocus={(event) => event.currentTarget.select()} /></label>
       )}
       <TierListBoard content={activeList} />
       {isImageDialogOpen && (

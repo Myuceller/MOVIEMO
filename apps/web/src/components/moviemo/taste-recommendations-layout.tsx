@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { RefreshCw } from "lucide-react";
 import { RecommendationRowsSkeleton } from "./recommendation-layout";
 import pageStyles from "./recommendation-page.module.css";
@@ -9,11 +10,12 @@ export function TasteRecommendationActions({ onSeeAll, onRefresh }: {
   onSeeAll?: () => void;
   onRefresh?: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className={styles.actions}>
-      <button type="button" className={styles.seeAll} onClick={onSeeAll} disabled={!onSeeAll}>자세히 보기</button>
+      <button type="button" className={styles.seeAll} onClick={onSeeAll} disabled={!onSeeAll}>{t("자세히 보기")}</button>
       <button type="button" className={pageStyles.textButton} onClick={onRefresh} disabled={!onRefresh}>
-        새로 고르기 <RefreshCw size={14} aria-hidden="true" />
+        {t("새로 고르기")} <RefreshCw size={14} aria-hidden="true" />
       </button>
     </div>
   );

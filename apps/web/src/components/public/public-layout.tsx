@@ -1,3 +1,5 @@
+import { getServerI18n } from "@/lib/i18n-server";
+import { LanguagePicker } from "@/components/appearance/language-picker";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnalyticsPreferences } from "@/components/analytics/analytics-preferences";
@@ -6,28 +8,31 @@ import { PolicyLinks } from "@/components/policies/policy-links";
 import "@/app/landing-font.css";
 import styles from "./public.module.css";
 
-export function PublicHeader() {
+export async function PublicHeader() {
+  const { t } = await getServerI18n();
   return (
     <header className={styles.header}>
-      <Link className={styles.logo} href="/" prefetch={false} aria-label="무비모 홈">
+      <Link className={styles.logo} href="/" prefetch={false} aria-label={t("무비모 홈")}>
         <span className={styles.logoMark} aria-hidden="true"><i /><i /><i /><i /></span>
-        무비모
+        {t("무비모")}
       </Link>
-      <nav aria-label="공개 메뉴">
-        <Link href="/films">영화</Link>
-        <Link href="/community">공개 기록</Link>
-        <Link prefetch={false} href="/app">둘러보기</Link>
+      <nav aria-label={t("공개 메뉴")}>
+        <Link href="/films">{t("영화")}</Link>
+        <Link href="/community">{t("공개 기록")}</Link>
+        <Link prefetch={false} href="/app">{t("둘러보기")}</Link>
       </nav>
+      <LanguagePicker />
       <Link className={styles.login} prefetch={false} href="/login">
-        로그인 <span aria-hidden="true">↗</span>
+        {t("로그인")}{" "}<span aria-hidden="true">↗</span>
       </Link>
     </header>
   );
 }
-export function PublicFooter() {
+export async function PublicFooter() {
+  const { t } = await getServerI18n();
   return (
     <footer className={styles.footer}>
-      <strong>무비모</strong>
+      <strong>{t("무비모")}</strong>
       <p>COLLECT SCENES. KEEP YOUR POINT OF VIEW.</p>
       <PolicyLinks />
       <MovieCredits />

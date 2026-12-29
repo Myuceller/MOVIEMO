@@ -1,3 +1,6 @@
+import { formatMonth } from "./language-preference";
+import { defineMessage, getTranslator, type Locale } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useRef, useState, type ComponentRef } from "react";
 import { Alert, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { ArchiveLog, ArchiveMovie, TierListContent } from "@moviemo/types";
@@ -17,19 +20,21 @@ type PreviewProps = {
   onClose: () => void;
 } & ({ calendar: CalendarImage; tier?: never } | { calendar?: never; tier: TierListContent });
 
-const shapes = { white: "흰색 4:5", black: "검정 4:5", story: "스토리 9:16" };
+const shapes = { white: defineMessage("흰색 4:5"), black: defineMessage("검정 4:5"), story: defineMessage("스토리 9:16") };
 const rankColors = ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"];
 
-function calendarContent(calendar: CalendarImage) {
+function calendarContent(calendar: CalendarImage, locale: Locale) {
   const days = calendarCells(calendar.month);
   const weeks = Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
   const movies = new Set(calendar.logs.map(log => log.movieId));
   const bestLog = calendar.logs.reduce<ArchiveLog | null>((best, log) =>
     (log.rating ?? -1) > (best?.rating ?? -1) ? log : best, null);
   const bestMovieIds = bestLog ? new Set(calendar.logs.filter(log => log.rating === bestLog.rating).map(log => log.movieId)) : null;
-  const best = bestLog && bestMovieIds ? "이달의 최고 별점  ★ " + bestLog.rating?.toFixed(1) + "  ·  " + bestMovieIds.size + "편" : null;
-  const month = Number(calendar.month.slice(5));
-  return { weeks, count: movies.size, title: calendar.month.slice(0, 4) + "년 " + month + "월", best };
+  const t = getTranslator(locale);
+  const best = bestLog?.rating != null && bestMovieIds
+    ? t("이달의 최고 별점  ★ {rating}  ·  {count}편", { rating: bestLog.rating.toFixed(1), count: bestMovieIds.size })
+    : null;
+  return { weeks, count: movies.size, title: formatMonth(calendar.month, locale, true), best };
 }
 
 function tierContent(tier: TierListContent, width: number, height: number) {
@@ -52,6 +57,7 @@ function tierContent(tier: TierListContent, width: number, height: number) {
 }
 
 export function ListImagePreview({ origin, owner, tier, calendar, onClose }: PreviewProps) {
+  const { locale, t } = useI18n();
   const styles = useStyles();
   const window = useWindowDimensions();
   const [shape, setShape] = useState<keyof typeof shapes>("white");
@@ -60,7 +66,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
   const loaded = useRef(new Set<string>());
   const width = Math.min(window.width - 56, 380);
   const height = width * (shape === "story" ? 16 / 9 : 5 / 4);
-  const month = calendar && calendarContent(calendar);
+  const month = calendar && calendarContent(calendar, locale);
   const board = tier && tierContent(tier, width, height);
   const ink = shape === "black" ? "#fff" : "#161616";
   const line = shape === "black" ? "#2b2b2b" : "#e6e6e3";
@@ -70,14 +76,14 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
 
   async function saveImage() {
     if (movies.some(movie => !loaded.current.has(movie.poster))) {
-      Alert.alert("포스터를 불러오고 있어요.", "이미지가 표시되면 다시 시도해 주세요.");
+      Alert.alert(t("포스터를 불러오고 있어요."), t("이미지가 표시되면 다시 시도해 주세요."));
       return;
     }
     setSharing(true);
     try {
       await shareImage(image);
     } catch {
-      Alert.alert("이미지를 공유하지 못했어요.", "잠시 후 다시 시도해 주세요.");
+      Alert.alert(t("이미지를 공유하지 못했어요."), t("잠시 후 다시 시도해 주세요."));
     } finally {
       setSharing(false);
     }
@@ -92,12 +98,12 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <ScrollView style={styles.surface} contentContainerStyle={styles.content}>
         <View style={styles.top}>
-          <Text style={styles.heading}>{month ? "달력 저장" : "티어표 저장"}</Text>
-          <Chip label="닫기" onPress={onClose} />
+          <Text style={styles.heading}>{month ? t("달력 저장") : t("티어표 저장")}</Text>
+          <Chip label={t("닫기")} onPress={onClose} />
         </View>
         <View style={styles.choices}>
           {(Object.keys(shapes) as (keyof typeof shapes)[]).map(key => (
-            <Chip key={key} label={shapes[key]} selected={shape === key} onPress={() => setShape(key)} />
+            <Chip key={key} label={t(shapes[key])} selected={shape === key} onPress={() => setShape(key)} />
           ))}
         </View>
         <View ref={image} collapsable={false}
@@ -106,7 +112,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
             <Text style={[styles.title, { color: ink, fontSize: width * 0.061 }]} adjustsFontSizeToFit numberOfLines={2} allowFontScaling={false}>
               {tier?.title ?? month?.title}
             </Text>
-            <Text style={styles.count} allowFontScaling={false}>영화 {board?.count ?? month?.count}편</Text>
+            <Text style={styles.count} allowFontScaling={false}>{t("영화 {count}편", { count: board?.count ?? month?.count ?? 0 })}</Text>
           </View>
           {month && calendar && (
             <>
@@ -146,11 +152,11 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
           )}
           <View style={styles.top}>
             <Text style={[styles.owner, { color: ink }]} numberOfLines={1} allowFontScaling={false}>{owner}</Text>
-            <Text style={[styles.brand, { color: ink }]} allowFontScaling={false}>무비모</Text>
+            <Text style={[styles.brand, { color: ink }]} allowFontScaling={false}>{t("무비모")}</Text>
           </View>
         </View>
-        {tier && <Text style={styles.note}>미분류 영화는 공유 이미지에 포함되지 않아요.</Text>}
-        <Action label={sharing ? "준비 중…" : "이미지 저장 · 공유"} disabled={sharing} onPress={() => void saveImage()} />
+        {tier && <Text style={styles.note}>{t("미분류 영화는 공유 이미지에 포함되지 않아요.")}</Text>}
+        <Action label={sharing ? t("준비 중…") : t("이미지 저장 · 공유")} disabled={sharing} onPress={() => void saveImage()} />
       </ScrollView>
     </Modal>
   );

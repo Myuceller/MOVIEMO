@@ -9,6 +9,7 @@
     "./guest-session": "./src/guest-session.ts"
   },
   "dependencies": {
+    "@moviemo/i18n": "*",
     "@moviemo/types": "*",
     "@supabase/supabase-js": "^2.119.0"
   }

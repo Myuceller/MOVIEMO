@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { memo, useState, type ComponentProps } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -159,6 +160,7 @@ function Decorations({ title, design, size, motion }: {
 }
 
 function Portrait({ name, uri, title, design, size, motion }: PortraitProps) {
+  const { t } = useI18n();
   const { colors } = useAppearance();
   const [failedUri, setFailedUri] = useState<string>();
   const circle = { width: size, height: size, borderRadius: size / 2 };
@@ -168,7 +170,7 @@ function Portrait({ name, uri, title, design, size, motion }: PortraitProps) {
     : <Text style={{ fontSize: size * 0.4, color: colors.accentText }}>{Array.from(name)[0]}</Text>;
   return (
     <View accessible accessibilityRole="image" pointerEvents="none"
-      accessibilityLabel={title ? name + "의 프로필 · " + title.title : name} style={circle}>
+      accessibilityLabel={title ? t("{name}의 프로필 · {title}", { name, title: t(title.title) }) : name} style={circle}>
       {design && <MetalAura size={size} design={design} motion={motion} />}
       {design && <Frame size={size} design={design} />}
       <View style={[circle, design && {

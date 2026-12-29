@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { RecommendationCategory } from "@moviemo/domain/movie-recommendation";
@@ -9,6 +10,7 @@ import { useTaste } from "./use-taste";
 import { GuestNotice } from "./workspace-header";
 
 export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { ready, loading, error, refresh } = useArchive();
   const { latest } = useTaste();
@@ -19,10 +21,10 @@ export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
       <LoadNotice loading={loading} error={error} refresh={refresh} />
       {ready && latest.length === 0 && (
         <View style={styles.empty}>
-          <Text style={styles.title}>오늘은 이 영화{"\n"}어때요?</Text>
-          <Text style={styles.lead}>본 영화를 기록하면 취향에 맞춰 골라드려요.</Text>
+          <Text style={styles.title}>{t("오늘은 이 영화\n어때요?")}</Text>
+          <Text style={styles.lead}>{t("본 영화를 기록하면 취향에 맞춰 골라드려요.")}</Text>
           <Pressable accessibilityRole="button" onPress={onSearch} style={styles.record}>
-            <Text style={styles.label}>첫 영화 기록하기</Text>
+            <Text style={styles.label}>{t("첫 영화 기록하기")}</Text>
           </Pressable>
         </View>
       )}

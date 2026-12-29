@@ -1,5 +1,14 @@
+import { getTranslator, type Locale } from "@moviemo/i18n";
+import { getRegionName } from "@moviemo/i18n/region";
 import type { TasteInsight } from "@moviemo/domain/taste-insights";
 import type { ArchiveLog, DiscoveryList, DiscoveryOverview, Movie } from "@moviemo/types";
+
+export function getCatalogReleaseLabel(region: string, locale: Locale) {
+  const t = getTranslator(locale);
+  if (region === "auto") return t("내 지역 공개작");
+  if (region === "KR") return t("국내 공개작");
+  return t("{region} 공개작", { region: getRegionName(region, locale) });
+}
 
 // 이달의 관람 횟수는 재관람을 포함하고, 포스터는 영화마다 이번 달 마지막 입력 한 장만 쓴다.
 export function monthlyPreview(logs: ArchiveLog[], catalog: Movie[], month: string) {
@@ -20,15 +29,16 @@ export function monthlyPreview(logs: ArchiveLog[], catalog: Movie[], month: stri
 }
 
 // 웹 피규어의 짧은 카드에는 수치 위주로, 전체 설명은 상세 화면에 표시한다.
-export function figureCard(insight: TasteInsight) {
+export function figureCard(insight: TasteInsight, locale: Locale = "ko") {
+  const t = getTranslator(locale);
   if (insight.rank) {
-    const lines = insight.rank.liked.slice(0, 3).map((genre, index) => `${index + 1}위 ${genre.name}`);
-    return { title: "좋아한 순", lines };
+    const lines = insight.rank.liked.slice(0, 3).map((genre, index) => t("{rank}위 {genre}", { rank: index + 1, genre: t(genre.name) }));
+    return { title: t("좋아한 순"), lines };
   }
   if (insight.id === "best") {
     const lines = insight.films.slice(0, 3).map(({ movie }) => movie.title);
     const remaining = insight.films.length - lines.length;
-    if (remaining > 0) lines.push(`외 ${remaining}편`);
+    if (remaining > 0) lines.push(t("외 {remaining}편", { remaining }));
     return { title: `${insight.big} · ${insight.name}`, lines };
   }
   const stats = insight.stats.map(([label, value]) => `${label} ${value}`);

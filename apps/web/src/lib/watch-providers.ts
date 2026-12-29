@@ -1,4 +1,4 @@
-import type { KoreanWatchAvailability } from "@/types/watch-providers";
+import type { WatchAvailability } from "@/types/watch-providers";
 
 export const WATCH_SERVICES_METADATA_KEY = "subscribed_watch_service_ids";
 
@@ -13,7 +13,7 @@ export function readSubscribedWatchServices(value: unknown): number[] {
 }
 
 export function matchesWatchSubscriptions(
-  availability: KoreanWatchAvailability | null | undefined,
+  availability: WatchAvailability | null | undefined,
   serviceIds: ReadonlySet<number>,
   nowMs: number,
 ) {

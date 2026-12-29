@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -16,6 +17,7 @@ interface DeckProps {
 }
 
 export function TasteDeck({ width, taste, onClose, onSearch, onOpenInsight }: DeckProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
   const gradient = isDark
@@ -25,7 +27,7 @@ export function TasteDeck({ width, taste, onClose, onSearch, onOpenInsight }: De
     <View style={[styles.deck, { backgroundImage: gradient }]}>
       <Pressable style={styles.close} accessibilityRole="button" onPress={onClose}>
         <Ionicons name="close" color={colors.text} size={18} />
-        <Text style={styles.label}>닫기</Text>
+        <Text style={styles.label}>{t("닫기")}</Text>
       </Pressable>
       {taste.insights.length ? (
         <Carousel key={width} width={width} insights={taste.insights} onOpen={onOpenInsight} />
@@ -39,6 +41,7 @@ export function TasteDeck({ width, taste, onClose, onSearch, onOpenInsight }: De
 }
 
 function TastePreview({ taste: { latest, ratedCount }, onSearch }: Pick<DeckProps, "taste" | "onSearch">) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const { archive } = useArchive();
@@ -48,18 +51,18 @@ function TastePreview({ taste: { latest, ratedCount }, onSearch }: Pick<DeckProp
     .sort((left, right) => (right.watchedOn || right.createdAt).localeCompare(left.watchedOn || left.createdAt))
     .slice(0, 3);
   const showSample = ratedCount === 0;
-  let hint = "더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.";
-  if (showSample) hint = `영화 ${remaining}편에 별점을 남기면 내 취향을 분석해요.`;
-  else if (remaining > 0) hint = `영화 ${remaining}편만 더 평가하면 내 취향을 분석해요.`;
+  let hint = t("더 많은 영화에 별점을 남기면 취향을 발견할 수 있어요.");
+  if (showSample) hint = t("영화 {remaining}편에 별점을 남기면 내 취향을 분석해요.", { remaining });
+  else if (remaining > 0) hint = t("영화 {remaining}편만 더 평가하면 내 취향을 분석해요.", { remaining });
 
   return (
     <View style={styles.sample}>
-      <Text style={styles.label}>{showSample ? "취향 카드 예시" : "내 기록"}</Text>
-      <Text style={styles.title}>{showSample ? "SF 영화에 별점을\n더 후하게 줬어요" : `지금까지\n${ratedCount}편을 평가했어요`}</Text>
+      <Text style={styles.label}>{showSample ? t("취향 카드 예시") : t("내 기록")}</Text>
+      <Text style={styles.title}>{showSample ? t("SF 영화에 별점을\n더 후하게 줬어요") : t("지금까지\n{ratedCount}편을 평가했어요", { ratedCount })}</Text>
       {showSample ? (
         <View style={styles.ratings}>
-          <View><Text style={styles.muted}>SF 평균</Text><Text style={[styles.score, styles.accent]}>★ 4.7</Text></View>
-          <View><Text style={styles.muted}>전체 평균</Text><Text style={styles.score}>★ 4.1</Text></View>
+          <View><Text style={styles.muted}>{t("SF 평균")}</Text><Text style={[styles.score, styles.accent]}>★ 4.7</Text></View>
+          <View><Text style={styles.muted}>{t("전체 평균")}</Text><Text style={styles.score}>★ 4.1</Text></View>
         </View>
       ) : ratedFilms.map(log => {
         const movie = archive.catalog.find(item => item.id === log.movieId);
@@ -68,7 +71,7 @@ function TastePreview({ taste: { latest, ratedCount }, onSearch }: Pick<DeckProp
           <View key={movie.id} style={styles.film}>
             <View style={styles.filmName}>
               <Text numberOfLines={1} style={styles.label}>{movie.title}</Text>
-              <Text numberOfLines={1} style={styles.muted}>{movie.genres.slice(0, 2).join(" · ")}</Text>
+              <Text numberOfLines={1} style={styles.muted}>{movie.genres.slice(0, 2).map(genre => t(genre)).join(" · ")}</Text>
             </View>
             <Text style={[styles.label, styles.accent]}>★ {log.rating?.toFixed(1)}</Text>
           </View>
@@ -76,7 +79,7 @@ function TastePreview({ taste: { latest, ratedCount }, onSearch }: Pick<DeckProp
       })}
       <Text style={styles.hint}>{hint}</Text>
       <Pressable accessibilityRole="button" onPress={onSearch} style={styles.record}>
-        <Text style={styles.recordLabel}>영화에 별점 남기기</Text>
+        <Text style={styles.recordLabel}>{t("영화에 별점 남기기")}</Text>
         <Ionicons name="arrow-forward" color={colors.onAction} size={18} />
       </Pressable>
     </View>
@@ -90,6 +93,7 @@ interface CarouselProps {
 }
 
 function Carousel({ insights, width, onOpen }: CarouselProps) {
+  const { locale, t } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -116,7 +120,7 @@ function Carousel({ insights, width, onOpen }: CarouselProps) {
         onMomentumScrollEnd={event => setPosition(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / step)))}
       >
         {insights.map(insight => {
-          const card = figureCard(insight);
+          const card = figureCard(insight, locale);
           return (
             <Pressable key={insight.id} accessibilityRole="button" onPress={() => onOpen(insight.id)}
               style={[styles.card, { width: cardWidth, minHeight: cardHeight, backgroundImage: gradient }]}>
@@ -135,11 +139,11 @@ function Carousel({ insights, width, onOpen }: CarouselProps) {
       </ScrollView>
       {insights.length > 1 && (
         <View style={styles.navigation}>
-          <Pressable accessibilityRole="button" accessibilityLabel="이전 취향" style={styles.arrow} onPress={() => move(-1)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("이전 취향")} style={styles.arrow} onPress={() => move(-1)}>
             <Ionicons name="chevron-back" color={colors.text} size={21} />
           </Pressable>
           <Text style={styles.label}>{index + 1} / {insights.length}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="다음 취향" style={styles.arrow} onPress={() => move(1)}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("다음 취향")} style={styles.arrow} onPress={() => move(1)}>
             <Ionicons name="chevron-forward" color={colors.text} size={21} />
           </Pressable>
         </View>

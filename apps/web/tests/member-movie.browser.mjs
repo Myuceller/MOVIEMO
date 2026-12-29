@@ -21,7 +21,7 @@ const logs = [1, 2].map(day => ({
   createdAt: `2026-04-0${day}T12:00:00Z`, review: `${day}번째 관람 후기`, spoiler: false, themes: {},
 }));
 
-function createFixture(origin, tasteHero) {
+function createFixture(origin, { deferFirstDetail = false, tasteHero } = {}) {
   const headers = { "access-control-allow-origin": origin, "cache-control": "no-store" };
   const archiveReads = [];
   const detailReads = [];
@@ -106,7 +106,7 @@ function createFixture(origin, tasteHero) {
       case `/api/movies/${unseen.id}`:
         detailReads.push(path);
         // 첫 상세 응답은 창을 닫은 다음에 전달한다.
-        if (detailReads.length === 1 && path.endsWith("/" + unseen.id)) return;
+        if (deferFirstDetail && detailReads.length === 1 && path.endsWith("/" + unseen.id)) return;
         return json({ data: { ...unseen, director: "크리스토퍼 놀란", runtime: 169 } });
       case "/api/list-discovery":
         return json({ lists: [] });
@@ -171,13 +171,13 @@ async function checkMemberHeader(page, origin) {
     const sources = await Promise.all(scripts.map(response => response.text()));
     const workspaceScripts = scripts.filter((_, index) => sources[index].includes("discover-title"));
     assert.equal(workspaceScripts.length, 1, "Discovery and the diary placeholder reuse one workspace");
-    assert.equal(sources.some(source => source.includes("내 기록 공개 범위")), false, "Visibility settings wait for Friends");
+    assert.equal(sources.some(source => source.includes('("내 기록 공개 범위")')), false, "Visibility settings wait for Friends");
     assert.equal(sources.some(source => source.includes('"buildDiscoveryHero"')), false, "The overview skips local taste analysis");
     assert.equal(sources.some(source => source.includes("comment-body")), false, "The comment editor waits for a record or discussion");
     // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.
     const achievementCopies = sources.flatMap(source => source.match(/["']small-cinema["']/g) ?? []);
     assert.equal(achievementCopies.length, 1, "Member entry and profile share one achievement catalog");
-    const friendsMenu = scripts.find((_, index) => sources[index].includes("친구와 그룹 메뉴"));
+    const friendsMenu = scripts.find((_, index) => sources[index].includes("--menu-index"));
     assert.ok(friendsMenu, "친구 목록보다 먼저 메뉴를 준비해야 합니다.");
     assert.ok(
       !sources.some(source => source.includes("public-records-title")),
@@ -258,7 +258,9 @@ async function checkMemberTasteCards(page, origin) {
     totalFilmCount: 1, stats: [["내 별점", "★ 5.0"]],
   }));
   const cards = insights.map(card => ({ label: card.label, title: card.name, lines: [card.big] }));
-  const fixture = createFixture(origin, { cards, insights, ratedCount: 10, monthlyCount: 0, monthPosters: [] });
+  const fixture = createFixture(origin, {
+    tasteHero: { cards, insights, ratedCount: 10, monthlyCount: 0, monthPosters: [] },
+  });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   page.on("request", fixture.intercept);
   try {
@@ -329,6 +331,57 @@ async function checkMemberEarlyRatings(page, expectedFilms) {
   await page.waitForSelector(trigger, { visible: true });
 }
 
+async function checkMemberRecordGuide(page, origin) {
+  const fixture = createFixture(origin);
+  const search = 'dialog[open] input[aria-label="기록할 영화 검색"]';
+  const waitForStep = step => page.waitForSelector(`[data-guide-step="${step}"][data-ready]`, { visible: true });
+
+  async function openGuidedPicker() {
+    await page.goto(origin + "/settings", { waitUntil: "domcontentloaded" });
+    const launch = 'a[href="/app?guide=record"]';
+    await page.waitForSelector(launch, { visible: true });
+    assert.equal(await page.$eval(launch, link => link.innerText.trim()), "사용법 다시 보기");
+    await activate(page, launch);
+    await waitForStep("start");
+    const home = new URL(page.url());
+    assert.equal(home.pathname, "/app");
+    assert.equal(home.searchParams.has("guide"), false, "Reloading the workspace must not restart the guide");
+    await activate(page, 'main ::-p-aria([name="영화 기록하기"][role="button"])');
+    await waitForStep("search");
+  }
+
+  page.on("request", fixture.intercept);
+  try {
+    await openGuidedPicker();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("[data-guide-step]", { hidden: true });
+    assert.ok(await page.$(search), "Escape dismisses only the hint and keeps the movie picker open");
+    assert.equal(await page.$("dialog[data-closing]"), null);
+
+    await openGuidedPicker();
+    await activate(page, search);
+    await page.waitForSelector('[data-guide-step="search"]', { hidden: true });
+    await page.keyboard.sendCharacter(unseen.title);
+    await activate(page, 'dialog[open] button ::-p-text(인터스텔라)');
+    await waitForStep("rate");
+    await activate(page, 'dialog[open] [role="slider"][aria-label="내 별점"]');
+    await waitForStep("save");
+    assert.equal(fixture.recordWrites.length, 0, "Choosing a rating must not save the record");
+    const readsBeforeSave = fixture.archiveReads.length;
+    await activate(page, 'dialog[open] ::-p-aria([name="나의 장면으로 저장"][role="button"])');
+    await page.waitForSelector("dialog[open], [data-guide-step]", { hidden: true });
+    assert.equal(fixture.recordWrites.length, 1);
+    const [record] = fixture.recordWrites;
+    assert.equal(record.log.movieId, unseen.id);
+    assert.equal(record.log.rating, 2.5, "The center of the actual slider selects 2.5 stars");
+    assert.equal(record.revision, 7);
+    assert.ok(fixture.archiveReads.slice(readsBeforeSave).includes("/api/archive/discovery"));
+  } finally {
+    await page.goto("about:blank");
+    page.off("request", fixture.intercept);
+  }
+}
+
 export async function checkMemberMovie(browser, base, viewport) {
   const { origin, hostname } = new URL(base);
   assert.ok(["localhost", "127.0.0.1"].includes(hostname), "Use the local test app");
@@ -350,9 +403,11 @@ export async function checkMemberMovie(browser, base, viewport) {
     }, { origin, token, user });
     await checkMemberTasteCards(page, origin);
     const entryScripts = await checkMemberHeader(page, origin);
-    const fixture = createFixture(origin);
+    await checkMemberRecordGuide(page, origin);
+    const fixture = createFixture(origin, { deferFirstDetail: true });
     await openMemberDiscovery(page, origin, fixture, entryScripts);
     await checkMemberEarlyRatings(page, ratedFilms);
+    assert.equal(await page.$("[data-guide-step]"), null, "Opening the workspace normally skips the guide");
     assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"], "Rendering reuses the member overview");
 
     const openUnseen = 'article button[aria-label="인터스텔라 기록 열기"]';

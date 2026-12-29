@@ -22,6 +22,7 @@
     "./appearance": "./src/appearance.ts"
   },
   "dependencies": {
+    "@moviemo/i18n": "*",
     "@moviemo/types": "*"
   }
 }

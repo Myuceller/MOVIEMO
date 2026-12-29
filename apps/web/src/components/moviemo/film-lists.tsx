@@ -1,7 +1,9 @@
 "use client";
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { BackIcon } from "@/components/ui/back-icon";
 import { trackFeature } from "@/lib/analytics/events";
+import { getShareOrigin } from "@/lib/site-url";
 import {
   memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from "react";
@@ -85,6 +87,7 @@ export function FilmLists({
   watchedLogs: FilmLog[];
   onOpen: (movie: ArchiveMovie) => void;
 }) {
+  const { t } = useI18n();
   const [filmLists, setFilmLists] = useState<FilmListSummary[] | null>(null);
   const [overviewError, setOverviewError] = useState("");
   const [detailError, setDetailError] = useState("");
@@ -167,7 +170,7 @@ export function FilmLists({
       if (error instanceof FilmListRequestError && error.status === 404) {
         setFilmLists(previous => previous?.filter(summary => summary.id !== id) ?? null);
       }
-      setDetailError(error instanceof Error ? error.message : "리스트를 열지 못했어요.");
+      setDetailError(error instanceof Error ? error.message : t("리스트를 열지 못했어요."));
     }
   }
   async function copyListLink() {
@@ -175,13 +178,13 @@ export function FilmLists({
       return;
     }
     try {
-      await navigator.clipboard.writeText(`${location.origin}/lists/${selectedList.id}`);
+      await navigator.clipboard.writeText(`${getShareOrigin(location.origin)}/lists/${selectedList.id}`);
       trackFeature("film_list_link_copied");
-      setNotice({ kind: "copied", message: "리스트 링크를 복사했어요." });
+      setNotice({ kind: "copied", message: t("리스트 링크를 복사했어요.") });
     } catch {
       setNotice({
         kind: "copy-failed",
-        message: "링크를 복사하지 못했어요. 아래 주소를 직접 복사해 주세요.",
+        message: t("링크를 복사하지 못했어요. 아래 주소를 직접 복사해 주세요."),
       });
     }
   }
@@ -204,9 +207,9 @@ export function FilmLists({
       setSelectedListId(null);
       setSelectedList(null);
       setDeleteConfirmationOpen(false);
-      setNotice({ kind: "deleted", message: "리스트를 삭제했어요. 관람 기록은 유지됩니다." });
+      setNotice({ kind: "deleted", message: t("리스트를 삭제했어요. 관람 기록은 유지됩니다.") });
     } catch (error) {
-      setDetailError(error instanceof Error ? error.message : "삭제하지 못했어요.");
+      setDetailError(error instanceof Error ? error.message : t("삭제하지 못했어요."));
     } finally {
       setDeletingList(false);
     }
@@ -226,20 +229,20 @@ export function FilmLists({
     <div className={styles.root}>
       {visibleError && (
         <div role="alert" className={styles.error}>
-          {visibleError} <button onClick={() => selectedListId ? void openList(selectedListId) : refreshOverview()}>다시 불러오기</button>
+          {visibleError} <button onClick={() => selectedListId ? void openList(selectedListId) : refreshOverview()}>{t("다시 불러오기")}</button>
         </div>
       )}
       {!selectedListId && filmLists && isRefreshingLists && (
-        <span role="status" className="sr-only">리스트를 새로 불러오는 중…</span>
+        <span role="status" className="sr-only">{t("리스트를 새로 불러오는 중…")}</span>
       )}
       {selectedListId && (
-        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}><BackIcon /> 내 리스트</button>
+        <button className={styles.back} disabled={isDeletingList} onClick={returnToListOverview}><BackIcon /> {t("내 리스트")}</button>
       )}
       {selectedHeader && (
         <>
           <div className={styles.heading}>
             <h2>{selectedHeader.title}</h2>
-            <span className={styles.badge}>{listVisibilityLabels[selectedHeader.visibility]}</span>
+            <span className={styles.badge}>{t(listVisibilityLabels[selectedHeader.visibility])}</span>
           </div>
           {selectedHeader.description && <p className={styles.description}>{selectedHeader.description}</p>}
         </>
@@ -247,19 +250,19 @@ export function FilmLists({
       {selectedHeader && (selectedList || !detailError) && (
         <>
           <p className={styles.muted}>
-            {selectedList ? selectedList.items.length : selectedSummary?.itemCount}편 ·{" "}
+            {t("{count}편", { count: selectedList ? selectedList.items.length : selectedSummary?.itemCount ?? 0 })} ·{" "}
             {selectedList?.ownerName ?? <span className={`${styles.skeleton} ${styles.pendingOwner}`} aria-hidden="true" />}
           </p>
           <div className={styles.toolbar}>
             <button className={styles.primary} disabled={!selectedList} onClick={editSelectedList}>
-              <Plus size={16} /> 영화 추가 · 편집
+              <Plus size={16} /> {t("영화 추가 · 편집")}
             </button>
             {selectedHeader.visibility !== "private" && (
               <button disabled={!selectedList} onClick={copyListLink}>
-                <LinkIcon size={16} /> 링크 복사
+                <LinkIcon size={16} /> {t("링크 복사")}
               </button>
             )}
-            <button disabled={!selectedList} onClick={() => setDeleteConfirmationOpen(true)}>리스트 삭제</button>
+            <button disabled={!selectedList} onClick={() => setDeleteConfirmationOpen(true)}>{t("리스트 삭제")}</button>
           </div>
           {selectedList?.visibility === "public" && selectedList.items.length > 0 && (
             <ListExposure key={selectedList.id + ":" + selectedList.revision} list={selectedList} />
@@ -267,13 +270,13 @@ export function FilmLists({
           {selectedList && notice?.kind === "copy-failed" && (
             <input
               readOnly
-              aria-label="공유 주소"
-              value={`${location.origin}/lists/${selectedList.id}`}
+              aria-label={t("공유 주소")}
+              value={`${getShareOrigin(location.origin)}/lists/${selectedList.id}`}
             />
           )}
           {selectedHeader.visibility === "private" && (
             <p className={styles.muted}>
-              공유하려면 편집에서 친구만 보기 또는 전체 공개로 바꿔주세요.
+              {t("공유하려면 편집에서 친구만 보기 또는 전체 공개로 바꿔주세요.")}
             </p>
           )}
         </>
@@ -283,17 +286,16 @@ export function FilmLists({
           {isDeleteConfirmationOpen && (
             <div className={styles.confirm}>
               <p>
-                〈{selectedList.title}〉 리스트를 삭제할까요? 리스트의 영화와 추천 이유가
-                삭제됩니다.
+                {t("〈{title}〉 리스트를 삭제할까요? 리스트의 영화와 추천 이유가 삭제됩니다.", { title: selectedList.title })}
               </p>
               <div className={styles.toolbar}>
                 <button disabled={isDeletingList} onClick={deleteSelectedList}>
                   {isDeletingList
-                    ? <LoadingIndicator size="small" label="삭제 중…" />
-                    : "삭제하기"}
+                    ? <LoadingIndicator size="small" label={t("삭제 중…")} />
+                    : t("삭제하기")}
                 </button>
                 <button disabled={isDeletingList} onClick={() => setDeleteConfirmationOpen(false)}>
-                  취소
+                  {t("취소")}
                 </button>
               </div>
             </div>
@@ -301,9 +303,9 @@ export function FilmLists({
           <ListFilms list={selectedList} onOpen={onOpen} />
           {!selectedList.items.length && (
             <div className={styles.empty}>
-              <h3>첫 영화를 담아보세요.</h3>
-              <p>본 영화도, 앞으로 보고 싶은 영화도 좋아요.</p>
-              <button onClick={editSelectedList}>영화 추가</button>
+              <h3>{t("첫 영화를 담아보세요.")}</h3>
+              <p>{t("본 영화도, 앞으로 보고 싶은 영화도 좋아요.")}</p>
+              <button onClick={editSelectedList}>{t("영화 추가")}</button>
             </div>
           )}
         </>
@@ -316,9 +318,9 @@ export function FilmLists({
           {filmLists?.length === 0 && (
             <div className={styles.empty}>
               <ListVideo size={32} />
-              <h3>어떤 영화들을 모아볼까요?</h3>
-              <p>감성 충만, 비 오는 날, 친구에게 추천하고 싶은 영화…</p>
-              <button onClick={startNewList}>첫 리스트 만들기</button>
+              <h3>{t("어떤 영화들을 모아볼까요?")}</h3>
+              <p>{t("감성 충만, 비 오는 날, 친구에게 추천하고 싶은 영화…")}</p>
+              <button onClick={startNewList}>{t("첫 리스트 만들기")}</button>
             </div>
           )}
           <div className={styles.grid}>
@@ -333,18 +335,18 @@ export function FilmLists({
                       {filmList.title}
                     </button>
                   </h3>
-                  <span className={styles.badge}>{listVisibilityLabels[filmList.visibility]}</span>
+                  <span className={styles.badge}>{t(listVisibilityLabels[filmList.visibility])}</span>
                 </div>
                 {filmList.description && <p className={styles.preview}>{filmList.description}</p>}
                 <ListCover key={filmList.revision} list={filmList} userId={userId} onRefresh={refreshOverview} />
                 <div className={styles.cardFooter}>
-                  <span>{filmList.itemCount}편</span>
+                  <span>{t("{count}편", { count: filmList.itemCount })}</span>
                   <button
                     className={styles.textAction}
-                    aria-label={`${filmList.title} 리스트 전체 보기`}
+                    aria-label={t("{title} 리스트 전체 보기", { title: filmList.title })}
                     onClick={() => void openList(filmList.id)}
                   >
-                    리스트 보기 →
+                    {t("리스트 보기 →")}
                   </button>
                 </div>
               </article>
@@ -370,7 +372,7 @@ export function FilmLists({
             setSelectedListId(saved.id);
             setListEditorState(null);
             setDetailError("");
-            setNotice({ kind: "saved", message: "리스트를 저장했어요." });
+            setNotice({ kind: "saved", message: t("리스트를 저장했어요.") });
           }}
         />
       )}
@@ -392,6 +394,7 @@ function FilmListEditor({
   onClose: () => void;
   onSaved: (l: FilmList) => void;
 }) {
+  const { t } = useI18n();
   const list = editor.kind === "edit" ? editor.list : undefined;
   const restoredDraft = editor.kind === "new" ? editor.restoredDraft : undefined;
   const initial: FilmListContent = {
@@ -440,14 +443,14 @@ function FilmListEditor({
   function confirmCloseEditor() {
     if (isSavingList) return false;
     if (!hasUnsavedChanges) return true;
-    if (!window.confirm("저장하지 않은 변경 내용을 버릴까요?")) return false;
+    if (!window.confirm(t("저장하지 않은 변경 내용을 버릴까요?"))) return false;
     // 닫기 애니메이션 도중 새로고침해도 버린 초안을 되살리지 않는다.
     setDiscarding(true);
     return true;
   }
   async function saveFilmList() {
     if (isChangingToPrivate && !window.confirm(
-      "‘나만 보기’로 저장하면 이 리스트를 공유한 모든 그룹에서 공유가 취소돼요. 저장할까요?",
+      t("‘나만 보기’로 저장하면 이 리스트를 공유한 모든 그룹에서 공유가 취소돼요. 저장할까요?"),
     )) {
       return;
     }
@@ -462,7 +465,7 @@ function FilmListEditor({
       if (!list) clearNewFilmListDraft(userId);
       onSaved(saved);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "저장하지 못했어요.");
+      setError(error instanceof Error ? error.message : t("저장하지 못했어요."));
     } finally {
       setSavingList(false);
     }
@@ -534,7 +537,7 @@ function FilmListEditor({
   );
   return (
     <Modal
-      title={list ? "리스트 편집" : "새 리스트"}
+      title={list ? t("리스트 편집") : t("새 리스트")}
       onClose={onClose}
       beforeClose={confirmCloseEditor}
       wide
@@ -548,27 +551,26 @@ function FilmListEditor({
       >
         <div className={styles.editorBody}>
           <fieldset disabled={isSavingList || isDiscarding} className={styles.fields}>
-            {restoredDraft && <p role="status">이 탭에서 작성하던 새 리스트를 불러왔어요.</p>}
+            {restoredDraft && <p role="status">{t("이 탭에서 작성하던 새 리스트를 불러왔어요.")}</p>}
             {hasUnsavedChanges && isDraftStorageUnavailable && (
               <p role="alert" className={styles.error}>
-                이 탭에 초안을 보관할 수 없어요. 새로고침하기 전에 리스트를 저장해 주세요.
+                {t("이 탭에 초안을 보관할 수 없어요. 새로고침하기 전에 리스트를 저장해 주세요.")}
               </p>
             )}
-            <p className={styles.muted}>영화는 지금 담아도, 리스트를 만든 뒤 추가해도 좋아요.</p>
+            <p className={styles.muted}>{t("영화는 지금 담아도, 리스트를 만든 뒤 추가해도 좋아요.")}</p>
             <label>
-              리스트 이름
-              <input
+              {t("리스트 이름")}<input
                 required
                 maxLength={60}
                 value={draft.title}
                 onChange={(event) =>
                   setDraft((previousDraft) => ({ ...previousDraft, title: event.target.value }))
                 }
-                placeholder="예: 감성 충만"
+                placeholder={t("예: 감성 충만")}
               />
             </label>
             <label>
-              소개 <span className={styles.muted}>선택</span>
+              {t("소개")} <span className={styles.muted}>{t("선택")}</span>
               <textarea
                 rows={2}
                 maxLength={500}
@@ -579,12 +581,12 @@ function FilmListEditor({
                     description: event.target.value,
                   }))
                 }
-                placeholder="어떤 영화들을 담은 리스트인가요?"
+                placeholder={t("어떤 영화들을 담은 리스트인가요?")}
               />
             </label>
             <div className={styles.visibilityField}>
-              <span className={styles.fieldLabel}>공개 범위</span>
-              <div className={styles.visibilityOptions} role="group" aria-label="공개 범위">
+              <span className={styles.fieldLabel}>{t("공개 범위")}</span>
+              <div className={styles.visibilityOptions} role="group" aria-label={t("공개 범위")}>
                 {Object.entries(listVisibilityLabels).map(([value, label]) => (
                   <button
                     type="button"
@@ -597,27 +599,27 @@ function FilmListEditor({
                       }))
                     }
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ))}
               </div>
               {isChangingToPrivate && (
                 <p className={styles.muted} role="status">
-                  저장하면 모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요.
+                  {t("저장하면 모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요.")}
                 </p>
               )}
               {initial.visibility === "public" && (draft.visibility !== "public" || !draft.items.length) && (
-                <p className={styles.muted}>발견에 소개 중인 리스트는 저장하면 소개가 종료되고 다른 회원의 저장 목록에서도 사라져요.</p>
+                <p className={styles.muted}>{t("발견에 소개 중인 리스트는 저장하면 소개가 종료되고 다른 회원의 저장 목록에서도 사라져요.")}</p>
               )}
               {draft.visibility === "friends" && (
                 <p className={styles.muted}>
-                  리스트를 올린 그룹에서는 친구가 아닌 멤버도 영화별 메모까지 볼 수 있어요.
+                  {t("리스트를 올린 그룹에서는 친구가 아닌 멤버도 영화별 메모까지 볼 수 있어요.")}
                 </p>
               )}
             </div>
             <div className={styles.addSection}>
               <h3 className={styles.addHeading}>
-                영화 추가 <small>선택</small>
+                {t("영화 추가")} <small>{t("선택")}</small>
               </h3>
               <FilmListMoviePicker
                 watchedMovies={watchedMovies}
@@ -628,7 +630,7 @@ function FilmListEditor({
               />
             </div>
             <div className={styles.itemsSummary}>
-              <h3>담은 영화 · {draft.items.length}편</h3>
+              <h3>{t("담은 영화 · {count}편", { count: draft.items.length })}</h3>
               {draft.items.length > 0 && (
                 <button
                   type="button"
@@ -636,7 +638,7 @@ function FilmListEditor({
                   aria-expanded={isItemEditorOpen}
                   onClick={() => setItemEditorOpen((value) => !value)}
                 >
-                  {isItemEditorOpen ? "접기" : "편집"}
+                  {isItemEditorOpen ? t("접기") : t("편집")}
                 </button>
               )}
             </div>
@@ -647,7 +649,7 @@ function FilmListEditor({
                   itemKey={listItemKey}
                   estimate={200}
                   renderItem={renderEditorRow}
-                  label="담은 영화 편집"
+                  label={t("담은 영화 편집")}
                 />
               </div>
             )}
@@ -664,8 +666,8 @@ function FilmListEditor({
           type="submit"
         >
           {isSavingList
-            ? <LoadingIndicator size="small" label="저장 중…" />
-            : list ? "변경 저장" : "리스트 만들기"}
+            ? <LoadingIndicator size="small" label={t("저장 중…")} />
+            : list ? t("변경 저장") : t("리스트 만들기")}
         </button>
       </form>
     </Modal>
@@ -686,6 +688,7 @@ const EditorFilmRow = memo(function EditorFilmRow({
   onNote: (id: string, note: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className={styles.movie}>
       <Image src={item.movie.poster} width={48} height={72} alt="" />
@@ -694,19 +697,18 @@ const EditorFilmRow = memo(function EditorFilmRow({
           {index + 1}. {item.movie.title}
         </strong>
         <label className={styles.noteLabel}>
-          추천 이유
-          <input
+          {t("추천 이유")}<input
             maxLength={200}
             value={item.note}
             onChange={(event) => onNote(item.movie.id, event.target.value)}
-            placeholder="이 영화를 담은 이유 · 선택"
+            placeholder={t("이 영화를 담은 이유 · 선택")}
           />
         </label>
         <div className={styles.toolbar}>
           <button
             type="button"
             disabled={index === 0}
-            aria-label={`${item.movie.title} 위로`}
+            aria-label={t("{title} 위로", { title: item.movie.title })}
             onClick={() => onMove(index, -1)}
           >
             <ArrowUp size={16} />
@@ -714,17 +716,17 @@ const EditorFilmRow = memo(function EditorFilmRow({
           <button
             type="button"
             disabled={last}
-            aria-label={`${item.movie.title} 아래로`}
+            aria-label={t("{title} 아래로", { title: item.movie.title })}
             onClick={() => onMove(index, 1)}
           >
             <ArrowDown size={16} />
           </button>
           <button
             type="button"
-            aria-label={`${item.movie.title} 목록에서 제거`}
+            aria-label={t("{title} 목록에서 제거", { title: item.movie.title })}
             onClick={() => onRemove(item.movie.id)}
           >
-            <X size={16} /> 제거
+            <X size={16} /> {t("제거")}
           </button>
         </div>
       </div>
@@ -746,6 +748,7 @@ const PickerMovieRow = memo(function PickerMovieRow({
   caption: string;
   onToggle: (movie: ArchiveMovie) => void;
 }) {
+  const { t } = useI18n();
   return (
     <button
       className={styles.result}
@@ -753,7 +756,7 @@ const PickerMovieRow = memo(function PickerMovieRow({
       aria-pressed={added}
       data-join-above={joinAbove || undefined}
       data-join-below={joinBelow || undefined}
-      aria-label={`${movie.title}, ${added ? "담김, 다시 누르면 취소" : "누르면 담기"}`}
+      aria-label={`${movie.title}, ${added ? t("담김, 다시 누르면 취소") : t("누르면 담기")}`}
       onClick={() => onToggle(movie)}
     >
       <Image src={movie.poster} width={36} height={54} loading="eager" alt="" />
@@ -769,8 +772,9 @@ const PickerMovieRow = memo(function PickerMovieRow({
 });
 
 function MoviePickerRowsSkeleton() {
+  const { t } = useI18n();
   return (
-    <div role="status" aria-label="영화를 검색하는 중" aria-busy="true">
+    <div role="status" aria-label={t("영화를 검색하는 중")} aria-busy="true">
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className={styles.result} aria-hidden="true">
           <div className={`${styles.skeleton} ${styles.resultPoster}`} />
@@ -800,6 +804,7 @@ export function FilmListMoviePicker({
   onToggle: (movie: ArchiveMovie) => void;
   standalone?: boolean;
 }) {
+  const { t } = useI18n();
   const [source, setSource] = useState<"search" | "watched">(
     watchedMovies.length ? "watched" : "search",
   );
@@ -864,8 +869,8 @@ export function FilmListMoviePicker({
       const log = viewingLogsByMovieId.get(movie.id);
       const caption =
         source === "watched" && log
-          ? `${log.watchedOn || "관람일 미정"} · ${log.rating === null ? "미평가" : `★ ${log.rating.toFixed(1)}`}`
-          : String(movie.year ?? "개봉일 미정");
+          ? `${log.watchedOn || t("관람일 미정")} · ${log.rating === null ? t("미평가") : `★ ${log.rating.toFixed(1)}`}`
+          : String(movie.year ?? t("개봉일 미정"));
       return (
         <PickerMovieRow
           movie={movie}
@@ -879,7 +884,7 @@ export function FilmListMoviePicker({
         />
       );
     },
-    [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle],
+    [viewingLogsByMovieId, source, selectedIds, matchingMovies, onToggle, t],
   );
   function changeMovieSource(nextSource: typeof source) {
     if (nextSource === source) return;
@@ -892,29 +897,29 @@ export function FilmListMoviePicker({
   return (
     <section
       className={`${styles.picker} ${standalone ? `${styles.root} ${styles.tierPicker}` : ""}`}
-      aria-label={standalone ? "티어표에 영화 추가" : "리스트에 영화 추가"}
+      aria-label={standalone ? t("티어표에 영화 추가") : t("리스트에 영화 추가")}
     >
       <div className={styles.pickerHeader}>
-        <div className={styles.sourceTabs} role="group" aria-label="영화 찾기">
+        <div className={styles.sourceTabs} role="group" aria-label={t("영화 찾기")}>
           <button
             type="button"
             aria-pressed={source === "watched"}
             onClick={() => changeMovieSource("watched")}
           >
-            내가 본 영화
+            {t("내가 본 영화")}
           </button>
           <button
             type="button"
             aria-pressed={source === "search"}
             onClick={() => changeMovieSource("search")}
           >
-            전체 검색
+            {t("전체 검색")}
           </button>
         </div>
         <div className={styles.searchField}>
           <Search size={17} aria-hidden="true" />
           <input
-            aria-label={standalone ? "티어표에 추가할 영화 검색" : "리스트에 추가할 영화 검색"}
+            aria-label={standalone ? t("티어표에 추가할 영화 검색") : t("리스트에 추가할 영화 검색")}
             enterKeyHint="done"
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -927,12 +932,12 @@ export function FilmListMoviePicker({
             value={searchInput}
             maxLength={100}
             onChange={(event) => setSearchInput(event.target.value)}
-            placeholder="영화 제목 검색"
+            placeholder={t("영화 제목 검색")}
           />
           <button
             type="button"
             className={styles.clearSearch}
-            aria-label="검색어 지우기"
+            aria-label={t("검색어 지우기")}
             disabled={!searchInput}
             onClick={resetSearch}
           >
@@ -941,18 +946,18 @@ export function FilmListMoviePicker({
         </div>
       </div>
       {source === "watched" && (
-        <div className={styles.sortBar} role="group" aria-label="내가 본 영화 정렬">
+        <div className={styles.sortBar} role="group" aria-label={t("내가 본 영화 정렬")}>
           <button
             type="button"
             aria-pressed={sort.startsWith("watched")}
             aria-label={
               sort === "watched-asc"
-                ? "관람일순, 오래된 순. 최신순으로 변경"
-                : "관람일순, 최신순. 오래된 순으로 변경"
+                ? t("관람일순, 오래된 순. 최신순으로 변경")
+                : t("관람일순, 최신순. 오래된 순으로 변경")
             }
             onClick={() => setSort(sort === "watched-desc" ? "watched-asc" : "watched-desc")}
           >
-            관람일순{" "}
+            {t("관람일순")}{" "}
             {sort.startsWith("watched") &&
               (sort === "watched-desc" ? <ArrowDown size={13} /> : <ArrowUp size={13} />)}
           </button>
@@ -961,41 +966,41 @@ export function FilmListMoviePicker({
             aria-pressed={sort.startsWith("rating")}
             aria-label={
               sort === "rating-asc"
-                ? "내 별점순, 낮은 순. 높은순으로 변경"
-                : "내 별점순, 높은순. 낮은순으로 변경"
+                ? t("내 별점순, 낮은 순. 높은순으로 변경")
+                : t("내 별점순, 높은순. 낮은순으로 변경")
             }
             onClick={() => setSort(sort === "rating-desc" ? "rating-asc" : "rating-desc")}
           >
-            내 별점순{" "}
+            {t("내 별점순")}{" "}
             {sort.startsWith("rating") &&
               (sort === "rating-desc" ? <ArrowDown size={13} /> : <ArrowUp size={13} />)}
           </button>
           <button type="button" aria-pressed={sort === "title"} onClick={() => setSort("title")}>
-            가나다순
+            {t("가나다순")}
           </button>
           <button
             type="button"
             aria-pressed={sort === "recorded"}
             onClick={() => setSort("recorded")}
           >
-            최근 기록순
+            {t("최근 기록순")}
           </button>
         </div>
       )}
       {standalone && (
         <div className={styles.candidateFilterArea}>
-          <div className={styles.candidateFilters} role="group" aria-label="후보 영화 필터">
-            <select aria-label="개봉 연도" value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
-              <option value="">모든 연도</option>
-              {yearOptions.map((year) => <option key={year} value={year}>{year}년</option>)}
+          <div className={styles.candidateFilters} role="group" aria-label={t("후보 영화 필터")}>
+            <select aria-label={t("개봉 연도")} value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
+              <option value="">{t("모든 연도")}</option>
+              {yearOptions.map((year) => <option key={year} value={year}>{t("{year}년", { year: year })}</option>)}
             </select>
-            <select aria-label="장르" value={selectedGenre} onChange={(event) => setSelectedGenre(event.target.value)}>
-              <option value="">모든 장르</option>
-              {genreOptions.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+            <select aria-label={t("장르")} value={selectedGenre} onChange={(event) => setSelectedGenre(event.target.value)}>
+              <option value="">{t("모든 장르")}</option>
+              {genreOptions.map(({ label, value }) => <option key={value} value={value}>{t(label)}</option>)}
             </select>
             {(selectedYear || selectedGenre) && (
               <button type="button" className={styles.filterReset} onClick={() => { setSelectedYear(""); setSelectedGenre(""); }}>
-                초기화
+                {t("초기화")}
               </button>
             )}
           </div>
@@ -1025,31 +1030,31 @@ export function FilmListMoviePicker({
       {!standalone && (
         <>
           <div className={styles.resultMeta}>
-            <span>{matchingMovies.length}편</span>
+            <span>{t("{count}편", { count: matchingMovies.length })}</span>
             <button
               type="button"
               className={styles.textAction}
               disabled={!unselectedMovies.length}
               onClick={() => onAdd(unselectedMovies)}
             >
-              {source === "watched" ? "전체 담기" : "이 페이지 담기"}
+              {source === "watched" ? t("전체 담기") : t("이 페이지 담기")}
             </button>
           </div>
           <div key={`${source}:${deferredQuery}:${sort}:${page}`} className={styles.results}>
             {source === "search" && !searchInput.trim() ? (
-              <p className={styles.pickerMessage}>제목으로 검색해서 영화를 담아보세요.</p>
+              <p className={styles.pickerMessage}>{t("제목으로 검색해서 영화를 담아보세요.")}</p>
             ) : source === "search" && !result ? (
               <MoviePickerRowsSkeleton />
             ) : source === "search" && result?.status === "error" ? (
               <p className={styles.pickerMessage} role="alert">
                 {result.message}{" "}
                 <button type="button" onClick={retry}>
-                  다시 검색
+                  {t("다시 검색")}
                 </button>
               </p>
             ) : !matchingMovies.length ? (
               <p className={styles.pickerMessage}>
-                영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요.
+                {t("영화가 없어요. 다른 제목이나 전체 검색을 이용해 주세요.")}
               </p>
             ) : (
               <WindowedList
@@ -1057,7 +1062,7 @@ export function FilmListMoviePicker({
                 itemKey={movieKey}
                 estimate={76}
                 renderItem={renderResult}
-                label="누르면 바로 담기는 영화"
+                label={t("누르면 바로 담기는 영화")}
               />
             )}
           </div>
@@ -1068,15 +1073,15 @@ export function FilmListMoviePicker({
                 disabled={!hasSearchResults || page === 1}
                 onClick={() => setPage((p) => p - 1)}
               >
-                이전
+                {t("이전")}
               </button>
-              <span>{hasSearchResults ? `${page} 페이지` : "—"}</span>
+              <span>{hasSearchResults ? t("{page} 페이지", { page }) : "—"}</span>
               <button
                 type="button"
                 disabled={!hasSearchResults || page >= result.data.pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
               >
-                다음
+                {t("다음")}
               </button>
             </div>
           )}

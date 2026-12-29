@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useRef, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
@@ -16,6 +17,7 @@ export function TasteCardRail({ cards, onCardClick, onClose }: {
   onCardClick: (index: number) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const rail = useRef<HTMLDivElement>(null);
   const mouseDrag = useRef<MouseDrag | null>(null);
   const suppressClick = useRef(false);
@@ -49,7 +51,7 @@ export function TasteCardRail({ cards, onCardClick, onClose }: {
   }
 
   return <>
-    <div ref={rail} className={styles.rail} role="group" aria-label="취향 카드 목록"
+    <div ref={rail} className={styles.rail} role="group" aria-label={t("취향 카드 목록")}
       onKeyDown={event => {
         if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
           event.preventDefault();
@@ -103,8 +105,8 @@ export function TasteCardRail({ cards, onCardClick, onClose }: {
       </button>)}
     </div>
     {cards.length > 1 && <div className={styles.railActions}>
-      <button type="button" aria-label="이전 취향 카드" onClick={() => pageCards(-1)}><ChevronLeft size={20} /></button>
-      <button type="button" aria-label="다음 취향 카드" onClick={() => pageCards(1)}><ChevronRight size={20} /></button>
+      <button type="button" aria-label={t("이전 취향 카드")} onClick={() => pageCards(-1)}><ChevronLeft size={20} /></button>
+      <button type="button" aria-label={t("다음 취향 카드")} onClick={() => pageCards(1)}><ChevronRight size={20} /></button>
     </div>}
   </>;
 }

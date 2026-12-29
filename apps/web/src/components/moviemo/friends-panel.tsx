@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 
 import { useState } from "react";
@@ -32,6 +33,7 @@ export function FriendsPanel({
   saveWatchlist: (movieId: string) => void;
   notify: (text: string) => void;
 }) {
+  const { t } = useI18n();
   const [section, setSection] = useState("groups");
   const [groupId, setGroupId] = useState<string | null>(null);
   const [groupMovie, setGroupMovie] = useState<string | null>(null);
@@ -58,11 +60,11 @@ export function FriendsPanel({
         <div>
           <p className={styles.eyebrow}>05 / BETTER WITH FRIENDS</p>
           <h1>
-            같은 영화, <em>다른 시선.</em>
+            {t("같은 영화,")} <em>{t("다른 시선.")}</em>
           </h1>
-          <p>추천하고, 함께 보고, 끝나지 않은 이야기를 나눠요.</p>
+          <p>{t("추천하고, 함께 보고, 끝나지 않은 이야기를 나눠요.")}</p>
         </div>
-        <span className={styles.previewBadge}>예시 계정 간 체험</span>
+        <span className={styles.previewBadge}>{t("예시 계정 간 체험")}</span>
       </div>
       <div className={styles.tabs}>
         <button
@@ -70,20 +72,20 @@ export function FriendsPanel({
           onClick={() => setSection("groups")}
         >
           <Users size={16} />
-          우리의 영화방 <small>{groups.length}</small>
+          {t("우리의 영화방")} <small>{groups.length}</small>
         </button>
         <button
           className={section === "inbox" ? styles.activeTab : ""}
           onClick={() => setSection("inbox")}
         >
           <Mail size={16} />
-          받은 추천 <small>{recommendations.length}</small>
+          {t("받은 추천")} <small>{recommendations.length}</small>
         </button>
         <button
           className={section === "friends" ? styles.activeTab : ""}
           onClick={() => setSection("friends")}
         >
-          친구 <small>{friends.length}</small>
+          {t("친구")} <small>{friends.length}</small>
         </button>
       </div>
       {section === "groups" && (
@@ -113,7 +115,7 @@ export function FriendsPanel({
                   </div>
                   <h2>{g.name}</h2>
                   <p>
-                    우리 모두 본 영화 <strong>{common.length}편</strong>
+                    {t("우리 모두 본 영화")} <strong>{t("{count}편", { count: common.length })}</strong>
                   </p>
                   <div className={styles.miniPosters}>
                     {common.slice(0, 4).map((m) => (
@@ -128,23 +130,22 @@ export function FriendsPanel({
                     ))}
                   </div>
                   <span className={styles.groupEnter}>
-                    우리의 이야기 열기 <span>↗</span>
+                    {t("우리의 이야기 열기")} <span>↗</span>
                   </span>
                 </button>
               );
             })}
             <button className={styles.newGroup} onClick={() => setCreating(true)}>
               <Plus size={30} />
-              <strong>새 영화방 만들기</strong>
-              <span>친구들과 취향을 모아보세요.</span>
+              <strong>{t("새 영화방 만들기")}</strong>
+              <span>{t("친구들과 취향을 모아보세요.")}</span>
             </button>
           </div>
           <div className={styles.friendNote}>
             <span>TOGETHER, IN SCENES.</span>
             <p>
-              ‘모두 본 영화’는 각자 본 기록이 겹치는 영화예요.
-              <br />
-              한날한시에 만나지 않아도, 이야기는 함께할 수 있으니까.
+              {t("‘모두 본 영화’는 각자 본 기록이 겹치는 영화예요.")}<br />
+              {t("한날한시에 만나지 않아도, 이야기는 함께할 수 있으니까.")}
             </p>
           </div>
         </>
@@ -152,8 +153,8 @@ export function FriendsPanel({
       {section === "inbox" && (
         <div className={styles.recommendations}>
           {recommendations.length === 0 && (
-            <Empty title="아직 도착한 추천이 없어요">
-              친구 계정으로 전환해 첫 영화를 추천해 보세요.
+            <Empty title={t("아직 도착한 추천이 없어요")}>
+              {t("친구 계정으로 전환해 첫 영화를 추천해 보세요.")}
             </Empty>
           )}
           {[...recommendations].reverse().map((r) => {
@@ -172,7 +173,7 @@ export function FriendsPanel({
                   height={450}
                   sizes="(max-width: 640px) 45vw, 240px"
                   src={movie.poster}
-                  alt={`${movie.title} 포스터`}
+                  alt={t("{title} 포스터", { title: movie.title })}
                 />
                 <div>
                   <span className={styles.eyebrow}>
@@ -180,9 +181,9 @@ export function FriendsPanel({
                   </span>
                   <h2>{movie.title}</h2>
                   <p>
-                    {r.from}의 별점 <strong>★ {r.score?.toFixed(1) ?? "미정"}</strong>
+                    {t("{name}의 별점", { name: r.from })} <strong>★ {r.score?.toFixed(1) ?? t("미정")}</strong>
                   </p>
-                  <blockquote>{r.note || "같이 이야기하고 싶은 영화라서."}</blockquote>
+                  <blockquote>{r.note || t("같이 이야기하고 싶은 영화라서.")}</blockquote>
                   <div className={styles.buttonRow}>
                     <button
                       className={styles.outlineButton}
@@ -190,10 +191,10 @@ export function FriendsPanel({
                       disabled={saved}
                     >
                       {saved ? <Check size={15} /> : <Plus size={15} />}
-                      {saved ? "보고 싶은 영화에 저장됨" : "보고 싶은 영화에 추가"}
+                      {saved ? t("보고 싶은 영화에 저장됨") : t("보고 싶은 영화에 추가")}
                     </button>
                     <button className={styles.blackButton} onClick={() => openMovie(movie)}>
-                      {watched ? "내 기록 보기" : "봤어요 · 기록하기"}
+                      {watched ? t("내 기록 보기") : t("봤어요 · 기록하기")}
                       <ArrowUpRight size={16} />
                     </button>
                   </div>
@@ -209,7 +210,7 @@ export function FriendsPanel({
             <div className={styles.request} key={f.from}>
               <Avatar id={f.from} small />
               <p>
-                <strong>{f.from}</strong>님이 친구가 되고 싶어 해요.
+                <strong>{f.from}</strong>{t("님이 친구가 되고 싶어 해요.")}
               </p>
               <button
                 className={styles.blackButton}
@@ -222,10 +223,10 @@ export function FriendsPanel({
                         : item,
                     ),
                   }));
-                  notify("친구가 되었어요.");
+                  notify(t("친구가 되었어요."));
                 }}
               >
-                수락
+                {t("수락")}
               </button>
             </div>
           ))}
@@ -248,15 +249,15 @@ export function FriendsPanel({
                     <Avatar id={a.id} />
                     <h2>{a.name}</h2>
                     <p>{a.bio}</p>
-                    <small>둘 다 본 영화 {common.length}편</small>
+                    <small>{t("둘 다 본 영화 {count}편", { count: common.length })}</small>
                     <div className={styles.buttonRow}>
                       <button className={styles.outlineButton} onClick={() => setCompare(a.id)}>
-                        취향 비교 <ArrowUpRight size={15} />
+                        {t("취향 비교")} <ArrowUpRight size={15} />
                       </button>
                       {isFriend ? (
                         <span className={styles.friendStatus}>
                           <Check size={15} />
-                          친구
+                          {t("친구")}
                         </span>
                       ) : (
                         <button
@@ -270,10 +271,10 @@ export function FriendsPanel({
                                 { from: s.userId, to: a.id, accepted: false },
                               ],
                             }));
-                            notify("친구 요청을 보냈어요. 상대 예시 계정에서 수락할 수 있어요.");
+                            notify(t("친구 요청을 보냈어요. 상대 예시 계정에서 수락할 수 있어요."));
                           }}
                         >
-                          {pending ? "요청 대기 중" : "친구 요청"}
+                          {pending ? t("요청 대기 중") : t("친구 요청")}
                         </button>
                       )}
                     </div>
@@ -284,7 +285,7 @@ export function FriendsPanel({
         </>
       )}
       {creating && (
-        <Modal title="우리의 영화방 만들기" onClose={() => setCreating(false)}>
+        <Modal title={t("우리의 영화방 만들기")} onClose={() => setCreating(false)}>
           <form
             className={styles.recordForm}
             onSubmit={(e) => {
@@ -304,29 +305,28 @@ export function FriendsPanel({
               setGroupId(id);
               setGroupName("");
               setMembers([]);
-              notify("새 영화방을 만들었어요.");
+              notify(t("새 영화방을 만들었어요."));
             }}
           >
             <label className={styles.reviewLabel}>
-              영화방 이름
-              <input
-                aria-label="영화방 이름"
+              {t("영화방 이름")}<input
+                aria-label={t("영화방 이름")}
                 value={groupName}
                 maxLength={40}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder="예: 금요일엔 영화"
+                placeholder={t("예: 금요일엔 영화")}
                 required
               />
             </label>
-            <span className={styles.fieldLabel}>함께할 친구</span>
-            {friends.length === 0 && <p>먼저 친구 요청을 보내고 수락해 주세요.</p>}
+            <span className={styles.fieldLabel}>{t("함께할 친구")}</span>
+            {friends.length === 0 && <p>{t("먼저 친구 요청을 보내고 수락해 주세요.")}</p>}
             {friends.map((id) => (
               <label className={styles.memberChoice} key={id}>
                 <Avatar id={id} small />
                 <strong>{id}</strong>
                 <input
                   type="checkbox"
-                  aria-label={`${id} 초대`}
+                  aria-label={t("{id} 초대", { id })}
                   checked={members.includes(id)}
                   onChange={(e) =>
                     setMembers((v) => (e.target.checked ? [...v, id] : v.filter((x) => x !== id)))
@@ -335,7 +335,7 @@ export function FriendsPanel({
               </label>
             ))}
             <button className={styles.redButton} disabled={!groupName.trim() || !members.length}>
-              영화방 만들기 <Plus size={17} />
+              {t("영화방 만들기")} <Plus size={17} />
             </button>
           </form>
         </Modal>
@@ -358,7 +358,7 @@ export function FriendsPanel({
                 setGroupMovie(null);
               }}
             >
-              모두 본 영화
+              {t("모두 본 영화")}
             </button>
             <button
               className={groupFilter === "some" ? styles.selectedChip : ""}
@@ -367,7 +367,7 @@ export function FriendsPanel({
                 setGroupMovie(null);
               }}
             >
-              일부가 본 영화
+              {t("일부가 본 영화")}
             </button>
             <button
               className={groupFilter === "none" ? styles.selectedChip : ""}
@@ -376,7 +376,7 @@ export function FriendsPanel({
                 setGroupMovie(null);
               }}
             >
-              아직 아무도 안 본 영화
+              {t("아직 아무도 안 본 영화")}
             </button>
           </div>
           <div className={styles.groupFilms}>
@@ -405,7 +405,7 @@ export function FriendsPanel({
                   <span>
                     {m.title}
                     <small>
-                      {seenBy(m.id, group.members).length}/{group.members.length}명 관람
+                      {t("{seen}/{count}명 관람", { seen: seenBy(m.id, group.members).length, count: group.members.length })}
                     </small>
                   </span>
                 </button>
@@ -419,8 +419,8 @@ export function FriendsPanel({
                 ? count === 0
                 : count > 0 && count < group.members.length;
           }).length === 0 && (
-            <Empty title="이 조건에 맞는 영화가 없어요">
-              다른 탭에서도 우리 취향을 찾아보세요.
+            <Empty title={t("이 조건에 맞는 영화가 없어요")}>
+              {t("다른 탭에서도 우리 취향을 찾아보세요.")}
             </Empty>
           )}
           {groupFilm ? (
@@ -436,7 +436,7 @@ export function FriendsPanel({
                     <span key={id}>
                       {id}{" "}
                       <strong>
-                        {log ? `★ ${log.rating?.toFixed(1) ?? "미정"}` : "아직 안 봄"}
+                        {log ? `★ ${log.rating?.toFixed(1) ?? t("미정")}` : t("아직 안 봄")}
                       </strong>
                     </span>
                   );
@@ -468,13 +468,13 @@ export function FriendsPanel({
               />
             </div>
           ) : (
-            <p className={styles.helper}>포스터를 눌러 영화별 대화를 열어보세요.</p>
+            <p className={styles.helper}>{t("포스터를 눌러 영화별 대화를 열어보세요.")}</p>
           )}
         </Modal>
       )}
       {compare && (
         <Modal title={`${state.userId} & ${compare}`} onClose={() => setCompare(null)} wide>
-          <p className={styles.muted}>둘 다 본 영화에서 우리의 취향을 비교해요.</p>
+          <p className={styles.muted}>{t("둘 다 본 영화에서 우리의 취향을 비교해요.")}</p>
           <div className={styles.compareList}>
             {myLogs
               .filter((log) =>
@@ -500,11 +500,11 @@ export function FriendsPanel({
                     <strong>{movie.title}</strong>
                     <span>
                       {state.userId}
-                      <b>★ {log.rating?.toFixed(1) ?? "미정"}</b>
+                      <b>★ {log.rating?.toFixed(1) ?? t("미정")}</b>
                     </span>
                     <span>
                       {compare}
-                      <b>★ {other?.rating?.toFixed(1) ?? "미정"}</b>
+                      <b>★ {other?.rating?.toFixed(1) ?? t("미정")}</b>
                     </span>
                   </div>
                 );
@@ -512,7 +512,7 @@ export function FriendsPanel({
           </div>
           {!myLogs.some((log) =>
             state.logs.some((l) => l.userId === compare && l.movieId === log.movieId),
-          ) && <Empty title="아직 겹치는 영화가 없어요">첫 영화를 추천하며 시작해 보세요.</Empty>}
+          ) && <Empty title={t("아직 겹치는 영화가 없어요")}>{t("첫 영화를 추천하며 시작해 보세요.")}</Empty>}
         </Modal>
       )}
     </section>

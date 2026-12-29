@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
-// 빌드마다 파일 이름이 달라지므로 접근성 이름과 리소스 경로로 탭 코드를 구분한다.
+// 번역 사전에도 버튼 이름이 있으므로 요소 ID, 번역 호출, 리소스 경로로 탭 코드를 구분한다.
 export async function checkTabCodeLoading(page, base) {
   async function checkGuestLoginDestination(expectedPath) {
     const destination = await page.$eval('header a[href^="/login"]', link =>
@@ -25,11 +25,11 @@ export async function checkTabCodeLoading(page, base) {
   page.on("response", collectScript);
   try {
     await page.goto(new URL("/app#collection", base).href, { waitUntil: "domcontentloaded" });
-    const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
-    const accessibleName = await search.evaluate(input => input.getAttribute("aria-label"));
+    await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
+    const collectionHistoryId = "log-history-";
     await checkGuestLoginDestination("/app#collection");
     const figureLoader = "/glass-figure/glass-figure.js";
-    assert.equal(await countScriptsContaining(accessibleName), 1, "Direct entry and rendering share the collection code");
+    assert.equal(await countScriptsContaining(collectionHistoryId), 1, "Direct entry and rendering share the collection code");
     assert.equal(await countScriptsContaining(figureLoader), 0, "Collection does not download the character loader");
 
     await page.locator('nav a[href="#discover"]').click();
@@ -38,7 +38,7 @@ export async function checkTabCodeLoading(page, base) {
     assert.equal(await countScriptsContaining(figureLoader), 1, "Switching to discovery loads the character once");
     assert.equal(await countScriptsContaining("data-appearance-picker"), 0, "Appearance controls stay on settings");
     assert.equal(await countScriptsContaining("/api/archive/discovery"), 0, "Guests skip the personal archive client");
-    assert.equal(await countScriptsContaining("다음 카드"), 0, "Guests skip the personal taste detail controls");
+    assert.equal(await countScriptsContaining('("다음 카드")'), 0, "Guests skip the personal taste detail controls");
 
     const publicFeedPath = "/api/public/social";
     assert.equal(await countScriptsContaining(publicFeedPath), 0, "Discovery does not load the public feed");
@@ -51,7 +51,7 @@ export async function checkTabCodeLoading(page, base) {
     assert.equal(await countScriptsContaining(publicFeedPath), 1, "Friends loads one copy of the public feed");
     await page.locator('nav a[href="#collection"]').click();
     await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });
-    assert.equal(await countScriptsContaining(accessibleName), 1, "Returning to collection reuses its code");
+    assert.equal(await countScriptsContaining(collectionHistoryId), 1, "Returning to collection reuses its code");
   } finally {
     page.off("response", collectScript);
   }

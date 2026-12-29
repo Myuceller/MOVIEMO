@@ -16,7 +16,7 @@ npm run launch:check
 | DB 필수 | `DATABASE_URL`이 PostgreSQL 주소여야 한다. Supabase 기본 도메인과 직접 연결 주소 또는 풀러 계정명에서 프로젝트 ID를 식별할 수 있으면 두 ID를 대조한다. 그 외 주소는 수동 확인으로 표시한다. |
 | 영화·정책 필수 | `TMDB_READ_ACCESS_TOKEN`은 Bearer 접두사 없이 입력한다. `POLICY_OPERATOR_NAME`의 입력 여부와 `POLICY_CONTACT_EMAIL`의 이메일 형식을 확인한다. |
 | 공개 변수 | 알려진 서버 전용 키 이름이나 동일한 비밀 값이 `NEXT_PUBLIC_`, `EXPO_PUBLIC_` 변수에 잘못 들어가면 오류를 낸다. 전체 저장소나 빌드 산출물을 스캔하는 기능은 없다. |
-| 대표 주소·앱 | `NEXT_PUBLIC_SITE_URL`을 비우면 기존 무비모 대표 주소를 사용한다. `EXPO_PUBLIC_API_URL`이 없으면 앱 확인을 보류한다. 지정했다면 HTTPS 주소 형식을 검사하고 대표 주소와 비교한다. 앱 Supabase 주소나 공개 키를 따로 지정했다면 웹 설정과 비교한다. |
+| 대표 주소·앱 | `NEXT_PUBLIC_SITE_URL`을 비우면 `https://moviemo.app`을 사용한다. `EXPO_PUBLIC_API_URL`이 없으면 앱 확인을 보류한다. 지정했다면 HTTPS 주소 형식을 검사하고 대표 주소와 비교한다. 앱 Supabase 주소나 공개 키를 따로 지정했다면 웹 설정과 비교한다. |
 | 카카오 사용 시 | `KAKAO_ADMIN_KEY`와 숫자 형태의 `KAKAO_APP_ID`가 필요하다. 누락 시 검토 항목으로 표시한다. 실제 카카오 앱과 연결된 키인지, 웹훅이 도착하는지는 별도로 확인한다. |
 | 선택 통계 | PostHog를 쓰면 `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`과 `NEXT_PUBLIC_POSTHOG_HOST`를 함께 설정한다. 수집 주소가 개인정보 처리방침에 안내된 미국과 다른 경우 검토 항목으로 표시한다. |
 

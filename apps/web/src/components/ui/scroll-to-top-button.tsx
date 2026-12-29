@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import styles from "./scroll-to-top-button.module.css";
@@ -9,6 +10,7 @@ const SHOW_AFTER_SCROLL_PX = 600;
 
 /** A round button in the bottom right corner that brings a long page back to its top. */
 export function ScrollToTopButton() {
+  const { t } = useI18n();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function ScrollToTopButton() {
     type="button"
     className={styles.button}
     data-visible={isVisible}
-    aria-label="맨 위로"
+    aria-label={t("맨 위로")}
     tabIndex={isVisible ? 0 : -1}
     aria-hidden={!isVisible}
     onClick={scrollToTop}

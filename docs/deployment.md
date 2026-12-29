@@ -2,9 +2,9 @@
 
 `.github/workflows/ci-cd.yml`에서 검사와 운영 배포를 관리합니다.
 
-저장소는 [Myuceller/MOVIEMO](https://github.com/Myuceller/MOVIEMO), Vercel 프로젝트는 `moviemo`, 대표 주소는 [무비모](https://moviemo-app.vercel.app)입니다. `NEXT_PUBLIC_SITE_URL`을 직접 설정한 환경에서도 같은 주소를 사용합니다. 로그인에 필요한 주소는 [Supabase 설정](supabase.md#2-로그인-설정)을 따릅니다.
+저장소는 [Myuceller/MOVIEMO](https://github.com/Myuceller/MOVIEMO), Vercel 프로젝트는 `moviemo`, 대표 주소는 [무비모](https://moviemo.app)입니다. Vercel의 **Settings → Domains**에서 `moviemo.app`을 Production에 연결하고 `www.moviemo.app`은 경로와 쿼리를 유지해 대표 주소로 영구 리디렉션합니다. 로그인에 필요한 주소는 [Supabase 설정](supabase.md#2-로그인-설정)을 따릅니다.
 
-기존 주소 `https://scenelog-nine.vercel.app`도 같은 배포를 제공합니다. 일지·사진과 티어표 초안은 브라우저에서 도메인별로 보관하므로 이전 주소를 강제 전환하지 않습니다. 이전 주소에서 저장한 자료는 그 주소에서 열고 백업할 수 있습니다.
+기존 주소 `https://moviemo-app.vercel.app`과 `https://scenelog-nine.vercel.app`도 같은 운영 배포를 제공합니다. 일지·사진과 티어표 초안은 브라우저가 도메인별로 보관하므로 기존 주소는 강제 전환하지 않습니다. 이전 주소에서 저장한 자료는 그 주소에서 열고 백업할 수 있습니다.
 
 | 이벤트 | 동작 |
 | --- | --- |
@@ -15,7 +15,7 @@
 
 GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 운영 후보를 만듭니다. 재실행 시에도 빌드 캐시를 활용하면서 검사를 다시 수행합니다. 검사와 빌드가 끝나면 원격 main의 최신 커밋과 실행 중인 커밋을 비교합니다. 검사 실패나 main 변경 시 기존 운영 사이트가 유지됩니다.
 
-커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo-app.vercel.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
+커밋이 일치하면 `scripts/promote-vercel.mjs`가 지정된 Vercel 팀에서 운영 후보의 프로젝트와 빌드 상태를 확인하고 [운영 전환 API](https://vercel.com/docs/rest-api/projects/point-production-traffic-to-a-given-deployment)를 한 번 호출합니다. `moviemo.app`이 해당 배포 ID를 가리켜야 성공으로 처리합니다. 전환 요청 이후 확인 단계에서 실패한 경우 Vercel에서 현재 연결된 배포를 확인합니다.
 
 ## 앱과 웹을 함께 출시할 때
 
@@ -38,6 +38,7 @@ GitHub Actions가 `vercel deploy --prod --skip-domain --force --with-cache`로 �
 
 Vercel **moviemo → Settings → Environment Variables**에서 다음 값의 **Production** 적용을 확인합니다.
 
+- `NEXT_PUBLIC_SITE_URL=https://moviemo.app` — 생략하면 같은 주소를 사용합니다. 변경하면 운영 버전을 다시 빌드해 대표 URL과 사이트맵을 갱신합니다.
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `POLICY_OPERATOR_NAME`, `POLICY_CONTACT_EMAIL` — [약관과 개인정보 처리방침에 공개할 이름과 이메일](policy-operations.md#공개할-운영자-정보-설정)
@@ -77,10 +78,18 @@ API 실행 지역은 루트 `vercel.json`의 `"regions": ["sin1"]`로 지정합�
 
 1. GitHub **Actions → CI / Vercel**에서 `Quality checks`, `Deploy production` 결과를 확인합니다.
 2. 성공한 실행 요약의 배포 주소를 열고 로그인·영화 조회·기록 읽기/저장을 확인합니다.
-3. 환경변수 수정 후에는 Actions에서 최신 main 실행을 다시 실행하거나 수동 실행합니다.
-4. `main has changed`로 실패한 이전 실행은 재시도하지 않고 최신 main 실행을 확인합니다.
+3. 배포에 성공하면 아래 절차에 따라 [패치노트](patch-notes.md)를 갱신합니다.
+4. 환경변수 수정 후에는 Actions에서 최신 main 실행을 다시 실행하거나 수동 실행합니다.
+5. `main has changed`로 실패한 이전 실행은 재시도하지 않고 최신 main 실행을 확인합니다.
 
 Supabase Authentication의 Site URL과 Redirect URLs에는 운영 사이트 주소와 `/auth/callback`, `/auth/reset-password`를 등록합니다.
+
+### 운영 배포 후 패치노트
+
+1. [CI / Vercel 실행 내역](https://github.com/Myuceller/MOVIEMO/actions/workflows/ci-cd.yml)에서 `main`의 `Deploy production` 작업이 성공했는지 확인합니다. 병합일과 배포일이 다르면 성공한 실행의 완료 시각을 한국 시간으로 적습니다. 기기 테스트와 앱 스토어 출시는 웹 배포와 구분합니다.
+2. [패치노트](patch-notes.md)의 마지막 성공 버전과 이번 버전을 비교합니다. `git log --no-merges --oneline 이전SHA..이번SHA`로 변경을 찾고 `git diff 이전SHA 이번SHA`로 실제 반영된 내용을 확인합니다. 실패하거나 취소된 배포의 변경은 이후 성공한 버전에 포함됐을 때 한 번만 적습니다.
+3. 최신 날짜를 맨 위에 두고 같은 날의 배포는 `### HH:MM · 제목`으로 구분합니다. 어떤 화면에서 무엇을 할 수 있게 됐는지, 어떤 불편을 고쳤는지 적고 실행 링크와 PR 또는 커밋 링크를 붙입니다. 내부 정비나 같은 버전 재배포, 이전 버전 복구는 따로 표시합니다.
+4. 같은 실행 링크가 이미 있다면 해당 항목을 갱신합니다. 패치노트는 다음 변경과 함께 반영하고, 기록만을 위해 운영 배포를 다시 시작하지 않습니다.
 
 ### 운영 DB 검사 실패 시
 

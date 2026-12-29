@@ -1,4 +1,4 @@
-import { authenticateMember } from "@/server/auth/authenticate";
+import { verifyMemberOrGuest } from "@/server/auth/authenticate";
 import { curatedLists } from "@/server/film-lists/curated";
 import { createDiscoveryRepository } from "@/server/film-lists/discovery";
 
@@ -8,5 +8,5 @@ export type ListContext = { params: Promise<{ id: string }> };
 
 export async function getViewerId(request: Request) {
   if (!request.headers.has("authorization")) return null;
-  return (await authenticateMember(request)).id;
+  return (await verifyMemberOrGuest(request)).id;
 }

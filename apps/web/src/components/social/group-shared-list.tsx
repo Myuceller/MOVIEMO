@@ -1,4 +1,7 @@
 "use client";
+
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ListFilms } from "@/components/moviemo/film-list-gallery";
 import { BackIcon } from "@/components/ui/back-icon";
@@ -16,6 +19,7 @@ export function GroupSharedList({ groupId, userId, listId, onBack, onMovie }: {
   onBack: () => void;
   onMovie: (movie: ArchiveMovie) => void;
 }) {
+  const { t } = useI18n();
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const [list, setList] = useState<FilmList | null>(null);
   const [error, setError] = useState("");
@@ -35,7 +39,7 @@ export function GroupSharedList({ groupId, userId, listId, onBack, onMovie }: {
       })
       .catch(error => {
         if (controller.signal.aborted) return;
-        setError(error instanceof Error ? error.message : "리스트를 불러오지 못했어요.");
+        setError(error instanceof Error ? error.message : defineMessage("리스트를 불러오지 못했어요."));
       });
     return () => controller.abort();
   }, [groupId, userId, listId, retryCount]);
@@ -48,18 +52,18 @@ export function GroupSharedList({ groupId, userId, listId, onBack, onMovie }: {
   return <div className={styles.screen}>
     <div className={styles.top}>
       <button type="button" ref={backButtonRef} className={styles.back} onClick={onBack}>
-        <BackIcon /> 리스트
+        <BackIcon /> {" "}{t("리스트")}
       </button>
     </div>
-    {!listId && <p role="alert" className={styles.alert}>더 이상 공유되지 않는 리스트예요.</p>}
+    {!listId && <p role="alert" className={styles.alert}>{t("더 이상 공유되지 않는 리스트예요.")}</p>}
     {listId && error && <p role="alert" className={styles.alert}>
-      {error} <button type="button" className={styles.link} onClick={retry}>다시 시도</button>
+      {t(error)} <button type="button" className={styles.link} onClick={retry}>{t("다시 시도")}</button>
     </p>}
-    {listId && !error && !list && <LoadingIndicator size="small" label="리스트를 불러오는 중…" />}
+    {listId && !error && !list && <LoadingIndicator size="small" label={t("리스트를 불러오는 중…")} />}
     {listId && list && <>
       <header className={styles.sharedListHeader}>
         <h1>{list.title}</h1>
-        <p>{list.items.length}편 · {list.ownerName}</p>
+        <p>{t("{count}편", { count: list.items.length })} · {list.ownerName}</p>
         {list.description && <p className={styles.sharedListDescription}>{list.description}</p>}
       </header>
       <ListFilms list={list} onOpen={onMovie} />

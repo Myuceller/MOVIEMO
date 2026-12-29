@@ -17,7 +17,9 @@ export interface WatchService {
   logoUrl: string | null;
 }
 
-export interface KoreanWatchAvailability {
+export interface WatchAvailability {
+  /** 조회한 국가의 두 자리 코드. 이전 버전의 한국 응답에는 없을 수 있다. */
+  region?: string;
   checkedAt: string;
   expiresAt: string;
   subscriptions: WatchProvider[];
@@ -29,11 +31,17 @@ export interface KoreanWatchAvailability {
   usesWatchmode?: true;
 }
 
-export interface KoreanMovieWatchAvailability extends KoreanWatchAvailability {
+export interface MovieWatchAvailability extends WatchAvailability {
   justWatchUrl: string | null;
+  /** 현지 극장 개봉일. 개봉 정보가 없으면 null, 조회하지 않았거나 실패하면 생략한다. */
+  theatricalReleaseDate?: string | null;
 }
 
+export type KoreanWatchAvailability = WatchAvailability;
+export type KoreanMovieWatchAvailability = MovieWatchAvailability;
+
 export interface WatchlistAvailabilityResponse {
+  region?: string;
   // Null is a lookup failure. A successful lookup may return empty provider lists.
-  movies: Record<string, KoreanWatchAvailability | null>;
+  movies: Record<string, WatchAvailability | null>;
 }

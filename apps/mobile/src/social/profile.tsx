@@ -1,3 +1,5 @@
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
 import { File } from "expo-file-system";
 import { Alert, Pressable, Share, Text, TextInput, View } from "react-native";
@@ -11,16 +13,15 @@ import { pickPhoto } from "./photo";
 import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests";
 import { Action, Avatar, Choices, confirmAction, useSocialStyles } from "./ui";
 
-const visibilityLabels: Record<CollectionVisibility, string> = {
-  private: "나만 보기",
-  friends: "친구에게만",
-  public: "전체 공개",
-};
+function useVisibilityLabels(): Record<CollectionVisibility, string> {
+  const { t } = useI18n();
+  return { private: t("나만 보기"), friends: t("친구에게만"), public: t("전체 공개") };
+}
 
 const visibilityDescriptions: Record<CollectionVisibility, string> = {
-  private: "내 별점과 리뷰를 나만 볼 수 있어요.",
-  friends: "수락한 친구가 내 별점과 리뷰를 볼 수 있어요.",
-  public: "로그인하지 않은 사람도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.",
+  private: defineMessage("내 별점과 리뷰를 나만 볼 수 있어요."),
+  friends: defineMessage("수락한 친구가 내 별점과 리뷰를 볼 수 있어요."),
+  public: defineMessage("로그인하지 않은 사람도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요."),
 };
 
 export function VisibilityLine({ profile }: { profile?: OwnProfile }) {
@@ -35,7 +36,10 @@ export function VisibilityLine({ profile }: { profile?: OwnProfile }) {
 }
 
 function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange: () => void }) {
+  const visibilityLabels = useVisibilityLabels();
+  const { t } = useI18n();
   const styles = useSocialStyles();
+  const { isMember } = useAccount();
   const [expanded, setExpanded] = useState(false);
   const { save, saving } = useMutation();
 
@@ -52,7 +56,7 @@ function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange
       void changeVisibility(visibility);
       return;
     }
-    confirmAction("기록 공개 범위 변경", visibilityDescriptions[visibility] + " 이전 기록에도 적용돼요.",
+    confirmAction(t("기록 공개 범위 변경"), t(visibilityDescriptions[visibility]) + " " + t("이전 기록에도 적용돼요."),
       () => changeVisibility(visibility), "default");
   }
 
@@ -64,14 +68,14 @@ function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange
         onPress={() => setExpanded(!expanded)}
         style={[styles.row, { minHeight: 44 }]}
       >
-        <Text style={styles.caption}>내 기록 공개</Text>
+        <Text style={styles.caption}>{t("내 기록 공개")}</Text>
         <Text style={[styles.label, styles.grow]}>{visibilityLabels[profile.collectionVisibility]}</Text>
         <Text style={styles.title}>{expanded ? "⌄" : "›"}</Text>
       </Pressable>
       {expanded && (
         <View style={styles.card}>
-          <Text style={styles.label}>내 기록 공개 범위</Text>
-          <Text style={styles.note}>{visibilityDescriptions[profile.collectionVisibility]}</Text>
+          <Text style={styles.label}>{t("내 기록 공개 범위")}</Text>
+          <Text style={styles.note}>{t(visibilityDescriptions[profile.collectionVisibility])}</Text>
           <Choices
             labels={visibilityLabels}
             selected={profile.collectionVisibility}
@@ -80,7 +84,7 @@ function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange
               if (visibility !== profile.collectionVisibility) confirmVisibility(visibility);
             }}
           />
-          <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>
+          {isMember && <Text style={styles.caption}>{t("영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.")}</Text>}
         </View>
       )}
     </>
@@ -94,12 +98,14 @@ interface ProfileEditorProps {
 }
 
 export function ProfileEditor({ profile, showAchievements, onCollection }: ProfileEditorProps) {
+  const visibilityLabels = useVisibilityLabels();
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
   const [visibility, setVisibility] = useState(profile.collectionVisibility);
   const [savedProfile, setSavedProfile] = useState(profile);
-  const { origin } = useAccount();
+  const { origin, isMember } = useAccount();
   const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
   const { save, saving } = useMutation();
   const changes = getProfileChanges(savedProfile, { displayName, collectionVisibility: visibility });
@@ -108,7 +114,7 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
     try {
       await Share.share({ message: origin + "/people/" + encodeURIComponent(profile.id) });
     } catch {
-      Alert.alert("프로필 링크를 공유하지 못했어요.");
+      Alert.alert(t("프로필 링크를 공유하지 못했어요."));
     }
   }
 
@@ -119,7 +125,7 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
     setSavedProfile(updated);
     setDisplayName(updated.displayName);
     setVisibility(selected => selected === visibility ? updated.collectionVisibility : selected);
-    Alert.alert("프로필을 저장했어요.");
+    Alert.alert(t("프로필을 저장했어요."));
   }
 
   function confirmSave() {
@@ -127,9 +133,9 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
       void saveProfile();
       return;
     }
-    Alert.alert("기록 공개 범위 변경", visibilityDescriptions[visibility] + " 이전 기록에도 적용돼요.", [
-      { text: "취소", style: "cancel" },
-      { text: "저장", onPress: saveProfile },
+    Alert.alert(t("기록 공개 범위 변경"), t(visibilityDescriptions[visibility]) + " " + t("이전 기록에도 적용돼요."), [
+      { text: t("취소"), style: "cancel" },
+      { text: t("저장"), onPress: saveProfile },
     ]);
   }
 
@@ -160,28 +166,30 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
         <View style={styles.row}>
           <Avatar name={displayName || savedProfile.displayName} uri={avatarUrl} titleId={equippedTitle} size={72} />
           <View style={styles.grow}>
-            <Text style={styles.accent}>{findAchievement(equippedTitle).title}</Text>
+            <Text style={styles.accent}>{t(findAchievement(equippedTitle).title)}</Text>
             <Text style={styles.title}>{displayName || savedProfile.displayName}</Text>
           </View>
         </View>
         <RecordStatistics disabled={saving} onCollection={filter => {
           if (!changes) return onCollection(filter);
-          Alert.alert("저장하지 않은 프로필 변경 사항이 있어요.", "변경 사항을 버리고 기록을 볼까요?", [
-            { text: "계속 편집", style: "cancel" },
-            { text: "기록 보기", style: "destructive", onPress: () => onCollection(filter) },
+          Alert.alert(t("저장하지 않은 프로필 변경 사항이 있어요."), t("변경 사항을 버리고 기록을 볼까요?"), [
+            { text: t("계속 편집"), style: "cancel" },
+            { text: t("기록 보기"), style: "destructive", onPress: () => onCollection(filter) },
           ]);
         }} />
-        <View style={styles.wrap}>
-          <Action label="사진 변경" disabled={saving} onPress={changeAvatar} />
-          {!!avatarUrl && (
-            <Action
-              label="사진 삭제"
-              disabled={saving}
-              onPress={() => confirmAction("사진 삭제", "기본 프로필로 돌아갈까요?", removeAvatar)}
-            />
-          )}
-        </View>
-        <Text style={styles.caption}>공개 닉네임</Text>
+        {isMember && (
+          <View style={styles.wrap}>
+            <Action label={t("사진 변경")} disabled={saving} onPress={changeAvatar} />
+            {!!avatarUrl && (
+              <Action
+                label={t("사진 삭제")}
+                disabled={saving}
+                onPress={() => confirmAction(t("사진 삭제"), t("기본 프로필로 돌아갈까요?"), removeAvatar)}
+              />
+            )}
+          </View>
+        )}
+        <Text style={styles.caption}>{t("공개 닉네임")}</Text>
         <TextInput
           style={styles.field}
           value={displayName}
@@ -189,53 +197,55 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
           editable={!saving}
           onChangeText={setDisplayName}
           autoCorrect={false}
-          accessibilityLabel="공개 닉네임"
+          accessibilityLabel={t("공개 닉네임")}
         />
-        <Text style={styles.label}>컬렉션 공개 범위</Text>
-        <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>
+        <Text style={styles.caption}>{t("기록을 나만 보기로 설정해도 다른 사람이 이 닉네임으로 나를 찾을 수 있어요.")}</Text>
+        <Text style={styles.label}>{t("컬렉션 공개 범위")}</Text>
+        {isMember && <Text style={styles.caption}>{t("영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.")}</Text>}
         <Choices labels={visibilityLabels} selected={visibility} disabled={saving} onSelect={setVisibility} />
-        <Text style={styles.note} accessibilityLiveRegion="polite">{visibilityDescriptions[visibility]}</Text>
+        <Text style={styles.note} accessibilityLiveRegion="polite">{t(visibilityDescriptions[visibility])}</Text>
         <Action
-          label="프로필 저장"
+          label={t("프로필 저장")}
           primary
           disabled={!changes || saving}
           onPress={confirmSave}
         />
         {savedProfile.collectionVisibility === "public" && visibility === "public" && (
-          <Action label="공개 프로필 링크 공유" onPress={shareProfile} disabled={saving} />
+          <Action label={t("공개 프로필 링크 공유")} onPress={shareProfile} disabled={saving} />
         )}
       </View>
-      <ProfileLists />
+      {isMember && <ProfileLists />}
     </>
   );
 }
 
 function ProfileLists() {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const { onOpenList, onOpenTier } = useAccount();
   const [open, setOpen] = useState<"lists" | "tiers">();
   return (
     <>
       <View style={styles.wrap}>
-        <Action label="내 리스트" selected={open === "lists"} onPress={() => setOpen(open === "lists" ? undefined : "lists")} />
-        <Action label="내 티어표" selected={open === "tiers"} onPress={() => setOpen(open === "tiers" ? undefined : "tiers")} />
+        <Action label={t("내 리스트")} selected={open === "lists"} onPress={() => setOpen(open === "lists" ? undefined : "lists")} />
+        <Action label={t("내 티어표")} selected={open === "tiers"} onPress={() => setOpen(open === "tiers" ? undefined : "tiers")} />
       </View>
       {open === "lists" && (
         <Resource<FilmListSummary[]> path="/api/lists?view=summary">
           {lists => lists.length
             ? lists.map(item => (
-              <Action key={item.id} label={item.title + " · " + item.itemCount + "편"} onPress={() => onOpenList(item.id)} />
+              <Action key={item.id} label={item.title + " · " + t("{count}편", { count: item.itemCount })} onPress={() => onOpenList(item.id)} />
             ))
-            : <Text style={styles.caption}>아직 만든 리스트가 없어요.</Text>}
+            : <Text style={styles.caption}>{t("아직 만든 리스트가 없어요.")}</Text>}
         </Resource>
       )}
       {open === "tiers" && (
         <Resource<TierListSummary[]> path="/api/tier-lists?summary=1">
           {tiers => tiers.length
             ? tiers.map(item => (
-              <Action key={item.id} label={item.title + " · " + item.movieCount + "편"} onPress={() => onOpenTier(item.id)} />
+              <Action key={item.id} label={item.title + " · " + t("{count}편", { count: item.movieCount })} onPress={() => onOpenTier(item.id)} />
             ))
-            : <Text style={styles.caption}>아직 만든 티어표가 없어요.</Text>}
+            : <Text style={styles.caption}>{t("아직 만든 티어표가 없어요.")}</Text>}
         </Resource>
       )}
     </>
@@ -244,10 +254,11 @@ function ProfileLists() {
 
 
 function RecordStatistics({ onCollection, disabled }: Pick<ProfileEditorProps, "onCollection"> & { disabled: boolean }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const { archive, ready, error, refresh } = useArchive();
   const records = useMemo(() => profileRecords(archive.logs), [archive.logs]);
-  if (!ready && error) return <Action label="내 기록 다시 불러오기" onPress={() => void refresh()} />;
+  if (!ready && error) return <Action label={t("내 기록 다시 불러오기")} onPress={() => void refresh()} />;
   return (
     <View style={styles.row}>
       {(["rated", "reviews"] as const).map(key => (
@@ -258,9 +269,9 @@ function RecordStatistics({ onCollection, disabled }: Pick<ProfileEditorProps, "
           disabled={disabled || !ready}
           onPress={() => onCollection(key === "reviews" ? "reviews" : "all")}
         >
-          <Text style={styles.caption}>{key === "rated" ? "평가한 영화" : "작성한 리뷰"}</Text>
+          <Text style={styles.caption}>{key === "rated" ? t("평가한 영화") : t("작성한 리뷰")}</Text>
           <Text style={styles.title}>
-            {ready ? records[key].length.toLocaleString("ko-KR") : "—"}{key === "rated" ? "편" : "개"}
+            {ready ? (key === "rated" ? t("{count}편", { count: records[key].length }) : t("{count}개", { count: records[key].length })) : "—"}
           </Text>
         </Pressable>
       ))}

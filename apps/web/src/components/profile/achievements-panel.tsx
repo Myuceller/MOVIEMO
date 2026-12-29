@@ -1,5 +1,7 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { Check, LockKeyhole } from "lucide-react";
 import {
@@ -34,6 +36,7 @@ export function AchievementsPanel({
   profile?: OwnProfile;
   active?: boolean;
 }) {
+  const { locale, t } = useI18n();
   const [data, setData] = useState<AchievementCollection | null>(
     () => readAchievementCache(userId)?.data ?? null,
   );
@@ -65,7 +68,7 @@ export function AchievementsPanel({
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setError(error instanceof Error ? error.message : "도전과제를 불러오지 못했어요.");
+          setError(error instanceof Error ? error.message : defineMessage("도전과제를 불러오지 못했어요."));
           if (error instanceof Error && error.message === ACHIEVEMENT_REFRESH_MESSAGE) {
             invalidateAchievements(userId);
             setData(null);
@@ -101,10 +104,10 @@ export function AchievementsPanel({
         }
         notifyProfileUpdated(updated);
       }
-      setNotice(`${findAchievement(id).title} 아바타를 지정했어요.`);
+      setNotice(t("{title} 아바타를 지정했어요.", { title: t(findAchievement(id).title) }));
     } catch (error) {
       if (!controller.signal.aborted) {
-        setSaveError(error instanceof Error ? error.message : "장착하지 못했어요.");
+        setSaveError(error instanceof Error ? error.message : defineMessage("장착하지 못했어요."));
       }
     } finally {
       busy.current = false;
@@ -121,15 +124,15 @@ export function AchievementsPanel({
         setAttempt((value) => value + 1);
       }}
     >
-      다시 시도
+      {t("다시 시도")}
     </button>
   );
   const failure = error && (
     <p className={styles.loadError} role="alert">
-      {error}{" "}
+      {t(error)}{" "}
       {error === ACHIEVEMENT_REFRESH_MESSAGE ? (
         <button type="button" onClick={() => window.location.reload()}>
-          새로고침
+          {t("새로고침")}
         </button>
       ) : (
         retry
@@ -158,14 +161,14 @@ export function AchievementsPanel({
           : filter === "황금"
             ? item.ornament?.metal === "gold"
             : item.category === filter)) &&
-      `${item.title} ${item.condition}`
-        .toLocaleLowerCase("ko-KR")
-        .includes(search.trim().toLocaleLowerCase("ko-KR")),
+      `${t(item.title)} ${t(item.condition)}`
+        .toLocaleLowerCase(locale)
+        .includes(search.trim().toLocaleLowerCase(locale)),
   );
   const ownership = (count: number) =>
-    `회원의 ${formatOwnershipPercent(count, data.population.totalMembers)}가 보유하고 있어요.`;
+    t("회원의 {percentage}가 보유하고 있어요.", { percentage: formatOwnershipPercent(count, data.population.totalMembers) });
   return (
-    <section className={styles.panel} aria-label="나의 도전과제">
+    <section className={styles.panel} aria-label={t("나의 도전과제")}>
       <AchievementIntro
         unlocked={summary.unlocked}
         failure={failure}
@@ -178,7 +181,7 @@ export function AchievementsPanel({
             size="large"
           />
         }
-        currentTitle={findAchievement(equipped).title}
+        currentTitle={t(findAchievement(equipped).title)}
         notice={notice}
         search={search}
         filter={filter}
@@ -205,7 +208,7 @@ export function AchievementsPanel({
               data-metal={item.ornament?.metal}
               data-gold={item.ornament?.metal === "gold" || undefined}
               data-locked={!unlocked || undefined}
-              aria-label={`${item.title}, ${equipped === item.id ? "장착 중" : unlocked ? "획득" : `${Math.min(status.current, status.target)} / ${status.target}`}, 상세 보기`}
+              aria-label={t("{title}, {progress}, 상세 보기", { title: t(item.title), progress: equipped === item.id ? t("장착 중") : unlocked ? t("획득") : `${Math.min(status.current, status.target)} / ${status.target}` })}
               onClick={() => {
                 setSelected(item.id);
                 setSaveError("");
@@ -215,14 +218,14 @@ export function AchievementsPanel({
                 {equipped === item.id ? (
                   <>
                     <Check size={12} />
-                    장착 중
+                    {t("장착 중")}
                   </>
                 ) : unlocked ? (
-                  "획득"
+                  t("획득")
                 ) : (
                   <>
                     <LockKeyhole size={12} />
-                    미획득
+                    {t("미획득")}
                   </>
                 )}
               </span>
@@ -244,7 +247,7 @@ export function AchievementsPanel({
               </span>
               <small>
                 {unlocked
-                  ? "달성 완료"
+                  ? t("달성 완료")
                   : `${Math.min(status.current, status.target)} / ${status.target}`}
               </small>
               <span className={styles.ownership}>{ownership(status.holderCount)}</span>
@@ -258,24 +261,20 @@ export function AchievementsPanel({
           className={styles.more}
           onClick={() => setVisibleCount((count) => count + initialAchievementCount)}
         >
-          도전과제 더 보기 ({items.length - visibleCount}개 남음)
+          {t("도전과제 더 보기 ({count}개 남음)", { count: items.length - visibleCount })}
         </button>
       )}
-      {!items.length && <p className={styles.loading}>조건에 맞는 도전과제가 없어요.</p>}
+      {!items.length && <p className={styles.loading}>{t("조건에 맞는 도전과제가 없어요.")}</p>}
       <p className={styles.rules}>
-        같은 영화는 한 편으로 집계해요. 캘린더와 재관람은 서로 다른 관람일로 계산하며, 미래 관람일은
-        제외해요. 월별 도전과제는 관람일을 기준으로 세며, 연속 관람은 가장 길게 이어진 개월 수로
-        계산해요. 도전과제를 열면 저장된 기록으로 달성을 확인하고, 획득한 칭호는 기록을 수정해도
-        유지돼요.
+        {t("같은 영화는 한 편으로 집계해요. 캘린더와 재관람은 서로 다른 관람일로 계산하며, 미래 관람일은 제외해요. 월별 도전과제는 관람일을 기준으로 세며, 연속 관람은 가장 길게 이어진 개월 수로 계산해요. 도전과제를 열면 저장된 기록으로 달성을 확인하고, 획득한 칭호는 기록을 수정해도 유지돼요.")}
       </p>
       <p className={styles.populationNote}>
-        보유율은 프로필이 생성된 전체 회원 중 칭호를 획득한 회원의 비율이에요. 장착 여부와는
-        무관하며, 도전과제를 아직 확인하지 않은 회원의 미확정 달성은 포함하지 않아요. 집계:{" "}
-        {new Date(data.population.calculatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}{" "}
-        (한국 시간)
+        {t("보유율은 프로필이 생성된 전체 회원 중 칭호를 획득한 회원의 비율이에요. 장착 여부와는 무관하며, 도전과제를 아직 확인하지 않은 회원의 미확정 달성은 포함하지 않아요. 집계:")}{" "}
+        {new Date(data.population.calculatedAt).toLocaleString(locale, { timeZone: "Asia/Seoul" })}{" "}
+        {t("(한국 시간)")}
       </p>
       {definition && progress && (
-        <Modal title={definition.title} onClose={() => setSelected(null)}>
+        <Modal title={t(definition.title)} onClose={() => setSelected(null)}>
           <div
             className={styles.detail}
             data-metal={definition.ornament?.metal}
@@ -293,23 +292,23 @@ export function AchievementsPanel({
               />
             </div>
             {definition.ornament?.metal === "gold" && (
-              <span className={styles.goldLabel}>GOLDEN COLLECTION · 황금 칭호</span>
+              <span className={styles.goldLabel}>{t("GOLDEN COLLECTION · 황금 칭호")}</span>
             )}
             <span className={styles.detailCategory}>
-              {definition.category} 도전과제 · {definition.ornament?.label}
+              {t(definition.category)} {" "}{t("도전과제 ·")}{" "}{definition.ornament && t(definition.ornament.label)}
             </span>
-            <h3>{definition.title}</h3>
-            <p>{definition.description}</p>
+            <h3>{t(definition.title)}</h3>
+            <p>{t(definition.description)}</p>
             <div className={styles.requirement}>
-              <span>달성 조건</span>
-              <strong>{definition.condition}</strong>
+              <span>{t("달성 조건")}</span>
+              <strong>{t(definition.condition)}</strong>
               <span>
                 {progress.unlockedAt
-                  ? "달성 완료"
+                  ? t("달성 완료")
                   : `${Math.min(progress.current, progress.target)} / ${progress.target}`}
               </span>
               <progress
-                aria-label={`${definition.title} 진행도`}
+                aria-label={t("{title} 진행도", { title: t(definition.title) })}
                 value={
                   progress.unlockedAt
                     ? progress.target
@@ -323,21 +322,21 @@ export function AchievementsPanel({
             </div>
             {progress.unlockedAt && (
               <small className={styles.earned}>
-                {new Date(progress.unlockedAt).toLocaleDateString("ko-KR", {
+                {new Date(progress.unlockedAt).toLocaleDateString(locale, {
                   timeZone: "Asia/Seoul",
                 })}{" "}
-                획득
+                {t("획득")}
               </small>
             )}
             {saveError && (
               <p className={styles.error} role="alert">
-                {saveError}
+                {t(saveError)}
               </p>
             )}
             <p className={styles.detailNotice} role="status">
               {equipped === definition.id
-                ? "이 칭호로 프로필을 꾸미고 있어요."
-                : "프로필 사진 옆에 이 장식이 함께 표시돼요."}
+                ? t("이 칭호로 프로필을 꾸미고 있어요.")
+                : t("프로필 사진 옆에 이 장식이 함께 표시돼요.")}
             </p>
             <button
               type="button"
@@ -346,12 +345,12 @@ export function AchievementsPanel({
               onClick={() => void handleEquipTitle(definition.id)}
             >
               {saving
-                ? <LoadingIndicator size="small" label="적용 중…" />
+                ? <LoadingIndicator size="small" label={t("적용 중…")} />
                 : equipped === definition.id
-                  ? "현재 장착 중"
+                  ? t("현재 장착 중")
                   : progress.unlockedAt
-                    ? "아바타로 지정"
-                    : "달성하면 장착할 수 있어요"}
+                    ? t("아바타로 지정")
+                    : t("달성하면 장착할 수 있어요")}
             </button>
           </div>
         </Modal>

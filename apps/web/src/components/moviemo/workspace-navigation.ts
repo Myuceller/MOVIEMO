@@ -1,13 +1,14 @@
+import { defineMessage } from "@moviemo/i18n";
 import { CalendarDays, ChartPie, Compass, LibraryBig, Users } from "lucide-react";
 import { isFriendsLocation } from "@/lib/group-navigation";
 import { readListLocation } from "@/lib/list-navigation";
 
 export const workspaceViews = [
-  { id: "discover", label: "발견", short: "발견", icon: Compass },
-  { id: "diary", label: "관람일지", short: "일지", icon: CalendarDays },
-  { id: "collection", label: "컬렉션", short: "컬렉션", icon: LibraryBig },
-  { id: "themes", label: "테마별 취향", short: "취향", icon: ChartPie },
-  { id: "friends", label: "친구들", short: "친구", icon: Users },
+  { id: "discover", label: defineMessage("발견"), short: defineMessage("발견"), icon: Compass },
+  { id: "diary", label: defineMessage("관람일지"), short: defineMessage("일지"), icon: CalendarDays },
+  { id: "collection", label: defineMessage("컬렉션"), short: defineMessage("컬렉션"), icon: LibraryBig },
+  { id: "themes", label: defineMessage("테마별 취향"), short: defineMessage("취향"), icon: ChartPie },
+  { id: "friends", label: defineMessage("친구들"), short: defineMessage("친구"), icon: Users },
 ] as const;
 
 export type View = (typeof workspaceViews)[number]["id"] | "print";

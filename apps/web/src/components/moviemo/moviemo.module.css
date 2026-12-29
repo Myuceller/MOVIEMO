@@ -338,6 +338,14 @@
   .chips::-webkit-scrollbar { display:none; }
   .chips button { flex:0 0 auto; }
 }
+@media(max-width:420px) {
+  .chips:lang(en) { gap:5px; }
+  .chips:lang(en) button { gap:4px; padding-inline:10px; font-size:12px; }
+}
+@media(max-width:360px) {
+  .chips:lang(en) button { padding-inline:6px; }
+  .chips:lang(en) button i { min-width:18px; padding-inline:4px; }
+}
 @media(prefers-reduced-motion:reduce) { .segThumb,.redButton,.chips button { transition:none; } .bookmark[aria-pressed=true] svg { animation:none; } }
 .storageWarning { margin:6px 20px 0; padding:12px 16px; border-radius:16px; text-align:left; }
 .movieTitle>button:not(.bookmark)::after { content:""; position:absolute; inset:-10px 0 -10px -6px; }

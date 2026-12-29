@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
 import type { MouseEvent } from "react";
 import { loginHref, workspaceAuthReturnPath } from "@/lib/supabase/auth-return-path";
@@ -11,6 +12,7 @@ interface GuestLoginLinkProps {
 }
 
 export function GuestLoginLink({ locationHash, collectionView, diaryMonth, onGuestLogin }: GuestLoginLinkProps) {
+  const { t } = useI18n();
   const guestLoginHref = loginHref(workspaceAuthReturnPath(locationHash, collectionView, diaryMonth));
 
   function handleGuestLogin(event: MouseEvent<HTMLAnchorElement>) {
@@ -45,7 +47,7 @@ export function GuestLoginLink({ locationHash, collectionView, diaryMonth, onGue
       onClick={handleGuestLogin}
       onAuxClick={handleGuestLogin}
     >
-      로그인
+      {t("로그인")}
     </Link>
   );
 }

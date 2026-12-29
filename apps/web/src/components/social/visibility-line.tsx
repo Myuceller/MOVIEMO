@@ -1,5 +1,7 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
@@ -11,9 +13,9 @@ import { VisibilityLineSkeleton } from "./friends-tab-skeleton";
 import styles from "./visibility-line.module.css";
 
 const visibilityChoices: { value: CollectionVisibility; label: string; description: string }[] = [
-  { value: "private", label: "나만 보기", description: "내 별점과 리뷰를 나만 볼 수 있어요." },
-  { value: "friends", label: "친구에게만", description: "수락한 친구가 내 별점과 리뷰를 볼 수 있어요." },
-  { value: "public", label: "전체 공개", description: "다른 회원도 내 별점과 리뷰를 볼 수 있고, 로그인하지 않은 방문자에게도 공개 기록으로 보여요." },
+  { value: "private", label: defineMessage("나만 보기"), description: defineMessage("내 별점과 리뷰를 나만 볼 수 있어요.") },
+  { value: "friends", label: defineMessage("친구에게만"), description: defineMessage("수락한 친구가 내 별점과 리뷰를 볼 수 있어요.") },
+  { value: "public", label: defineMessage("전체 공개"), description: defineMessage("다른 회원도 내 별점과 리뷰를 볼 수 있고, 로그인하지 않은 방문자에게도 공개 기록으로 보여요.") },
 ];
 
 function findChoice(visibility: CollectionVisibility) {
@@ -22,6 +24,7 @@ function findChoice(visibility: CollectionVisibility) {
 
 /** One line at the top of the friends screen: who can see my records, with a sheet to change it. */
 export function VisibilityLine({ userId }: { userId: string }) {
+  const { t } = useI18n();
   const { profile, loading } = useOwnProfile(userId);
   const [isOpen, setIsOpen] = useState(false);
   if (loading) return <VisibilityLineSkeleton />;
@@ -29,7 +32,7 @@ export function VisibilityLine({ userId }: { userId: string }) {
 
   return <>
     <button type="button" className={styles.line} onClick={() => setIsOpen(true)}>
-      <span>내 기록 공개 <b>{findChoice(profile.collectionVisibility).label}</b></span>
+      <span>{t("내 기록 공개")}{" "}<b>{t(findChoice(profile.collectionVisibility).label)}</b></span>
       <i aria-hidden="true">›</i>
     </button>
     {isOpen && <VisibilitySheet userId={userId} profile={profile} onClose={() => setIsOpen(false)} />}
@@ -37,6 +40,7 @@ export function VisibilityLine({ userId }: { userId: string }) {
 }
 
 function VisibilitySheet({ userId, profile, onClose }: { userId: string; profile: OwnProfile; onClose: () => void }) {
+  const { t } = useI18n();
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -52,14 +56,14 @@ function VisibilitySheet({ userId, profile, onClose }: { userId: string; profile
       notifyProfileUpdated(saved);
       onClose();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "공개 범위를 저장하지 못했어요.");
+      setErrorMessage(error instanceof Error ? error.message : t("공개 범위를 저장하지 못했어요."));
       setIsSaving(false);
     }
   }
 
-  return <Modal title="내 기록 공개 범위" onClose={onClose}>
+  return <Modal title={t("내 기록 공개 범위")} onClose={onClose}>
     <div className={styles.sheet}>
-      <p className={styles.intro}>별점과 리뷰를 누가 볼 수 있는지 정해요. 영화 리스트와 티어는 각각 따로 정해요.</p>
+      <p className={styles.intro}>{t("별점과 리뷰를 누가 볼 수 있는지 정해요. 영화 리스트와 티어는 각각 따로 정해요.")}</p>
       {errorMessage && <p role="alert" className={styles.error}>{errorMessage}</p>}
       {visibilityChoices.map(choice => <button
         type="button"
@@ -70,8 +74,8 @@ function VisibilitySheet({ userId, profile, onClose }: { userId: string; profile
         onClick={() => void choose(choice.value)}
       >
         <span>
-          <strong>{choice.label}</strong>
-          <small>{choice.description}</small>
+          <strong>{t(choice.label)}</strong>
+          <small>{t(choice.description)}</small>
         </span>
         <Check size={22} aria-hidden="true" />
       </button>)}

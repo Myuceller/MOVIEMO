@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useLayoutEffect, useRef, type ComponentType, type ReactNode } from "react";
 import styles from "./workspace-shell.module.css";
 
@@ -10,6 +11,7 @@ export function MainNav<T extends string>({ items, view, navigate, extra }: {
   items: readonly Item<T>[]; view: string; navigate: (view: T) => void;
   /** Extra content inside an item, such as a count badge. */ extra?: (item: Item<T>) => ReactNode;
 }) {
+  const { t } = useI18n();
   const nav = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
@@ -40,14 +42,14 @@ export function MainNav<T extends string>({ items, view, navigate, extra }: {
     return () => observer.disconnect();
   }, [view]);
 
-  return <nav className={styles.nav} ref={nav} aria-label="주 메뉴">
+  return <nav data-main-nav className={styles.nav} ref={nav} aria-label={t("주 메뉴")}>
     <span className={styles.navPill} aria-hidden="true" />
     {items.map(item => <a href={`#${item.id}`} key={item.id} aria-current={view === item.id ? "page" : undefined} className={view === item.id ? styles.activeNav : ""} onClick={event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       navigate(item.id);
     }}>
-      <item.icon size={22} strokeWidth={1.8} aria-hidden="true" /><span className={styles.navFull}>{item.label}</span><span className={styles.navShort}>{item.short}</span>{extra?.(item)}
+      <item.icon size={22} strokeWidth={1.8} aria-hidden="true" /><span className={styles.navFull}>{t(item.label)}</span><span className={styles.navShort}>{t(item.short)}</span>{extra?.(item)}
     </a>)}
   </nav>;
 }

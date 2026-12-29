@@ -1,5 +1,7 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -36,6 +38,7 @@ async function saveConsent(session: Session, consent: SignupConsent) {
 }
 
 export function SignupCompletion({ session, consent, destination }: SignupCompletionProps) {
+  const { t } = useI18n();
   const [agreements, setAgreements] = useState(consent ?? emptySignupConsent);
   const [saving, setSaving] = useState(!!consent);
   const [error, setError] = useState("");
@@ -55,7 +58,7 @@ export function SignupCompletion({ session, consent, destination }: SignupComple
     }
     pending.current = false;
     setSaving(false);
-    setError("가입 확인을 마치지 못했어요. 다시 시도하거나 로그아웃 후 로그인해 주세요.");
+    setError(defineMessage("가입 확인을 마치지 못했어요. 다시 시도하거나 로그아웃 후 로그인해 주세요."));
   }, [session, destination]);
 
   useEffect(() => {
@@ -77,17 +80,17 @@ export function SignupCompletion({ session, consent, destination }: SignupComple
 
   async function cancel() {
     const { error } = await getSupabaseClient().auth.signOut({ scope: "local" });
-    if (error) setError("로그아웃하지 못했어요. 다시 시도해 주세요.");
+    if (error) setError(defineMessage("로그아웃하지 못했어요. 다시 시도해 주세요."));
     else window.location.replace("/");
   }
 
   return (
     <main id="main" className={styles.completion}>
       <HomeLogo />
-      {saving ? <LoadingIndicator label="가입 동의를 저장하고 있어요…" /> : (
+      {saving ? <LoadingIndicator label={t("가입 동의를 저장하고 있어요…")} /> : (
         <>
-          <h1>무비모 가입 마무리</h1>
-          <p>인증이 끝났어요. 가입하려면 아래 내용을 확인해 주세요. 동의하지 않으면 로그아웃할 수 있어요.</p>
+          <h1>{t("무비모 가입 마무리")}</h1>
+          <p>{t("인증이 끝났어요. 가입하려면 아래 내용을 확인해 주세요. 동의하지 않으면 로그아웃할 수 있어요.")}</p>
           <form className={authStyles.form} onSubmit={submit} noValidate>
             <SignupAgreements
               value={agreements}
@@ -95,12 +98,12 @@ export function SignupCompletion({ session, consent, destination }: SignupComple
               disabled={saving}
               showError={submitted && !isCurrentSignupConsent(agreements)}
             />
-            {error && <p role="alert" className={authStyles.error}>{error}</p>}
-            <button type="submit" className={authStyles.primary}>동의하고 가입 완료</button>
-            <button type="button" onClick={cancel}>로그아웃하고 나가기</button>
+            {error && <p role="alert" className={authStyles.error}>{t(error)}</p>}
+            <button type="submit" className={authStyles.primary}>{t("동의하고 가입 완료")}</button>
+            <button type="button" onClick={cancel}>{t("로그아웃하고 나가기")}</button>
           </form>
           <Link href="/account/delete" prefetch={false} className={styles.deleteAccount}>
-            가입을 마치지 않고 계정 삭제하기
+            {t("가입을 마치지 않고 계정 삭제하기")}
           </Link>
         </>
       )}

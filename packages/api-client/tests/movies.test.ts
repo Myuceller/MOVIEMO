@@ -100,3 +100,27 @@ test("영화 조회가 실패하면 서버가 보낸 오류를 호출자에게 �
     /페이지 번호를 확인해 주세요/,
   );
 });
+
+test("영어 검색과 상세에만 language를 붙이고 한국어는 이전 앱과 같은 주소를 쓴다", async context => {
+  const urls: string[] = [];
+  context.mock.method(globalThis, "fetch", async (input: string) => {
+    urls.push(input);
+    if (input.startsWith("/api/movies?")) {
+      return Response.json({ data: [movie], pagination: { page: 1, totalPages: 1, totalResults: 1 } });
+    }
+    return Response.json({ data: movie });
+  });
+  const request = { baseUrl: "", signal: new AbortController().signal };
+
+  await fetchMovies({ ...request, query: "A & B", page: 3, language: "en" });
+  await fetchMovieDetail({ ...request, id: "id/35", language: "en" });
+  await fetchMovies({ ...request, query: "", page: 1, language: "ko" });
+  await fetchMovieDetail({ ...request, id: "35", language: "ko" });
+
+  assert.deepEqual(urls, [
+    "/api/movies?page=3&query=A+%26+B&language=en",
+    "/api/movies/id%2F35?language=en",
+    "/api/movies?page=1",
+    "/api/movies/35",
+  ]);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import dynamic from "next/dynamic";
 import { memo, Suspense, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import app from "./workspace-shell.module.css";
@@ -51,7 +52,7 @@ export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { i
       const href = link.getAttribute("href");
       queueMicrotask(() => {
         if (link.isConnected || document.activeElement !== document.body) return;
-        const tabs = document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="주 메뉴"] a');
+        const tabs = document.querySelectorAll<HTMLAnchorElement>('nav[data-main-nav] a');
         Array.from(tabs).find(tab => tab.getAttribute("href") === href)?.focus({ preventScroll: true });
       });
     };
@@ -88,9 +89,10 @@ export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { i
 });
 
 function PendingMain({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <main id="main" className={app.main} aria-busy="true">
-      <p className="sr-only" role="status">기록을 불러오는 중입니다.</p>
+      <p className="sr-only" role="status">{t("기록을 불러오는 중입니다.")}</p>
       {/* 탭의 로딩 화면을 받는 동안에도 메뉴가 바로 바뀌어야 한다. */}
       <Suspense fallback={<div className={styles.pendingView} aria-hidden="true"><LoadingIndicator compact /></div>}>
         {children}

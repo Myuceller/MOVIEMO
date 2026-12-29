@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,7 @@ import styles from "./account-settings.module.css";
 const resetResendDelayMs = 60_000;
 
 function PasswordReset({ email }: { email: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [isSending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -50,24 +52,24 @@ function PasswordReset({ email }: { email: string }) {
     }
   }
 
-  const sendLabel = resendAt ? "다시 보내기" : "재설정 메일 보내기";
+  const sendLabel = resendAt ? t("다시 보내기") : t("재설정 메일 보내기");
 
   return (
     <div>
       <button className={styles.row} type="button" onClick={() => setOpen(!open)}
         aria-expanded={open} aria-controls="password-reset">
-        <KeyRound aria-hidden="true" />비밀번호 재설정<ChevronDown aria-hidden="true" />
+        <KeyRound aria-hidden="true" />{t("비밀번호 재설정")}<ChevronDown aria-hidden="true" />
       </button>
       <div id="password-reset" className={styles.expanded} hidden={!open}>
-        <p>{email} 주소로 비밀번호 재설정 링크를 보내요.</p>
+        <p>{t("{email} 주소로 비밀번호 재설정 링크를 보내요.", { email })}</p>
         <button type="button" className={styles.secondary} onClick={sendResetEmail}
           disabled={isSending || secondsLeft > 0}>
-          {isSending ? "전송 중…" : sendLabel}
-          {secondsLeft > 0 && ` (${secondsLeft}초)`}
+          {isSending ? t("전송 중…") : sendLabel}
+          {secondsLeft > 0 && t(" ({secondsLeft}초)", { secondsLeft })}
         </button>
-        {error && <p className={styles.error} role="alert">{error}</p>}
+        {error && <p className={styles.error} role="alert">{t(error)}</p>}
         {!!resendAt && !isSending && !error && (
-          <p role="status">메일을 보냈어요. 이 브라우저에서 링크를 열어 주세요.</p>
+          <p role="status">{t("메일을 보냈어요. 이 브라우저에서 링크를 열어 주세요.")}</p>
         )}
       </div>
     </div>
@@ -75,6 +77,7 @@ function PasswordReset({ email }: { email: string }) {
 }
 
 export function AccountActions({ user }: { user: User }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [isSigningOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -100,13 +103,13 @@ export function AccountActions({ user }: { user: User }) {
       {hasEmailLogin && user.email && <PasswordReset key={user.email} email={user.email} />}
       <div>
         <button className={styles.row} type="button" disabled={isSigningOut} onClick={signOut}>
-          <LogOut aria-hidden="true" />{isSigningOut ? "로그아웃 중…" : "로그아웃"}
+          <LogOut aria-hidden="true" />{isSigningOut ? t("로그아웃 중…") : t("로그아웃")}
           <ChevronRight aria-hidden="true" />
         </button>
-        {signOutError && <p role="alert" className={styles.error}>{signOutError}</p>}
+        {signOutError && <p role="alert" className={styles.error}>{t(signOutError)}</p>}
       </div>
       <Link href="/account/delete" prefetch={false} className={`${styles.row} ${styles.withdrawal}`}>
-        <UserRoundMinus aria-hidden="true" />회원 탈퇴<ChevronRight aria-hidden="true" />
+        <UserRoundMinus aria-hidden="true" />{t("회원 탈퇴")}<ChevronRight aria-hidden="true" />
       </Link>
     </>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useState } from "react";
 import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -21,6 +22,7 @@ export function FilmJournals({
   logs: FilmLog[];
   user: string;
 }) {
+  const { t } = useI18n();
   const { books: storedBooks, save, storageError } = useAccountJournals(user);
   const thisYear = Number(getTodayInSeoul().slice(0, 4));
   const [year, setYear] = useState(thisYear);
@@ -48,17 +50,17 @@ export function FilmJournals({
   }));
   const exists = books.some((book) => book.year === year);
   return (
-    <section className={styles.library} aria-label="연도별 영화 다이어리">
-      <h2 className={styles.libraryTitle}>한 해의 영화, 한 권의 나.</h2>
+    <section className={styles.library} aria-label={t("연도별 영화 다이어리")}>
+      <h2 className={styles.libraryTitle}>{t("한 해의 영화, 한 권의 나.")}</h2>
       <div className={strip.controls}>
         <Popover
           open={menu === "year"}
           onToggle={() => setMenu((current) => (current === "year" ? null : "year"))}
           onClose={closeMenu}
-          label={`다이어리 연도 ${year}년`}
+          label={t("다이어리 연도 {year}년", { year })}
           button={
             <>
-              <span>{year}년</span>
+              <span>{t("{year}년", { year: year })}</span>
               <ChevronDown size={18} aria-hidden="true" />
             </>
           }
@@ -81,12 +83,10 @@ export function FilmJournals({
           {exists ? (
             <>
               <BookOpen size={16} aria-hidden="true" />
-              다이어리 열기
-            </>
+              {t("다이어리 열기")}</>
           ) : (
             <>
-              <Plus size={16} aria-hidden="true" />새 다이어리
-            </>
+              <Plus size={16} aria-hidden="true" />{t("새 다이어리")}</>
           )}
         </button>
         <div className={strip.helpWrap}>
@@ -94,20 +94,20 @@ export function FilmJournals({
             open={menu === "help"}
             onToggle={() => setMenu((current) => (current === "help" ? null : "help"))}
             onClose={closeMenu}
-            label="다이어리 도움말"
+            label={t("다이어리 도움말")}
             button={<span aria-hidden="true">?</span>}
           >
             <div className={strip.help}>
-              <strong>다이어리</strong>
-              <p>기록한 영화는 우표가 되고, 빈 페이지는 나만의 장면이 돼요.</p>
-              <p>책장을 좌우로 밀어서 넘기고, 표지를 눌러 열어요.</p>
+              <strong>{t("다이어리")}</strong>
+              <p>{t("기록한 영화는 우표가 되고, 빈 페이지는 나만의 장면이 돼요.")}</p>
+              <p>{t("책장을 좌우로 밀어서 넘기고, 표지를 눌러 열어요.")}</p>
             </div>
           </Popover>
         </div>
       </div>
       {storageError && (
         <p role="alert">
-          다이어리를 저장하거나 불러오지 못했어요. 브라우저 저장 공간을 확인한 뒤 새로고침해 주세요.
+          {t("다이어리를 저장하거나 불러오지 못했어요. 브라우저 저장 공간을 확인한 뒤 새로고침해 주세요.")}
         </p>
       )}
       <JournalShelf
@@ -146,6 +146,7 @@ function YearPanel({
   onChange: (year: number) => void;
   onPick: (year: number) => void;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
   const step = (delta: number) => onChange(Math.min(2200, Math.max(1900, year + delta)));
   return (
@@ -153,14 +154,14 @@ function YearPanel({
       <div className={strip.yearBox}>
         <button
           type="button"
-          aria-label="이전 연도"
+          aria-label={t("이전 연도")}
           disabled={year <= 1900}
           onClick={() => step(-1)}
         >
           <ChevronLeft size={18} aria-hidden="true" />
         </button>
         <input
-          aria-label="연도 직접 입력"
+          aria-label={t("연도 직접 입력")}
           data-display
           inputMode="numeric"
           value={draft ?? String(year)}
@@ -186,7 +187,7 @@ function YearPanel({
         />
         <button
           type="button"
-          aria-label="다음 연도"
+          aria-label={t("다음 연도")}
           disabled={year >= 2200}
           onClick={() => step(1)}
         >
@@ -195,7 +196,7 @@ function YearPanel({
       </div>
       {books.length > 0 && (
         <>
-          <p className={strip.panelLabel}>만든 다이어리</p>
+          <p className={strip.panelLabel}>{t("만든 다이어리")}</p>
           <div className={strip.list}>
             {books.map((book) => (
               <button
@@ -204,7 +205,7 @@ function YearPanel({
                 data-current={book.year === year || undefined}
                 onClick={() => onPick(book.year)}
               >
-                {book.year}년<small>{book.title}</small>
+                {t("{year}년", { year: book.year })}<small>{book.title}</small>
                 {book.year === year && <Check size={16} aria-hidden="true" />}
               </button>
             ))}

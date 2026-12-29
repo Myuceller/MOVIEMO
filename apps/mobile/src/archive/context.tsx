@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import {
   createContext,
   useCallback,
@@ -55,6 +56,7 @@ export function ArchiveProvider(props: ArchiveProviderProps) {
 }
 
 function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
+  const { t } = useI18n();
   const { session, loading, deviceArchive } = useAuth();
   const token = session?.access_token;
   const [store] = useState(() => createArchiveStore(
@@ -89,23 +91,24 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
 
   const toggleWatchlist = useCallback(async (movie: Movie) => {
     if (loading) {
-      Alert.alert("기록을 준비하고 있어요", "잠시 후 다시 눌러 주세요.");
+      Alert.alert(t("기록을 준비하고 있어요"), t("잠시 후 다시 눌러 주세요."));
       return;
     }
     const current = store.getSnapshot();
     if (current.saving) return;
     if (current.revision === null) {
-      Alert.alert("찜 목록을 먼저 확인해 주세요.", current.error || "기록을 불러오는 중이에요.");
+      Alert.alert(t("찜 목록을 먼저 확인해 주세요."), current.error ? t(current.error) : t("기록을 불러오는 중이에요."));
       if (!current.loading) await store.refresh();
       return;
     }
     const shouldSave = !current.archive.watchlist.includes(movie.id);
     const succeeded = await store.saveWatchlist(movie, shouldSave);
     if (!succeeded && store.isActive()) {
-      Alert.alert("찜 목록을 확인해 주세요.", store.getSnapshot().error || "변경 사항을 확인할 수 없어요.");
+      const message = store.getSnapshot().error;
+      Alert.alert(t("찜 목록을 확인해 주세요."), message ? t(message) : t("변경 사항을 확인할 수 없어요."));
       await store.refresh();
     }
-  }, [store, loading]);
+  }, [store, loading, t]);
 
   return (
     <ArchiveContext.Provider value={{

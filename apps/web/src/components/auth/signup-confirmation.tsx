@@ -1,3 +1,6 @@
+"use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { authMessage } from "@/lib/supabase/auth-errors";
@@ -33,6 +36,7 @@ function ResendButton({ availableAtMs, busy, onResend }: {
   busy: boolean;
   onResend: () => void;
 }) {
+  const { t } = useI18n();
   const [secondsLeft, setSecondsLeft] = useState(() => getResendSeconds(availableAtMs, Date.now()));
 
   const isCoolingDown = secondsLeft > 0;
@@ -48,7 +52,7 @@ function ResendButton({ availableAtMs, busy, onResend }: {
 
   return (
     <button type="button" onClick={onResend} disabled={busy || isCoolingDown}>
-      다시 보내기{isCoolingDown && <span> ({secondsLeft}초)</span>}
+      {t("다시 보내기")}{isCoolingDown && <span>{t(" ({secondsLeft}초)", { secondsLeft })}</span>}
     </button>
   );
 }
@@ -56,6 +60,7 @@ function ResendButton({ availableAtMs, busy, onResend }: {
 export function SignupConfirmation({
   email, mode, consent, resendAvailableAtMs, onStartCooldown, onReturnToForm, onVerified,
 }: SignupConfirmationProps) {
+  const { t } = useI18n();
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const requestPending = useRef(false);
@@ -99,7 +104,7 @@ export function SignupConfirmation({
     setResendError("");
     const digits = normalizeSignupCode(value);
     if (digits.length > signupCodeLength || /\D/.test(digits)) {
-      setCodeError("숫자 6자리만 입력해 주세요.");
+      setCodeError(t("숫자 6자리만 입력해 주세요."));
       return;
     }
     setCodeError("");
@@ -161,20 +166,20 @@ export function SignupConfirmation({
           />
         ))}
       </div>
-      <h1 id={id + "-heading"}>인증번호를 입력해 주세요</h1>
+      <h1 id={id + "-heading"}>{t("인증번호를 입력해 주세요")}</h1>
       <div className={styles.recipient}>
         <strong>{email}</strong>
         <button
           type="button"
-          aria-label="이메일 주소 수정"
+          aria-label={t("이메일 주소 수정")}
           disabled={busy}
           onClick={() => onReturnToForm(mode)}
         >
-          수정
+          {t("수정")}
         </button>
       </div>
       <p className={styles.description} id={id + "-hint"}>
-        가장 최근 메일의 숫자 {signupCodeLength}자리를 입력하면<br />바로 로그인돼요.
+        {t("가장 최근 메일의 숫자 {count}자리를 입력하면 바로 로그인돼요.", { count: signupCodeLength })}
       </p>
       <label className={styles.boxes}>
         <input
@@ -183,7 +188,7 @@ export function SignupConfirmation({
           inputMode="numeric"
           autoComplete="one-time-code"
           spellCheck={false}
-          aria-label={`이메일 인증번호 ${signupCodeLength}자리`}
+          aria-label={t("이메일 인증번호 {signupCodeLength}자리", { signupCodeLength })}
           aria-describedby={id + "-hint " + id + "-status"}
           aria-invalid={!!codeError}
           value={code}
@@ -204,15 +209,15 @@ export function SignupConfirmation({
         ))}
       </label>
       <div id={id + "-status"} className={styles.status} role="status">
-        {action === "verifying" && <LoadingIndicator size="small" label="인증번호 확인 중…" />}
-        {action === "verified" && "인증이 완료됐어요."}
-        {action === "resending" && <LoadingIndicator size="small" label="인증번호 전송 중…" />}
-        {codeError && <span className={styles.error}>{codeError}</span>}
-        {resendError && <span className={styles.error}>{resendError}</span>}
-        {resent && !busy && !codeError && "새로 받은 메일의 번호를 입력해 주세요."}
+        {action === "verifying" && <LoadingIndicator size="small" label={t("인증번호 확인 중…")} />}
+        {action === "verified" && t("인증이 완료됐어요.")}
+        {action === "resending" && <LoadingIndicator size="small" label={t("인증번호 전송 중…")} />}
+        {codeError && <span className={styles.error}>{t(codeError)}</span>}
+        {resendError && <span className={styles.error}>{t(resendError)}</span>}
+        {resent && !busy && !codeError && t("새로 받은 메일의 번호를 입력해 주세요.")}
       </div>
       <div className={styles.resend}>
-        메일이 안 왔나요?
+        {t("메일이 안 왔나요?")}
         <ResendButton
           key={resendAvailableAtMs}
           availableAtMs={resendAvailableAtMs}
@@ -222,8 +227,8 @@ export function SignupConfirmation({
       </div>
       <p className={styles.hint}>
         {mode === "login" && !resent
-          ? "인증번호가 없으면 다시 보내기를 눌러 주세요."
-          : "스팸함도 확인해 보세요."}
+          ? t("인증번호가 없으면 다시 보내기를 눌러 주세요.")
+          : t("스팸함도 확인해 보세요.")}
       </p>
       <button
         type="button"
@@ -231,7 +236,7 @@ export function SignupConfirmation({
         disabled={busy}
         onClick={() => onReturnToForm("login")}
       >
-        로그인으로 돌아가기
+        {t("로그인으로 돌아가기")}
       </button>
     </section>
   );

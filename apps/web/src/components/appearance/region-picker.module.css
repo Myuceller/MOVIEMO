@@ -1,0 +1,35 @@
+.picker {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 6px;
+  color: inherit;
+  font-size: 13px;
+}
+
+.picker svg {
+  flex-shrink: 0;
+}
+
+.picker select {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  width: auto;
+  max-width: 168px;
+  min-height: 40px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  font: inherit;
+  /* 브라우저가 모든 국가명의 너비를 잴 때 한글 웹폰트 조각을 추가로 받지 않게 한다. */
+  font-family: system-ui, sans-serif;
+}
+
+.picker option {
+  color: CanvasText;
+  background: Canvas;
+}

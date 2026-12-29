@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { GroupBackButton } from "./group-navigation";
 import type { ReactNode } from "react";
 import type { GroupMember } from "@/types/group";
@@ -14,6 +16,7 @@ export function GroupDetailHeader({ groupName, photo, members, onBack, onOpenMem
   onBack: () => void;
   onOpenMembers: () => void;
 }) {
+  const { t } = useI18n();
   return <header>
     <GroupBackButton onBack={onBack} />
     <div className={styles.identity}>
@@ -25,8 +28,8 @@ export function GroupDetailHeader({ groupName, photo, members, onBack, onOpenMem
             {members.slice(0, SHOWN_FACE_COUNT).map((member) =>
               <MemberFace key={member.id} member={member} />)}
           </span>
-          <span>{members.length}명</span>
-          <b>멤버 ›</b>
+          <span>{t("멤버 {count}명", { count: members.length })}</span>
+          <b>{t("멤버 ›")}</b>
         </button>
       </div>
     </div>

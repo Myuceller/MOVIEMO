@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { SafetyActions } from "./safety-actions";
 import { MoreHorizontal } from "lucide-react";
@@ -16,21 +18,22 @@ interface ShareMenuProps {
 
 /** Only the member who shared something can take it back. */
 function ShareMenu({ share, userId, isSaving, onRemove }: ShareMenuProps) {
-  const title = share.movie ? share.movie.title : share.listTitle;
+  const { t } = useI18n();
+  const title = share.movie?.title ?? share.listTitle ?? t("영화 리스트");
 
   if (share.authorId !== userId) {
     return <div className={styles.menu}>
-      <SafetyActions iconOnly viewerId={userId} label={`${share.authorName}님의 ${title} 공유`}
+      <SafetyActions iconOnly viewerId={userId} label={t("{authorName}님의 {title} 공유", { authorName: share.authorName, title })}
         target={{ targetType: "group_post", targetUserId: share.authorId, targetId: share.id }} />
     </div>;
   }
   return <details className={styles.menu}>
-    <summary aria-label={`${title} 더보기`}><MoreHorizontal size={18} aria-hidden="true" /></summary>
+    <summary aria-label={t("{title} 더보기", { title })}><MoreHorizontal size={18} aria-hidden="true" /></summary>
     <div className={styles.menuPopup}>
       <button type="button" disabled={isSaving} onClick={(event) => {
         event.currentTarget.closest("details")?.removeAttribute("open");
         onRemove(share.id);
-      }}>공유 취소</button>
+      }}>{t("공유 취소")}</button>
     </div>
   </details>;
 }
@@ -39,7 +42,8 @@ function FilmPoster({ movie, onMovie }: {
   movie: ArchiveMovie;
   onMovie: (movie: ArchiveMovie) => void;
 }) {
-  return <button type="button" className={styles.posterButton} aria-label={`${movie.title} 정보 보기`}
+  const { t } = useI18n();
+  return <button type="button" className={styles.posterButton} aria-label={t("{title} 정보 보기", { title: movie.title })}
     onClick={() => onMovie(movie)}>
     <Image className={styles.poster} src={movie.poster || "/images/poster-placeholder.svg"}
       width={240} height={360} alt="" />
@@ -52,12 +56,13 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
   onAdd: () => void;
   onMovie: (movie: ArchiveMovie) => void;
 } & Omit<ShareMenuProps, "share">) {
+  const { t } = useI18n();
   const recommendations = shares.filter((share) => share.movieCategory === "recommendation");
 
   return <>
     <div className={styles.bar}>
-      <span>추천 {recommendations.length}편</span>
-      <button type="button" onClick={onAdd}>＋ 영화 추천</button>
+      <span>{t("추천 {count}편", { count: recommendations.length })}</span>
+      <button type="button" onClick={onAdd}>{t("＋ 영화 추천")}</button>
     </div>
     <div className={styles.picks}>
       {recommendations.map((share) => {
@@ -74,7 +79,7 @@ export function GroupRecommendations({ shares, members, onAdd, onMovie, ...menuP
         </article>;
       })}
     </div>
-    {!recommendations.length && <p className={styles.empty}>친구에게 보여주고 싶은 영화를 올려 보세요.</p>}
+    {!recommendations.length && <p className={styles.empty}>{t("친구에게 보여주고 싶은 영화를 올려 보세요.")}</p>}
   </>;
 }
 
@@ -83,12 +88,13 @@ export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
   onAdd: () => void;
   onList: (shareId: string) => void;
 } & Omit<ShareMenuProps, "share">) {
+  const { t } = useI18n();
   const listShares = shares.filter((share) => share.listId !== null);
 
   return <>
     <div className={styles.bar}>
-      <span>리스트 {listShares.length}개</span>
-      <button type="button" onClick={onAdd}>＋ 리스트 올리기</button>
+      <span>{t("리스트 {count}개", { count: listShares.length })}</span>
+      <button type="button" onClick={onAdd}>{t("＋ 리스트 올리기")}</button>
     </div>
     {listShares.map((share) => <article key={share.id} className={styles.list}>
       <button type="button" id={`group-share-${share.id}`} className={styles.listOpen} onClick={() => onList(share.id)}>
@@ -99,11 +105,11 @@ export function GroupSharedLists({ shares, onAdd, onList, ...menuProps }: {
         </span>
         <span className={styles.listText}>
           <strong>{share.listTitle}</strong>
-          <small>{share.listItemCount ?? 0}편 · {share.authorName}</small>
+          <small>{t("{count}편", { count: share.listItemCount ?? 0 })} · {share.authorName}</small>
         </span>
       </button>
       <ShareMenu share={share} {...menuProps} />
     </article>)}
-    {!listShares.length && <p className={styles.empty}>내가 만든 영화 리스트를 함께 볼 수 있어요.</p>}
+    {!listShares.length && <p className={styles.empty}>{t("내가 만든 영화 리스트를 함께 볼 수 있어요.")}</p>}
   </>;
 }

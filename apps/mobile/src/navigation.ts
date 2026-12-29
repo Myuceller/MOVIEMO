@@ -16,7 +16,13 @@ export type AppRoutes = {
   Lists: { kind: "lists" | "tier-lists"; id?: string; discoveryId?: string; guestTier?: BoardDraft; draftKey?: string };
 };
 
-const productionOrigin = "https://moviemo-app.vercel.app";
+const productionHost = "moviemo.app";
+const productionHosts = new Set([
+  productionHost,
+  `www.${productionHost}`,
+  "moviemo-app.vercel.app",
+  "scenelog-nine.vercel.app",
+]);
 
 export function readServerOrigin(configuredUrl: string | undefined, developmentHost?: string, buildChannel?: string) {
   try {
@@ -24,9 +30,11 @@ export function readServerOrigin(configuredUrl: string | undefined, developmentH
     if (buildChannel && !configuredUrl?.trim()) return null;
     const address = configuredUrl?.trim() || (developmentHost
       ? "http://" + new URL("http://" + developmentHost).hostname + ":3000"
-      : productionOrigin);
+      : `https://${productionHost}`);
     const url = new URL(address);
-    if (buildChannel === "preview" && [productionOrigin, "https://scenelog-nine.vercel.app"].includes(url.origin)) return null;
+    if (buildChannel === "preview" && productionHosts.has(url.hostname.replace(/\.$/, ""))) {
+      return null;
+    }
     const isLocalDevelopment = !buildChannel && developmentHost && url.protocol === "http:";
     if ((url.protocol !== "https:" && !isLocalDevelopment) || url.username || url.password) return null;
     return url.origin;

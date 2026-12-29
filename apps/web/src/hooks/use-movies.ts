@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { fetchMovies } from "@/lib/api/movies";
 import type { MovieListResponse } from "@/types/movie";
@@ -18,10 +19,11 @@ interface MovieRequestOptions {
 }
 
 export function useMovies(query: string, page: number, options: MovieRequestOptions = {}) {
+  const { locale, region, t } = useI18n();
   const { enabled = true, pendingInput = false, scope } = options;
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
-  const key = JSON.stringify([query, page, attempt, scope]);
+  const key = JSON.stringify([query, page, attempt, scope, locale, region]);
   const lastSuccess = useRef<{ key: string; receivedAt: number } | null>(null);
   const currentRequest = useRef<AbortController | null>(null);
 
@@ -49,10 +51,10 @@ export function useMovies(query: string, page: number, options: MovieRequestOpti
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setResult({ key, status: "error", message: error instanceof Error ? error.message : "영화 정보를 불러오지 못했습니다." });
+          setResult({ key, status: "error", message: error instanceof Error ? error.message : t("영화 정보를 불러오지 못했습니다.") });
         }
       });
-  }, [query, page, key, enabled, pendingInput, scope]);
+  }, [query, page, key, enabled, pendingInput, scope, t]);
 
   return {
     result: result?.key === key ? result : null,

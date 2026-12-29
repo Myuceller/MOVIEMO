@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, setClientLocale } from "@moviemo/i18n/store";
 import {
   checkMembership, emptyAgreements, prepareMembership, saveAgreements, withdrawMember,
 } from "../src/auth/membership";
@@ -44,7 +46,7 @@ test("연령·약관·처리방침 중 하나라도 빠지면 동의를 전송�
     assert.equal(init.method, "POST");
     assert.equal(init.redirect, "error");
     assert.deepEqual(JSON.parse(String(init.body)), {
-      termsVersion: "2026-12-25.1", privacyVersion: "2026-12-25.1", ...agreed,
+      termsVersion: "2026-12-29.1", privacyVersion: "2026-12-29.1", ...agreed,
     });
     return new Response(null, { status: 204 });
   });
@@ -71,6 +73,26 @@ test("탈퇴 문구 확인 뒤 Apple 인증을 요청하고 취소하면 삭제 
   assert.equal(await withdrawMember(origin, member, "회원 탈퇴", async () => null), "cancelled");
   assert.equal(fetch.mock.callCount(), 0);
   assert.equal(await withdrawMember(origin, member, "회원 탈퇴", requestCode), "deleted");
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("영어 탈퇴 문구를 정확히 확인한 경우에만 기존 API 확인 값을 보낸다", async context => {
+  const previousLocale = getClientLocale();
+  context.after(() => setClientLocale(previousLocale));
+  setClientLocale("en");
+  const phrase = getTranslator("en")("회원 탈퇴");
+  assert.notEqual(phrase, "회원 탈퇴");
+  const fetch = context.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, origin + "/api/account");
+    assert.equal(new Headers(init.headers).get("Accept-Language"), "en");
+    assert.deepEqual(JSON.parse(String(init.body)), { expectedUserId: "member", confirmation: "회원 탈퇴" });
+    return new Response(null, { status: 204 });
+  });
+  for (const input of ["", "회원 탈퇴", phrase + " "]) {
+    await assert.rejects(withdrawMember(origin, member, input), { code: "CONFIRMATION_REQUIRED" });
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await withdrawMember(origin, member, phrase), "deleted");
   assert.equal(fetch.mock.callCount(), 1);
 });
 

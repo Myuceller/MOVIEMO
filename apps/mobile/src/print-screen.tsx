@@ -1,3 +1,5 @@
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   AccessibilityInfo, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -19,7 +21,7 @@ import { shareImage } from "./share-image";
 const defaultTitle = "MY SCENE COLLECTION";
 const previewPadding = 17;
 const paperInset = 24;
-const criteria = [{ key: "overall", label: "전체 별점" } as const, ...themes];
+const criteria = [{ key: "overall", label: defineMessage("전체 별점") } as const, ...themes];
 
 interface ReceiptProps {
   sheet: ReturnType<typeof printPage>;
@@ -40,6 +42,7 @@ function FilmRow({ item, rank, onReady }: {
   rank: string;
   onReady: (movieId: string) => void;
 }) {
+  const { t } = useI18n();
   const { origin } = useArchive();
   const { movie, score, watchedOn } = item;
   const ready = useCallback(() => onReady(movie.id), [movie.id, onReady]);
@@ -50,9 +53,9 @@ function FilmRow({ item, rank, onReady }: {
       <View style={styles.details}>
         <Text allowFontScaling={false} style={styles.filmTitle} numberOfLines={2} adjustsFontSizeToFit>{movie.title}</Text>
         <Text allowFontScaling={false} style={styles.detail} numberOfLines={1}>
-          {movie.year ?? "개봉일 미정"} · {movie.director || movie.genres.join(" / ")}
+          {movie.year ?? t("개봉일 미정")} · {movie.director || movie.genres.map(genre => t(genre)).join(" / ")}
         </Text>
-        <Text allowFontScaling={false} style={styles.detail}>{watchedOn || "관람일 미정"}</Text>
+        <Text allowFontScaling={false} style={styles.detail}>{watchedOn || t("관람일 미정")}</Text>
       </View>
       <Text allowFontScaling={false} style={styles.score}>{score?.toFixed(1) ?? "—"}</Text>
     </View>
@@ -62,6 +65,7 @@ function FilmRow({ item, rank, onReady }: {
 function Receipt({
   sheet, accountName, title, edition, theme, total, turnPage, paperWidth, printId, onComplete, onSplit,
 }: ReceiptProps) {
+  const { t } = useI18n();
   const uiStyles = useUiStyles();
   const { scale } = useWindowDimensions();
   const paper = useRef<ComponentRef<typeof View>>(null);
@@ -103,13 +107,13 @@ function Receipt({
 
   function reportShareError() {
     if (single && total > rowsPerPage) {
-      Alert.alert("한 장으로 만들지 못했어요", "여러 장으로 나눠서 모든 영화를 공유할 수 있어요.", [
-        { text: "취소", style: "cancel" },
-        { text: "나눠서 보기", onPress: onSplit },
+      Alert.alert(t("한 장으로 만들지 못했어요"), t("여러 장으로 나눠서 모든 영화를 공유할 수 있어요."), [
+        { text: t("취소"), style: "cancel" },
+        { text: t("나눠서 보기"), onPress: onSplit },
       ]);
       return;
     }
-    Alert.alert("이미지를 공유하지 못했어요", "공유 기능을 사용할 수 있는지 확인한 후 다시 시도해 주세요.");
+    Alert.alert(t("이미지를 공유하지 못했어요"), t("공유 기능을 사용할 수 있는지 확인한 후 다시 시도해 주세요."));
   }
 
   async function share() {
@@ -130,14 +134,18 @@ function Receipt({
   }
 
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [-130, 0] });
-  const shareLabel = single ? "한 장의 PNG로 저장" : `${sheet.page}번째 장을 PNG로 저장`;
+  const shareLabel = single ? t("한 장의 PNG로 저장") : t("{page}번째 장을 PNG로 저장", { page: sheet.page });
   return (
     <>
-      <Action secondary label={sharing ? "이미지 만드는 중…" : shareLabel} disabled={!ready || sharing} onPress={share} />
+      <Action secondary label={sharing ? t("이미지 만드는 중…") : shareLabel} disabled={!ready || sharing} onPress={share} />
       <Text style={uiStyles.muted} accessibilityLiveRegion="polite">
-        {!ready && "포스터를 불러와 한 장에 담고 있어요."}
-        {ready && single && `출력 완료. ${total}편을 모두 한 장에 담았어요.`}
-        {ready && !single && `출력 완료. 전체 ${total}편 중 ${sheet.offset + 1}–${sheet.offset + sheet.rows.length}번째 영화를 담았어요.`}
+        {!ready && t("포스터를 불러와 한 장에 담고 있어요.")}
+        {ready && single && t("출력 완료. {total}편을 모두 한 장에 담았어요.", { total })}
+        {ready && !single && t("출력 완료. 전체 {total}편 중 {first}–{last}번째 영화를 담았어요.", {
+          total,
+          first: sheet.offset + 1,
+          last: sheet.offset + sheet.rows.length,
+        })}
       </Text>
       <View style={styles.tray}>
         <View style={styles.printer}>
@@ -159,7 +167,7 @@ function Receipt({
               <View style={uiStyles.between}>
                 <Text allowFontScaling={false} style={styles.meta} numberOfLines={2} adjustsFontSizeToFit>
                   {accountName.toUpperCase()} / {total} {total === 1 ? "FILM" : "FILMS"} / {category}
-                  {criterion && ` / ${criterion}`}
+                  {criterion && ` / ${t(criterion)}`}
                 </Text>
                 {!single && <Text allowFontScaling={false} style={styles.meta}>{sheet.page} / {sheet.count}</Text>}
               </View>
@@ -185,16 +193,17 @@ function Receipt({
       </View>
       {sheet.count > 1 && (
         <View style={uiStyles.between}>
-          <Action label="이전 장" secondary disabled={sheet.page === 1 || sharing} onPress={() => turnPage(sheet.page - 1)} />
+          <Action label={t("이전 장")} secondary disabled={sheet.page === 1 || sharing} onPress={() => turnPage(sheet.page - 1)} />
           <Text style={uiStyles.muted}>{sheet.page} / {sheet.count}</Text>
-          <Action label="다음 장" secondary disabled={sheet.page === sheet.count || sharing} onPress={() => turnPage(sheet.page + 1)} />
+          <Action label={t("다음 장")} secondary disabled={sheet.page === sheet.count || sharing} onPress={() => turnPage(sheet.page + 1)} />
         </View>
       )}
     </>
   );
 }
 
-export function PrintScreen({ accountName = "나의 계정" }: { accountName?: string }) {
+export function PrintScreen({ accountName }: { accountName?: string }) {
+  const { t } = useI18n();
   const form = useFormStyles();
   const { colors } = useAppearance();
   const { width, scale } = useWindowDimensions();
@@ -262,60 +271,60 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
       <GuestNotice />
       <View style={form.intro}>
         <Text style={form.caption}>06 / THE PRINT ROOM</Text>
-        <Text style={form.title}>취향을 한 장에. <Text style={form.english}>Print it.</Text></Text>
-        <Text style={form.lead}>모아둔 장면을 꺼내어, 나만의 영화 포스터로.</Text>
+        <Text style={form.title}>{t("취향을 한 장에.")} <Text style={form.english}>Print it.</Text></Text>
+        <Text style={form.lead}>{t("모아둔 장면을 꺼내어, 나만의 영화 포스터로.")}</Text>
       </View>
       <LoadNotice loading={loading} error={error} refresh={refresh} />
       {ready && (
         <View style={form.options}>
           <Text style={form.caption}>PRINT OPTIONS</Text>
-          <Text style={form.label}>프린트 제목</Text>
-          <TextInput accessibilityLabel="프린트 제목" value={title} style={form.input} maxLength={36}
+          <Text style={form.label}>{t("프린트 제목")}</Text>
+          <TextInput accessibilityLabel={t("프린트 제목")} value={title} style={form.input} maxLength={36}
             onChangeText={text => { setTitle(text); setPrintNumber(0); }}
             placeholder={defaultTitle} placeholderTextColor={colors.muted} returnKeyType="done" />
-          <Text style={form.label}>어떻게 모아볼까요?</Text>
+          <Text style={form.label}>{t("어떻게 모아볼까요?")}</Text>
           <View style={form.switch} accessibilityRole="radiogroup">
             {(["rating", "tier"] as const).map(value => (
               <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: edition === value }}
                 style={[form.option, edition === value && form.checked]} onPress={() => chooseEdition(value)}>
-                <Text style={[form.choice, edition === value && form.bold]}>{value === "rating" ? "별점순" : "티어별"}</Text>
+                <Text style={[form.choice, edition === value && form.bold]}>{value === "rating" ? t("별점순") : t("티어별")}</Text>
               </Pressable>
             ))}
           </View>
           {edition === "rating" && (
             <>
-              <Text style={form.label}>평가 기준</Text>
+              <Text style={form.label}>{t("평가 기준")}</Text>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: choicesOpen }} style={form.selector}
                 onPress={() => setChoicesOpen(value => !value)}>
-                <Text style={form.bold}>{criteria.find(item => item.key === theme)?.label}</Text>
+                <Text style={form.bold}>{t(criteria.find(item => item.key === theme)?.label ?? "")}</Text>
                 <Feather name={choicesOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.text} />
               </Pressable>
               {choicesOpen && criteria.map(item => (
                 <Pressable key={item.key} accessibilityRole="button" accessibilityState={{ selected: theme === item.key }}
                   style={form.selector} onPress={() => chooseTheme(item.key)}>
-                  <Text style={form.bold}>{item.label}</Text>
+                  <Text style={form.bold}>{t(item.label)}</Text>
                   {item.key === theme && <Feather name="check" size={18} color={colors.accentText} />}
                 </Pressable>
               ))}
             </>
           )}
           <Text style={form.hint}>
-            {edition === "tier" ? "직접 정한 티어를 우선해요. 지정하지 않은 영화는 전체 별점으로 분류해요."
-              : "평가를 남긴 영화가 높은 점수부터 차례로 담겨요."}
+            {edition === "tier" ? t("직접 정한 티어를 우선해요. 지정하지 않은 영화는 전체 별점으로 분류해요.")
+              : t("평가를 남긴 영화가 높은 점수부터 차례로 담겨요.")}
           </Text>
           <View style={form.feedbackRow}>
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: soundEnabled }}
               onPress={() => setSoundEnabled(value => !value)} style={form.feedback}>
               <Feather name={soundEnabled ? "check-square" : "square"} size={16} color={soundEnabled ? colors.accentText : colors.muted} />
               <Feather name={soundEnabled ? "volume-2" : "volume-x"} size={15} color={colors.text} />
-              <Text style={form.body}>출력 완료 소리</Text>
+              <Text style={form.body}>{t("출력 완료 소리")}</Text>
             </Pressable>
             {Platform.OS === "ios" && (
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: vibrate }} onPress={() => setVibrate(value => !value)}
                 style={form.feedback}>
                 <Feather name={vibrate ? "check-square" : "square"} size={16} color={vibrate ? colors.accentText : colors.muted} />
                 <Feather name="smartphone" size={15} color={colors.text} />
-                <Text style={form.body}>출력 완료 진동</Text>
+                <Text style={form.body}>{t("출력 완료 진동")}</Text>
               </Pressable>
             )}
           </View>
@@ -323,21 +332,21 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: separatePages }}
               onPress={() => setPageFormat(!separatePages)} style={form.feedback}>
               <Feather name={separatePages ? "check-square" : "square"} size={16} color={separatePages ? colors.accentText : colors.muted} />
-              <Text style={form.body}>{rowsPerPage}편씩 나눠서 출력</Text>
+              <Text style={form.body}>{t("{count}편씩 나눠서 출력", { count: rowsPerPage })}</Text>
             </Pressable>
           ) : (
-            <Text style={form.splitNotice}>한 장에 담기엔 이미지가 커서 {rowsPerPage}편씩 나눠요. 각 장을 따로 저장해 주세요.</Text>
+            <Text style={form.splitNotice}>{t("한 장에 담기엔 이미지가 커서 {count}편씩 나눠요. 각 장을 따로 저장해 주세요.", { count: rowsPerPage })}</Text>
           ))}
           <View style={form.summary}>
-            <Text style={form.body}>선택한 영화</Text>
-            <Text style={form.bold}>{sheet.count > 1 && `총 ${sheet.count}장 · `}{items.length} {items.length === 1 ? "FILM" : "FILMS"}</Text>
+            <Text style={form.body}>{t("선택한 영화")}</Text>
+            <Text style={form.bold}>{sheet.count > 1 && t("총 {count}장", { count: sheet.count }) + " · "}{items.length} {items.length === 1 ? "FILM" : "FILMS"}</Text>
           </View>
           <Pressable accessibilityRole="button" disabled={!items.length} accessibilityState={{ disabled: !items.length }}
             style={[form.print, !items.length && form.disabled]} onPress={print}>
             <Feather name="printer" size={17} color="#fff" />
-            <Text style={form.buttonText}>{printNumber ? "한 번 더 프린트" : "프린트 시작"}</Text>
+            <Text style={form.buttonText}>{printNumber ? t("한 번 더 프린트") : t("프린트 시작")}</Text>
           </Pressable>
-          {!items.length && <Text style={form.hint}>이 기준으로 평가한 영화가 없어요. 먼저 영화에 점수를 남겨 주세요.</Text>}
+          {!items.length && <Text style={form.hint}>{t("이 기준으로 평가한 영화가 없어요. 먼저 영화에 점수를 남겨 주세요.")}</Text>}
         </View>
       )}
       {ready && items.length > 0 && printNumber > 0 && (
@@ -346,7 +355,7 @@ export function PrintScreen({ accountName = "나의 계정" }: { accountName?: s
           scroll.current?.scrollTo({ y: previewTop.current });
         }}>
           <Receipt key={JSON.stringify([printNumber, sheet.page, sheet.rows.map(item => [item.movie.id, item.movie.poster])])}
-            title={title} accountName={accountName} edition={edition} theme={theme} total={items.length}
+            title={title} accountName={accountName ?? t("나의 계정")} edition={edition} theme={theme} total={items.length}
             sheet={sheet} turnPage={turnPage} paperWidth={paperWidth} printId={printNumber}
             onComplete={notifyCompletion} onSplit={() => setPageFormat(true)} />
         </View>

@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Image, Pressable, StyleSheet, View, type GestureResponderEvent } from "react-native";
 import { createFigureMotion } from "./figure-motion";
@@ -16,6 +17,7 @@ function touchPoint({ nativeEvent }: GestureResponderEvent) {
 }
 
 export const InteractiveFigure = memo(function InteractiveFigure({ width, height, active, onDrag, onHeadTap }: FigureProps) {
+  const { t } = useI18n();
   const region = headRegion(height);
   const touchArea = { ...region, left: (width - region.width) / 2 };
   const [renderer, setRenderer] = useState<typeof import("./native-figure")>();
@@ -104,13 +106,13 @@ export const InteractiveFigure = memo(function InteractiveFigure({ width, height
           source={require("../../assets/figure.webp")}
           style={{ width, height }}
           resizeMode={width > height ? "contain" : "cover"}
-          accessibilityLabel="유리 피규어"
+          accessibilityLabel={t("유리 피규어")}
         />
       )}
       {ready && active && !failed && (
         <View
-          accessible accessibilityRole="button" accessibilityLabel="취향 카드 보기"
-          accessibilityHint="머리를 드래그하면 시선이 따라와요."
+          accessible accessibilityRole="button" accessibilityLabel={t("취향 카드 보기")}
+          accessibilityHint={t("머리를 드래그하면 시선이 따라와요.")}
           onAccessibilityTap={onHeadTap}
           style={[styles.touch, touchArea]}
           onStartShouldSetResponder={() => true}
@@ -119,7 +121,7 @@ export const InteractiveFigure = memo(function InteractiveFigure({ width, height
         />
       )}
       {active && (!ready || failed) && (
-        <Pressable accessibilityRole="button" accessibilityLabel="취향 카드 보기"
+        <Pressable accessibilityRole="button" accessibilityLabel={t("취향 카드 보기")}
           style={[styles.touch, touchArea]} onPress={onHeadTap} />
       )}
     </View>

@@ -1,21 +1,29 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { accent } from "./components";
 
-export function Rating({ label, value, onChange }: {
+export function Rating({ label, value, onChange, onSelectEnd, highlighted }: {
   label: string;
   value: number | null;
   onChange: (rating: number) => void;
+  onSelectEnd?: () => void;
+  highlighted?: boolean;
 }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const [width, setWidth] = useState(0);
   const rating = value ?? 0;
+  const textColor = highlighted ? "#171616" : colors.text;
+  const emptyStarColor = highlighted ? "#9b8c77" : colors.border;
+  const stepStyle = [styles.step, highlighted && styles.highlightedStep];
 
   function step(delta: number) {
     onChange(Math.max(0, Math.min(5, Math.round((rating + delta) * 10) / 10)));
+    onSelectEnd?.();
   }
 
   function select(position: number) {
@@ -26,16 +34,16 @@ export function Rating({ label, value, onChange }: {
   return (
     <View style={styles.row}>
       <Pressable
-        accessibilityLabel={label + " 0.1점 낮추기"} accessibilityRole="button"
-        style={styles.step} onPress={() => step(-0.1)}
+        accessibilityLabel={t("{label} 0.1점 낮추기", { label })} accessibilityRole="button"
+        style={stepStyle} onPress={() => step(-0.1)}
       >
-        <Ionicons name="remove" size={19} color={colors.text} />
+        <Ionicons name="remove" size={19} color={textColor} />
       </Pressable>
       <View
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: 5, now: rating, text: value === null ? "미평가" : rating.toFixed(1) }}
+        accessibilityValue={{ min: 0, max: 5, now: rating, text: value === null ? t("미평가") : rating.toFixed(1) }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={event => step(event.nativeEvent.actionName === "increment" ? 0.1 : -0.1)}
         style={styles.stars}
@@ -43,6 +51,7 @@ export function Rating({ label, value, onChange }: {
         onStartShouldSetResponder={() => true}
         onResponderGrant={event => select(event.nativeEvent.locationX)}
         onResponderMove={event => select(event.nativeEvent.locationX)}
+        onResponderRelease={onSelectEnd}
         onResponderTerminationRequest={() => false}
       >
         {/* 레이아웃 전 0 크기 아이콘은 Android에서 글꼴 측정 오류가 난다. */}
@@ -52,7 +61,7 @@ export function Rating({ label, value, onChange }: {
           return (
             <View pointerEvents="none" key={index} style={styles.star}>
               <View>
-                <Ionicons name="star" size={size} color={colors.border} />
+                <Ionicons name="star" size={size} color={emptyStarColor} />
                 <View style={[styles.fill, { width: size * fill }]}>
                   <Ionicons name="star" size={size} color={accent} style={{ width: size }} />
                 </View>
@@ -62,12 +71,12 @@ export function Rating({ label, value, onChange }: {
         })}
       </View>
       <Pressable
-        accessibilityLabel={label + " 0.1점 높이기"} accessibilityRole="button"
-        style={styles.step} onPress={() => step(0.1)}
+        accessibilityLabel={t("{label} 0.1점 높이기", { label })} accessibilityRole="button"
+        style={stepStyle} onPress={() => step(0.1)}
       >
-        <Ionicons name="add" size={19} color={colors.text} />
+        <Ionicons name="add" size={19} color={textColor} />
       </Pressable>
-      <Text style={styles.value}>{value === null ? "―" : value.toFixed(1)}</Text>
+      <Text style={[styles.value, { color: textColor }]}>{value === null ? "―" : value.toFixed(1)}</Text>
     </View>
   );
 }
@@ -75,8 +84,9 @@ export function Rating({ label, value, onChange }: {
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 5 },
   step: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.subtle, alignItems: "center", justifyContent: "center" },
+  highlightedStep: { backgroundColor: "#ece5d9" },
   stars: { flex: 1, height: 48, flexDirection: "row", alignItems: "center" },
   star: { flex: 1, alignItems: "center" },
   fill: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
-  value: { textAlign: "right", color: colors.text, fontSize: 19, fontWeight: "800", minWidth: 37, fontVariant: ["tabular-nums"] },
+  value: { textAlign: "right", fontSize: 19, fontWeight: "800", minWidth: 37, fontVariant: ["tabular-nums"] },
 }));

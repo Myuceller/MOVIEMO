@@ -5,6 +5,7 @@ import {
   describeShortReason, directionParticle, getGenreOffset, isReadableName, mixRecommendationsForDay,
   rankRecommendations, selectGenrePicks, summarizeCategories, takePage, toCrewRequests,
 } from "@moviemo/domain/movie-recommendation";
+import { getTranslator } from "@moviemo/i18n";
 import type { FilmLog } from "@moviemo/domain";
 import type { CrewWorks, Movie } from "@moviemo/types";
 
@@ -75,6 +76,25 @@ test("explains the pick with the score and the shared role", () => {
   assert.equal(describeShortReason(best, "라라랜드"), "〈라라랜드〉를 쓰고 만든 감독이에요.");
   const shot = rank().find(item => item.movie.id === "shot")!;
   assert.equal(describeShortReason(shot, "영화"), "〈영화〉의 촬영감독이 참여했어요.");
+});
+
+test("English recommendation text translates categories and shared roles without changing movie titles", () => {
+  const english = { locale: "en", t: getTranslator("en") } as const;
+  const [best] = rank();
+  const followedTitle = "영화 {1}";
+  assert.deepEqual(describeReason(best, followedTitle, english), {
+    lead: "You rated “영화 {1}” for Story at ",
+    score: "4.8 stars",
+    tail: ". This movie shares its writer and director.",
+  });
+  assert.equal(describeShortReason(best, followedTitle, english), "From the writer and director of “영화 {1}”.");
+  const shot = rank().find(item => item.movie.id === "shot")!;
+  assert.equal(describeShortReason(shot, "Arrival", english), "From the cinematographer of “Arrival”.");
+  assert.deepEqual(describeBasis(summarizeCategories(logs), english), {
+    topLabel: "Story",
+    particle: "",
+    othersPhrase: " matters most, followed by Direction · Visuals.",
+  });
 });
 
 test("says which categories were weighed", () => {

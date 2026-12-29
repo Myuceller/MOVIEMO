@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { FigureHeadArea } from "@/lib/figure-poster-hit";
 import { startVisibleFigureTimer } from "@/lib/figure-bubble-visibility";
@@ -55,6 +56,7 @@ export function FigureBubbles({ stageRef, head, stageWidth, stageHeight, hasTast
   onOpenTasteCards: () => void;
   onOpenRecommendations: () => void;
 }) {
+  const { t } = useI18n();
   const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [isPaused, setIsPaused] = useState(false);
   const thoughtButton = useRef<HTMLButtonElement>(null);
@@ -103,8 +105,8 @@ export function FigureBubbles({ stageRef, head, stageWidth, stageHeight, hasTast
   const { placement } = spot;
   const bubblePosition = { "--bubble-left": `${spot.left}px`, "--bubble-top": `${spot.top}px`, "--bubble-width": `${spot.width}px` } as CSSProperties;
   const words = speech ?? (hasTasteCards
-    ? { label: "내 취향 카드 보기", text: "내 머릿속이 궁금해요?", action: "눌러서 취향 보기" }
-    : { label: "취향 카드 예시 보기", text: "기록이 쌓이면 알려줄게요", action: "눌러서 예시 보기" });
+    ? { label: t("내 취향 카드 보기"), text: t("내 머릿속이 궁금해요?"), action: t("눌러서 취향 보기") }
+    : { label: t("취향 카드 예시 보기"), text: t("기록이 쌓이면 알려줄게요"), action: t("눌러서 예시 보기") });
 
   // 키보드나 마우스로 말풍선을 보고 있는 동안에는 다른 말풍선으로 바꾸지 않는다.
   const pauseHandlers = {
@@ -116,11 +118,11 @@ export function FigureBubbles({ stageRef, head, stageWidth, stageHeight, hasTast
 
   if (thought === "showing") {
     return <button ref={thoughtButton} key="thought" type="button" className={`${styles.bubble} ${styles.thought}`} style={bubblePosition} data-placement={placement}
-      aria-label="오늘 볼 영화를 내 취향으로 추천받기" onClick={handleRecommendationClick} {...pauseHandlers}>
+      aria-label={t("오늘 볼 영화를 내 취향으로 추천받기")} onClick={handleRecommendationClick} {...pauseHandlers}>
       {/* 겹친 동그라미들이 구름 모양을 만든다. */}
       <span className={styles.puffs} aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
-      <span className={styles.thoughtText}>오늘은 뭐 보지…?</span>
-      <span className={styles.action}>눌러서 추천받기</span>
+      <span className={styles.thoughtText}>{t("오늘은 뭐 보지…?")}</span>
+      <span className={styles.action}>{t("눌러서 추천받기")}</span>
     </button>;
   }
   if (speechSeen) return null;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { readJsonBody } from "@/server/archive/schema";
 import { errorResponse, ApiError } from "@/server/http/errors";
 import { requireShareableGroupAction } from "@/server/moderation/content-filter";
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 export async function GET(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const params = new URL(request.url).searchParams;
     const groupId = params.get("id");
     const listId = params.get("list");
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const action = await readJsonBody(request, groupActionSchema, 4_250_000);
     requireShareableGroupAction(action);
     const encodedPhoto = action.action === "create" || action.action === "setPersonalPhoto" ? action.photoBase64 : undefined;

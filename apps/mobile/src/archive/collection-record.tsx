@@ -1,5 +1,6 @@
+import { formatMonth } from "../language-preference";
+import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ArchiveLog } from "@moviemo/types";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { createThemedStyles, useAppearance } from "../appearance";
 import type { CollectionPageRow } from "./collection-page";
@@ -7,17 +8,15 @@ import { Poster } from "./components";
 import { useArchive } from "./context";
 import { seoulDate } from "./model";
 
-function reviewText(log: ArchiveLog) {
-  return log.spoiler ? "스포일러가 포함된 감상" : log.review;
-}
-
 function Rating({ rating }: { rating: number | null }) {
+  const { t } = useI18n();
   const styles = useStyles();
-  if (rating === null) return <Text style={styles.muted}>미평가</Text>;
+  if (rating === null) return <Text style={styles.muted}>{t("미평가")}</Text>;
   return <Text style={styles.rating}>★ {rating.toFixed(1)}</Text>;
 }
 
 function ViewingHistory({ item }: { item: CollectionPageRow }) {
+  const { t } = useI18n();
   const { openMovie, addViewing } = useArchive();
   const styles = useStyles();
   const { colors } = useAppearance();
@@ -29,16 +28,16 @@ function ViewingHistory({ item }: { item: CollectionPageRow }) {
         <Pressable key={entry.id} accessibilityRole="button" style={styles.historyEntry}
           onPress={() => openMovie(item.movie, entry)}>
           <View style={styles.historyLine}>
-            <Text style={styles.date}>{entry.watchedOn ? entry.watchedOn.replaceAll("-", ".") : "관람일 미정"}</Text>
+            <Text style={styles.date}>{entry.watchedOn ? entry.watchedOn.replaceAll("-", ".") : t("관람일 미정")}</Text>
             <Rating rating={entry.rating} />
-            <Text style={styles.view}>보기</Text>
+            <Text style={styles.view}>{t("보기")}</Text>
           </View>
-          {entries.length > 1 && !!entry.review && <Text style={styles.review}>{reviewText(entry)}</Text>}
+          {entries.length > 1 && !!entry.review && <Text style={styles.review}>{entry.spoiler ? t("스포일러가 포함된 감상") : entry.review}</Text>}
         </Pressable>
       ))}
       <Pressable accessibilityRole="button" style={styles.rewatch} onPress={() => addViewing(item.movie, seoulDate())}>
         <Ionicons name="add" color={colors.text} size={16} />
-        <Text style={styles.view}>재관람 기록</Text>
+        <Text style={styles.view}>{t("재관람 기록")}</Text>
       </Pressable>
     </View>
   );
@@ -49,6 +48,7 @@ export function CollectionRecord({ item, expanded, onToggle }: {
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t, locale } = useI18n();
   const { origin, openMovie } = useArchive();
   const { colors } = useAppearance();
   const styles = useStyles();
@@ -59,16 +59,16 @@ export function CollectionRecord({ item, expanded, onToggle }: {
     <View>
       {heading && (
         <View style={styles.heading}>
-          <Text accessibilityRole="header" style={styles.monthTitle}>{heading.title}</Text>
-          <Text style={styles.muted}>{heading.count}편</Text>
+          <Text accessibilityRole="header" style={styles.monthTitle}>{item.month ? formatMonth(item.month, locale, true) : t("관람일 미정")}</Text>
+          <Text style={styles.muted}>{t("{count}편", { count: heading.count ?? 0 })}</Text>
         </View>
       )}
       <View style={styles.row}>
-        <Pressable accessibilityRole="button" accessibilityLabel={movie.title + " 기록 열기"}
+        <Pressable accessibilityRole="button" accessibilityLabel={t("{title} 기록 열기", { title: movie.title })}
           style={StyleSheet.absoluteFill} onPress={() => openMovie(movie, log)} />
         <View style={styles.day} pointerEvents="none">
           <Text style={styles.dayNumber}>{day ? day.slice(8) : "—"}</Text>
-          <Text style={styles.month}>{day ? Number(day.slice(5, 7)) + "월" : "미정"}</Text>
+          <Text style={styles.month}>{day ? formatMonth(item.month, locale, false, "short") : t("미정")}</Text>
         </View>
         <View pointerEvents="none"><Poster movie={movie} origin={origin} style={styles.poster} /></View>
         <View style={styles.details} pointerEvents="box-none">
@@ -76,11 +76,11 @@ export function CollectionRecord({ item, expanded, onToggle }: {
           <View style={styles.metadata} pointerEvents="box-none">
             <View pointerEvents="none"><Rating rating={log.rating} /></View>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded }} style={styles.views} onPress={onToggle}>
-              <Text style={styles.muted}>{entries.length}회 관람</Text>
+              <Text style={styles.muted}>{t("{count}회 관람", { count: entries.length })}</Text>
               <Ionicons name={expanded ? "chevron-up" : "chevron-down"} color={colors.muted} size={15} />
             </Pressable>
           </View>
-          {!!log.review && <Text style={styles.review} numberOfLines={2} pointerEvents="none">{reviewText(log)}</Text>}
+          {!!log.review && <Text style={styles.review} numberOfLines={2} pointerEvents="none">{log.spoiler ? t("스포일러가 포함된 감상") : log.review}</Text>}
           {expanded && <ViewingHistory item={item} />}
         </View>
       </View>

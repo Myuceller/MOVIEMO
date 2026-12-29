@@ -1,3 +1,4 @@
+import { getServerI18n } from "@/lib/i18n-server";
 import { ArrowUp } from "lucide-react";
 import { PublicLayout } from "@/components/public/public-layout";
 import { PolicyLinks, type PolicyName } from "./policy-links";
@@ -23,7 +24,8 @@ function sectionNumber(index: number) {
   return String(index + 1).padStart(2, "0");
 }
 
-function PolicyContents({ sections }: { sections: readonly PolicySection[] }) {
+async function PolicyContents({ sections }: { sections: readonly PolicySection[] }) {
+  const { t } = await getServerI18n();
   const links = (
     <ol className={styles.entries}>
       {sections.map((section, index) => (
@@ -38,26 +40,27 @@ function PolicyContents({ sections }: { sections: readonly PolicySection[] }) {
   );
 
   return (
-    <nav className={styles.contents} aria-label="문서 목차">
+    <nav className={styles.contents} aria-label={t("문서 목차")}>
       <div className={styles.sidebar}>
-        <h2>목차</h2>
+        <h2>{t("목차")}</h2>
         {links}
       </div>
       <details className={styles.mobileContents}>
-        <summary>목차</summary>
+        <summary>{t("목차")}</summary>
         {links}
       </details>
     </nav>
   );
 }
 
-export function PolicyDocument({
+export async function PolicyDocument({
   title,
   summary,
   documentDate,
   currentPolicy,
   sections,
 }: PolicyDocumentProps) {
+  const { t } = await getServerI18n();
   return (
     <PublicLayout>
       <PolicyMain className={styles.document}>
@@ -65,7 +68,7 @@ export function PolicyDocument({
           <div className={styles.toolbar}>
             <PolicyLinks currentPolicy={currentPolicy} />
             <span className={styles.documentDate}>
-              문서 기준일 <time dateTime={documentDate}>{documentDate}</time>
+              {t("문서 기준일")}{" "}<time dateTime={documentDate}>{documentDate}</time>
             </span>
           </div>
           <h1>{title}</h1>
@@ -93,7 +96,7 @@ export function PolicyDocument({
               </section>
             ))}
             <a className={styles.backToTop} href="#main">
-              맨 위로 <ArrowUp size={16} aria-hidden="true" />
+              {t("맨 위로")}{" "}<ArrowUp size={16} aria-hidden="true" />
             </a>
           </article>
         </div>

@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Modal } from "@/components/moviemo/ui";
@@ -30,7 +32,8 @@ function PastPolls({ polls, onOpen, onClose }: {
   onOpen: (pollId: string) => void;
   onClose: () => void;
 }) {
-  return <Modal title="지난 투표" onClose={onClose}>
+  const { t } = useI18n();
+  return <Modal title={t("지난 투표")} onClose={onClose}>
     <div className={styles.sheet}>
       {polls.map((poll) => {
         const winner = findPollWinner(poll);
@@ -40,7 +43,7 @@ function PastPolls({ polls, onOpen, onClose }: {
             : <span />}
           <span className={styles.listText}>
             <strong>{poll.title}</strong>
-            <small>{winner ? `${winner.movie.title} · 함께 봤어요` : "후보 없이 끝났어요"}</small>
+            <small>{winner ? t("{title} · 함께 봤어요", { title: winner.movie.title }) : t("후보 없이 끝났어요")}</small>
           </span>
         </button>;
       })}

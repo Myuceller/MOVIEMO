@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback } from "react";
 import type { ImageStyle } from "@/lib/canvas-image";
 import { createTierImage } from "@/lib/tier-image";
@@ -13,6 +14,7 @@ interface TierImageDialogProps {
 }
 
 export function TierImageDialog({ content, userName, onClose }: TierImageDialogProps) {
+  const { t } = useI18n();
   const createImage = useCallback(
     (style: ImageStyle) => createTierImage({ content, userName, style }),
     [content, userName],
@@ -20,8 +22,8 @@ export function TierImageDialog({ content, userName, onClose }: TierImageDialogP
 
   return (
     <ImageSaveDialog
-      title="티어표 저장"
-      previewAlt={`${content.title} 미리보기`}
+      title={t("티어표 저장")}
+      previewAlt={t("{title} 미리보기", { title: content.title })}
       fileName="Moviemo-tier-list"
       createImage={createImage}
       onClose={onClose}
