@@ -1,5 +1,5 @@
 import type { AppleAuthenticationCredential } from "expo-apple-authentication";
-import type { Account } from "./account";
+import type { Account, GuestSignup } from "./account";
 import { authFailure } from "./config";
 import { failureCode } from "./recovery";
 
@@ -28,21 +28,27 @@ async function requestCredential(client: AppleSignInClient, requestEmail: boolea
   }
 }
 
-export async function signInWithApple(account: Account, client: AppleSignInClient, signal: AbortSignal) {
+export async function signInWithApple(
+  account: Account, client: AppleSignInClient, signal: AbortSignal, signup?: GuestSignup,
+) {
+  const candidate = signup ? await account.createLinkCandidate(signup) : account.createCandidate();
   const result = await requestCredential(client, true, signal);
   if (!result || signal.aborted) return null;
   const token = result.credential.identityToken;
   if (!token) throw authFailure("apple_sign_in_failed");
 
-  const { data, error } = await account.createCandidate().signInWithIdToken({
-    provider: "apple", token, nonce: result.rawNonce,
-  });
+  const credentials = { provider: "apple", token, nonce: result.rawNonce };
+  const { data, error } = signup
+    ? await candidate.linkIdentity(credentials)
+    : await candidate.signInWithIdToken(credentials);
   if (signal.aborted) return null;
   if (error?.code === "provider_disabled" || error?.code === "oauth_provider_not_supported") {
     throw authFailure("apple_not_configured");
   }
+  if (signup && error) throw error;
   const member = data.session;
   if (error || !member?.user.id || member.user.is_anonymous) throw authFailure("apple_sign_in_failed");
+  if (signup) return account.completeGuestSignup(signup, member, "social", signal);
   return member;
 }
 

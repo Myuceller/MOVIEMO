@@ -9,6 +9,7 @@ import { CollectionScreen, DiaryScreen, useArchive } from "./archive";
 import { DeviceBackupNotice } from "./auth/device-backup-notice";
 import { DiscoverScreen } from "./discover";
 import type { AppRoutes } from "./navigation";
+import { isFullCollection } from "./onboarding/hints";
 import { PrintScreen } from "./print-screen";
 import { FriendsScreen } from "./social";
 import { ThemesScreen } from "./themes";
@@ -83,7 +84,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
       <WorkspaceHeader account={account} saving={saving} printing={tab === "print"} spotlight={tab === "themes"}
         onHome={() => setTab("discover")} onPrint={() => setTab("print")} onSearch={search}
         onProfile={() => navigation.push("Profile")} />
-      {account.signedIn && <DeviceBackupNotice />}
+      {account.hasSession && <DeviceBackupNotice />}
       <SafeAreaView style={styles.full} edges={["bottom"]}>
         <View style={styles.full}>
           {tab === "discover" && <DiscoverScreen accountName={account.profile?.displayName} onSearch={search}
@@ -92,6 +93,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
             onDiary={() => setTab("diary")} />}
           {tab === "diary" && <DiaryScreen profileName={account.profile?.displayName} />}
           {tab === "collection" && <CollectionScreen profileName={account.profile?.displayName}
+            onAddMovie={isFullCollection(route.params) ? search : undefined}
             key={route.params?.collectionFilter ?? "all"} filter={route.params?.collectionFilter}
             onShowAll={() => setTab("collection")}
             onOpenLists={() => showList()} onOpenTiers={() => showTier()} />}

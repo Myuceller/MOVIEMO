@@ -6,7 +6,7 @@ import {
   listsForSection, setListExposure, withDeviceViewings,
 } from "../src/list-discovery-model";
 import { requestJson } from "../src/native-api";
-import { socialViewer } from "../src/social/model";
+import { getMemberToken, socialViewer } from "../src/social/model";
 
 test("소유자의 영화가 담긴 전체 공개 리스트에서만 소개를 선택할 수 있다", () => {
   const list: FilmList = {
@@ -103,8 +103,10 @@ test("비회원과 익명 세션으로 둘러보기와 수상 후보 명단을 �
   });
   const origin = "https://example.test";
   const anonymous = { user: { id: "anonymous", is_anonymous: true }, access_token: "private" };
-  await requestJson(origin, discoveryPath, socialViewer(null).token);
-  await requestJson(origin, competitionPath("a/b", "2020 #1"), socialViewer(anonymous).token);
+  await requestJson(origin, discoveryPath, getMemberToken(socialViewer(null)));
+  await requestJson(origin, competitionPath("a/b", "2020 #1"), getMemberToken(socialViewer(anonymous)));
+  const member = socialViewer({ user: { id: "member" }, access_token: "member-token" });
+  assert.equal(getMemberToken(member), "member-token");
   assert.equal(requests[0].url, origin + "/api/list-discovery");
   assert.equal(requests[1].url, origin + "/api/list-discovery/a%2Fb/competitions/2020%20%231");
   for (const { options } of requests) {

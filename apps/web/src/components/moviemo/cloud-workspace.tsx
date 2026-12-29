@@ -21,6 +21,7 @@ import listStyles from "./list-discovery-frame.module.css";
 import type { RecordFilter } from "@/lib/collection-insights";
 import { buildDiaryMonthUrl, readDiaryMonthFromUrl } from "@/lib/diary-navigation";
 import { workspaceViews as views, readView, subscribeView, navigateWorkspace as navigate, type View } from "./workspace-navigation";
+import { RecordHint, useRecordGuide } from "./record-guide";
 import { clearMovieLinkFromWorkspace, Empty, Modal } from "./ui";
 import { normalizeMovie, mergeMovieCatalog } from "@/lib/archive-movies";
 import { hasFinalConsonant } from "@/lib/korean";
@@ -180,6 +181,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<SelectedRecord | null>(null);
   const [picker, setPicker] = useState(false);
+  const searchField = useRef<HTMLLabelElement>(null);
   const [pickerDate, setPickerDate] = useState<string | undefined>();
   const [month, setMonth] = useState(() => {
     const current = getTodayInSeoul().slice(0, 7);
@@ -250,6 +252,11 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     totalResults: number;
   } | null>(null);
   const [openingRecord, setOpeningRecord] = useState<OpeningRecord | null>(null);
+  const guide = useRecordGuide({
+    enabled: !!user && isOnDiscoveryHome,
+    picker,
+    hasRecordDialog: !!(openingRecord || selectedRecord),
+  });
   const detailRequest = useRef<AbortController | null>(null);
   const isGuest = !user;
   useEffect(() => {
@@ -639,6 +646,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
             watchlist={watchlistControls}
             onSeeRecommendations={() => navigate("themes")}
             onRecord={() => chooseFilm()}
+            onDismissGuide={guide.step === "start" ? guide.dismiss : undefined}
             onOpenMovie={movieId => openMovie(movieId)}
             onOpenRecommendedMovie={movie => openMovie(normalizeMovie(movie))}
             onDiary={openDiaryMonth}
@@ -818,10 +826,11 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     {picker && (
       <Modal title="어떤 영화를 봤나요?" onClose={() => setPicker(false)}>
         {libraryMode === "sample" && <CatalogMode mode={libraryMode} onChange={changeLibrary} />}
-        <label className={styles.search}>
+        <label ref={searchField} className={styles.search}>
           <Search size={18} />
           <input
-            autoFocus
+            autoFocus={guide.step !== "search"}
+            onFocus={guide.step === "search" ? guide.showResults : undefined}
             aria-label="기록할 영화 검색"
             placeholder={libraryMode === "tmdb" ? "영화 제목 검색" : "예시 영화 제목 또는 감독"}
             maxLength={100}
@@ -829,6 +838,9 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
             onChange={event => pickerCatalog.setSearchInput(event.target.value)}
           />
         </label>
+        {guide.step === "search" && (
+          <RecordHint step="search" target={searchField} onDismiss={guide.dismiss} onShowResults={guide.showResults} />
+        )}
         {libraryMode === "tmdb" && (
           <CatalogFeedback result={pickerCatalog.result} onRetry={pickerCatalog.retry} onDemo={() => changeLibrary("sample")} />
         )}
@@ -885,6 +897,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
         state={!fullState && selectedRecord.movieLogs ? { ...state, logs: selectedRecord.movieLogs } : state}
         watchedRatings={overview ? watchedRatings : undefined}
         onSave={saveLog}
+        onDismissGuide={guide.step === "record" ? guide.dismiss : undefined}
         onRecommend={() => navigate("friends")}
         onRewatch={() => setSelectedRecord({ ...selectedRecord, entry: undefined, date: getTodayInSeoul() })}
         onComment={(body, spoiler) => update(archive => ({

@@ -13,14 +13,14 @@ export const guideSteps = [
   },
   {
     id: "backup",
-    title: "계정 연결은 선택이에요",
-    description: "계정 없이 바로 기록할 수 있어요.\n앱을 지우거나 휴대폰을 바꾸기 전엔 오른쪽 위 ‘로그인’에서 기록을 백업해 주세요.",
+    title: "가입 전에도 친구와 함께해요",
+    description: "게스트로 영화를 기록하고 친구와 그룹 투표를 할 수 있어요.\n앱을 지우거나 휴대폰을 바꾸기 전에 ‘계정 연결’을 눌러 기록과 친구를 이어 가세요.",
   },
 ] as const;
 
 export type GuideAction = "next" | "back" | "skip";
 
-interface GuideMarker {
+export interface GuideMarker {
   readonly exists: boolean;
   create(): void;
 }

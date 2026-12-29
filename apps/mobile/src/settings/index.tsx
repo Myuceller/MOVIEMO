@@ -47,12 +47,13 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
   const [exporting, setExporting] = useState(false);
   const { openGuide } = useGuide();
   const [reading, setReading] = useState<DocumentName>();
-  const member = session && !session.user.is_anonymous;
+  const isGuest = session?.user.is_anonymous === true;
+  const isMember = Boolean(session && !isGuest);
 
   async function exportRecords() {
     setExporting(true);
     try {
-      await shareArchive(member ? session.user.id : "device", archive);
+      await shareArchive(session?.user.id ?? "device", archive);
     } catch {
       Alert.alert("기록을 내보내지 못했어요", "저장 공간과 파일 공유 설정을 확인해 주세요.");
     } finally {
@@ -83,30 +84,48 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
         </View>
         <Text style={styles.heading}>계정과 기록</Text>
         <View style={styles.section}>
-          {member ? (
+          {session && (
             <Row icon="person-circle-outline" label="내 프로필" onPress={() => navigation.navigate("Profile")} />
-          ) : (
-            <Row icon="cloud-upload-outline" label="계정 연결과 기록 백업" disabled={saving} onPress={openLogin} />
+          )}
+          {!isMember && (
+            <Row
+              icon="cloud-upload-outline"
+              label={isGuest ? "계정 연결" : "계정 연결과 기록 백업"}
+              disabled={saving || loading}
+              onPress={openLogin}
+            />
           )}
           <Row icon="download-outline" label={exporting ? "내보내는 중…" : "기록 파일 내보내기"}
             disabled={!ready || loading || saving || refreshing || exporting || Boolean(error)} onPress={confirmExport} />
           <Row icon="library-outline" label="내 컬렉션" onPress={() => navigation.popTo("Home", { tab: "collection" })} />
         </View>
-        {!member && <Text style={styles.hint}>계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.</Text>}
+        {isGuest && (
+          <Text style={styles.hint}>
+            게스트 기록과 친구, 그룹은 서버에 저장돼요. 앱을 삭제하거나 기기를 바꾸기 전에 계정을 연결해야 다시 불러올 수 있어요.
+          </Text>
+        )}
+        {!session && <Text style={styles.hint}>계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.</Text>}
         <Text style={styles.heading}>도움말과 정책</Text>
         <View style={styles.section}>
           <Row icon="help-circle-outline" label="무비모 사용법 다시 보기" onPress={openGuide} />
           <Row icon="mail-outline" label="문의·신고" onPress={() => setReading("support")} />
           <Row icon="document-text-outline" label="서비스 이용약관" onPress={() => setReading("terms")} />
           <Row icon="shield-checkmark-outline" label="개인정보 처리방침" onPress={() => setReading("privacy")} />
-          {member && <Row icon="person-remove-outline" label="회원 탈퇴" onPress={openWithdrawal}
-            disabled={saving || loading} destructive />}
+          {isMember && (
+            <Row
+              icon="person-remove-outline"
+              label="회원 탈퇴"
+              onPress={openWithdrawal}
+              disabled={saving || loading}
+              destructive
+            />
+          )}
         </View>
         <Image source={tmdbLogo} style={styles.tmdb} resizeMode="contain" accessibilityLabel="TMDB" />
         <Text style={styles.hint}>영화 정보 제공 · TMDB{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
       </ScrollView>
       {reading && <PolicyReader document={reading} onClose={() => setReading(undefined)}
-        onWithdraw={member && !saving && !loading ? () => {
+        onWithdraw={isMember && !saving && !loading ? () => {
           setReading(undefined);
           openWithdrawal();
         } : undefined} />}

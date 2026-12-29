@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { searchAll } from "@/server/search/service";
 
@@ -12,7 +12,7 @@ const schema = z.object({
 
 export async function GET(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const params = new URL(request.url).searchParams;
     const parsed = schema.safeParse(Object.fromEntries(params));
     if (!parsed.success || [...params.keys()].some(key => params.getAll(key).length > 1)) throw new ApiError(400, "INVALID_SEARCH", "검색어는 60자 이내로 입력해 주세요.");

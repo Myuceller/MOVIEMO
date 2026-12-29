@@ -113,7 +113,9 @@ test("신고 접수와 제재를 가짜 인증 서버와 격리된 DB로 검증�
 
   await t.test("회원 인증과 엄격한 입력 검증을 거치고 허위 대상에는 같은 오류를 준다", async () => {
     assert.equal((await GET(request(""))).status, 401);
-    assert.equal((await report(profile, "guest")).status, 401);
+    assert.equal((await report(profile, "guest")).status, 201);
+    assert.equal((await report(profile, "guest")).status, 200);
+    await db.exec("DELETE FROM moviemo.member_reports WHERE reporter_id = 'guest'");
     assert.equal((await report(profile, "author")).status, 400);
     for (const invalid of [
       { ...profile, reporterId: "other" }, { ...profile, targetId: "fake" }, { ...profile, reason: "fake" },

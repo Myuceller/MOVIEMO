@@ -20,26 +20,31 @@ export function AccountBoundary({
 }: SocialScreenProps & { children: ReactNode }) {
   const { session, loading } = useAuth();
   if (loading) return <Loading />;
-  const { userId, token } = socialViewer(session);
+  const viewer = socialViewer(session);
   return (
     <SocialContext.Provider
-      key={origin + "/" + (userId ?? "visitor")}
-      value={{ origin, onMovie, onOpenList, onOpenTier, userId, token }}
+      key={origin + "/" + (viewer.userId ?? "visitor")}
+      value={{ origin, onMovie, onOpenList, onOpenTier, ...viewer }}
     >
       {children}
     </SocialContext.Provider>
   );
 }
 
-function ConnectForFriends() {
+function ConnectAccount() {
   const styles = useSocialStyles();
   const { openLogin } = useAuth();
+  const { userId } = useAccount();
   const { saving } = useArchive();
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>친구와 함께 보는 영화</Text>
-      <Text style={styles.note}>계정을 연결하면 친구를 찾고 그룹에서 다음에 볼 영화를 투표로 정할 수 있어요.</Text>
-      <Action label="계정 연결하기" primary disabled={saving} onPress={openLogin} />
+      <Text style={styles.title}>{userId ? "게스트 계정" : "기기에 저장한 기록"}</Text>
+      <Text style={styles.note}>
+        {userId
+          ? "새로 가입하면 지금 쓰는 프로필을 유지해요. 기존 계정으로 로그인하면 기록과 친구, 그룹을 그 계정에 합칠 수 있어요."
+          : "계정을 연결하면 기기 기록을 백업하고 친구와 그룹 투표를 할 수 있어요."}
+      </Text>
+      <Action label="계정 연결" primary disabled={saving} onPress={openLogin} />
     </View>
   );
 }
@@ -62,20 +67,20 @@ export function ProfileScreen(props: ProfileProps) {
 
 function MyProfile({ showAchievements, onSettings, onCollection }: ProfileActions) {
   const styles = useSocialStyles();
-  const { userId } = useAccount();
+  const { userId, isMember } = useAccount();
   const { session, signOut } = useAuth();
-  const [tab, setTab] = useState<"profile" | "achievements">(showAchievements ? "achievements" : "profile");
+  const [tab, setTab] = useState<"profile" | "achievements">(isMember && showAchievements ? "achievements" : "profile");
   const shortcuts = (
     <View style={styles.wrap}>
       <Action label="내 컬렉션" onPress={() => onCollection()} />
-      <Action label={userId ? "설정 · 회원 탈퇴" : "설정"} onPress={onSettings} />
+      <Action label={isMember ? "설정 · 회원 탈퇴" : "설정"} onPress={onSettings} />
     </View>
   );
   if (!userId) {
     return (
       <Page>
         {shortcuts}
-        <ConnectForFriends />
+        <ConnectAccount />
       </Page>
     );
   }
@@ -87,31 +92,34 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   if (providers.includes("email")) methods.push("이메일");
   return (
     <Page>
-      <SectionTabs
-        labels={{ profile: "내 프로필", achievements: "도전과제" }}
-        selected={tab}
-        onSelect={setTab}
-      />
+      {isMember && (
+        <SectionTabs
+          labels={{ profile: "내 프로필", achievements: "도전과제" }}
+          selected={tab}
+          onSelect={setTab}
+        />
+      )}
       {tab === "profile" && shortcuts}
+      {!isMember && <ConnectAccount />}
       <Resource<OwnProfile> path="/api/profile">
         {profile => <ProfileEditor profile={profile} showAchievements={tab === "achievements"} onCollection={onCollection} />}
       </Resource>
-      {tab === "profile" && (
-        <>
-          <View style={styles.card}>
-            <Text style={styles.label}>연결된 계정과 기록 백업</Text>
-            <Text style={styles.note}>{session?.user.email || "연결된 이메일 없음"}</Text>
-            {methods.length > 0 && <Text style={styles.caption}>{methods.join(" · ")}</Text>}
-            <Text style={styles.note}>
-              관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
-            </Text>
-          </View>
-          <SafetySettings />
-          <Action
-            label="이 기기에서 로그아웃"
-            onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}
-          />
-        </>
+      {tab === "profile" && isMember && (
+        <View style={styles.card}>
+          <Text style={styles.label}>연결된 계정과 기록 백업</Text>
+          <Text style={styles.note}>{session?.user.email || "연결된 이메일 없음"}</Text>
+          {methods.length > 0 && <Text style={styles.caption}>{methods.join(" · ")}</Text>}
+          <Text style={styles.note}>
+            관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.
+          </Text>
+        </View>
+      )}
+      {tab === "profile" && <SafetySettings />}
+      {tab === "profile" && isMember && (
+        <Action
+          label="이 기기에서 로그아웃"
+          onPress={() => confirmAction("로그아웃", "이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요.", signOut)}
+        />
       )}
     </Page>
   );
@@ -162,7 +170,7 @@ export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
 function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
-  const { userId } = useAccount();
+  const { userId, isMember } = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(count => count + 1);
@@ -198,6 +206,12 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
         selected={tab}
         onSelect={setTab}
       />
+      {tab === "friends" && !isMember && profile?.id === userId && (
+        <View style={styles.row}>
+          <Text style={[styles.label, styles.grow]}>내 닉네임 · {profile.displayName}</Text>
+          <Action label="닉네임 변경" onPress={() => navigation.push("Profile")} />
+        </View>
+      )}
       {tab === "groups" && (
         <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
           {summary => summary.incomingRequests > 0 && (

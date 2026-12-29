@@ -1,11 +1,39 @@
 import { AuthClient, type Session, type SupportedStorage } from "@supabase/supabase-js";
 import { createGuestSessionManager } from "@moviemo/api-client/guest-session";
+import { signupDocuments } from "@moviemo/domain/signup-documents";
 import { authFailure, type PublicConfig } from "./config";
+import { hasAllAgreements, prepareMembership, type Agreements } from "./membership";
+import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import type { LoginRequest, LoginResult } from "../social-login";
 
 export type SocialProvider = "google" | "kakao";
+export type GuestSignup = { guestId: string; agreements: Agreements };
 type Tokens = Pick<Session, "access_token" | "refresh_token">;
 type Storage = SupportedStorage & { requireAvailable: () => Promise<void> };
+type PendingSignup = GuestSignup & {
+  tokens: Tokens;
+  method: "email" | "social";
+  termsVersion: string;
+  privacyVersion: string;
+};
+
+function readPendingSignup(stored: string): PendingSignup {
+  try {
+    const pending = JSON.parse(stored);
+    const agreements = pending?.agreements;
+    if (typeof pending?.guestId !== "string" || !pending.guestId ||
+        !["email", "social"].includes(pending.method) ||
+        typeof pending.tokens?.access_token !== "string" || !pending.tokens.access_token ||
+        typeof pending.tokens?.refresh_token !== "string" || !pending.tokens.refresh_token ||
+        agreements?.termsAccepted !== true || agreements.ageConfirmed !== true ||
+        agreements.privacyAcknowledged !== true) {
+      throw new Error();
+    }
+    return pending;
+  } catch {
+    throw authFailure("session_storage_unavailable");
+  }
+}
 
 async function installSession(auth: InstanceType<typeof AuthClient>, tokens: Tokens) {
   const { data, error } = await auth.setSession({
@@ -32,8 +60,10 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     }),
   };
   const auth = new AuthClient({ ...options, storageKey, storage, persistSession: true });
+  const pendingSignupKey = storageKey + "-pending-signup";
+  let passwordSetupUserId: string | undefined;
 
-  // 게스트의 세션을 바꾸기 전 모든 로그인과 인증번호 교환은 메모리에서만 처리한다.
+  // 인증 중인 계정이 현재 세션을 덮어쓰지 않도록 로그인과 인증번호 교환은 메모리에서 처리한다.
   function createCandidate() {
     return new AuthClient({ ...options, storageKey: storageKey + "-candidate", persistSession: false });
   }
@@ -46,6 +76,71 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     request: (_, init) => request(origin + "/api/archive/merge", init),
     restoreTarget: tokens => installSession(createCandidate(), tokens),
   });
+
+  async function completeGuestSignup(
+    signup: GuestSignup, member: Session, method: "email" | "social", signal: AbortSignal,
+  ) {
+    const { guestId, agreements } = signup;
+    if (!hasAllAgreements(agreements)) throw authFailure("CONSENT_REQUIRED");
+    if (member.user.id !== guestId || member.user.is_anonymous !== false) throw authFailure("account_changed");
+    await guests.requireLinkableGuest(guestId);
+    // 인증번호는 일회용이다. 동의 저장이 끊기더라도 동일한 가입만 재시도하도록
+    // 암호화된 대기 항목을 따로 둔다. 가입 동의 확인 전에는 앱 세션을 전환하지 않는다.
+    const tokens = { access_token: member.access_token, refresh_token: member.refresh_token };
+    await storage.setItem(pendingSignupKey, JSON.stringify({
+      guestId, method, tokens, agreements, ...signupDocuments,
+    }));
+    try {
+      const status = await prepareMembership(origin, member, signal, agreements);
+      if (signal.aborted || status !== "ready") throw authFailure("CONSENT_REQUIRED");
+      const linked = await guests.acceptLinkedSession(guestId, member);
+      await storage.removeItem(pendingSignupKey);
+      return linked;
+    } catch {
+      throw authFailure("signup_pending");
+    }
+  }
+
+  async function openSession(deviceArchive: Pick<LocalArchive, "read">) {
+    // 복원할 계정이 없을 때만 검사한다. 기기에 남은 기록은 백업을 승인하기 전까지 그대로 연다.
+    const restored = await guests.open({
+      createAnonymous: async () => !hasDeviceRecords(await deviceArchive.read()),
+    });
+    const stored = await storage.getItem(pendingSignupKey);
+    if (!stored) return restored;
+    const pending = readPendingSignup(stored);
+    // 로그아웃하거나 동의 문서가 바뀌었다면 저장된 선택을 다른 시점이나 계정에 적용하지 않는다.
+    if (pending.guestId !== restored?.user.id ||
+        pending.termsVersion !== signupDocuments.termsVersion ||
+        pending.privacyVersion !== signupDocuments.privacyVersion) {
+      await storage.removeItem(pendingSignupKey);
+      return restored;
+    }
+    const signal = new AbortController().signal;
+    let linked = restored;
+    if (restored.user.is_anonymous) {
+      const member = await installSession(createCandidate(), pending.tokens);
+      linked = await completeGuestSignup(pending, member, pending.method, signal);
+    } else {
+      // 재실행 중 SDK가 이미 갱신한 동일 계정도 동의 확인을 마쳐야 한다.
+      const status = await prepareMembership(origin, restored, signal, pending.agreements);
+      if (status !== "ready") throw authFailure("CONSENT_REQUIRED");
+      await storage.removeItem(pendingSignupKey);
+    }
+    if (pending.method === "email") passwordSetupUserId = linked.user.id;
+    return linked;
+  }
+
+  async function createLinkCandidate({ guestId, agreements }: GuestSignup) {
+    if (!hasAllAgreements(agreements)) throw authFailure("CONSENT_REQUIRED");
+    const guest = await guests.requireLinkableGuest(guestId);
+    const candidate = createCandidate();
+    const linked = await installSession(candidate, guest);
+    if (!linked.user.is_anonymous || linked.user.id !== guestId) {
+      throw authFailure("account_changed");
+    }
+    return candidate;
+  }
 
   async function acceptSession(member: Session, guestId?: string) {
     if (member.user.is_anonymous) throw authFailure("account_changed");
@@ -60,15 +155,9 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     provider: SocialProvider,
     state: string,
     openBrowser: (request: LoginRequest) => Promise<LoginResult>,
-    linkGuestId?: string,
+    signup?: GuestSignup & { signal: AbortSignal },
   ) {
-    const candidate = createCandidate();
-    if (linkGuestId) {
-      if (provider !== "google") throw authFailure("account_changed");
-      const guest = await guests.requireLinkableGuest(linkGuestId);
-      const linked = await installSession(candidate, guest);
-      if (!linked.user.is_anonymous || linked.user.id !== linkGuestId) throw authFailure("account_changed");
-    }
+    const candidate = signup ? await createLinkCandidate(signup) : createCandidate();
 
     const credentials = {
       provider,
@@ -78,27 +167,31 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
         skipBrowserRedirect: true,
       },
     };
-    const { data, error } = linkGuestId
+    const { data, error } = signup
       ? await candidate.linkIdentity(credentials)
       : await candidate.signInWithOAuth(credentials);
     if (error) throw error;
     if (!data.url) throw authFailure("oauth_failed");
 
-    const reply = await openBrowser({ state, url: data.url, linkProvider: linkGuestId ? "google" : undefined });
+    const reply = await openBrowser({ state, url: data.url, linkProvider: signup ? provider : undefined });
     if (reply.state !== state) throw authFailure("oauth_failed");
     if (reply.status !== "success") {
-      if (linkGuestId && reply.status === "error") throw authFailure("link_failed");
+      if (signup && reply.status === "error") throw authFailure("link_failed");
       throw authFailure(reply.status);
     }
     const exchange = await candidate.exchangeCodeForSession(reply.code, data.flowId ? { flowId: data.flowId } : undefined);
     if (exchange.error) throw exchange.error;
     const member = exchange.data.session;
     if (!member || member.user.is_anonymous) throw authFailure("oauth_failed");
-    if (linkGuestId) return guests.acceptLinkedSession(linkGuestId, member);
+    if (signup) return completeGuestSignup(signup, member, "social", signup.signal);
     return member;
   }
 
-  return { auth, guests, createCandidate, acceptSession, signInWithProvider, origin, project: config.url };
+  return {
+    auth, guests, openSession, createCandidate, createLinkCandidate, completeGuestSignup,
+    get passwordSetupUserId() { return passwordSetupUserId; },
+    acceptSession, signInWithProvider, origin, project: config.url,
+  };
 }
 
 export type Account = ReturnType<typeof createAccount>;

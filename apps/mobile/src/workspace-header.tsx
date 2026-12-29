@@ -4,9 +4,11 @@ import { useFocusEffect } from "@react-navigation/native";
 import Feather from "@expo/vector-icons/Feather";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
+import { useArchive } from "./archive/context";
 import { useAuth } from "./auth";
 import { requestJson } from "./native-api";
 import { useGuide } from "./onboarding";
+import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 import { Avatar } from "./social/ui";
 
@@ -21,16 +23,14 @@ export function useWorkspaceAccount(origin: string) {
   const { session } = useAuth();
   const { revision } = useSocialRefresh();
   const [account, setAccount] = useState<AccountSummary>();
-  const member = session && !session.user.is_anonymous ? session : undefined;
-  const userId = member?.user.id;
-  const token = member?.access_token;
+  const { userId, token } = socialViewer(session);
 
   useFocusEffect(useCallback(() => {
     if (!token || !userId) return;
     const controller = new AbortController();
     const { signal } = controller;
     let updating = false;
-    async function updateHeader(memberId: string, accessToken: string) {
+    async function updateHeader(viewerId: string, accessToken: string) {
       if (updating || signal.aborted) return;
       updating = true;
       const [profile, summary] = await Promise.allSettled([
@@ -43,9 +43,9 @@ export function useWorkspaceAccount(origin: string) {
         ? summary.value.incomingRequests + summary.value.incomingGroupInvitations
         : 0;
       setAccount({
-        userId: memberId,
+        userId: viewerId,
         revision,
-        profile: profile.status === "fulfilled" && profile.value.id === memberId ? profile.value : undefined,
+        profile: profile.status === "fulfilled" && profile.value.id === viewerId ? profile.value : undefined,
         notifications,
       });
     }
@@ -61,18 +61,24 @@ export function useWorkspaceAccount(origin: string) {
   }, [origin, token, userId, revision]));
 
   const current = userId && account?.userId === userId && account.revision === revision ? account : undefined;
-  return { signedIn: !!member, profile: current?.profile, notifications: current?.notifications ?? 0 };
+  return { hasSession: !!session, profile: current?.profile, notifications: current?.notifications ?? 0 };
 }
 
 export function GuestNotice() {
-  const { session } = useAuth();
+  const { session, loading, openLogin } = useAuth();
+  const { saving } = useArchive();
   const { openGuide } = useGuide();
   const styles = useStyles();
-  if (session && !session.user.is_anonymous) return null;
+  if (loading || (session && !session.user.is_anonymous)) return null;
+  const notice = session
+    ? "게스트 기록은 서버에 저장돼요. 앱 삭제나 기기 변경 전에 계정을 연결해 주세요."
+    : "지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.";
   return (
     <View style={styles.notice}>
       <Text style={styles.noticeText}>
-        로그인 없이 기록해 보세요. 로그인하면 기기에 저장한 기록을 백업할 수 있어요.{"  "}
+        {notice}{"  "}
+        <Text accessibilityRole="button" disabled={saving} onPress={openLogin} style={styles.more}>계정 연결 ↗</Text>
+        {"  "}
         <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>무비모 소개 ↗</Text>
       </Text>
     </View>
@@ -111,7 +117,7 @@ export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, 
   const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const compact = width <= 400;
-  const { profile, signedIn } = account;
+  const { profile, hasSession } = account;
   return (
     <View style={[styles.header, compact && styles.compact, spotlight && styles.spotlight]}>
       <Brand onPress={onHome} />
@@ -119,11 +125,11 @@ export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, 
         style={[styles.circle, spotlight && styles.outline, printing && styles.active]} onPress={onPrint}>
         <Feather name="printer" size={17} color={printing ? colors.onAction : colors.text} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={signedIn ? "영화, 인물, 유저 검색" : "영화 검색"}
+      <Pressable accessibilityRole="button" accessibilityLabel={hasSession ? "영화, 인물, 유저 검색" : "영화 검색"}
         style={[styles.circle, spotlight && styles.outline]} onPress={onSearch}>
         <Feather name="search" size={19} color={colors.text} />
       </Pressable>
-      {signedIn ? (
+      {hasSession ? (
         <Pressable accessibilityRole="button" accessibilityLabel="내 프로필" style={styles.avatar} onPress={onProfile}>
           <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? "나의 계정"}
             size={38} titleId={profile?.equippedTitle} />

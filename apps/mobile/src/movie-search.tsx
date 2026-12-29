@@ -13,6 +13,7 @@ import {
 import { useAuth } from "./auth";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { Poster } from "./archive/components";
+import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 import { MemberSearch } from "./member-search";
 import { loadMovies } from "./movie-data";
@@ -40,7 +41,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
   const { session } = useAuth();
   const { revision: socialRevision } = useSocialRefresh();
   const [moviesOnly, setMoviesOnly] = useState(false);
-  const token = session && !session.user.is_anonymous ? session.access_token : undefined;
+  const { token } = socialViewer(session);
   const unified = !!token && !moviesOnly && !!query && query.length <= 60 && page === 1;
   const { width, height } = useWindowDimensions();
   const isWide = width > 760;

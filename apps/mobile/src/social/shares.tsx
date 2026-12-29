@@ -274,8 +274,9 @@ const addLabels = {
 
 export function GroupShares(props: ShareProps) {
   const styles = useSocialStyles();
-  const { userId, onMovie } = useAccount();
+  const { userId, onMovie, isMember } = useAccount();
   const { category, detail, saving, onSubmit } = props;
+  const canAddShare = category !== "lists" || isMember;
   const [adding, setAdding] = useState(false);
   const shares = detail.shares.filter(share =>
     category === "lists" ? share.listId !== null : share.movieCategory === category
@@ -290,13 +291,15 @@ export function GroupShares(props: ShareProps) {
     <>
       <View style={styles.row}>
         <Text style={[styles.title, styles.grow]}>{section} {shares.length}{category === "lists" ? "개" : "편"}</Text>
-        <Action
-          label={adding ? "닫기" : addLabels[category]}
-          onPress={() => setAdding(!adding)}
-          primary={!adding}
-        />
+        {canAddShare && (
+          <Action
+            label={adding ? "닫기" : addLabels[category]}
+            onPress={() => setAdding(!adding)}
+            primary={!adding}
+          />
+        )}
       </View>
-      {adding && <ShareForm {...props} />}
+      {canAddShare && adding && <ShareForm {...props} />}
       {!shares.length && <Text style={styles.caption}>아직 공유한 항목이 없어요.</Text>}
       {shares.map(share => (
         <View key={share.id} style={styles.card}>

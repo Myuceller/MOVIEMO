@@ -56,14 +56,18 @@ test("세션 키 유실과 손상된 세션·연동 값을 SDK가 덮어쓰기 �
   await checkStoredAccount({ async getItem(key) { return key === sessionKey ? session : null; } }, sessionKey);
 });
 
-test("이전 익명 세션과 이전 중인 세션은 원본을 변경하지 않고 별도 복구를 안내한다", async () => {
-  const legacy = { code: "legacy_guest_session" };
+test("게스트와 계정 병합에 동의한 대기 세션은 복원하고 예전 기록 이전은 따로 안내한다", async () => {
   const guest = JSON.stringify({ ...JSON.parse(session), user: { id: "guest", is_anonymous: true } });
-  for (const [current, transfer] of [[guest, null], [session, pending]]) {
-    await assert.rejects(checkStoredAccount({
-      async getItem(key) { return key === sessionKey ? current : transfer; },
-    }, sessionKey), legacy);
+  const approvedTransfer = JSON.stringify({ ...JSON.parse(pending), scope: "account" });
+  for (const transfer of [null, approvedTransfer]) {
+    await checkStoredAccount({
+      async getItem(key) { return key === sessionKey ? guest : transfer; },
+    }, sessionKey);
   }
+  const legacy = { code: "legacy_guest_session" };
+  await assert.rejects(checkStoredAccount({
+    async getItem(key) { return key === sessionKey ? guest : pending; },
+  }, sessionKey), legacy);
   assert.equal(recoveryProject(legacy, project), project);
 });
 

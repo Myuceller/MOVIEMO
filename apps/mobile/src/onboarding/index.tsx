@@ -14,11 +14,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { File, Paths } from "expo-file-system";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { guideSteps, markGuideSeen, nextGuideIndex, shouldShowGuide, type GuideAction } from "./guide";
+import { guideSteps, nextGuideIndex, type GuideAction } from "./guide";
+import { markHintSeen, readPendingHints, type HintName } from "./hints";
 import { GuideTicket } from "./ticket";
 
 interface GuideContextValue {
   isGuideVisible: boolean;
+  pendingHints: ReturnType<typeof readPendingHints>;
+  dismissHint: (name: HintName) => void;
   openGuide: () => void;
 }
 
@@ -30,23 +33,23 @@ export function useGuide() {
   return guide;
 }
 
-// 계정과 서버를 바꿔도 이 앱에서 한 번 본 안내는 자동으로 열지 않는다.
-function openGuideMarker() {
-  return new File(Paths.document, "moviemo-guide-seen");
+function openMarker(filename: string) {
+  return new File(Paths.document, filename);
 }
 
 export function GuideProvider({ children }: { children: ReactNode }) {
-  const [isGuideVisible, setGuideVisible] = useState(() => shouldShowGuide(openGuideMarker));
+  const [isGuideVisible, setGuideVisible] = useState(false);
+  const [pendingHints, setPendingHints] = useState(() => readPendingHints(openMarker));
 
-  function closeGuide() {
-    setGuideVisible(false);
-    markGuideSeen(openGuideMarker);
+  function dismissHint(name: HintName) {
+    setPendingHints(current => ({ ...current, [name]: false }));
+    markHintSeen(name, openMarker);
   }
 
   return (
-    <GuideContext.Provider value={{ isGuideVisible, openGuide: () => setGuideVisible(true) }}>
+    <GuideContext.Provider value={{ pendingHints, dismissHint, isGuideVisible, openGuide: () => setGuideVisible(true) }}>
       {children}
-      {isGuideVisible && <GuideSheet onClose={closeGuide} />}
+      {isGuideVisible && <GuideSheet onClose={() => setGuideVisible(false)} />}
     </GuideContext.Provider>
   );
 }

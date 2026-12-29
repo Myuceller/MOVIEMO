@@ -36,6 +36,7 @@ export function VisibilityLine({ profile }: { profile?: OwnProfile }) {
 
 function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange: () => void }) {
   const styles = useSocialStyles();
+  const { isMember } = useAccount();
   const [expanded, setExpanded] = useState(false);
   const { save, saving } = useMutation();
 
@@ -80,7 +81,7 @@ function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange
               if (visibility !== profile.collectionVisibility) confirmVisibility(visibility);
             }}
           />
-          <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>
+          {isMember && <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>}
         </View>
       )}
     </>
@@ -99,7 +100,7 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
   const [visibility, setVisibility] = useState(profile.collectionVisibility);
   const [savedProfile, setSavedProfile] = useState(profile);
-  const { origin } = useAccount();
+  const { origin, isMember } = useAccount();
   const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
   const { save, saving } = useMutation();
   const changes = getProfileChanges(savedProfile, { displayName, collectionVisibility: visibility });
@@ -171,16 +172,18 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
             { text: "기록 보기", style: "destructive", onPress: () => onCollection(filter) },
           ]);
         }} />
-        <View style={styles.wrap}>
-          <Action label="사진 변경" disabled={saving} onPress={changeAvatar} />
-          {!!avatarUrl && (
-            <Action
-              label="사진 삭제"
-              disabled={saving}
-              onPress={() => confirmAction("사진 삭제", "기본 프로필로 돌아갈까요?", removeAvatar)}
-            />
-          )}
-        </View>
+        {isMember && (
+          <View style={styles.wrap}>
+            <Action label="사진 변경" disabled={saving} onPress={changeAvatar} />
+            {!!avatarUrl && (
+              <Action
+                label="사진 삭제"
+                disabled={saving}
+                onPress={() => confirmAction("사진 삭제", "기본 프로필로 돌아갈까요?", removeAvatar)}
+              />
+            )}
+          </View>
+        )}
         <Text style={styles.caption}>공개 닉네임</Text>
         <TextInput
           style={styles.field}
@@ -191,8 +194,9 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
           autoCorrect={false}
           accessibilityLabel="공개 닉네임"
         />
+        <Text style={styles.caption}>기록을 나만 보기로 설정해도 다른 사람이 이 닉네임으로 나를 찾을 수 있어요.</Text>
         <Text style={styles.label}>컬렉션 공개 범위</Text>
-        <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>
+        {isMember && <Text style={styles.caption}>영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.</Text>}
         <Choices labels={visibilityLabels} selected={visibility} disabled={saving} onSelect={setVisibility} />
         <Text style={styles.note} accessibilityLiveRegion="polite">{visibilityDescriptions[visibility]}</Text>
         <Action
@@ -205,7 +209,7 @@ export function ProfileEditor({ profile, showAchievements, onCollection }: Profi
           <Action label="공개 프로필 링크 공유" onPress={shareProfile} disabled={saving} />
         )}
       </View>
-      <ProfileLists />
+      {isMember && <ProfileLists />}
     </>
   );
 }

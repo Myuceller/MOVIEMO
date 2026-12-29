@@ -42,6 +42,7 @@ interface TasteHeroProps {
   loadFullArchive?: () => Promise<unknown>;
   archiveError?: string | null;
   watchlist: WatchlistControls;
+  onDismissGuide?: () => void;
   onRecord: () => void; onOpenMovie: (movieId: string) => void; onDiary: (month: string) => void;
   onOpenRecommendedMovie: (movie: Movie) => void;
   /** 취향 페이지로 이동한다. */
@@ -59,7 +60,7 @@ export function TasteHero({ fallback, ...props }: TasteHeroProps & { fallback: R
 
 function TasteHeroContent({
   movies, logs, latestLogs, user, preview: currentPreview, revision, loadHeroModule, loadRemainingTopFilms,
-  loadFullArchive, archiveError, watchlist, onRecord, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary,
+  loadFullArchive, archiveError, watchlist, onRecord, onDismissGuide, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary,
 }: TasteHeroProps & { loadHeroModule: ReturnType<typeof createHeroLoader> }) {
   const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
   // 서버 요약에서 전체 기록으로 바뀔 때 계산 코드를 받는 동안 열린 카드를 유지한다.
@@ -129,6 +130,7 @@ function TasteHeroContent({
     monthlyCount={monthlyCount}
     monthPosters={monthPosters}
     onRecord={onRecord}
+    onDismissGuide={onDismissGuide}
     onDiary={onDiary}
   >
     <GlassFigure key={user} userId={user}

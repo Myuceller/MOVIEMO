@@ -110,7 +110,7 @@ export function ListDiscovery({ navigation, discoveryId, children }: ListDiscove
       onOpenTier={id => navigation.push("Lists", { kind: "tier-lists", id })}
     >
       {discoveryId ? (
-        <Resource<DiscoveryListDetail> path={listPath(discoveryId)} refreshWhileVisible>
+        <Resource<DiscoveryListDetail> path={listPath(discoveryId)} memberTokenOnly refreshWhileVisible>
           {list => (
             <ListDetail
               list={list}
@@ -134,11 +134,11 @@ const sections: Record<Section, string> = {
 
 function Browser({ onOpen, children }: { onOpen: (id: string) => void; children: ReactNode }) {
   const styles = useSocialStyles();
-  const { userId } = useAccount();
+  const { isMember } = useAccount();
   const { openLogin } = useAuth();
   const { saving } = useArchive();
   const [section, setSection] = useState<Section>("award");
-  const needsAccount = !userId && ["mine", "saved", "recommended"].includes(section);
+  const needsAccount = !isMember && ["mine", "saved", "recommended"].includes(section);
 
   function renderSection() {
     if (needsAccount) {
@@ -151,7 +151,7 @@ function Browser({ onOpen, children }: { onOpen: (id: string) => void; children:
     }
     if (section === "mine") return children;
     return (
-      <Resource<DiscoveryOverview> path={discoveryPath} refreshWhileVisible>
+      <Resource<DiscoveryOverview> path={discoveryPath} memberTokenOnly refreshWhileVisible>
         {overview => (
           <FlatList
             key={section}
@@ -188,13 +188,13 @@ function Browser({ onOpen, children }: { onOpen: (id: string) => void; children:
 
 function ListCard({ list, onOpen }: { list: DiscoveryList; onOpen: (id: string) => void }) {
   const styles = useSocialStyles();
-  const { userId } = useAccount();
+  const { isMember } = useAccount();
   return (
     <Pressable accessibilityRole="button" style={styles.card} onPress={() => onOpen(list.id)}>
       <Text style={styles.title}>{list.title}</Text>
       <Text style={styles.caption}>
         {list.ownerName} · {list.itemCount}편
-        {userId && " · " + list.watchedCount + "편 관람 (" + watchedPercentage(list.watchedCount, list.itemCount) + "%)"}
+        {isMember && " · " + list.watchedCount + "편 관람 (" + watchedPercentage(list.watchedCount, list.itemCount) + "%)"}
         {list.saved && " · 저장됨"}
       </Text>
       <View style={styles.wrap}>
@@ -208,7 +208,7 @@ function ListCard({ list, onOpen }: { list: DiscoveryList; onOpen: (id: string) 
 }
 
 function Bookmark({ list }: { list: DiscoveryList }) {
-  const { userId } = useAccount();
+  const { isMember } = useAccount();
   const { openLogin } = useAuth();
   const { saving: savingArchive } = useArchive();
   const { save, saving } = useMutation();
@@ -219,16 +219,16 @@ function Bookmark({ list }: { list: DiscoveryList }) {
     void save(listPath(list.id) + "/saved", "PUT", body, () => setSaved(body.saved));
   }
 
-  if (!userId) return <Action label="계정 연결하고 저장하기" disabled={savingArchive} onPress={openLogin} />;
+  if (!isMember) return <Action label="계정 연결하고 저장하기" disabled={savingArchive} onPress={openLogin} />;
   return <Action label={saved ? "저장 취소" : "리스트 저장"} primary={!saved} disabled={saving} onPress={toggleBookmark} />;
 }
 
 function ListDetail({ list, onCategory }: { list: DiscoveryListDetail; onCategory: (id: string) => void }) {
   const styles = useSocialStyles();
-  const { userId } = useAccount();
+  const { isMember } = useAccount();
   const { archive } = useArchive();
   const [filter, setFilter] = useState<ViewingFilter>("all");
-  const items = userId ? list.items : withDeviceViewings(list.items, archive.logs);
+  const items = isMember ? list.items : withDeviceViewings(list.items, archive.logs);
   const watchedCount = items.filter(item => item.watched).length;
   return (
     <FlatList
@@ -307,7 +307,7 @@ function DiscoveryMovie({ item, list }: { item: DiscoveryListItem; list: Discove
         )}
       </View>
       {expanded && item.competitionKey && (
-        <Resource<AwardCompetition> path={competitionPath(list.id, item.competitionKey)}>
+        <Resource<AwardCompetition> path={competitionPath(list.id, item.competitionKey)} memberTokenOnly>
           {competition => competition.items.flatMap(entry => [entry, entry.secondPart]).map((movie, index) => {
             if (!movie) return null;
             const title = movie.title + (movie.won ? " · 수상" : "");

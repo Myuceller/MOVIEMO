@@ -9,7 +9,7 @@ import { listPreview, watchedPercent } from "./discovery-model";
 import { discoveryPath } from "./list-discovery-model";
 import { getHttpsUrl } from "./movie-detail/watch-providers";
 import { requestJson } from "./native-api";
-import { socialViewer } from "./social/model";
+import { getMemberToken, socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 
 interface ListProps {
@@ -41,7 +41,8 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
   const styles = useStyles();
   const { session } = useAuth();
   const { origin, archive } = useArchive();
-  const { userId, token } = socialViewer(session);
+  const viewer = socialViewer(session);
+  const token = getMemberToken(viewer);
   const { width } = useWindowDimensions();
   const [lists, setLists] = useState<DiscoveryList[]>();
   const [attempt, setAttempt] = useState(0);
@@ -93,11 +94,11 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
               <Text style={styles.title} numberOfLines={2}>{award?.name || list.title}</Text>
               {award && <Text style={styles.meta} numberOfLines={1}>{award.categories[0]?.label} 외 {award.categories.length - 1}개 부문</Text>}
               <View style={styles.row}>
-                <Text style={styles.meta}>{userId ? `${watchedCount} / ${itemCount}편 관람` : `전체 ${itemCount}편`}</Text>
-                <Text style={styles.meta}>{userId ? `${percentage}%` : "—%"}</Text>
+                <Text style={styles.meta}>{viewer.isMember ? `${watchedCount} / ${itemCount}편 관람` : `전체 ${itemCount}편`}</Text>
+                <Text style={styles.meta}>{viewer.isMember ? `${percentage}%` : "—%"}</Text>
               </View>
               <View style={styles.track}>
-                {userId && <View style={[styles.progress, { width: `${percentage}%` }]} />}
+                {viewer.isMember && <View style={[styles.progress, { width: `${percentage}%` }]} />}
               </View>
             </View>
           </Pressable>

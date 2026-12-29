@@ -86,7 +86,6 @@ test("회원 검색은 로그인해야 하며 공개 기록과 개별 공개 프
 
   const filters = new URLSearchParams({ q: "모임" });
   assert.equal((await requestFeed(filters)).status, 401);
-  assert.equal((await requestFeed(filters, "anonymous")).status, 401);
   assert.equal((await requestFeed(new URLSearchParams({ q: "모임", profile: "author" }))).status, 401);
   assert.equal((await search(new Request("http://localhost/api/search?category=user&q=author"))).status, 401);
   assert.equal((await readSocial(new Request("http://localhost/api/social?tab=discover&q=author"))).status, 401);
@@ -98,6 +97,11 @@ test("회원 검색은 로그인해야 하며 공개 기록과 개별 공개 프
   const profileResponse = await requestFeed(new URLSearchParams({ profile: "author" }));
   const profileFeed: PublicSocial = await profileResponse.json();
   assert.deepEqual(profileFeed.profiles.map(profile => profile.id), ["author"]);
+
+  const anonymous = await requestFeed(filters, "anonymous");
+  assert.equal(anonymous.status, 200);
+  const guestMatches: PublicSocial = await anonymous.json();
+  assert.deepEqual(guestMatches.profiles.map(person => person.id), ["author"]);
 
   const response = await requestFeed(filters, "member");
   assert.equal(response.status, 200);

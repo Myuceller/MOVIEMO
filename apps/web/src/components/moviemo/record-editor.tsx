@@ -10,6 +10,7 @@ import { Discussion } from "./discussion";
 import { ModalFooter } from "./ui";
 import { RatingComparison } from "./rating-comparison";
 import { PrecisionRating } from "./precision-rating";
+import { RecordHint } from "./record-guide";
 import { RecordEditorSkeleton } from "./record-editor-skeleton";
 import design from "./record-design.module.css";
 import styles from "./moviemo.module.css";
@@ -78,6 +79,7 @@ export type RecordEditorProps = {
   entry?: FilmLog;
   initialDate?: string;
   state: SceneState;
+  onDismissGuide?: () => void;
   onSave: (log: FilmLog) => void;
   onRewatch: () => void;
   onComment: (body: string, spoiler: boolean) => void;
@@ -116,9 +118,11 @@ function RecordRefreshNotice({ refresh }: { refresh: RecordRefresh }) {
 
 function RecordForm({
   movie, movies, watchedRatings, personal = false, saving = false, saveError, entry: originalEntry,
-  initialDate, state, onSave, onRefreshArchive, onRewatch, onComment, dirtyRef,
+  initialDate, state, onSave, onDismissGuide, onRefreshArchive, onRewatch, onComment, dirtyRef,
 }: GuardedEditorProps) {
   const formId = useId();
+  const ratingStars = useRef<HTMLDivElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const [entry, setEntry] = useState(originalEntry);
   const [initialDraft, setInitialDraft] = useState(() => createRecordDraft(entry, initialDate ?? getTodayInSeoul()));
   const [draft, setDraft] = useState(initialDraft);
@@ -152,6 +156,7 @@ function RecordForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
+    onDismissGuide?.();
     if (onRefreshArchive) {
       const latest = await onRefreshArchive();
       if (!latest || latest.userId !== state.userId) return;
@@ -206,6 +211,8 @@ function RecordForm({
   const [tab, setTab] = useState("record");
   const history = state.logs.filter(l => l.userId === state.userId && l.movieId === movie.id);
   const savedEntry = entry ?? getLatestLogsByMovie(history, state.userId)[0];
+  const showGuide = onDismissGuide && !saving && !saveError && !refresh && !onRefreshArchive;
+  const needsRating = rating === null && !unrated;
   const hasRating = savedEntry != null && savedEntry.rating !== null;
   return <>
     <div className={styles.tabs}><button className={tab === "record" ? styles.activeTab : ""} onClick={() => setTab("record")}>나의 기록</button>{!personal && <button className={tab === "talk" ? styles.activeTab : ""} onClick={() => setTab("talk")}>영화 이야기 <small>{state.comments.filter(c => c.scope === "public" && c.movieId === movie.id).length}</small></button>}</div>
@@ -215,6 +222,7 @@ function RecordForm({
         <span className={design.statusBadge} data-complete={hasRating}>{hasRating ? "평가 완료" : "평가 전"}</span>
       </div></div><label className={design.later}><span>별점은 나중에</span><input type="checkbox" role="switch" checked={unrated} onChange={e => updateDraft({ unrated: e.target.checked })} /><i aria-hidden="true" /></label></div>
       <PrecisionRating
+        starsRef={ratingStars}
         value={rating ?? 0}
         onChange={rating => updateDraft({ rating })}
         onAdjustingChange={setAdjustingRating}
@@ -249,13 +257,21 @@ function RecordForm({
         </div>
       )}
       <ModalFooter>
-        <button form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
+        <button ref={saveButton} form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
           {saving ? (
             <LoadingIndicator size="small" label={onRefreshArchive ? "불러오는 중…" : "저장 중…"} />
           ) : (
             <><Check size={18} />{submitLabel()}</>
           )}
         </button>
+        {showGuide && (
+          <RecordHint
+            step={needsRating ? "rate" : "save"}
+            target={needsRating ? ratingStars : saveButton}
+            rating={unrated ? null : rating}
+            onDismiss={onDismissGuide}
+          />
+        )}
       </ModalFooter>
     </form> : <Discussion comments={state.comments.filter(c => c.scope === "public" && c.movieId === movie.id)} onSubmit={onComment} />}
   </>;

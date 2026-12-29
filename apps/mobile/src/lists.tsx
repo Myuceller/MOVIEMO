@@ -9,6 +9,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { randomUUID } from "expo-crypto";
 import { listVisibilityLabels, type FilmListSummary, type ListVisibility, type Movie, type TierListSummary } from "@moviemo/types";
 import { useSocialRefresh } from "./social/requests";
+import { getMemberToken, socialViewer } from "./social/model";
 import { useAuth } from "./auth";
 import { useArchive } from "./archive";
 import { Action, Chip, Poster } from "./archive/components";
@@ -49,7 +50,7 @@ export function ListsScreen(props: Props) {
   const focused = useIsFocused();
   const guestScope = guestDraftScope(origin, project, session?.user.is_anonymous ? session.user.id : undefined);
   const { kind, id, discoveryId } = props.route.params;
-  const token = session && !session.user.is_anonymous ? session.access_token : undefined;
+  const token = getMemberToken(socialViewer(session));
   if (kind === "lists" && !id) {
     return (
       <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>

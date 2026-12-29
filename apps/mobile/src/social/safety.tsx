@@ -20,7 +20,7 @@ function BlockAction({ member, undo = false }: { member: BlockedMember; undo?: b
   const label = undo ? "차단 해제" : "회원 차단";
   const message = undo
     ? member.displayName + "님의 차단을 풀까요? 이전 친구 관계는 자동으로 복원되지 않아요."
-    : member.displayName + "님과의 친구 관계와 서로 보낸 대기 요청이 사라져요. 같은 그룹의 멤버로 남고 로그아웃하면 전체 공개 글은 볼 수 있어요. 신고는 차단 전에 해 주세요.";
+    : member.displayName + "님과의 친구 관계와 서로 보낸 대기 요청이 사라져요. 같은 그룹에는 그대로 남아요. 로그인하지 않고도 전체 공개 글은 볼 수 있어요. 신고는 차단 전에 해 주세요.";
 
   function changeBlock() {
     void save("/api/blocks", undo ? "DELETE" : "POST", { userId: member.userId }, () => {
