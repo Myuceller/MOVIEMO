@@ -25,8 +25,8 @@ function createHeroLoader() {
   return () => pending ??= import("@/lib/discovery-hero");
 }
 
-const loadTasteDetail = () => import("./taste-detail").then(module => ({ default: module.TasteDetail }));
-const TasteDetail = lazy(loadTasteDetail);
+const loadTasteDetail = () => import("./taste-detail");
+const LazyTasteDetail = lazy(() => loadTasteDetail().then(module => ({ default: module.TasteDetail })));
 const TasteRecommendations = dynamic(() => import("./taste-recommendations").then(module => module.TasteRecommendations), {
   loading: () => <TasteRecommendationsSkeleton />,
 });
@@ -73,11 +73,15 @@ function TasteHeroContent({
     [heroSource, movies, logs, latestLogs, user],
   );
   const { cards, insights: details, ratedCount, monthlyCount, monthPosters, ratedFilms: earlyRatings = [] } = heroData;
-  // 실제로 열 수 있는 카드가 생긴 경우에만 상세 화면을 미리 준비한다.
   const hasCards = cards.length > 0;
+  const [detailModule, setDetailModule] = useState<typeof import("./taste-detail")>();
   useEffect(() => {
-    if (hasCards) void loadTasteDetail().catch(() => undefined);
-  }, [hasCards]);
+    if (!hasCards || detailModule) return;
+    // 미리 받기에 실패하면 카드를 열 때 LazyTasteDetail이 다시 요청한다.
+    void loadTasteDetail().then(setDetailModule).catch(() => undefined);
+  }, [hasCards, detailModule]);
+  // 이미 받은 화면은 첫 클릭에도 Suspense의 로딩 모달을 거치지 않는다.
+  const TasteDetail = detailModule?.TasteDetail ?? LazyTasteDetail;
   const recommendationGenres = useMemo(() => findRecommendationGenres(details), [details]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
   const selectedIndex = selection?.id && details

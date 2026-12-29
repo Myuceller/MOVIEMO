@@ -229,9 +229,27 @@ async function checkMemberTasteCards(page, origin) {
       // The scroll-driven tilt never finishes. Only wait for the opening motion.
       return Promise.all(animations.filter(item => item.timeline === document.timeline).map(item => item.finished));
     });
+    await page.waitForNetworkIdle();
+    // 클릭이 끝나기 전에 사라지는 로딩 모달도 감지한다.
+    const firstDialog = await page.evaluateHandle(() => {
+      const result = {};
+      const observer = new MutationObserver(() => {
+        const dialog = document.querySelector('dialog[open], [role="dialog"]');
+        if (!dialog) return;
+        result.label = dialog.getAttribute("aria-label");
+        observer.disconnect();
+      });
+      observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
+      return result;
+    });
     await activate(page, first);
     const next = 'button[aria-label="다음 카드"]';
     await page.waitForSelector(next, { visible: true });
+    assert.equal(
+      await firstDialog.evaluate(result => result.label),
+      insights[0].label,
+      "A prepared card opens directly without a loading modal",
+    );
     const buttonPosition = () => page.$eval(next, button => {
       const { left, top } = button.getBoundingClientRect();
       return { left, top };
