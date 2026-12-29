@@ -10,6 +10,8 @@ import { RecordCard, Pagination } from "@/components/social/social-cards";
 import { PublicCommunitySkeleton, PublicFeedHeading, PublicRecordsSkeleton } from "./public-community-skeleton";
 import styles from "@/components/social/friends-tab.module.css";
 
+export { PublicCommunitySkeleton };
+
 type PublicCommunityProps = {
   initialData?: PublicSocial;
   profileId?: string;

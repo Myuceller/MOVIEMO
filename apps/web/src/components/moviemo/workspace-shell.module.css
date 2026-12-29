@@ -13,6 +13,7 @@
 .logoMark { display:grid; grid-template-columns:repeat(2,1fr); gap:3px; margin-right:9px; width:29px; height:29px; background:var(--accent); padding:5px; transform:rotate(-6deg); }
 .logoMark i { background:#fff; border-radius:50%; }
 
+.requestBadge { position:absolute; top:-5px; right:-3px; display:grid; place-items:center; min-width:19px; height:19px; padding:0 5px; border-radius:999px; background:#df3232; color:#fff; border:2px solid var(--surface); font-size:11px; line-height:1; font-weight:700; font-variant-numeric:tabular-nums; pointer-events:none; }
 .nav { display:flex; gap:28px; align-items:center; }
 .nav a { font-size:var(--fs-14); font-weight:600; position:relative; padding:10px 0; white-space:nowrap; }
 @media(hover:hover) { .nav a:hover { color:var(--accent); } }

@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
 import { formatKoreanInteger } from "@/lib/korean-format";
-import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
@@ -35,10 +34,10 @@ import { DiaryPage } from "./diary-page";
 import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
-import { DiscoveryHeroSkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
+import { DiscoveryHeroSkeleton, FriendsWorkspaceSkeleton, PublicCommunitySkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
 import type { WorkspaceMember } from "./workspace-member";
 import {
-  loadCollectionViews, loadGuestTasteHero, loadListDiscovery,
+  loadCollectionViews, loadFriendsTab, loadGuestTasteHero, loadListDiscovery,
   loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
 } from "./workspace-tab-modules";
 import { GuestLoginLink } from "./guest-login-link";
@@ -52,7 +51,7 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 
 // 탭별 로딩 화면과 본문이 같은 달력과 목록 레이아웃을 공유한다.
 export { ArchivePlaceholder } from "./archive-placeholder";
-export { DiscoveryPlaceholder, PublicCommunitySkeleton };
+export { DiscoveryPlaceholder };
 
 const DeferredPublicCommunity = dynamic(() => loadPublicCommunity().then(module => module.PublicCommunity), {
   loading: () => <PublicCommunitySkeleton />,
@@ -66,6 +65,9 @@ const DeferredTasteHero = dynamic(() => loadTasteHero().then(module => module.Ta
 const LoginForm = dynamic(() => import("@/components/auth/login-screen").then(module => module.LoginForm), { loading: () => <LoadingIndicator /> });
 const RecommendationPage = dynamic(() => import("./recommendation-page").then(module => module.RecommendationPage), {
   loading: RecommendationPageSkeleton,
+});
+const DeferredFriendsTab = dynamic(() => loadFriendsTab().then(module => module.FriendsTab), {
+  loading: FriendsWorkspaceSkeleton,
 });
 const DeferredPrintRoom = dynamic(() => loadPrintRoom().then(module => module.PrintRoom), { loading: PrintRoomSkeleton });
 const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: () => <FilmListsSkeleton /> });
@@ -129,6 +131,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     PublicCommunity = DeferredPublicCommunity,
     GuestTasteHero = DeferredGuestTasteHero,
     TasteHero = DeferredTasteHero,
+    FriendsTab = DeferredFriendsTab,
     PrintRoom = DeferredPrintRoom,
     VhsArchive = DeferredVhsArchive,
     ListBrowser = DeferredListBrowser,
@@ -830,7 +833,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
       </section>}
 
       {view === "friends" && (member ? (
-        <member.FriendsTab
+        <FriendsTab
           key={state.userId}
           userId={state.userId}
           {...socialSummary}

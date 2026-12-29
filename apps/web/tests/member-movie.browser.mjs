@@ -177,11 +177,22 @@ async function checkMemberHeader(page, origin) {
     // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.
     const achievementCopies = sources.flatMap(source => source.match(/["']small-cinema["']/g) ?? []);
     assert.equal(achievementCopies.length, 1, "Member entry and profile share one achievement catalog");
+    const friendsMenu = scripts.find((_, index) => sources[index].includes("친구와 그룹 메뉴"));
+    assert.ok(friendsMenu, "친구 목록보다 먼저 메뉴를 준비해야 합니다.");
+    assert.ok(
+      !sources.some(source => source.includes("public-records-title")),
+      "회원 발견 화면에서는 공개 피드의 로딩 화면을 받지 않아야 합니다.",
+    );
     const entryScript = scripts.find((_, index) => sources[index].includes("discovery-poster"));
     const authScripts = scripts.filter((_, index) => sources[index].includes("/token?grant_type=password"));
     assert.ok(entryScript, "Found the initial discovery script");
     assert.equal(authScripts.length, 1, "A saved session loads the auth SDK once");
-    return { workspaceUrl: workspaceScripts[0].url(), entryUrl: entryScript.url(), authUrl: authScripts[0].url() };
+    return {
+      workspaceUrl: workspaceScripts[0].url(),
+      entryUrl: entryScript.url(),
+      authUrl: authScripts[0].url(),
+      friendsMenuUrl: friendsMenu.url(),
+    };
   } finally {
     page.off("response", collectScript);
     await page.goto("about:blank");
@@ -189,11 +200,12 @@ async function checkMemberHeader(page, origin) {
   }
 }
 
-async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, workspaceUrl }) {
+async function openMemberDiscovery(page, origin, fixture, entryScripts) {
+  const { entryUrl, authUrl, workspaceUrl, friendsMenuUrl } = entryScripts;
   // HTML이 먼저 그려지는 느린 네트워크를 재현한다.
   const allowScripts = Promise.withResolvers();
   page.on("request", async request => {
-    if (request.url() === entryUrl || request.url() === workspaceUrl) return;
+    if ([entryUrl, workspaceUrl, friendsMenuUrl].includes(request.url())) return;
     if (request.resourceType() === "script") await allowScripts.promise;
     return fixture.intercept(request);
   });
@@ -213,8 +225,9 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
   assert.ok((await authResponse).ok());
   assert.deepEqual(fixture.archiveReads, []);
 
-  // 본문 코드 요청을 보류해도 인증된 회원의 요약은 먼저 도착해야 한다.
-  const [workspaceRequest, overview] = await Promise.all([
+  // 본문과 친구 메뉴를 보류해도 인증된 회원의 요약은 먼저 도착해야 한다.
+  const [friendsMenuRequest, workspaceRequest, overview] = await Promise.all([
+    page.waitForRequest(friendsMenuUrl),
     page.waitForRequest(workspaceUrl),
     page.waitForResponse(origin + "/api/archive/discovery"),
     fixture.intercept(entryRequest),
@@ -229,6 +242,11 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
     "로딩 중 선택한 메뉴의 포커스를 유지해야 합니다.",
   );
   await fixture.intercept(workspaceRequest);
+
+  // 친구 메뉴가 늦어도 발견 화면의 검색과 취향 분석은 먼저 열린다.
+  await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 검색"]:enabled');
+  await page.waitForSelector('main section[aria-label="나의 영화 취향 분석"] button[aria-controls]:enabled');
+  await fixture.intercept(friendsMenuRequest);
 }
 
 async function checkMemberTasteCards(page, origin) {

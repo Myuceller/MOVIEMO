@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
-import { hasSavedSession, loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
+import { hasSavedSession, loadFriendsTab, loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
 import { discoveryPosterAttributes, WorkspaceLoading } from "./workspace-skeleton";
 
 type WorkspaceModule = Awaited<ReturnType<typeof loadWorkspace>>;
@@ -96,6 +96,8 @@ export function MoviemoApp() {
 
   useEffect(() => {
     if (!isMember) return;
+    // 친구 메뉴와 초대 알림은 로그인 확인 뒤 준비한다. 목록과 프로필은 탭을 열 때 받는다.
+    void loadFriendsTab().catch(() => undefined);
     let active = true;
     loadMemberModule().then(
       loadedModule => { if (active) setMemberModule(loadedModule); },

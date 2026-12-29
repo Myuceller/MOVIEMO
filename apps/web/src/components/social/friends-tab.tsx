@@ -11,6 +11,8 @@ import { FriendsDirectorySkeleton, GroupsPanelSkeleton } from "./friends-tab-ske
 import { ProfilePageSkeleton } from "./user-profile-skeleton";
 import styles from "./friends-tab.module.css";
 
+export { FriendsTabSkeleton } from "./friends-tab-skeleton";
+
 // 제목과 메뉴는 즉시 표시하고, 선택한 메뉴의 본문만 내려받는다.
 const FriendsDirectory = lazy(async () => {
   const { FriendsDirectory } = await import("./friends-directory");

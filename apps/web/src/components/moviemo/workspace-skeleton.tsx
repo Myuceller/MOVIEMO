@@ -11,14 +11,23 @@ import { readListLocation } from "@/lib/list-navigation";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { RecommendationSessionSkeleton } from "./recommendation-heading";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
-import { loadMemberModule, loadWorkspaceModule } from "./workspace-tab-modules";
+import { loadFriendsTab, loadPublicCommunity, loadWorkspaceModule } from "./workspace-tab-modules";
 import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
 
 // 첫 HTML에는 주소 해시를 확인하기 전에도 표시할 수 있는 화면만 포함한다.
 const DiscoveryPlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.DiscoveryPlaceholder));
 const ArchivePlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.ArchivePlaceholder));
-const PublicCommunitySkeleton = dynamic(() => loadWorkspaceModule().then(module => module.PublicCommunitySkeleton));
-const FriendsTabSkeleton = dynamic(() => loadMemberModule().then(module => module.FriendsTabSkeleton));
+function PendingCommunity() {
+  return <div className={styles.pendingView}><LoadingIndicator compact /></div>;
+}
+
+export const PublicCommunitySkeleton = dynamic(
+  () => loadPublicCommunity().then(module => module.PublicCommunitySkeleton),
+  { loading: PendingCommunity },
+);
+const FriendsTabSkeleton = dynamic(() => loadFriendsTab().then(module => module.FriendsTabSkeleton), {
+  loading: PendingCommunity,
+});
 
 export function FriendsWorkspaceSkeleton() {
   const hash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
