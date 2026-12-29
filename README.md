@@ -1,6 +1,6 @@
 # 무비모 (Moviemo)
 
-[운영 사이트](https://moviemo.app) · [GitHub](https://github.com/Myuceller/MOVIEMO)
+[운영 사이트](https://moviemo.app) · [패치노트](docs/patch-notes.md) · [GitHub](https://github.com/Myuceller/MOVIEMO)
 
 `main`에 머지하면 GitHub Actions가 검사 후 Vercel 운영 배포를 실행합니다. 최초 연결에 필요한 GitHub Secrets와 Vercel 환경변수는 [배포 가이드](docs/deployment.md)를 참고하세요.
 
