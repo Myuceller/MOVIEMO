@@ -27,8 +27,8 @@ function createHeroLoader() {
   return () => pending ??= import("@/lib/discovery-hero");
 }
 
-const loadTasteDetail = () => import("./taste-detail").then(module => ({ default: module.TasteDetail }));
-const TasteDetail = lazy(loadTasteDetail);
+const loadTasteDetail = () => import("./taste-detail");
+const LazyTasteDetail = lazy(() => loadTasteDetail().then(module => ({ default: module.TasteDetail })));
 const TasteRecommendations = dynamic(() => import("./taste-recommendations").then(module => module.TasteRecommendations), {
   loading: () => <TasteRecommendationsSkeleton />,
 });
@@ -65,7 +65,7 @@ function TasteHeroContent({
   loadFullArchive, archiveError, watchlist, onRecord, onDismissGuide, onOpenMovie, onOpenRecommendedMovie, onSeeRecommendations, onDiary,
 }: TasteHeroProps & { loadHeroModule: ReturnType<typeof createHeroLoader> }) {
   const { locale, t } = useI18n();
-  const [selection, setSelection] = useState<{ id?: string; index: number } | null>(null);
+  const [selection, setSelection] = useState<{ id?: string; index: number; origin?: DOMRect } | null>(null);
   // 서버 요약에서 전체 기록으로 바뀔 때 계산 코드를 받는 동안 열린 카드를 유지한다.
   const deferredPreview = useDeferredValue(currentPreview);
   const preview = currentPreview ?? deferredPreview;
@@ -83,9 +83,14 @@ function TasteHeroContent({
   );
   // 실제로 열 수 있는 카드가 생긴 경우에만 상세 화면을 미리 준비한다.
   const hasCards = cards.length > 0;
+  const [detailModule, setDetailModule] = useState<typeof import("./taste-detail")>();
   useEffect(() => {
-    if (hasCards) void loadTasteDetail().catch(() => undefined);
-  }, [hasCards]);
+    if (!hasCards || detailModule) return;
+    // 미리 받기에 실패하면 카드를 열 때 LazyTasteDetail이 다시 요청한다.
+    void loadTasteDetail().then(setDetailModule).catch(() => undefined);
+  }, [hasCards, detailModule]);
+  // 이미 받은 화면은 첫 클릭에도 Suspense의 로딩 모달을 거치지 않는다.
+  const TasteDetail = detailModule?.TasteDetail ?? LazyTasteDetail;
   const recommendationGenres = useMemo(() => findRecommendationGenres(heroData.insights), [heroData.insights]);
   const [isRecommendationOpen, setIsRecommendationOpen] = useState(false);
   const selectedIndex = selection?.id && details
@@ -103,7 +108,7 @@ function TasteHeroContent({
   function openCard(index: number) {
     trackFeature("taste_card_selected");
     openedFrom.current = hero.current?.querySelector<HTMLButtonElement>(`[data-taste-card="${index}"]`) ?? null;
-    setSelection({ id: details?.[index]?.id, index });
+    setSelection({ id: details?.[index]?.id, index, origin: openedFrom.current?.getBoundingClientRect() });
     if (preview && !details) void loadFullArchive?.();
   }
   function closeDetail() {
@@ -176,6 +181,7 @@ function TasteHeroContent({
         </Modal>
       }>
         <TasteDetail
+          origin={selection?.origin}
           revision={revision}
           insights={details}
           cards={cards}

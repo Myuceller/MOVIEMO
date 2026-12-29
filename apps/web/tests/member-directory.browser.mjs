@@ -237,6 +237,10 @@ export async function checkDelayedMemberDirectory(page, base) {
     const skeleton = 'main [role="status"][aria-busy="true"][aria-label="친구 정보를 불러오는 중"]';
     await page.waitForSelector(skeleton, { visible: true });
     const menuTop = await readTop(page, menu, "친구");
+    assert.ok(
+      await page.$eval(menu, button => !button.disabled && !button.closest("[inert]")),
+      "친구 목록 코드가 도착하기 전에도 실제 메뉴를 조작할 수 있어야 합니다.",
+    );
     assert.ok(heldScripts > 0, "The friends menu appears before the directory code arrives");
     const search = 'main input[aria-label="공개 닉네임 검색"]';
     assert.equal(await page.$(search), null);

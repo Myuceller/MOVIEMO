@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout, checkCollectionEntry } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
-import { checkDiscoveryEntry, checkTabCodeLoading } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkDiscoveryEntry, checkTabCodeLoading, checkTastePreview } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
 import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
@@ -362,7 +362,12 @@ async function checkMovieLoginAndFocus(page, device) {
   await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 }
 
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || getChromePath(), headless: true });
+// 한글 접근성 이름으로 검사하므로 실행 기기의 브라우저 언어에 의존하지 않는다.
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || getChromePath(),
+  headless: true,
+  args: ['--accept-lang=ko-KR'],
+});
 try {
   for (const device of devices) {
     const context = await browser.createBrowserContext();
@@ -381,6 +386,7 @@ try {
       ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
       ['Landing and document layout during font loading', page => checkEntryFonts(page, base)],
       ['Responsive discovery artwork before hydration', page => checkDiscoveryEntry(page, base)],
+      ['Head tap, sample card entrance and reduced motion', page => checkTastePreview(page, base)],
       ['Load the active tab code once and defer the character until discovery', page => checkTabCodeLoading(page, base)],
       ['Show the collection notice before fonts and keep the search usable', page => checkCollectionEntry(page, base)],
       ['Guest settings during session and poster loading', page => checkGuestSettingsLayout(page, base)],

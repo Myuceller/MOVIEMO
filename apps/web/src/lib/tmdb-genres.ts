@@ -1,1 +1,1 @@
-export { TMDB_MOVIE_GENRES } from "@moviemo/domain";
+export { TMDB_MOVIE_GENRES } from "@moviemo/domain/tmdb-genres";

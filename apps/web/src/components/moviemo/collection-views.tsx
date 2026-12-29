@@ -7,6 +7,7 @@ import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
+import { formatKoreanInteger } from "@/lib/korean-format";
 import type { AccountId, FilmLog } from "@/lib/scene-model";
 import { viewingArchive, type RecordFilter, type ViewingArchiveSort } from "@/lib/collection-insights";
 import { Popover } from "./tool-strip";
@@ -89,7 +90,11 @@ export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRe
     <p ref={resultsRef} tabIndex={-1} className={styles.resultCount} aria-live="polite" aria-atomic="true">
       {visible.length > 0 ? (
         <>
-          {t("전체 {count}편 중 {start}–{end}편", { count: visible.length.toLocaleString(locale), start: start + 1, end: start + pageItems.length })}{" "}
+          {t("전체 {count}편 중 {start}–{end}편", {
+            count: locale === "ko" ? formatKoreanInteger(visible.length) : visible.length.toLocaleString(locale),
+            start: start + 1,
+            end: start + pageItems.length,
+          })}{" "}
           <span>· {t("{page} / {total} 페이지", { page: currentPage, total: totalPages })}</span>
         </>
       ) : t("전체 {count}편", { count: 0 })}

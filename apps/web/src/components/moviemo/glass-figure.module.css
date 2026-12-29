@@ -1,4 +1,11 @@
-.wrap { position:relative; margin:0 0 4px; }
+/* 머리 안내와 카드 힌트가 교체돼도 아래 기록 버튼이 움직이지 않는다. */
+.wrap {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(48px,auto);
+  margin:0 0 4px;
+}
 .stage {
   position:relative;
   container-type:size;
@@ -17,7 +24,7 @@
   .poster { background-image:url("/glass-figure/resting-wide.webp"); }
 }
 .scene:not([data-live]) { opacity:0; pointer-events:none; }
-.stage[data-cards-open] .poster { opacity:.48; }
+.stage[data-cards-open] .poster { opacity:.48; pointer-events:none; }
 .scene[hidden], .deck[hidden] { display:none; }
 .close, .railActions button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
@@ -29,6 +36,9 @@
 .close:active, .railActions button:active { transform:scale(.96); }
 .trigger { display:block; min-height:44px; margin:4px auto 0; padding:0 16px; border:0; background:none; color:var(--ink); font:inherit; font-size:var(--fs-14); font-weight:600; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
 .hint { margin:12px 0 0; text-align:center; font-size:var(--fs-14); font-weight:600; color:var(--muted); }
+.hint[role="status"] { grid-row:3; }
+.stage[data-cards-open] ~ .hint[role="status"] { visibility:hidden; }
+.deck[inert] { opacity:0; }
 .deck { display:grid; align-content:center; background:linear-gradient(150deg,light-dark(#eeebfa90, #27273b90),light-dark(#d8e0f6a8, #202b44a8)); }
 .preview { display:grid; place-items:center; padding:56px 16px 24px; background:linear-gradient(150deg,light-dark(#eeebfaeb, #27273beb),light-dark(#d8e0f6eb, #202b44eb)); }
 .rail {
@@ -58,12 +68,27 @@
 .railActions button { width:44px; }
 @media (prefers-reduced-motion:no-preference) {
   .poster { transition:opacity .2s ease-out; }
-  .deck:not([hidden]) { animation:deckEnter .2s ease-out; }
-  .preview > article, .rail, .railActions {
-    animation:cardsEnter .32s cubic-bezier(.333,1,.667,1);
+  .deck:not([hidden]) { animation:deckEnter .14s ease-out; }
+  /* 스크롤 영역 전체를 올려서 카드가 위아래 경계에 잘리지 않게 한다. */
+  .preview > article, .rail {
+    animation:cardsEnter .42s cubic-bezier(.28,.65,.32,1) backwards;
   }
+  .railActions { animation:deckEnter .18s ease-out .12s backwards; }
+  .card {
+    --reveal-delay:0ms;
+    animation:unfold .32s ease-out var(--reveal-delay) backwards;
+  }
+  .card:nth-child(2) { --reveal-delay:45ms; }
+  .card:nth-child(n+3) { --reveal-delay:90ms; }
   @supports (animation-timeline:view(inline)) {
-    .card { animation:turnCard linear both; animation-timeline:view(inline); }
+    .card {
+      animation:unfold .32s ease-out var(--reveal-delay) backwards, turnCard linear both;
+      animation-timeline:auto, view(inline);
+    }
+  }
+  .deck[inert] .preview > article, .deck[inert] .rail {
+    translate:0 52px;
+    transition:translate .16s ease-in;
   }
 }
 @keyframes deckEnter {
@@ -71,8 +96,13 @@
   to { opacity:1; }
 }
 @keyframes cardsEnter {
-  from { opacity:0; transform:translateY(46px); }
-  to { opacity:1; transform:translateY(0); }
+  from { transform:translateY(32cqh) scale(.88); }
+  72% { transform:translateY(-7px) scale(1.01); }
+  to { transform:none; }
+}
+@keyframes unfold {
+  from { opacity:.2; translate:0 18px; rotate:y -28deg; }
+  to { opacity:1; translate:0 0; rotate:y 0deg; }
 }
 @keyframes turnCard {
   from { transform:perspective(800px) rotateY(10deg); }

@@ -25,6 +25,10 @@
 .dot { display:inline-block; width:7px; height:7px; margin-left:3px; border-radius:50%; background:var(--accent); vertical-align:10px; }
 .tabLine { position:absolute; bottom:-1px; left:20px; width:calc((100% - 40px) / 4); height:3px; background:var(--ink); transform:translateX(calc(var(--tab-index) * 100%)); transition:transform .38s var(--ease); }
 .page { min-width:0; }
+@media (prefers-reduced-motion:no-preference) {
+  .page[data-entering] { animation:showSection .2s ease-out; }
+}
+@keyframes showSection { from { opacity:.25; } }
 .actionPlaceholder { flex:none; height:42px; width:74px; border-radius:99px; background:var(--soft); }
 
 .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-bottom:8px; color:light-dark(#77777e,#aaaab3); font-size:15px; }

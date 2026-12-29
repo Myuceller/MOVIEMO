@@ -67,7 +67,9 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   isSessionChecking: boolean;
 }) {
   const { t } = useI18n();
-  const [cardsOpen, setCardsOpen] = useState(false);
+  const [deckState, setDeckState] = useState<"closed" | "open" | "closing">("closed");
+  const cardsOpen = deckState !== "closed";
+  const isClosing = deckState === "closing";
   const { speech: speechStorageKey, thought: thoughtStorageKey } = getFigureBubbleStorageKeys(userId);
   const speechSignature = getFigureSpeechSignature(cards.length, speech?.text);
   const [seenSpeech, setSeenSpeech] = useState(() => readFigureBubbleSeen(speechStorageKey));
@@ -96,12 +98,29 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   const posterPress = useRef<{ x: number; y: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const deck = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
   const deckId = useId();
 
+  function closeDeck() {
+    const element = deck.current;
+    if (isClosing) return;
+    if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDeckState("closed");
+      return;
+    }
+    const exit = element.animate([{ opacity: getComputedStyle(element).opacity }, { opacity: 0 }], {
+      duration: 160, easing: "ease-in",
+    });
+    setDeckState("closing");
+    exit.onfinish = exit.oncancel = () => setDeckState("closed");
+  }
+
   useEffect(() => {
     if (cardsOpen) closeButton.current?.focus({ preventScroll: true });
-    else if (wasOpen.current) trigger.current?.focus({ preventScroll: true });
+    else if (wasOpen.current && document.activeElement === document.body) {
+      trigger.current?.focus({ preventScroll: true });
+    }
     if (cardsOpen && !wasOpen.current) trackFeature("taste_deck_opened");
     wasOpen.current = cardsOpen;
   }, [cardsOpen]);
@@ -135,7 +154,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
         const handle = window.mountGlassFigure?.(element, {
           poster: restingPoster, accent, cards: [], hint: false,
           onGlassesTap: () => { if (isCurrentMount()) trackFeature("glasses_clicked"); },
-          onHeadTap: () => { if (isCurrentMount()) setCardsOpen(true); },
+          onHeadTap: () => { if (isCurrentMount()) setDeckState("open"); },
           onFirstDraw: () => { if (isCurrentMount()) setSceneState("live"); },
           onContextLost: () => { if (isCurrentMount()) showFallback(); },
         });
@@ -197,7 +216,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
     const bounds = event.currentTarget.getBoundingClientRect();
     const hit = getFigurePosterHit(bounds, event.clientX - bounds.left, event.clientY - bounds.top);
     if (hit === "head") {
-      setCardsOpen(true);
+      setDeckState("open");
     } else if (hit === "glasses" && sceneState !== "failed") {
       trackFeature("glasses_clicked");
       const timeMs = performance.now();
@@ -211,7 +230,7 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
   return <div className={styles.wrap} onKeyDown={event => {
     if (cardsOpen && event.key === "Escape") {
       event.stopPropagation();
-      setCardsOpen(false);
+      closeDeck();
     }
   }}>
     <div ref={stageFrame} className={styles.stage} data-cards-open={cardsOpen || undefined}>
@@ -234,18 +253,18 @@ export function GlassFigure({ userId, cards, onCardClick, preview, canRecommend 
       {!cardsOpen && stageSize && <FigureBubbles stageRef={stageFrame} head={getFigureHeadArea(stageSize)} stageWidth={stageSize.width} stageHeight={stageSize.height}
         hasTasteCards={cards.length > 0} speech={speech} speechSeen={seenSpeech === speechSignature}
         thoughtDue={hasRecommendations && isThoughtDue(slot, seenThought)} onThoughtShown={markThoughtShown}
-        onOpenTasteCards={() => setCardsOpen(true)} onOpenRecommendations={() => onOpenRecommendations?.()} />}
-      <div id={deckId} hidden={!cardsOpen} className={styles.deck}>
+        onOpenTasteCards={() => setDeckState("open")} onOpenRecommendations={() => onOpenRecommendations?.()} />}
+      <div ref={deck} id={deckId} hidden={!cardsOpen} className={styles.deck} inert={isClosing}>
         {cardsOpen && <>
-          <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={() => setCardsOpen(false)}>
+          <button ref={closeButton} data-taste-deck-close type="button" className={styles.close} onClick={closeDeck}>
             <X size={18} />{t("닫기")}
           </button>
-          {cards.length && onCardClick ? <TasteCardRail cards={cards} onCardClick={onCardClick} onClose={() => setCardsOpen(false)} /> : <div className={styles.preview}>{preview}</div>}
+          {cards.length && onCardClick ? <TasteCardRail cards={cards} onCardClick={onCardClick} onClose={closeDeck} /> : <div className={styles.preview}>{preview}</div>}
         </>}
       </div>
     </div>
     {!cardsOpen && <button ref={trigger} type="button" className={styles.trigger}
-      aria-controls={deckId} aria-expanded={false} onClick={() => setCardsOpen(true)}>{t("머리를 콕 눌러도 돼요. 안 아파요")}</button>}
+      aria-controls={deckId} aria-expanded={false} onClick={() => setDeckState("open")}>{t("머리를 콕 눌러도 돼요. 안 아파요")}</button>}
     {cardsOpen && cards.length > 0 && <p className={styles.hint}>{t("카드를 누르면 자세히 볼 수 있어요")}</p>}
     {!cardsOpen && sceneState === "failed" && <p role="status" className={styles.hint}>{t("3D 그림을 표시할 수 없어요.")}</p>}
   </div>;

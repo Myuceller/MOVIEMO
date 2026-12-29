@@ -21,7 +21,7 @@ const logs = [1, 2].map(day => ({
   createdAt: `2026-04-0${day}T12:00:00Z`, review: `${day}번째 관람 후기`, spoiler: false, themes: {},
 }));
 
-function createFixture(origin, { deferFirstDetail = false } = {}) {
+function createFixture(origin, { deferFirstDetail = false, tasteHero } = {}) {
   const headers = { "access-control-allow-origin": origin, "cache-control": "no-store" };
   const archiveReads = [];
   const detailReads = [];
@@ -85,7 +85,7 @@ function createFixture(origin, { deferFirstDetail = false } = {}) {
         return json({
           revision, watchedRatings: ratedFilms.map(movie => [movie.id, movie.rating]),
           watchlistIds: watchlist, reviewCount: 2, firstWatchedMovies: [watched],
-          hero: { cards: [], ratedFilms, ratedCount: ratedFilms.length, monthlyCount: 0, monthPosters: [] },
+          hero: tasteHero ?? { cards: [], ratedFilms, ratedCount: ratedFilms.length, monthlyCount: 0, monthPosters: [] },
         });
       case "/api/archive/log":
         if (url.searchParams.get("movieId") !== watched.id) return reject();
@@ -145,6 +145,16 @@ async function checkMemberHeader(page, origin) {
   page.on("response", collectScript);
   try {
     await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('button[aria-label="내 프로필 열기"]', { visible: true });
+    await page.waitForFunction(() => document.querySelector("main")?.innerText.includes("검사 관객"));
+    const extraFonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return performance.getEntriesByType("resource")
+        .map(entry => new URL(entry.name).pathname)
+        .filter(path => path.startsWith("/fonts/ui/"));
+    });
+    assert.deepEqual(extraFonts, [], "회원 이름을 표시할 때 전체 UI용 글꼴을 추가로 받지 않아야 합니다.");
+
     await activate(page, 'button[aria-label="통합 검색 열기"]');
     await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
     await activate(page, 'button[aria-label="검색 닫기"]');
@@ -161,14 +171,28 @@ async function checkMemberHeader(page, origin) {
     const sources = await Promise.all(scripts.map(response => response.text()));
     const workspaceScripts = scripts.filter((_, index) => sources[index].includes("discover-title"));
     assert.equal(workspaceScripts.length, 1, "Discovery and the diary placeholder reuse one workspace");
-    assert.equal(sources.some(source => source.includes("내 기록 공개 범위")), false, "Visibility settings wait for Friends");
+    assert.equal(sources.some(source => source.includes('("내 기록 공개 범위")')), false, "Visibility settings wait for Friends");
     assert.equal(sources.some(source => source.includes('"buildDiscoveryHero"')), false, "The overview skips local taste analysis");
     assert.equal(sources.some(source => source.includes("comment-body")), false, "The comment editor waits for a record or discussion");
+    // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.
+    const achievementCopies = sources.flatMap(source => source.match(/["']small-cinema["']/g) ?? []);
+    assert.equal(achievementCopies.length, 1, "Member entry and profile share one achievement catalog");
+    const friendsMenu = scripts.find((_, index) => sources[index].includes("--menu-index"));
+    assert.ok(friendsMenu, "친구 목록보다 먼저 메뉴를 준비해야 합니다.");
+    assert.ok(
+      !sources.some(source => source.includes("public-records-title")),
+      "회원 발견 화면에서는 공개 피드의 로딩 화면을 받지 않아야 합니다.",
+    );
     const entryScript = scripts.find((_, index) => sources[index].includes("discovery-poster"));
     const authScripts = scripts.filter((_, index) => sources[index].includes("/token?grant_type=password"));
     assert.ok(entryScript, "Found the initial discovery script");
     assert.equal(authScripts.length, 1, "A saved session loads the auth SDK once");
-    return { workspaceUrl: workspaceScripts[0].url(), entryUrl: entryScript.url(), authUrl: authScripts[0].url() };
+    return {
+      workspaceUrl: workspaceScripts[0].url(),
+      entryUrl: entryScript.url(),
+      authUrl: authScripts[0].url(),
+      friendsMenuUrl: friendsMenu.url(),
+    };
   } finally {
     page.off("response", collectScript);
     await page.goto("about:blank");
@@ -176,11 +200,12 @@ async function checkMemberHeader(page, origin) {
   }
 }
 
-async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, workspaceUrl }) {
+async function openMemberDiscovery(page, origin, fixture, entryScripts) {
+  const { entryUrl, authUrl, workspaceUrl, friendsMenuUrl } = entryScripts;
   // HTML이 먼저 그려지는 느린 네트워크를 재현한다.
   const allowScripts = Promise.withResolvers();
   page.on("request", async request => {
-    if (request.url() === entryUrl || request.url() === workspaceUrl) return;
+    if ([entryUrl, workspaceUrl, friendsMenuUrl].includes(request.url())) return;
     if (request.resourceType() === "script") await allowScripts.promise;
     return fixture.intercept(request);
   });
@@ -190,21 +215,105 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
   ]);
   await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint", "paint").length > 0);
 
+  const loadingMain = await page.waitForSelector('main[aria-busy="true"]');
+  const discoveryTab = await page.waitForSelector('nav a[href="#discover"]');
+  await discoveryTab.focus();
+
   // 앱 진입 스크립트를 보류해도 SDK는 받지만 개인 기록은 조회하지 않는다.
   const authResponse = page.waitForResponse(authUrl);
   allowScripts.resolve();
   assert.ok((await authResponse).ok());
   assert.deepEqual(fixture.archiveReads, []);
 
-  // 본문 코드 요청을 보류해도 인증된 회원의 요약은 먼저 도착해야 한다.
-  const [workspaceRequest, overview] = await Promise.all([
+  // 본문과 친구 메뉴를 보류해도 인증된 회원의 요약은 먼저 도착해야 한다.
+  const [friendsMenuRequest, workspaceRequest, overview] = await Promise.all([
+    page.waitForRequest(friendsMenuUrl),
     page.waitForRequest(workspaceUrl),
     page.waitForResponse(origin + "/api/archive/discovery"),
     fixture.intercept(entryRequest),
   ]);
   assert.ok(overview.ok());
-  assert.ok(await page.$('main[aria-busy="true"]'), "The workspace is still loading");
+  assert.ok(
+    await loadingMain.evaluate(main => main === document.querySelector('main[aria-busy="true"]')),
+    "인증과 회원 요약 조회가 끝나도 기존 로딩 화면을 유지해야 합니다.",
+  );
+  assert.ok(
+    await discoveryTab.evaluate(tab => tab === document.activeElement),
+    "로딩 중 선택한 메뉴의 포커스를 유지해야 합니다.",
+  );
   await fixture.intercept(workspaceRequest);
+
+  // 친구 메뉴가 늦어도 발견 화면의 검색과 취향 분석은 먼저 열린다.
+  await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 검색"]:enabled');
+  await page.waitForSelector('main section[aria-label="나의 영화 취향 분석"] button[aria-controls]:enabled');
+  await fixture.intercept(friendsMenuRequest);
+}
+
+async function checkMemberTasteCards(page, origin) {
+  const insights = ["감독", "장르", "시대"].map((label, index) => ({
+    id: ["director", "like", "decade"][index], label, name: ["봉준호", "드라마", "2000년대"][index],
+    hue: 220, big: "4.5", sentence: label + "별 선호도를 확인했어요.",
+    compare: { value: 4.5, base: 3, baseLabel: "평균", valueLabel: "내 별점" },
+    films: [{ id: watched.id, title: watched.title, poster: watched.poster, rating: 5 }],
+    totalFilmCount: 1, stats: [["내 별점", "★ 5.0"]],
+  }));
+  const cards = insights.map(card => ({ label: card.label, title: card.name, lines: [card.big] }));
+  const fixture = createFixture(origin, {
+    tasteHero: { cards, insights, ratedCount: 10, monthlyCount: 0, monthPosters: [] },
+  });
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  page.on("request", fixture.intercept);
+  try {
+    await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await activate(page, 'button[aria-label="내 취향 카드 보기"]');
+    const first = '[data-taste-card="0"]';
+    await page.waitForSelector(first, { visible: true });
+    await page.$eval(first, card => {
+      const animations = card.parentElement.getAnimations({ subtree: true });
+      // The scroll-driven tilt never finishes. Only wait for the opening motion.
+      return Promise.all(animations.filter(item => item.timeline === document.timeline).map(item => item.finished));
+    });
+    await page.waitForNetworkIdle();
+    // 클릭이 끝나기 전에 사라지는 로딩 모달도 감지한다.
+    const firstDialog = await page.evaluateHandle(() => {
+      const result = {};
+      const observer = new MutationObserver(() => {
+        const dialog = document.querySelector('dialog[open], [role="dialog"]');
+        if (!dialog) return;
+        result.label = dialog.getAttribute("aria-label");
+        observer.disconnect();
+      });
+      observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ["open"] });
+      return result;
+    });
+    await activate(page, first);
+    const next = 'button[aria-label="다음 카드"]';
+    await page.waitForSelector(next, { visible: true });
+    assert.equal(
+      await firstDialog.evaluate(result => result.label),
+      insights[0].label,
+      "A prepared card opens directly without a loading modal",
+    );
+    const buttonPosition = () => page.$eval(next, button => {
+      const { left, top } = button.getBoundingClientRect();
+      return { left, top };
+    });
+    const initial = await buttonPosition();
+    for (const label of ["장르", "시대", "감독"]) {
+      await activate(page, next);
+      await page.waitForSelector(`[role="dialog"][aria-label="${label}"]`, { visible: true });
+      assert.deepEqual(await buttonPosition(), initial, "Paging keeps the same arrow under the pointer");
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(first + ":focus");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("main [data-taste-deck-close]", { hidden: true });
+    assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"]);
+  } finally {
+    await page.goto("about:blank");
+    page.off("request", fixture.intercept);
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  }
 }
 
 async function checkMemberEarlyRatings(page, expectedFilms) {
@@ -292,6 +401,7 @@ export async function checkMemberMovie(browser, base, viewport) {
         expires_at: Math.floor(Date.now() / 1000) + 3600,
       }));
     }, { origin, token, user });
+    await checkMemberTasteCards(page, origin);
     const entryScripts = await checkMemberHeader(page, origin);
     await checkMemberRecordGuide(page, origin);
     const fixture = createFixture(origin, { deferFirstDetail: true });

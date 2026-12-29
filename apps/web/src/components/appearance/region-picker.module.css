@@ -25,6 +25,8 @@
   cursor: pointer;
   text-overflow: ellipsis;
   font: inherit;
+  /* 브라우저가 모든 국가명의 너비를 잴 때 한글 웹폰트 조각을 추가로 받지 않게 한다. */
+  font-family: system-ui, sans-serif;
 }
 
 .picker option {

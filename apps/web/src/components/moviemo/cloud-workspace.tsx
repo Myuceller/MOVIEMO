@@ -6,7 +6,7 @@ import { useI18n } from "@moviemo/i18n/client";
 import { formatMonth } from "./date-labels";
 import Image from "next/image";
 import { trackFeature } from "@/lib/analytics/events";
-import { PublicCommunitySkeleton } from "@/components/public/public-community-skeleton";
+import { formatKoreanInteger } from "@/lib/korean-format";
 import dynamic from "next/dynamic";
 import { movies as sampleCatalog } from "@/data/movies";
 
@@ -39,12 +39,13 @@ import { DiaryPage } from "./diary-page";
 import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
-import { DiscoveryHeroSkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
+import { DiscoveryHeroSkeleton, FriendsWorkspaceSkeleton, PublicCommunitySkeleton, WorkspaceSkeleton } from "./workspace-skeleton";
 import type { WorkspaceMember } from "./workspace-member";
 import {
-  loadCollectionViews, loadGuestTasteHero, loadListDiscovery,
+  loadCollectionViews, loadFriendsTab, loadGuestTasteHero, loadListDiscovery,
   loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
 } from "./workspace-tab-modules";
+import { GuestLoginLink } from "./guest-login-link";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { FilmCalendar, DayRecords } from "./film-calendar";
 import { buildMonthSummary } from "@/lib/month-summary";
@@ -55,7 +56,7 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 
 // 탭별 로딩 화면과 본문이 같은 달력과 목록 레이아웃을 공유한다.
 export { ArchivePlaceholder } from "./archive-placeholder";
-export { DiscoveryPlaceholder, PublicCommunitySkeleton };
+export { DiscoveryPlaceholder };
 
 const DeferredPublicCommunity = dynamic(() => loadPublicCommunity().then(module => module.PublicCommunity), {
   loading: () => <PublicCommunitySkeleton />,
@@ -69,6 +70,9 @@ const DeferredTasteHero = dynamic(() => loadTasteHero().then(module => module.Ta
 const LoginForm = dynamic(() => import("@/components/auth/login-screen").then(module => module.LoginForm), { loading: () => <LoadingIndicator /> });
 const RecommendationPage = dynamic(() => import("./recommendation-page").then(module => module.RecommendationPage), {
   loading: RecommendationPageSkeleton,
+});
+const DeferredFriendsTab = dynamic(() => loadFriendsTab().then(module => module.FriendsTab), {
+  loading: FriendsWorkspaceSkeleton,
 });
 const DeferredPrintRoom = dynamic(() => loadPrintRoom().then(module => module.PrintRoom), { loading: PrintRoomSkeleton });
 const FilmLists = dynamic(() => import("./film-lists").then(module => module.FilmLists), { loading: () => <FilmListsSkeleton /> });
@@ -133,6 +137,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     PublicCommunity = DeferredPublicCommunity,
     GuestTasteHero = DeferredGuestTasteHero,
     TasteHero = DeferredTasteHero,
+    FriendsTab = DeferredFriendsTab,
     PrintRoom = DeferredPrintRoom,
     VhsArchive = DeferredVhsArchive,
     ListBrowser = DeferredListBrowser,
@@ -399,9 +404,28 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     view, filter, libraryMode, liveMovies, movies, query, latestLogByMovieId, watchlistMovies, overview,
     usesRemoteWatchedPage, watchedResult,
   ]);
+
+  const guestLoginLink = !user && (
+    <GuestLoginLink
+      locationHash={locationHash}
+      collectionView={collectionView}
+      diaryMonth={month}
+      onGuestLogin={prepareGuestTierLogin}
+    />
+  );
+
   if (!state) return <div className={styles.app}>
     <div className={styles.viewportFrame}>
-      <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={!error || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
+      <WorkspaceHeader
+        user={user}
+        profile={profile}
+        socialSummary={socialSummary}
+        accountLoading={!error || profileLoading}
+        view={view}
+        navigate={navigate}
+        onOpenCollectionRecords={openCollectionRecords}
+        guestLoginLink={guestLoginLink}
+      />
       {error
         ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>{t("다시 불러오기")}</button></main>
         : <WorkspaceSkeleton view={view} month={month} collectionView={collectionView} />}
@@ -440,7 +464,10 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     discoveryLoadingSlots = previousPageLayout?.slots || 12;
   }
   let discoveryCount = resultCount.toString().padStart(2, "0");
-  if (isLiveCatalog && catalogPagination) discoveryCount = catalogPagination.totalResults.toLocaleString(locale);
+  if (isLiveCatalog && catalogPagination) {
+    const { totalResults } = catalogPagination;
+    discoveryCount = locale === "ko" ? formatKoreanInteger(totalResults) : totalResults.toLocaleString(locale);
+  }
   if ((isLoadingCatalog && !catalogPagination) || (isWatchedPageLoading && searchTerm)) discoveryCount = "…";
 
   function changeCatalogPage(nextPage: number) {
@@ -629,7 +656,20 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   );
   const activeCollectionView = listLocation?.saved ? "lists" : collectionView;
   const workspaceContent = <>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
+    <WorkspaceHeader
+      user={user}
+      profile={profile}
+      socialSummary={socialSummary}
+      accountLoading={profileLoading}
+      view={view}
+      navigate={navigate}
+      onOpenCollectionRecords={openCollectionRecords}
+      saving={saving}
+      stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined}
+      onRequestStats={loadDiscoveryOverview}
+      onOpenMovie={movie => openMovie(movie)}
+      guestLoginLink={guestLoginLink}
+    />
     {isGuest && view !== "themes" && <GuestNotice />}
     {storageError && <p className={styles.storageWarning} role="alert">{t("브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.")}</p>}
     {error && !isRecordVisible && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>{t("최신 기록 불러오기")}</button></div>}
@@ -812,7 +852,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
       </section>}
 
       {view === "friends" && (member ? (
-        <member.FriendsTab
+        <FriendsTab
           key={state.userId}
           userId={state.userId}
           {...socialSummary}

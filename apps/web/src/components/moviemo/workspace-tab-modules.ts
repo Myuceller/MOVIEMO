@@ -10,6 +10,7 @@ export function loadWorkspaceModule(): Promise<WorkspaceModule> {
   return startsOnMemberDiscovery ? import("./member-discovery") : import("./cloud-workspace");
 }
 export const loadMemberModule = () => import("./workspace-member");
+export const loadFriendsTab = () => import("@/components/social/friends-tab");
 export const loadListDiscovery = () => import("./list-discovery");
 export const loadGuestTasteHero = () => import("./taste-hero-frame");
 export const loadTasteHero = () => import("./taste-hero");
@@ -25,9 +26,7 @@ function loadEntryTab() {
       if (startsOnMemberDiscovery) return;
       return hasSavedSession ? loadTasteHero() : loadGuestTasteHero();
     case "friends":
-      // 회원용 메뉴는 개인 기록 코드와 함께 받는다.
-      if (!hasSavedSession) return loadPublicCommunity();
-      break;
+      return hasSavedSession ? loadFriendsTab() : loadPublicCommunity();
     case "print":
       return loadPrintRoom();
     case "collection": {
@@ -41,6 +40,7 @@ function loadEntryTab() {
 export interface EntryTab {
   GuestTasteHero?: typeof import("./taste-hero-frame").GuestTasteHero;
   TasteHero?: typeof import("./taste-hero").TasteHero;
+  FriendsTab?: typeof import("@/components/social/friends-tab").FriendsTab;
   PublicCommunity?: typeof import("@/components/public/public-community").PublicCommunity;
   PrintRoom?: typeof import("./print-room").PrintRoom;
   VhsArchive?: typeof import("./collection-views").VhsArchive;

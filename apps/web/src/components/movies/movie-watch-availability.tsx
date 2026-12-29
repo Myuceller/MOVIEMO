@@ -7,17 +7,16 @@ import { RefreshCw, Search } from "lucide-react";
 import Image from "next/image";
 import { useMovieWatchAvailability } from "@/hooks/use-watch-availability";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
+import { formatKoreanInteger } from "@/lib/korean-format";
 import { WATCHMODE_ATTRIBUTION_URL, type WatchProvider } from "@/types/watch-providers";
 import styles from "./watch-providers.module.css";
-
-const won = new Intl.NumberFormat("ko-KR");
 
 function ProviderOffer({ provider, sourceUrl }: {
   provider: WatchProvider;
   sourceUrl: string | null;
 }) {
   const { t } = useI18n();
-  const price = provider.priceKrw !== undefined ? t("{price}원", { price: won.format(provider.priceKrw) }) : null;
+  const price = provider.priceKrw !== undefined ? t("{price}원", { price: formatKoreanInteger(provider.priceKrw) }) : null;
   const accessibleName = price ? `${provider.name} ${price}` : provider.name;
   const offerUrl = provider.url ?? sourceUrl;
   const badge = (
