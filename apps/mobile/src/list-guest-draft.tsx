@@ -1,14 +1,69 @@
-import { useI18n } from "@moviemo/i18n/client";
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
+import { randomUUID } from "expo-crypto";
 import { ActivityIndicator, Alert, AppState, Text, View } from "react-native";
 import { Action, useUiStyles } from "./archive/components";
 import { createArchiveStorage } from "./session-crypto";
-import { createGuestDraftStore } from "./list-guest-store";
+import { createGuestDraftStore, guestTransferKey, type GuestTransfer, type TransferredDraft } from "./list-guest-store";
 import type { BoardDraft } from "./list-model";
 
 const drafts = createGuestDraftStore(createArchiveStorage);
-// 로그인 직전 편집기에서 명시적으로 건넨 객체만 연결 성공 시 기기 초안을 정리할 수 있다.
-const loginTransfers = new WeakMap<BoardDraft, string>();
+// 계정 연결을 누르면서 직접 넘긴 초안만 로그인한 회원과 연결한다.
+const loginTransfers = new WeakMap<BoardDraft, GuestTransfer>();
+
+export function useGuestTransfer(memberScope?: string, transferred?: BoardDraft) {
+  const [transfer] = useState(() => transferred ? loginTransfers.get(transferred) : undefined);
+  useEffect(() => {
+    if (!memberScope || !transfer) return;
+    void drafts.link(memberScope, transfer).catch(() => {
+      const t = getTranslator(getClientLocale());
+      Alert.alert(t("로그인 전 초안은 기기에 남아 있어요."), t("계정에서 다시 열려면 지금 편집 중인 티어표를 저장해 주세요."));
+    });
+  }, [memberScope, transfer]);
+  return transfer;
+}
+
+export async function finishTransfer(memberScope?: string, transfer?: GuestTransfer) {
+  if (!memberScope || !transfer) return;
+  try {
+    await drafts.complete(memberScope, transfer);
+  } catch {
+    const t = getTranslator(getClientLocale());
+    Alert.alert(t("기기 초안을 삭제하지 못했어요."), t("로그인 전에 작성한 초안이 이 기기에 남아 있을 수 있어요."));
+  }
+}
+
+export function GuestRecovery({ memberScope, pendingKeys, onOpen }: {
+  memberScope: string;
+  pendingKeys: string[];
+  onOpen: (draft: BoardDraft) => void;
+}) {
+  const { t } = useI18n();
+  const [recovery, setRecovery] = useState<TransferredDraft[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    void drafts.recover(memberScope).then(result => {
+      if (current) setRecovery(result);
+    }).catch(() => {
+      if (current) setFailed(true);
+    });
+    return () => { current = false; };
+  }, [memberScope, attempt]);
+
+  if (failed) return <Action secondary label={t("로그인 전 초안 다시 확인")} onPress={() => {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  }} />;
+  return recovery.filter(item => !pendingKeys.includes(guestTransferKey(item.transfer))).map(({ draft, transfer }) => (
+    <Action key={guestTransferKey(transfer)} secondary label={t("로그인 전 초안 이어서 편집 · {title}", { title: draft.title || t("제목 없는 티어표") })} onPress={() => {
+      loginTransfers.set(draft, transfer);
+      onOpen(draft);
+    }} />
+  ));
+}
 
 export function GuestDraftDirectory({ scope, disabled, onOpen }: {
   scope: string;
@@ -78,27 +133,18 @@ export function GuestDraftDirectory({ scope, disabled, onOpen }: {
   );
 }
 
-export function useGuestDraft(scope: string | undefined, draft: BoardDraft, transferred?: BoardDraft) {
+export function useGuestDraft(scope: string | undefined, draft: BoardDraft) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
   const leaving = useRef(false);
-
-  useEffect(() => {
-    if (!transferred || scope) return;
-    const source = loginTransfers.get(transferred);
-    if (!source) return;
-    loginTransfers.delete(transferred);
-    void drafts.discard(source).catch(() => {
-      Alert.alert(t("이전 기기 초안을 삭제하지 못했어요."), t("계정에 저장하기 전의 초안이 이 기기에 남아 있어요."));
-    });
-  }, [transferred, scope, t]);
+  const [transferId] = useState(() => randomUUID());
 
   useEffect(() => {
     if (!scope) return;
     let active = true;
     function persist(key: string) {
       if (leaving.current) return;
-      void drafts.write(key, draft).then(() => {
+      void drafts.write(key, draft, transferId).then(() => {
         if (active) setFailed(false);
       }).catch(() => {
         if (active) setFailed(true);
@@ -113,7 +159,7 @@ export function useGuestDraft(scope: string | undefined, draft: BoardDraft, tran
       clearTimeout(timer);
       subscription.remove();
     };
-  }, [scope, draft]);
+  }, [scope, draft, transferId]);
 
   function confirmExit(exit: () => void) {
     if (!scope || leaving.current) return;
@@ -121,7 +167,7 @@ export function useGuestDraft(scope: string | undefined, draft: BoardDraft, tran
     async function finish(keep: boolean) {
       leaving.current = true;
       try {
-        if (keep) await drafts.write(key, draft);
+        if (keep) await drafts.write(key, draft, transferId);
         else await drafts.discard(key);
         exit();
       } catch {
@@ -137,9 +183,16 @@ export function useGuestDraft(scope: string | undefined, draft: BoardDraft, tran
     ]);
   }
 
-  function connect(onConnect: (value: BoardDraft) => void) {
-    if (!scope) return;
-    loginTransfers.set(draft, scope);
+  async function connect(onConnect: (value: BoardDraft) => void) {
+    if (!scope || leaving.current) return;
+    try {
+      await drafts.write(scope, draft, transferId);
+    } catch {
+      setFailed(true);
+      Alert.alert(t("기기에 초안을 보관하지 못했어요."), t("계정을 연결하기 전에 저장 공간을 확인하고 다시 시도해 주세요."));
+      return;
+    }
+    loginTransfers.set(draft, { scope, transferId });
     onConnect(draft);
   }
 

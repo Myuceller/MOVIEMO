@@ -24,6 +24,7 @@ import {
   acceptGuestEmailLink, confirmEmailLink, requestGuestEmailLink, requireNickname, resendEmailChallenge,
   validSignupCode, validateEmail, validatePassword, verifyEmailCode, type EmailChallenge, type EmailClient,
 } from "./email";
+import { requirePasswordAccount } from "./login-methods";
 import { authMessage } from "./messages";
 import { failureCode } from "./recovery";
 
@@ -31,6 +32,7 @@ interface LoginProps {
   account: Account;
   deviceArchive: LocalArchive;
   guestId?: string;
+  recoveryMember?: { id: string; email: string };
   onClose: () => void;
   onRetrySession: () => void;
 }
@@ -38,7 +40,7 @@ interface LoginProps {
 type Screen =
   | { type: "backup" | "link" | "login" | "signup" | "recover" }
   | { type: "verify"; challenge: EmailChallenge }
-  | { type: "password"; client: EmailClient; linkedUserId?: string }
+  | { type: "password"; client: EmailClient; purpose: "signup" | "recovery"; userId: string }
   | { type: "merge"; member: Session; source: "guest"; guestId: string }
   | { type: "merge"; member: Session; source: "device"; deviceRevision: number; summary: string }
   | { type: "consent"; member: Session }
@@ -279,7 +281,7 @@ export function BackupUnavailable({ loading, message, onClose, onRetry, onRecove
   );
 }
 
-export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySession }: LoginProps) {
+export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, onClose, onRetrySession }: LoginProps) {
   const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
@@ -290,13 +292,14 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
   const needsReauthentication = mergeLoginRequired || signupLoginRequired;
   const firstScreen = guestId ? "link" : "backup";
   const [screen, setScreen] = useState<Screen>(() => {
+    if (recoveryMember) return { type: "recover" };
     if (account.passwordSetupUserId) {
-      return { type: "password", client: account.auth, linkedUserId: account.passwordSetupUserId };
+      return { type: "password", client: account.auth, purpose: "signup", userId: account.passwordSetupUserId };
     }
     return { type: needsReauthentication ? "login" : firstScreen };
   });
   const [agreements, setAgreements] = useState(emptyAgreements);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(recoveryMember?.email ?? "");
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -309,7 +312,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
   const isGuestSignup = isSignup && Boolean(guestId);
   const isLogin = screen.type === "login" || screen.type === "backup";
   const showPassword = isLogin || (isSignup && !guestId) || screen.type === "password";
-  const isSettingSignupPassword = screen.type === "password" && Boolean(screen.linkedUserId);
+  const isSettingSignupPassword = screen.type === "password" && screen.purpose === "signup";
   const canGoBack = isLogin || isSignup || screen.type === "verify" || screen.type === "recover"
     || (screen.type === "password" && !isSettingSignupPassword);
   const canClose = !busy && screen.type !== "pending" && screen.type !== "signup-pending";
@@ -440,20 +443,22 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
   async function linkEmail(challenge: EmailChallenge, member: Session, signal: AbortSignal) {
     const linked = await acceptGuestEmailLink(account, challenge, member, signal);
     if (!linked || signal.aborted) return;
-    show({ type: "password", client: account.auth, linkedUserId: linked.user.id });
+    show({ type: "password", client: account.auth, purpose: "signup", userId: linked.user.id });
   }
 
   function submitEmail() {
     void run(async signal => {
       if (screen.type === "password") {
         validatePassword(password, repeat);
-        if (screen.linkedUserId) {
-          const { data } = await screen.client.getSession();
-          if (data.session?.user.id !== screen.linkedUserId) throw authFailure("account_changed");
-        }
+        const { data } = await screen.client.getSession();
+        if (signal.aborted) return;
+        requirePasswordAccount(data.session?.user, screen.userId);
         const { error } = await screen.client.updateUser({ password });
         if (error) throw error;
-        if (screen.linkedUserId) onClose();
+        if (recoveryMember) {
+          onClose();
+          Alert.alert(t("비밀번호를 변경했어요."));
+        } else if (isSettingSignupPassword) onClose();
         else show({ type: "login" });
         return;
       }
@@ -518,7 +523,8 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
       }
       if (!member) return;
       if (challenge.purpose === "recovery") {
-        show({ type: "password", client: challenge.client });
+        if (recoveryMember) requirePasswordAccount(member.user, recoveryMember.id);
+        show({ type: "password", client: challenge.client, purpose: "recovery", userId: member.user.id });
         return;
       }
       if (challenge.guestId) {
@@ -697,7 +703,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
                   <Text style={styles.fieldLabel}>{t("이메일")}</Text>
                   <TextInput style={styles.input} value={email} onChangeText={setEmail} accessibilityLabel={t("이메일")}
                     placeholder="you@example.com" placeholderTextColor={colors.muted} autoComplete="email" autoCorrect={false}
-                    keyboardType="email-address" autoCapitalize="none" editable={!busy} />
+                    keyboardType="email-address" autoCapitalize="none" editable={!busy && !recoveryMember} />
                   {isSignup && <Text style={styles.fieldHint}>{t("인증번호를 받을 이메일 주소를 입력해 주세요.")}</Text>}
                 </View>
               </>
@@ -775,7 +781,7 @@ export function LoginSheet({ account, deviceArchive, guestId, onClose, onRetrySe
                 <ServiceInfo />
               </>
             )}
-            {!isBackup && canGoBack && !(isLogin && needsReauthentication) && (
+            {!recoveryMember && !isBackup && canGoBack && !(isLogin && needsReauthentication) && (
               <Button disabled={busy} tone="text" onPress={() => show({ type: isLogin ? firstScreen : "login" })}>
                 {isLogin ? t("계정 연결로 돌아가기") : t("로그인으로 돌아가기")}
               </Button>

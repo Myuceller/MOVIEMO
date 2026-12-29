@@ -2,7 +2,6 @@ import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
@@ -13,7 +12,7 @@ import {
 import { loadMovieDetail } from "../movie-data";
 import type { MovieDetail } from "@moviemo/types";
 import { useArchive } from "../archive/context";
-import { Action } from "../archive/components";
+import { Action, SkeletonBlock } from "../archive/components";
 import { MovieWatchAvailability, useWatchAvailability } from "./movie-watch-availability";
 import { getHttpsUrl } from "./watch-providers";
 
@@ -55,7 +54,7 @@ type MovieContentProps = MovieDetailPageProps & { isWide: boolean };
 function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps) {
   const { t } = useI18n();
   const styles = useStyles();
-  const { archive, toggleWatchlist, saving, ready } = useArchive();
+  const { archive, overview, toggleWatchlist, saving, ready } = useArchive();
   const offers = useWatchAvailability(baseUrl, movieId);
   const [request, setRequest] = useState<MovieRequestState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
@@ -90,7 +89,34 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
   }
 
   if (request.status === "loading") {
-    return <ActivityIndicator accessibilityLabel={t("영화 정보 불러오는 중")} color="#ff4b21" />;
+    return (
+      <View accessible accessibilityLabel={t("영화 정보 불러오는 중")} accessibilityRole="progressbar"
+        style={isWide ? styles.wideDetail : styles.detail}>
+        <SkeletonBlock style={[styles.poster, isWide && styles.widePoster]} />
+        <View style={isWide && styles.wideContent}>
+          <SkeletonBlock style={{ height: 20, width: "42%" }} />
+          <SkeletonBlock style={{ marginTop: 12, height: isWide ? 53 : 41, width: "70%" }} />
+          <View style={[styles.facts, isWide && styles.wideFacts]}>
+            {[54, 64, 54, 84].map((width, index) => (
+              <View key={index} style={styles.fact}>
+                <SkeletonBlock style={{ height: 14, width: 40 }} />
+                <SkeletonBlock style={{ height: 17, width }} />
+              </View>
+            ))}
+          </View>
+          <SkeletonBlock style={[styles.watchlist, { height: 48, borderRadius: 32 }]} />
+          <Text style={styles.heading}>{t("줄거리")}</Text>
+          {[100, 100, 64].map((width, index) => (
+            <SkeletonBlock key={index} style={{ height: 19, marginVertical: 6, width: `${width}%` }} />
+          ))}
+          <View style={styles.write}>
+            <SkeletonBlock style={{ width: "82%", height: 29, marginBottom: 18 }} />
+            <SkeletonBlock style={{ width: "90%", height: 29, marginBottom: 16 }} />
+            <SkeletonBlock style={{ width: 170, height: 51, borderRadius: 99 }} />
+          </View>
+        </View>
+      </View>
+    );
   }
   if (request.status === "error") {
     return (
@@ -137,14 +163,13 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
           ))}
         </View>
         <View style={styles.watchlist}>
-          <Action secondary disabled={!ready || saving} label={saved ? t("♥ 보고 싶은 영화에서 빼기") : t("♡ 보고 싶은 영화에 담기")}
+          <Action secondary disabled={(!overview && !ready) || saving} label={saved ? t("♥ 보고 싶은 영화에서 빼기") : t("♡ 보고 싶은 영화에 담기")}
             onPress={() => void toggleWatchlist(movie)} />
         </View>
         <Text accessibilityRole="header" style={styles.heading}>{t("줄거리")}</Text>
         <Text style={styles.description}>
           {movie.description || t("아직 등록된 줄거리가 없습니다.")}
         </Text>
-        <MovieWatchAvailability offers={offers} title={movie.title} />
         <View style={styles.write}>
           <Text accessibilityRole="header" style={styles.heading}>
             {t("이 영화, 어떻게 기억하나요?")}</Text>
@@ -158,6 +183,7 @@ function MovieContent({ baseUrl, movieId, isWide, onRecord }: MovieContentProps)
             <Text style={styles.buttonText}>{t("별점·감상 기록하기")}</Text>
           </Pressable>
         </View>
+        <MovieWatchAvailability offers={offers} title={movie.title} />
       </View>
     </View>
   );

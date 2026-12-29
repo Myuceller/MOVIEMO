@@ -11,10 +11,13 @@ import type { AppRoutes } from "../navigation";
 import { Community, FriendDirectory, MemberProfile } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
 import { socialViewer, type SocialScreenProps } from "./model";
-import { SafetySettings } from "./safety";
-import { ProfileEditor } from "./profile";
+import { ProfilePlaceholder, TitlePlaceholder } from "./placeholders";
+import { SharedListDetail } from "./shares";
+import { ProfileEditor, ProfileSummary } from "./profile";
 import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
-import { Action, confirmAction, IconButton, Loading, Page, SectionTabs, useSocialStyles } from "./ui";
+import { Action, IconButton, Loading, Page, SectionTabs, useSocialStyles } from "./ui";
+
+export { SafetySettings as SettingsSafety } from "./safety";
 
 export function AccountBoundary({
   origin, onMovie, onOpenList, onOpenTier, children,
@@ -71,12 +74,12 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   const { t } = useI18n();
   const styles = useSocialStyles();
   const { userId, isMember } = useAccount();
-  const { session, signOut } = useAuth();
+  const { revision } = useSocialRefresh();
   const [tab, setTab] = useState<"profile" | "achievements">(isMember && showAchievements ? "achievements" : "profile");
   const shortcuts = (
     <View style={styles.wrap}>
       <Action label={t("내 컬렉션")} onPress={() => onCollection()} />
-      <Action label={isMember ? t("설정 · 회원 탈퇴") : t("설정")} onPress={onSettings} />
+      <Action label={userId ? t("프로필 · 계정 설정") : t("설정")} onPress={onSettings} />
     </View>
   );
   if (!userId) {
@@ -87,12 +90,6 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
       </Page>
     );
   }
-  const providers = session?.user.identities?.map(identity => identity.provider) ?? [];
-  const methods = [];
-  if (providers.includes("apple")) methods.push("Apple");
-  if (providers.includes("google")) methods.push("Google");
-  if (providers.includes("kakao")) methods.push(t("카카오"));
-  if (providers.includes("email")) methods.push(t("이메일"));
   return (
     <Page>
       {isMember && (
@@ -104,34 +101,29 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
       )}
       {tab === "profile" && shortcuts}
       {!isMember && <ConnectAccount />}
-      <Resource<OwnProfile> path="/api/profile">
-        {profile => <ProfileEditor profile={profile} showAchievements={tab === "achievements"} onCollection={onCollection} />}
+      <Resource<OwnProfile>
+        key={revision}
+        path="/api/profile"
+        placeholder={tab === "achievements" ? <TitlePlaceholder /> : <ProfilePlaceholder />}
+      >
+        {profile => <ProfileSummary profile={profile} showAchievements={tab === "achievements"} onCollection={onCollection} />}
       </Resource>
-      {tab === "profile" && isMember && (
-        <View style={styles.card}>
-          <Text style={styles.label}>{t("연결된 계정과 기록 백업")}</Text>
-          <Text style={styles.note}>{session?.user.email || t("연결된 이메일 없음")}</Text>
-          {methods.length > 0 && <Text style={styles.caption}>{methods.join(" · ")}</Text>}
-          <Text style={styles.note}>
-            {t("관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정을 연결하면 이어서 볼 수 있어요.")}
-          </Text>
-        </View>
-      )}
-      {tab === "profile" && <SafetySettings />}
-      {tab === "profile" && isMember && (
-        <Action
-          label={t("이 기기에서 로그아웃")}
-          onPress={() => confirmAction(t("로그아웃"), t("이 기기에서 로그아웃해도 계정에 저장한 기록은 남아요."), signOut)}
-        />
-      )}
     </Page>
+  );
+}
+
+export function SettingsProfile() {
+  return (
+    <Resource<OwnProfile> path="/api/profile" placeholder={<ProfilePlaceholder editing />}>
+      {profile => <ProfileEditor profile={profile} />}
+    </Resource>
   );
 }
 
 export function MemberProfileScreen(props: SocialScreenProps & { profileId: string }) {
   return (
     <AccountBoundary {...props}>
-      <Page>
+      <Page backToTop>
         <ViewedProfile profileId={props.profileId} />
       </Page>
     </AccountBoundary>
@@ -147,10 +139,12 @@ function ViewedProfile({ profileId }: { profileId: string }) {
   return <MemberProfile id={profileId} onChange={refresh} />;
 }
 
-export function GroupScreen(props: SocialScreenProps & { groupId: string; onLeave: () => void }) {
+export function GroupScreen(props: SocialScreenProps & { groupId: string; sharedListId?: string; onLeave: () => void }) {
   return (
     <AccountBoundary {...props}>
-      <GroupPage groupId={props.groupId} onLeave={props.onLeave} />
+      {props.sharedListId
+        ? <SharedListDetail groupId={props.groupId} listId={props.sharedListId} />
+        : <GroupPage groupId={props.groupId} onLeave={props.onLeave} />}
     </AccountBoundary>
   );
 }
@@ -176,8 +170,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { userId, isMember } = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
-  const [revision, setRevision] = useState(0);
-  const refresh = () => setRevision(count => count + 1);
+  const { revision, refresh } = useSocialRefresh();
   const community = !userId || tab === "public";
 
   // 목록을 교체하지 않고 상세 화면을 쌓아 검색어, 페이지, 스크롤 위치를 유지한다.
@@ -213,7 +206,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
       {tab === "friends" && !isMember && profile?.id === userId && (
         <View style={styles.row}>
           <Text style={[styles.label, styles.grow]}>{t("내 닉네임 · {name}", { name: profile.displayName })}</Text>
-          <Action label={t("닉네임 변경")} onPress={() => navigation.push("Profile")} />
+          <Action label={t("닉네임 변경")} onPress={onSettings ?? (() => navigation.push("Settings"))} />
         </View>
       )}
       {tab === "groups" && (

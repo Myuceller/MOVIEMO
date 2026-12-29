@@ -1,4 +1,5 @@
 import type { BoardDraft, ListKind, SavedBoard } from "./list-model";
+import type { GuestTransfer } from "./list-guest-store";
 
 export interface MemberDraft {
   key: string;
@@ -6,6 +7,7 @@ export interface MemberDraft {
   boardId: string;
   revision?: number;
   conflicted: boolean;
+  guestTransfer?: GuestTransfer;
   draft: BoardDraft;
 }
 

@@ -2,14 +2,17 @@ import type { Locale, Translator } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useAppearance } from "../appearance";
 import { useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Image, Pressable, Text, TextInput, View } from "react-native";
 import {
   describePollDue, findLeadingCandidates, findPollWinner, formatPollDeadline, isPastPoll,
   sortPollsByDeadline,
 } from "@moviemo/domain";
-import type { GroupPoll, GroupPollCandidate } from "@moviemo/types";
+import type { ArchiveMovie, GroupPoll, GroupPollCandidate } from "@moviemo/types";
+import { Calendar } from "../archive/calendar";
 import type { GroupControls } from "./groups";
-import { describePollVotes, pollDeadline, toggleSelection, type Deadline } from "./model";
+import {
+  availablePollSuggestions, describePollVotes, orderedCandidates, pollDate, pollDeadline, toggleSelection, type Deadline,
+} from "./model";
 import { needsMyVote, pollStanding } from "./profile-model";
 import { useAccount } from "./requests";
 import { MoviePicker, Watchers } from "./shares";
@@ -45,18 +48,22 @@ function CreatePoll({ detail, saving, onSubmit }: GroupControls) {
     threeDays: t("3일 뒤"), week: t("일주일 뒤"), date: t("날짜 직접"), none: t("마감 없음"),
   };
   const [choice, setChoice] = useState<Deadline>("threeDays");
-  const [date, setDate] = useState("");
-  const closesAt = pollDeadline(choice, date, new Date());
+  const [date, setDate] = useState(() => pollDate(7, new Date()));
+  const [month, setMonth] = useState(() => date.slice(0, 7));
+  const now = new Date();
+  const today = pollDate(0, now);
+  const closesAt = pollDeadline(choice, date, now);
 
   function submit() {
-    if (!title.trim() || closesAt === undefined) return;
+    const deadline = pollDeadline(choice, date, new Date());
+    if (!title.trim() || deadline === undefined) return;
     void onSubmit({
       action: "createPoll",
       groupId: detail.group.id,
       title: title.trim(),
       allowsMultiple,
       isAnonymous,
-      closesAt,
+      closesAt: deadline,
     });
   }
 
@@ -75,15 +82,29 @@ function CreatePoll({ detail, saving, onSubmit }: GroupControls) {
       <Text style={styles.label}>{t("마감 날짜")}</Text>
       <Choices labels={deadlines} selected={choice} onSelect={setChoice} />
       {choice === "date" && (
-        <TextInput
-          accessibilityLabel={t("마감 날짜")}
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.muted}
-          maxLength={10}
-          style={styles.field}
-        />
+        <>
+          <Calendar
+            month={month}
+            onMonth={setMonth}
+            today={today}
+            minDate={pollDeadline("date", today, now) ? today : pollDate(1, now)}
+            maxDate="9999-12-31"
+            selected={date}
+            onDay={setDate}
+          />
+          <TextInput
+            accessibilityLabel={t("마감 날짜")}
+            value={date}
+            onChangeText={text => {
+              setDate(text);
+              if (pollDeadline("date", text, new Date())) setMonth(text.slice(0, 7));
+            }}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={colors.muted}
+            maxLength={10}
+            style={styles.field}
+          />
+        </>
       )}
       <Text style={styles.caption}>
         {closesAt === undefined ? t("오늘 이후 유효한 날짜를 입력해 주세요.") : deadlineLabel(closesAt, locale, t)}
@@ -153,9 +174,55 @@ function RecordWinner({
   );
 }
 
+function CandidatePicker({ detail, poll, saving, onSubmit }: BallotProps) {
+  const { t } = useI18n();
+  const styles = useSocialStyles();
+  const suggestions = availablePollSuggestions(detail.shares, poll.candidates);
+
+  function addCandidate(movie: ArchiveMovie) {
+    if (!saving) void onSubmit({ action: "addPollCandidate", groupId: detail.group.id, pollId: poll.id, movie });
+  }
+
+  return (
+    <>
+      {suggestions.length > 0 && (
+        <>
+          <Text style={styles.label}>{t("그룹 추천에서 후보 추가")}</Text>
+          <FlatList
+            horizontal
+            data={suggestions}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item }) => (
+              <Pressable
+                disabled={saving}
+                accessibilityRole="button"
+                accessibilityLabel={t("{title} 후보로 추가", { title: item.title })}
+                style={{ width: 92, gap: 6, alignItems: "center", paddingHorizontal: 4 }}
+                onPress={() => addCandidate(item)}
+              >
+                {item.poster?.startsWith("https://") && (
+                  <Image source={{ uri: item.poster }} style={styles.poster} />
+                )}
+                <Text numberOfLines={2} style={styles.caption}>{item.title}</Text>
+                <Text style={styles.accent}>{t("＋ 추가")}</Text>
+              </Pressable>
+            )}
+          />
+        </>
+      )}
+      <MoviePicker
+        saving={saving}
+        excludedIds={poll.candidates.map(candidate => candidate.movie.id)}
+        onSelect={addCandidate}
+      />
+    </>
+  );
+}
+
 function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
   const { t, locale } = useI18n();
   const styles = useSocialStyles();
+  const { colors } = useAppearance();
   const { onMovie, userId } = useAccount();
   const groupId = detail.group.id;
   const pollId = poll.id;
@@ -196,22 +263,18 @@ function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
         {!!poll.watchedAt && <Text style={styles.note}>{t("함께 본 영화로 기록했어요.")}</Text>}
         {!poll.isClosed && (
           <>
-            <Action label={selecting ? t("검색 닫기") : t("＋ 후보 추가")} onPress={() => setSelecting(!selecting)} />
+            <Action label={selecting ? t("후보 추가 닫기") : t("＋ 후보 추가")} onPress={() => setSelecting(!selecting)} />
             {selecting && poll.isAnonymous && (
               <Text style={styles.caption}>{t("익명 투표에서도 후보를 올린 사람의 이름은 그룹에 보여요.")}</Text>
             )}
             {selecting && (
-              <MoviePicker
-                saving={saving}
-                excludedIds={poll.candidates.map(candidate => candidate.movie.id)}
-                onSelect={movie => onSubmit({ action: "addPollCandidate", groupId, pollId, movie })}
-              />
+              <CandidatePicker detail={detail} poll={poll} saving={saving} onSubmit={onSubmit} />
             )}
             {!saved.length && <Text style={styles.caption}>{t("투표하면 결과가 공개돼요.")}</Text>}
           </>
         )}
       </View>
-      {poll.candidates.map(candidate => {
+      {orderedCandidates(poll.candidates, poll.isClosed).map(candidate => {
         const checked = selectedIds.has(candidate.id);
         return (
           <View key={candidate.id} style={styles.card}>
@@ -220,6 +283,14 @@ function Ballot({ detail, poll, saving, onSubmit }: BallotProps) {
               onPress={onMovie}
               detail={describePollVotes(candidate, poll.isAnonymous, memberNames, t)}
             />
+            {poll.isClosed && candidate.voteCount !== null && (
+              <View style={{ backgroundColor: colors.subtle, borderRadius: 4, height: 8 }}>
+                <View style={{
+                  height: 8, borderRadius: 4, backgroundColor: colors.accent,
+                  width: `${candidate.voteCount / Math.max(1, poll.voterCount) * 100}%`,
+                }} />
+              </View>
+            )}
             {candidate.isMyVote && <Text style={styles.accent}>{t("내가 투표한 영화")}</Text>}
             {candidate.addedByName && <Text style={styles.caption}>{t("추천 · {name}", { name: candidate.addedByName })}</Text>}
             {!poll.isClosed && (

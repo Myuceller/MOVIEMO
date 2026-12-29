@@ -7,13 +7,13 @@ export type AppRoutes = {
   } | undefined;
   Taste: { insightId?: string };
   Settings: undefined;
-  Movies: { query: string; page: number };
+  Movies: { query: string; page: number; moviesOnly?: boolean };
   Movie: { id: string };
   Community: undefined;
   MemberProfile: { id: string };
-  Group: { id: string };
+  Group: { id: string; sharedListId?: string };
   Profile: undefined;
-  Lists: { kind: "lists" | "tier-lists"; id?: string; discoveryId?: string; guestTier?: BoardDraft; draftKey?: string };
+  Lists: { kind: "lists" | "tier-lists"; id?: string; discoveryId?: string; browseLists?: boolean; guestTier?: BoardDraft; draftKey?: string };
 };
 
 const productionHost = "moviemo.app";

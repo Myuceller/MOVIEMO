@@ -9,6 +9,7 @@ import type {
   WatchlistResponse,
 } from "@moviemo/types";
 import { isSameLog, toArchiveMovie } from "./model";
+import { reflectSavedMovie, validArchive, validOverview, type ArchiveOverview } from "./overview";
 
 type ArchiveRequest = <T>(path: string, token: string, options: {
   signal: AbortSignal;
@@ -32,6 +33,8 @@ type ArchiveChange =
   | { saved: false; movieId: string };
 
 interface ArchiveState {
+  overview?: ArchiveOverview;
+  historyMovieId?: string;
   archive: PersonalArchive;
   revision: number | null;
   loading: boolean;
@@ -100,6 +103,7 @@ export function createArchiveStore(
   request: ArchiveRequest,
   initialToken?: string,
   device?: DeviceArchive,
+  startWithOverview = false,
 ) {
   function selectBackend(token?: string): ArchiveBackend | undefined {
     if (device) return { kind: "device", storage: device };
@@ -116,6 +120,8 @@ export function createArchiveStore(
   };
   let pendingRead: AbortController | undefined;
   let pendingWrite: AbortController | undefined;
+  let needsFullArchive = !startWithOverview;
+  let requestedMovieId: string | undefined;
   const listeners = new Set<() => void>();
 
   function update(changes: Partial<ArchiveState>) {
@@ -123,27 +129,81 @@ export function createArchiveStore(
     for (const listener of listeners) listener();
   }
 
-  async function refresh() {
+  // 요약과 영화별 기록을 섞을 때는 반드시 같은 버전인지 확인한다.
+  async function loadOverview(token: string, signal: AbortSignal, historyOnly: boolean) {
+    const overview = historyOnly && state.overview && state.overview.revision === state.revision ? state.overview
+      : await request<ArchiveOverview>("/api/archive/discovery?view=preview", token, { signal });
+    if (signal.aborted) return true;
+    if (!validOverview(overview) || overview.revision < (state.revision ?? 0)) return false;
+    const sameRevision = overview.revision === state.revision;
+    if (needsFullArchive) return sameRevision && !state.overview;
+
+    const movieId = requestedMovieId;
+    if (movieId && (!sameRevision || movieId !== state.historyMovieId)) {
+      const path = "/api/archive/log?movieId=" + encodeURIComponent(movieId);
+      let result: ArchiveResponse | undefined;
+      try {
+        result = await request<ArchiveResponse>(path, token, { signal });
+      } catch (error) {
+        if (requestedMovieId === movieId) throw error;
+      }
+      if (signal.aborted) return true;
+      if (movieId !== requestedMovieId) {
+        if (!sameRevision) applySummary(overview);
+        return true;
+      }
+      if (!result || !validArchive(result) || result.revision !== overview.revision
+        || result.archive.logs.some(entry => entry.movieId !== movieId)) return false;
+      update({
+        overview, historyMovieId: movieId, revision: result.revision,
+        archive: { ...result.archive, watchlist: overview.watchlistIds },
+      });
+    } else if (sameRevision) {
+      update({ overview });
+    } else {
+      applySummary(overview);
+    }
+    return true;
+  }
+
+  function applySummary(overview: ArchiveOverview) {
+    update({
+      overview, historyMovieId: undefined, revision: overview.revision,
+      archive: { catalog: [], logs: [], watchlist: overview.watchlistIds },
+    });
+  }
+
+  async function read(mode: "refresh" | "history" | "foreground") {
     const source = backend;
     if (!source || pendingWrite) return;
     pendingRead?.abort();
     const controller = new AbortController();
+    const { signal } = controller;
     pendingRead = controller;
     update({ loading: true, error: null });
     try {
+      const checkRevision = mode === "foreground" && state.revision !== null && !state.overview;
+      if (source.kind === "cloud" && startWithOverview && (!needsFullArchive || checkRevision)) {
+        try {
+          if (await loadOverview(source.token, signal, mode === "history")) return;
+        } catch (error) {
+          if (signal.aborted) return;
+          // 구버전 서버에서는 전체 기록 경로를 쓴다. 인증 오류나 오프라인 중에는 중복 요청하지 않는다.
+          if (!(error instanceof Error && "status" in error && [404, 405].includes(Number(error.status)))) throw error;
+        }
+      }
+      if (signal.aborted) return;
       const result = source.kind === "device"
         ? await source.storage.read()
-        : await request<ArchiveResponse>("/api/archive", source.token, { signal: controller.signal });
-      if (controller.signal.aborted) return;
-      if (!Number.isSafeInteger(result.revision) || result.revision < 0 || !Array.isArray(result.archive?.logs)
-        || !Array.isArray(result.archive?.catalog) || !Array.isArray(result.archive?.watchlist)) {
-        throw new Error("Invalid archive");
-      }
+        : await request<ArchiveResponse>("/api/archive", source.token, { signal });
+      if (signal.aborted) return;
+      if (!validArchive(result)) throw new Error("Invalid archive");
       if (state.revision === null || result.revision >= state.revision) {
-        update({ archive: result.archive, revision: result.revision });
+        needsFullArchive = true;
+        update({ archive: result.archive, revision: result.revision, overview: undefined, historyMovieId: undefined });
       }
     } catch (error) {
-      if (!controller.signal.aborted) {
+      if (!signal.aborted) {
         const message = source.kind === "device"
           ? deviceFailureMessage(error, defineMessage("기기 기록을 읽지 못했어요. 잠금을 해제한 뒤 다시 시도해 주세요."))
           : cloudFailureMessage(error, defineMessage("기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요."));
@@ -155,6 +215,30 @@ export function createArchiveStore(
         update({ loading: false });
       }
     }
+  }
+
+  function refresh() {
+    return read("refresh");
+  }
+
+  function revalidate() {
+    return read("foreground");
+  }
+
+  function requireFullArchive() {
+    if (needsFullArchive || device) return;
+    needsFullArchive = true;
+    void refresh();
+  }
+
+  function selectMovie(movieId: string) {
+    requestedMovieId = movieId;
+    if (device || needsFullArchive || (state.historyMovieId === movieId && !state.error)) return;
+    void read("history");
+  }
+
+  function clearSelection() {
+    requestedMovieId = undefined;
   }
 
   async function persistChange(
@@ -195,7 +279,10 @@ export function createArchiveStore(
     try {
       const saved = await persistChange(target, { archive, revision }, change, controller.signal);
       if (controller.signal.aborted) return false;
-      update(saved);
+      const overview = state.overview && reflectSavedMovie(
+        state.overview, saved.archive, "log" in change ? change.log.movieId : undefined,
+      );
+      update({ ...saved, overview });
       return true;
     } catch (error) {
       if (controller.signal.aborted) return false;
@@ -209,12 +296,16 @@ export function createArchiveStore(
       if (pendingWrite === controller) {
         pendingWrite = undefined;
         update({ saving: false });
+        // 저장 응답에는 다른 영화의 통계와 카드가 없으므로 최신 요약만 다시 받는다.
+        if (state.overview && (state.overview.revision !== state.revision || needsFullArchive
+          || (requestedMovieId && requestedMovieId !== state.historyMovieId))) void refresh();
       }
     }
   }
 
   async function saveRecord(movie: Movie, log: FilmLog, original?: FilmLog) {
     if (!backend) return false;
+    if (state.overview && state.historyMovieId !== movie.id) return false;
     // 다른 기기에서 같은 기록을 변경한 뒤 새로고침했더라도 열린 편집기의 초안으로 덮지 않는다.
     const current = state.archive.logs.find(entry => entry.id === log.id);
     if (!isSameLog(original, current)) {
@@ -255,10 +346,14 @@ export function createArchiveStore(
     setAccessToken(nextToken?: string) {
       backend = selectBackend(nextToken);
       if (!backend) return stop();
-      void refresh();
+      void revalidate();
     },
     stop,
     refresh,
+    revalidate,
+    requireFullArchive,
+    selectMovie,
+    clearSelection,
     saveRecord,
     saveWatchlist,
   };

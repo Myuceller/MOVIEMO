@@ -2,14 +2,13 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { DiscoveryList, DiscoveryOverview } from "@moviemo/types";
+import type { DiscoveryList } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { useArchive } from "./archive";
 import { useAuth } from "./auth";
-import { listPreview, watchedPercent } from "./discovery-model";
-import { discoveryPath } from "./list-discovery-model";
+import { watchedPercent } from "./discovery-model";
+import { fetchListPreview } from "./list-discovery-model";
 import { getHttpsUrl } from "./movie-detail/watch-providers";
-import { requestJson } from "./native-api";
 import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 
@@ -43,7 +42,7 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
   const { t } = useI18n();
   const styles = useStyles();
   const { session } = useAuth();
-  const { origin, archive } = useArchive();
+  const { origin, revision } = useArchive();
   const viewer = socialViewer(session);
   const { token } = viewer;
   const { width } = useWindowDimensions();
@@ -55,15 +54,15 @@ function ListCards({ enabled, onBrowseLists }: ListProps) {
     if (!enabled) return;
     const controller = new AbortController();
     const { signal } = controller;
-    requestJson<DiscoveryOverview>(origin, discoveryPath, token, { signal })
+    fetchListPreview(origin, token, signal)
       .then(data => {
-        if (!signal.aborted) setLists(listPreview(data));
+        if (!signal.aborted) setLists(data);
       })
       .catch(() => {
         if (!signal.aborted) setLists([]);
       });
     return () => controller.abort();
-  }, [enabled, origin, token, attempt, archive.logs]);
+  }, [enabled, origin, token, attempt, revision]);
 
   if (!lists) return <View style={styles.placeholder} />;
   if (!lists.length) {

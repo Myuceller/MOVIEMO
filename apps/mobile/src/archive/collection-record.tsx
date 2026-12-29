@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { createThemedStyles, useAppearance } from "../appearance";
 import type { CollectionPageRow } from "./collection-page";
-import { Poster } from "./components";
+import { Poster, SkeletonBlock } from "./components";
 import { useArchive } from "./context";
 import { seoulDate } from "./model";
 
@@ -40,6 +40,36 @@ function ViewingHistory({ item }: { item: CollectionPageRow }) {
         <Text style={styles.view}>{t("재관람 기록")}</Text>
       </Pressable>
     </View>
+  );
+}
+
+export function CollectionRowsPlaceholder({ grouped }: { grouped: boolean }) {
+  const styles = useStyles();
+  return (
+    <>
+      {grouped && (
+        <View style={styles.heading}>
+          <SkeletonBlock style={{ width: 114, height: 24 }} />
+          <SkeletonBlock style={{ width: 32, height: 17 }} />
+        </View>
+      )}
+      {[0, 1, 2].map(index => (
+        <View key={index} style={styles.row}>
+          <View style={styles.day}>
+            <SkeletonBlock style={{ width: 26, height: 24 }} />
+            <SkeletonBlock style={{ width: 24, height: 14 }} />
+          </View>
+          <SkeletonBlock style={[styles.poster, { aspectRatio: 2 / 3 }]} />
+          <View style={styles.details}>
+            <SkeletonBlock style={{ width: index === 1 ? "55%" : "75%", height: 23 }} />
+            <View style={styles.metadata}>
+              <SkeletonBlock style={{ width: "62%", height: 18, marginVertical: 12 }} />
+            </View>
+            <SkeletonBlock style={{ width: "85%", height: 18 }} />
+          </View>
+        </View>
+      ))}
+    </>
   );
 }
 

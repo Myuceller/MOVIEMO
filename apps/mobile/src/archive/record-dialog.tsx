@@ -26,11 +26,11 @@ import { personalTiers, themes } from "@moviemo/domain";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
 import type { ArchiveStore } from "./store";
 import { Calendar } from "./calendar";
-import { accent, Action, Chip, LoadNotice, useUiStyles } from "./components";
+import { accent, Action, Chip, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
 import { isSameLog, seoulDate, validViewingDate } from "./model";
 import { Rating } from "./rating";
 import { RatingComparison } from "./rating-comparison";
-import { mergeRecordDraft, viewingHistory, type RecordConflict } from "./record-model";
+import { mergeRecordDraft, recordForSave, viewingHistory, type RecordConflict } from "./record-model";
 import { RecordFilm, RecordView } from "./record-view";
 
 interface RecordDialogProps {
@@ -48,7 +48,7 @@ function makeDraft(movieId: string, date: string): ArchiveLog {
   return {
     id: randomUUID(),
     movieId,
-    createdAt: new Date().toISOString(),
+    createdAt: "", // 신규 기록의 생성 시각은 저장을 누를 때 확정한다.
     watchedOn: date,
     review: "",
     rating: null,
@@ -57,36 +57,65 @@ function makeDraft(movieId: string, date: string): ArchiveLog {
   };
 }
 
-function ViewingDay({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (changes: Partial<ArchiveLog>) => void }) {
   const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
+  const { watchedOn, tier } = draft;
   const today = seoulDate();
-  const [month, setMonth] = useState<string | null>(null);
   const yesterday = seoulDate(-1);
-  function select(day: string) {
-    setMonth(null);
-    onChange(day);
+  const [panel, setPanel] = useState<"date" | "tier" | null>(null);
+  const [month, setMonth] = useState((watchedOn || today).slice(0, 7));
+
+  function select(changes: Partial<ArchiveLog>) {
+    setPanel(null);
+    onChange(changes);
+  }
+
+  function field(key: "date" | "tier", label: string, value: string) {
+    const expanded = panel === key;
+    const icon = key === "date" ? "calendar-outline" : expanded ? "chevron-up" : "chevron-down";
+    return (
+      <View style={[styles.field, styles.flex]}>
+        <Text style={uiStyles.subheading}>{label}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={label + " " + value}
+          accessibilityState={{ expanded }} style={[uiStyles.input, uiStyles.between, styles.selector]}
+          onPress={() => {
+            if (key === "date") setMonth((watchedOn || today).slice(0, 7));
+            setPanel(expanded ? null : key);
+          }}>
+          <Text style={[styles.date, styles.flex]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+          <Ionicons name={icon} color={expanded ? colors.accentText : colors.text} size={18} />
+        </Pressable>
+      </View>
+    );
   }
 
   return (
     <View style={styles.field}>
-      <Text style={uiStyles.subheading}>{t("관람일")}</Text>
-      <View style={uiStyles.wrap}>
-        <Chip label={t("오늘")} selected={value === today} onPress={() => select(today)} />
-        <Chip label={t("어제")} selected={value === yesterday} onPress={() => select(yesterday)} />
-        <Chip label={t("기억나지 않음")} selected={!value} onPress={() => select("")} />
+      <View style={styles.actions}>
+        {field("date", t("관람일"), watchedOn || t("기억나지 않음"))}
+        {field("tier", t("나의 티어"), tier || t("자동 분류"))}
       </View>
-      <Pressable
-        accessibilityRole="button" accessibilityLabel={t("관람 날짜 선택")} accessibilityState={{ expanded: !!month }}
-        style={[uiStyles.input, uiStyles.between]}
-        onPress={() => setMonth(month ? null : (value || today).slice(0, 7))}
-      >
-        <Text style={styles.date}>{value || t("날짜 직접 선택")}</Text>
-        <Ionicons name="calendar-outline" color={colors.text} size={18} />
-      </Pressable>
-      {month && <Calendar month={month} onMonth={setMonth} selected={value} onDay={select} />}
+      {panel === "date" && (
+        <>
+          <View style={uiStyles.wrap}>
+            <Chip label={t("오늘")} selected={watchedOn === today} onPress={() => select({ watchedOn: today })} />
+            <Chip label={t("어제")} selected={watchedOn === yesterday} onPress={() => select({ watchedOn: yesterday })} />
+            <Chip label={t("기억나지 않음")} selected={!watchedOn} onPress={() => select({ watchedOn: "" })} />
+          </View>
+          <Calendar month={month} onMonth={setMonth} selected={watchedOn} onDay={day => select({ watchedOn: day })} />
+        </>
+      )}
+      {panel === "tier" && (
+        <View style={uiStyles.wrap}>
+          <Chip label={t("별점에 따라 자동 분류")} selected={!tier} onPress={() => select({ tier: undefined })} />
+          {personalTiers.map(option => (
+            <Chip key={option} label={option} selected={option === tier} onPress={() => select({ tier: option })} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -123,7 +152,7 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
               />
             </View>
             {score !== undefined && (
-              <Rating label={t("{label} 별점", { label: t(label) })} value={score} onChange={rating => changeScore(key, rating)} />
+              <Rating inline label={t("{label} 별점", { label: t(label) })} value={score} onChange={rating => changeScore(key, rating)} />
             )}
           </View>
         );
@@ -156,6 +185,7 @@ function RecordEditor({
   const [draft, setDraft] = useState(initial);
   const [deferredRating, setDeferredRating] = useState<number | null>(null);
   const [rateLater, setRateLater] = useState(entry?.rating === null);
+  const [adjustingRating, setAdjustingRating] = useState(false);
   const [conflicts, setConflicts] = useState<RecordConflict[]>();
   const [deleted, setDeleted] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -183,7 +213,8 @@ function RecordEditor({
   }
 
   async function save() {
-    if (await store.saveRecord(movie, draft, original)) onClose();
+    const record = recordForSave(draft, original);
+    if (await store.saveRecord(movie, record, original)) onClose();
   }
 
   function reconcile() {
@@ -270,23 +301,16 @@ function RecordEditor({
             </View>
             <View pointerEvents={rateLater ? "none" : "auto"} accessibilityElementsHidden={rateLater}
               importantForAccessibility={rateLater ? "no-hide-descendants" : "auto"} style={rateLater && styles.disabled}>
-              <Rating label={t("나의 별점")} value={draft.rating} onChange={changeRating} />
+              <Rating label={t("나의 별점")} value={draft.rating} disabled={rateLater}
+                onAdjustingChange={setAdjustingRating} onChange={changeRating} />
             </View>
             {draft.rating !== null && (
-              <RatingComparison origin={origin} archive={snapshot.archive} movieId={movie.id} rating={draft.rating} />
+              <RatingComparison origin={origin} archive={snapshot.archive} overview={snapshot.overview} movieId={movie.id}
+                rating={draft.rating} isAdjusting={adjustingRating} />
             )}
           </View>
-          <ViewingDay value={draft.watchedOn} onChange={watchedOn => update({ watchedOn })} />
+          <ViewingFields draft={draft} onChange={update} />
           {!validDate && <Text style={uiStyles.error}>{t("오늘까지의 날짜를 골라 주세요.")}</Text>}
-          <View style={styles.field}>
-            <Text style={uiStyles.subheading}>{t("나의 티어")}</Text>
-            <View style={uiStyles.wrap}>
-              <Chip label={t("자동 분류")} selected={!draft.tier} onPress={() => update({ tier: undefined })} />
-              {personalTiers.map(tier => (
-                <Chip key={tier} label={tier} selected={tier === draft.tier} onPress={() => update({ tier })} />
-              ))}
-            </View>
-          </View>
           <View style={styles.field}>
             <Text style={uiStyles.subheading}>{t("기억하고 싶은 이야기")}</Text>
             <TextInput
@@ -445,7 +469,31 @@ export function RecordDialog(props: RecordDialogProps) {
       return (
         <ScrollView contentContainerStyle={uiStyles.content}>
           {film}
-          <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh} />
+          <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh}>
+            <View style={styles.field}>
+              <Text style={styles.section}>{t("나의 기록")}</Text>
+              <View style={uiStyles.wrap}>
+                <SkeletonBlock style={{ width: 78, height: 26, borderRadius: 14 }} />
+                <SkeletonBlock style={{ width: 66, height: 26, borderRadius: 14 }} />
+              </View>
+              <View style={uiStyles.between}>
+                <SkeletonBlock style={{ width: "44%", height: 22 }} />
+                <SkeletonBlock style={{ width: "32%", height: 31 }} />
+              </View>
+              <SkeletonBlock style={{ height: 48, borderRadius: 24 }} />
+              <SkeletonBlock style={{ width: "56%", height: 19, marginBottom: 20 }} />
+              <View style={styles.actions}>
+                {[t("관람일"), t("나의 티어")].map(label => (
+                  <View key={label} style={[styles.flex, styles.field]}>
+                    <Text style={uiStyles.subheading}>{label}</Text>
+                    <SkeletonBlock style={{ height: 46, borderRadius: 14 }} />
+                  </View>
+                ))}
+              </View>
+              <Text style={uiStyles.subheading}>{t("기억하고 싶은 이야기")}</Text>
+              <SkeletonBlock style={{ height: 110, borderRadius: 14 }} />
+            </View>
+          </LoadNotice>
         </ScrollView>
       );
     }
@@ -517,6 +565,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   later: { flexDirection: "row", alignItems: "center", gap: 8 },
   disabled: { opacity: 0.42 },
   field: { gap: 10 },
+  selector: { gap: 4, paddingHorizontal: 10 },
   themeLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
   date: { color: colors.text, fontSize: 15, fontWeight: "600" },
   review: { minHeight: 110, textAlignVertical: "top", lineHeight: 24 },

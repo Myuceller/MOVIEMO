@@ -24,12 +24,16 @@
   .poster { background-image:url("/glass-figure/resting-wide.webp"); }
 }
 .scene:not([data-live]) { opacity:0; pointer-events:none; }
-.stage[data-cards-open] .poster { opacity:.48; pointer-events:none; }
+.stage[data-cards-open] .poster { opacity:.9; pointer-events:none; }
 .scene[hidden], .deck[hidden] { display:none; }
 .close, .railActions button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
-  min-height:44px; border:0; border-radius:999px; background:light-dark(#fffffff2, #202024f2);
-  box-shadow:0 2px 10px #0000001a; font:inherit; font-size:var(--fs-14);
+  min-height:44px; border:1px solid light-dark(#ffffffd9, #ffffff54); border-radius:999px;
+  background:light-dark(#ffffffb8, #161d38b8);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 #ffffff38, 0 6px 16px -5px #1016314d;
+  font:inherit; font-size:14px;
   font-weight:700; color:var(--ink); cursor:pointer;
 }
 .close { position:absolute; right:12px; top:12px; z-index:2; padding:0 16px; }
@@ -39,33 +43,64 @@
 .hint[role="status"] { grid-row:3; }
 .stage[data-cards-open] ~ .hint[role="status"] { visibility:hidden; }
 .deck[inert] { opacity:0; }
-.deck { display:grid; align-content:center; background:linear-gradient(150deg,light-dark(#eeebfa90, #27273b90),light-dark(#d8e0f6a8, #202b44a8)); }
+.deck {
+  display:grid; align-content:center;
+  background:
+    radial-gradient(ellipse at 50% 42%,light-dark(#ffffff28,#999de038),transparent 65%),
+    linear-gradient(150deg,light-dark(#eeebfa42,#23223f99),light-dark(#c7d4fe6b,#162545ab));
+}
 .preview { display:grid; place-items:center; padding:56px 16px 24px; background:linear-gradient(150deg,light-dark(#eeebfaeb, #27273beb),light-dark(#d8e0f6eb, #202b44eb)); }
 .rail {
   --card-width:clamp(165px,55cqi,300px);
   position:relative; display:flex; align-items:center; gap:clamp(12px,2cqi,24px);
-  padding:18px calc((100% - var(--card-width)) / 2) 34px;
+  padding:30px calc((100% - var(--card-width)) / 2) 40px;
   overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory;
   scrollbar-width:none; cursor:grab; user-select:none;
 }
 .rail::-webkit-scrollbar { display:none; }
 .rail[data-dragging] { scroll-snap-type:none; cursor:grabbing; }
 .card {
+  --card-label:light-dark(#45496c,#e3e5fc);
+  --card-accent:light-dark(#ac340e,#ff9a73);
   box-sizing:border-box; flex:0 0 var(--card-width); height:clamp(230px,70cqi,320px);
   display:flex; flex-direction:column; align-items:stretch; overflow:hidden;
-  padding:clamp(16px,3.5cqi,27px); border:1px solid light-dark(#fffe, #3a3a41ee); border-radius:20px;
-  background:linear-gradient(155deg,light-dark(#fffffff0, #2c2c40f0),light-dark(#eef2ffdf, #262d44df)); box-shadow:0 17px 32px -24px #282c8275;
-  color:light-dark(#0d0f2e, #e6e7ff); text-align:left; word-break:keep-all; font:inherit; cursor:inherit;
+  padding:clamp(16px,3.5cqi,27px); border-radius:22px;
+  border:1px solid light-dark(#ffffffed,#ffffff4d);
+  border-top-color:light-dark(#fff,#ffffff99);
+  background:
+    radial-gradient(ellipse at 5% 0%,light-dark(#ffffffa6,#ffffff24),transparent 52%),
+    linear-gradient(130deg,transparent 28%,#ffffff0a 42%,transparent 43%),
+    linear-gradient(155deg,light-dark(#ffffffa6,#34395699),light-dark(#edf1ff78,#151b38b8));
+  -webkit-backdrop-filter:blur(12px) saturate(140%);
+  backdrop-filter:blur(12px) saturate(140%);
+  box-shadow:
+    inset 0 1px 1px #ffffff29, inset 0 -1px 1px #ffffff14,
+    0 22px 32px -16px light-dark(#373c8357,#0c113d85), 0 6px 14px -7px #11153130;
+  color:light-dark(#111433,#f6f6ff); text-align:left; word-break:keep-all; font:inherit; cursor:inherit;
   scroll-snap-align:center;
 }
-.card small { font-size:var(--fs-14); font-weight:650; color:light-dark(#595d85, #bbbedf); }
-.card strong { margin-top:8px; font-size:clamp(23px,7cqi,39px); letter-spacing:-.04em; font-weight:500; line-height:1.1; }
-.lines { display:grid; gap:4px; margin-top:auto; font-size:var(--fs-14); color:light-dark(#595d85, #bbbedf); }
+.card small { font-size:14px; font-weight:650; line-height:1.3; color:var(--card-label); }
+.card strong {
+  margin-top:8px; font-size:clamp(23px,7cqi,39px); letter-spacing:-.04em; font-weight:550; line-height:1.12;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;
+}
+.lines { display:grid; gap:4px; margin-top:auto; font-size:14px; line-height:1.25; color:var(--card-label); }
 .lines > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.lines > span::before { content:""; display:inline-block; width:.34em; height:.34em; margin:0 .65em .15em 0; border-radius:50%; background:var(--accent); }
-.lines > span:first-child { color:var(--accent); }
+.lines > span::before { content:""; display:inline-block; width:.34em; height:.34em; margin:0 .65em .15em 0; border-radius:50%; background:var(--card-accent); }
+.lines > span:first-child { color:var(--card-accent); font-weight:650; }
 .railActions { display:flex; justify-content:center; gap:12px; }
 .railActions button { width:44px; }
+@media (hover:hover) {
+  .card:hover, .close:hover, .railActions button:hover { border-color:#ffffffda; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  .card, .close, .railActions button {
+    background-color:light-dark(#f7f8ff,#282e48);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  .card { background-color:light-dark(#ced8fa,#626b9b); }
+}
 @media (prefers-reduced-motion:no-preference) {
   .poster { transition:opacity .2s ease-out; }
   .deck:not([hidden]) { animation:deckEnter .14s ease-out; }
@@ -105,7 +140,7 @@
   to { opacity:1; translate:0 0; rotate:y 0deg; }
 }
 @keyframes turnCard {
-  from { transform:perspective(800px) rotateY(10deg); }
-  50% { transform:perspective(800px) rotateY(0); }
-  to { transform:perspective(800px) rotateY(-10deg); }
+  from { transform:perspective(800px) rotateY(10deg) scale(.94); }
+  50% { transform:perspective(800px) rotateY(0) translateY(-5px) scale(1); }
+  to { transform:perspective(800px) rotateY(-10deg) scale(.94); }
 }

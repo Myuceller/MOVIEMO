@@ -2,7 +2,6 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import Feather from "@expo/vector-icons/Feather";
 import {
-  ActivityIndicator,
   Keyboard,
   Pressable,
   StyleSheet,
@@ -13,14 +12,15 @@ import {
 } from "react-native";
 import { useAuth } from "./auth";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { Poster } from "./archive/components";
 import { socialViewer } from "./social/model";
+import { Poster, SkeletonBlock } from "./archive/components";
 import { useSocialRefresh } from "./social/requests";
-import { MemberSearch } from "./member-search";
+import { MemberSearch, SearchPlaceholders } from "./member-search";
 import { loadMovies } from "./movie-data";
 import type { Movie, MovieListResponse } from "@moviemo/types";
 
 type FilmsPageProps = {
+  initialMoviesOnly?: boolean;
   baseUrl: string;
   query: string;
   page: number;
@@ -36,13 +36,15 @@ type CatalogState =
   | { status: "error"; key: string; message: string }
   | { status: "ready"; key: string; result: MovieListResponse };
 
-export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, onRecord, onProfile }: FilmsPageProps) {
+export function FilmsPage({
+  baseUrl, query, page, onSearch, onPage, onDetails, onRecord, onProfile, initialMoviesOnly,
+}: FilmsPageProps) {
   const { locale, region, t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const { session } = useAuth();
   const { revision: socialRevision } = useSocialRefresh();
-  const [moviesOnly, setMoviesOnly] = useState(false);
+  const [moviesOnly, setMoviesOnly] = useState(initialMoviesOnly ?? false);
   const { token } = socialViewer(session);
   const unified = !!token && !moviesOnly && !!query && query.length <= 60 && page === 1;
   const { width, height } = useWindowDimensions();
@@ -135,15 +137,24 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
           <Feather name="arrow-right" size={19} color={colors.onAction} />
         </Pressable>
       </View>
-      {!waiting && !query && <Text accessibilityRole="header" style={styles.title}>{t("다음 장면을 골라볼까요?")}</Text>}
+      {!waiting && !query && !unified && <Text accessibilityRole="header" style={styles.title}>{t("다음 장면을 골라볼까요?")}</Text>}
       {!waiting && unified && token && (
         <MemberSearch key={JSON.stringify([socialRevision, attempt, query])} origin={baseUrl} query={query} token={token}
           onRecord={onRecord} onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />
       )}
       {!waiting && token && query.length > 60 && <Text style={styles.message}>{t("60자가 넘는 검색어는 영화만 검색해요.")}</Text>}
-      {(waiting || (!unified && catalog.status === "loading")) && (
-        <ActivityIndicator accessibilityLabel={t("영화 목록 불러오는 중")} color={colors.accent} />
-      )}
+      {waiting && token && !!pendingQuery && pendingQuery.length <= 60 ? <SearchPlaceholders />
+        : (waiting || (!unified && catalog.status === "loading")) && (
+          <View style={[styles.grid, isWide && styles.wideGrid]} accessible accessibilityLabel={t("영화 목록 불러오는 중")}>
+            {Array.from({ length: width > 1000 ? 10 : isWide ? 8 : 4 }, (_, index) => (
+              <View key={index} style={[styles.card, isWide && styles.wideCard, width > 1000 && styles.largeCard]}>
+                <SkeletonBlock style={styles.poster} />
+                <SkeletonBlock style={{ marginTop: 12, marginBottom: 5, height: 23, width: "76%" }} />
+                <SkeletonBlock style={{ height: 16, width: "60%" }} />
+              </View>
+            ))}
+          </View>
+        )}
       {!waiting && !unified && catalog.status === "error" && (
         <View style={styles.error}>
           <Text accessibilityRole="alert" style={styles.message}>{catalog.message}</Text>

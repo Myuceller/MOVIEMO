@@ -23,20 +23,25 @@ import { indexLogs, seoulDate } from "./model";
 
 const coverStore = createCalendarCoverStore(createArchiveStorage);
 
-export function DiaryScreen({ profileName }: { profileName?: string }) {
+interface DiaryProps {
+  profileName?: string;
+  month: string;
+  onMonth: (month: string) => void;
+}
+
+export function DiaryScreen(props: DiaryProps) {
   const { origin } = useArchive();
   const { session, project } = useAuth();
   const scope = calendarCoverScope(origin, session?.user.id ?? null, project);
-  return <Diary key={scope} scope={scope} profileName={profileName} />;
+  return <Diary key={scope} scope={scope} {...props} />;
 }
 
-function Diary({ scope, profileName }: { scope: string; profileName?: string }) {
+function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: string }) {
   const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const uiStyles = useUiStyles();
   const { archive, origin, ready, error, loading, refresh, openMovie } = useArchive();
-  const [month, setMonth] = useState(() => seoulDate().slice(0, 7));
   const [selection, setSelection] = useState<DiarySelection>();
   const [showMonthly, setShowMonthly] = useState(false);
   const [covers, setCovers] = useState<CalendarCovers>();
@@ -82,7 +87,7 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
 
   function changeMonth(next: string) {
     setShowMonthly(false);
-    setMonth(next);
+    onMonth(next);
   }
 
   function getCover(day: string) {
@@ -164,7 +169,7 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
         }}
       />
       {preview && (
-        <ListImagePreview origin={origin} owner={profileName} calendar={{ month, logs: monthly, getCover }}
+        <ListImagePreview origin={origin} owner={profileName} calendar={{ month, logs: monthly, coverByDay, catalog }}
           onClose={() => setPreview(false)} />
       )}
       {selection && (

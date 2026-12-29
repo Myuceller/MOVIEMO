@@ -1,7 +1,7 @@
+import { countVotes, deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
 import { getTranslator } from "@moviemo/i18n";
-import { deadlineAfterDays, deadlineOnDate } from "@moviemo/domain";
 import type {
-  FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
+  ArchiveMovie, FriendshipAction, FriendshipState, GroupMember, GroupPollCandidate, GroupShare, OwnProfile, SocialTab,
 } from "@moviemo/types";
 
 export interface SocialScreenProps {
@@ -31,6 +31,27 @@ export function getProfileChanges(saved: ProfileSettings, draft: ProfileSettings
 export function toggleSelection(ids: string[], id: string, multiple = true) {
   if (ids.includes(id)) return ids.filter(selectedId => selectedId !== id);
   return multiple ? [...ids, id] : [id];
+}
+
+export function availablePollSuggestions(
+  shares: Pick<GroupShare, "movie" | "movieCategory">[],
+  candidates: Pick<GroupPollCandidate, "movie">[],
+) {
+  const excluded = new Set(candidates.map(candidate => candidate.movie.id));
+  const suggestions: ArchiveMovie[] = [];
+  for (const { movie, movieCategory } of shares) {
+    if (movieCategory !== "recommendation" || !movie || excluded.has(movie.id)) continue;
+    suggestions.push(movie);
+    excluded.add(movie.id);
+  }
+  return suggestions;
+}
+
+export function orderedCandidates<Candidate extends Pick<GroupPollCandidate, "id" | "voteCount">>(
+  candidates: Candidate[], isClosed: boolean,
+) {
+  if (!isClosed) return candidates;
+  return [...candidates].sort((left, right) => countVotes(right) - countVotes(left));
 }
 
 export function describePollVotes(
@@ -64,6 +85,14 @@ export function hasWatcherListChanged(expectedIds: string[], watchers: GroupMemb
 }
 
 export type Deadline = "threeDays" | "week" | "date" | "none";
+
+// 투표는 관람일과 달리 웹과 동일하게 기기 현지 시각 18시에 마감한다.
+export function pollDate(daysFromToday: number, now: Date) {
+  const date = deadlineAfterDays(daysFromToday, now);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return [date.getFullYear(), month, day].join("-");
+}
 
 // Date가 2월 31일처럼 잘못된 날짜를 자동으로 다음 달로 넘기므로 입력값과 다시 비교한다.
 export function pollDeadline(choice: Deadline, date: string, now: Date) {

@@ -2,7 +2,10 @@ import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useAppearance } from "../appearance";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { FlatList, Text, TextInput, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { AppRoutes } from "../navigation";
 import { describeWatchers, formatWatchedDate } from "@moviemo/domain";
 import type {
   ArchiveMovie, FilmList, FilmListChoice, GroupMember, GroupMovieCategory, GroupShare,
@@ -12,6 +15,7 @@ import { toArchiveMovie } from "../archive/model";
 import type { GroupControls } from "./groups";
 import { hasWatcherListChanged, sharedListQuery, toggleSelection, watcherPermissions } from "./model";
 import { Resource, useAccount } from "./requests";
+import { SharedListPlaceholder } from "./placeholders";
 import { SafetyActions } from "./safety";
 import { Action, Avatar, confirmAction, MovieRow, useSocialStyles } from "./ui";
 
@@ -247,27 +251,42 @@ function WatcherDetails(props: WatchedShareProps) {
 }
 
 function SharedList({ groupId, listId, title }: { groupId: string; listId: string; title: string }) {
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
+  return (
+    <Action label={title + "  ›"} onPress={() => navigation.push("Group", { id: groupId, sharedListId: listId })} />
+  );
+}
+
+export function SharedListDetail({ groupId, listId }: { groupId: string; listId: string }) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const { onMovie } = useAccount();
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Action label={open ? t("리스트 닫기") : title + "  ›"} selected={open} onPress={() => setOpen(!open)} />
-      {open && (
-        <Resource<FilmList> path={sharedListQuery(groupId, listId)} refreshWhileVisible>
-          {list => (
-            <>
-              {!!list.description && <Text style={styles.note}>{list.description}</Text>}
-              {!list.items.length && <Text style={styles.caption}>{t("아직 영화가 없어요.")}</Text>}
-              {list.items.map(({ movie, note }) => (
-                <MovieRow key={movie.id} movie={movie} detail={note} onPress={onMovie} />
-              ))}
-            </>
-          )}
-        </Resource>
-      )}
-    </>
+    <View style={styles.page}>
+      <Resource<FilmList>
+        path={sharedListQuery(groupId, listId)}
+        refreshWhileVisible
+        revalidateAccess
+        placeholder={<SharedListPlaceholder />}
+      >
+        {list => (
+          <>
+            <View style={[styles.content, { paddingBottom: 0, gap: 6 }]}>
+              <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>{list.title}</Text>
+              <Text style={styles.caption}>{list.ownerName} · {t("{count}편", { count: list.items.length })}</Text>
+            </View>
+            <FlatList
+              data={list.items}
+              contentContainerStyle={styles.content}
+              keyExtractor={item => item.movie.id}
+              ListHeaderComponent={list.description ? <Text style={styles.note}>{list.description}</Text> : undefined}
+              ListEmptyComponent={<Text style={styles.caption}>{t("아직 영화가 없어요.")}</Text>}
+              renderItem={({ item }) => <MovieRow movie={item.movie} detail={item.note} onPress={onMovie} />}
+            />
+          </>
+        )}
+      </Resource>
+    </View>
   );
 }
 

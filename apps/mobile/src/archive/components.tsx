@@ -2,7 +2,6 @@ import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   StyleSheet,
@@ -18,7 +17,7 @@ import { getHttpsUrl } from "../movie-detail/watch-providers";
 export const accent = "#ff4b21";
 
 export function Poster({ movie, origin, style, onReady }: {
-  movie: Movie;
+  movie: Pick<Movie, "poster" | "title">;
   origin: string;
   style?: StyleProp<ViewStyle>;
   onReady?: () => void;
@@ -74,15 +73,27 @@ export function Action({ label, onPress, disabled, secondary }: {
   );
 }
 
-export function LoadNotice({ error, refresh, loading }: {
+export function SkeletonBlock({ style }: { style: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
+  return <View style={[styles.placeholder, style]} />;
+}
+
+export function LoadNotice({ error, refresh, loading, children }: {
   error: string | null;
   refresh: () => Promise<void>;
   loading: boolean;
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
-  if (loading) return <ActivityIndicator color={accent} accessibilityLabel={t("기록 불러오는 중")} style={styles.spinner} />;
+  if (loading) {
+    return (
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={t("기록 불러오는 중")} accessibilityState={{ busy: true }}>
+        {children ?? <View style={styles.progress}><View style={styles.progressFill} /></View>}
+      </View>
+    );
+  }
   if (!error) return null;
   return (
     <View style={styles.notice}>
@@ -170,7 +181,9 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   action: { backgroundColor: colors.action, paddingVertical: 14, paddingHorizontal: 20, minHeight: 48, borderRadius: 32, alignItems: "center", justifyContent: "center" },
   actionText: { color: colors.onAction, fontSize: 16, fontWeight: "700", textAlign: "center" },
   secondary: { backgroundColor: colors.subtle },
-  spinner: { paddingVertical: 18 },
+  placeholder: { backgroundColor: colors.subtle, borderRadius: 6 },
+  progress: { height: 2, backgroundColor: colors.subtle },
+  progressFill: { height: 2, width: "35%", backgroundColor: accent },
   notice: { gap: 10, paddingVertical: 12 },
   empty: { color: colors.muted, textAlign: "center", fontSize: 15, lineHeight: 23, paddingVertical: 28, paddingHorizontal: 10 },
 }));

@@ -1,7 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { josa } from "@moviemo/domain/korean";
 import type { Movie } from "@moviemo/types";
@@ -12,7 +12,7 @@ import {
   getGenreOffset, selectGenrePicks, takePage, toCrewRequests, type CrewRequest, type RecommendationCategory,
 } from "@moviemo/domain/movie-recommendation";
 import { useArchive } from "./archive";
-import { Chip, Poster } from "./archive/components";
+import { Chip, Poster, SkeletonBlock } from "./archive/components";
 import { seoulDate } from "./archive/model";
 import { loadCrewWorks, loadMovies } from "./movie-data";
 
@@ -54,24 +54,48 @@ function useBatch<Request, Data>(
   };
 }
 
+export function RecommendationPlaceholder({ featured = false }: { featured?: boolean }) {
+  const { t } = useI18n();
+  const styles = useStyles();
+  return (
+    <View style={styles.line} accessible accessibilityRole="progressbar" accessibilityLabel={t("추천 영화 불러오는 중")}>
+      <View style={styles.film}>
+        <SkeletonBlock style={featured ? styles.poster : { width: 64, aspectRatio: 2 / 3, borderRadius: 8 }} />
+        <View style={styles.flex}>
+          <SkeletonBlock style={{ width: "76%", height: 22 }} />
+          <SkeletonBlock style={{ width: "96%", height: 16, marginTop: 6 }} />
+          <SkeletonBlock style={{ width: "52%", height: 16 }} />
+        </View>
+      </View>
+      <SkeletonBlock style={{ width: 32, height: 32, borderRadius: 16 }} />
+    </View>
+  );
+}
+
 type RecommendationsProps = { latest: FilmLog[] } & ({
   category: RecommendationCategory;
+  overallPage: number;
+  onNextOverall: () => void;
   onSearch: () => void;
   onSelect: (category: RecommendationCategory) => void;
   onSeeAll?: never;
 } | {
   category: "overall";
+  overallPage?: never;
+  onNextOverall?: never;
   onSeeAll: () => void;
   onSelect?: never;
   onSearch?: never;
 });
 
-export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect }: RecommendationsProps) {
+export function Recommendations({
+  latest, category, onSeeAll, onSearch, onSelect, overallPage, onNextOverall,
+}: RecommendationsProps) {
   const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const { origin, archive, openMovie, toggleWatchlist, saving } = useArchive();
-  const [page, setPage] = useState(0);
+  const [localPage, setLocalPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const history = useMemo(() => buildRecommendationHistory(archive.catalog, latest), [archive.catalog, latest]);
   const seeds = useMemo(() => history.getSeeds(category), [history, category]);
@@ -80,6 +104,7 @@ export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect
     return history.rankCategoryFilms(category);
   }, [history, category]);
   const overall = category === "overall";
+  const page = overall ? overallPage ?? localPage : localPage;
   const pageSize = overall && !onSeeAll ? 5 : 3;
   const [dayKey] = useState(() => seoulDate());
   const offset = getGenreOffset(dayKey, page);
@@ -126,7 +151,10 @@ export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect
   const tabs = [{ key: "overall" as const, label: t("전체") }, ...history.categories];
   const hero = overall ? shown[0] : undefined;
   const rows = overall ? shown.slice(1) : shown;
-  const nextPage = () => setPage(value => value + 1);
+  function nextPage() {
+    if (overall && onNextOverall) onNextOverall();
+    else setLocalPage(value => value + 1);
+  }
 
   function recommendationRow(match: typeof shown[number]) {
     const title = history.movieById.get(match.links[0].movieId)?.title ?? t("내 영화");
@@ -141,7 +169,7 @@ export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect
           : englishBasis ? <Text style={styles.body}>{englishBasis}</Text>
           : basis ? <Text style={styles.body} accessibilityLanguage="ko">{basis.topLabel}{basis.particle} 중심으로 골랐어요. {basis.othersPhrase}</Text>
           : <Text style={styles.body}>{t("별점과 좋아한 장르로 골랐어요.")}</Text>}
-        {!!seeds.length && !credits.result && <ActivityIndicator accessibilityLabel={t("추천 불러오는 중")} color={colors.accent} />}
+        {!!seeds.length && !credits.result && <RecommendationPlaceholder />}
         {credits.result?.failed && <Chip label={t("추천 다시 불러오기")} onPress={credits.retry} />}
         {!!seeds.length && credits.result && !credits.result.failed && !shown.length && (
           <Text style={styles.body}>{t("새로 고를 영화를 찾지 못했어요.")}</Text>
@@ -210,7 +238,7 @@ export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect
             </Text>
             {hero && featuredFilm(hero)}
             {!seeds.length && <Chip label={t("영화 평가하기")} onPress={onSearch} />}
-            {!!seeds.length && !credits.result && <View style={styles.pending} accessibilityLabel={t("추천 영화 불러오는 중")} />}
+            {!!seeds.length && !credits.result && <RecommendationPlaceholder featured />}
           </>
         )}
       </View>
@@ -226,7 +254,7 @@ export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect
       </View>
       <View style={styles.content}>
         {credits.result?.failed && <Chip label={t("가져오지 못한 추천 다시 시도")} onPress={credits.retry} />}
-        {theme && !credits.result && <ActivityIndicator accessibilityLabel={t("추천 불러오는 중")} color={colors.accent} />}
+        {theme && !credits.result && <RecommendationPlaceholder />}
         {!!seeds.length && credits.result && !credits.result.failed && !matches.length && (
           <Text style={styles.body}>{t("새로 고를 영화를 찾지 못했어요.")}</Text>
         )}
@@ -244,7 +272,7 @@ export function Recommendations({ latest, category, onSeeAll, onSearch, onSelect
               {rows.length ? <Text style={styles.body}>{t("평소에 안 보던 장르")}</Text>
                 : <Chip label={t("새로 고르기")} onPress={nextPage} />}
             </View>
-            {!alternatives.result && <ActivityIndicator accessibilityLabel={t("새 장르 추천 불러오는 중")} color={colors.accent} />}
+            {!alternatives.result && <RecommendationPlaceholder />}
             {alternatives.result?.failed && <Chip label={t("가져오지 못한 장르 다시 시도")} onPress={alternatives.retry} />}
             {fresh.map(({ genre, movie }) => film(movie, t("{genre} · 평소에 잘 보지 않던 장르예요.", { genre: t(genre) })))}
             {alternatives.result && !alternatives.result.failed && !fresh.length && (
@@ -298,7 +326,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   heading: { color: colors.text, fontSize: 21, fontWeight: "800", letterSpacing: -0.6 },
   flex: { flex: 1, gap: 6 },
   save: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  pending: { width: "100%", height: 168, backgroundColor: colors.subtle, borderRadius: 14 },
   feature: { width: "100%" },
   poster: { width: 112, height: 168, borderRadius: 14 },
   film: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },

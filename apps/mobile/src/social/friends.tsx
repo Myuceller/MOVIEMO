@@ -7,7 +7,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { findAchievement } from "@moviemo/domain";
 import { getProfileTasteFacts } from "@moviemo/domain/social-taste";
@@ -16,6 +16,7 @@ import type {
 } from "@moviemo/types";
 import { friendshipActions, publicQuery, readSharedCollection, socialQuery } from "./model";
 import { RecordPoster, Review, ReviewPlaceholders } from "./review";
+import { DirectoryPlaceholder, ProfilePlaceholder } from "./placeholders";
 import { VisibilityLine } from "./profile";
 import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
@@ -45,6 +46,12 @@ function FriendCard({ person, onChange, onProfile }: {
   const { save, saving } = useMutation();
   const { userId } = useAccount();
   const isProfileDetail = !onProfile;
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
+  useLayoutEffect(() => {
+    if (!isProfileDetail) return;
+    navigation.setOptions({ title: person.displayName });
+    return () => navigation.setOptions({ title: t("회원 프로필") });
+  }, [isProfileDetail, navigation, person.displayName, t]);
   const actions = friendshipActions[person.friendship].filter(action => action !== "remove" || isProfileDetail);
 
   async function modifyFriendship(action: FriendshipAction) {
@@ -76,7 +83,7 @@ function FriendCard({ person, onChange, onProfile }: {
           uri={person.avatarUrl}
           titleId={person.equippedTitle}
           size={isProfileDetail ? 84 : 46}
-          animate={isProfileDetail}
+          animate={false}
         />
         <View style={isProfileDetail ? { alignItems: "center", gap: 6 } : styles.grow}>
           <Text style={[styles.title, isProfileDetail && { fontSize: 24, textAlign: "center" }]}>{person.displayName}</Text>
@@ -151,7 +158,7 @@ function ProfileRecords({ collection }: { collection: SocialCollection }) {
     <>
       {collection.records.map(record => <Review key={record.id} record={record} />)}
       {collection.hasNext && (loadNext ? (
-        <Resource<SocialCollection> path={"/api/social?" + params}>
+        <Resource<SocialCollection> path={"/api/social?" + params} placeholder={<ReviewPlaceholders />}>
           {next => next.profile.id === profile && <ProfileRecords collection={next} />}
         </Resource>
       ) : (
@@ -168,7 +175,12 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
   const [showAll, setShowAll] = useState(false);
   const params = new URLSearchParams({ profile: id, page: "1" });
   return (
-    <Resource<SocialCollection> path={"/api/social?" + params} refreshWhileVisible>
+    <Resource<SocialCollection>
+      path={"/api/social?" + params}
+      refreshWhileVisible
+      revalidateAccess
+      placeholder={<ProfilePlaceholder friend />}
+    >
       {collection => (
         <>
           <FriendCard person={collection.profile} onChange={onChange} />
@@ -189,7 +201,7 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
                 <ProfileRecords collection={collection} />
               ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-                  {collection.records.slice(0, 5).map(record => (
+                  {collection.records.slice(0, 10).map(record => (
                     <Pressable
                       key={record.id}
                       accessibilityRole="button"
@@ -391,7 +403,11 @@ function PeopleList({ tab, query = "", onProfile, onChange, revision }: Director
   const styles = useSocialStyles();
   const [page, setPage] = useState(1);
   return (
-    <Resource<SocialList> key={revision} path={socialQuery(tab, query, page)}>
+    <Resource<SocialList>
+      key={revision}
+      path={socialQuery(tab, query, page)}
+      placeholder={<DirectoryPlaceholder friends={tab === "friends"} />}
+    >
       {({ users, hasNext }) => (
         <>
           {tab === "friends" && (

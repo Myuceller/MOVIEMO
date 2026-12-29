@@ -3,16 +3,19 @@ import { test } from "node:test";
 import { getTranslator } from "@moviemo/i18n";
 import type { ArchiveLog, ArchiveMovie, ArchiveResponse, PersonalArchive } from "@moviemo/types";
 import {
+  archiveSessionKey,
   calendarCells,
   collectionRows,
   indexRatingPeers,
   matchesQuery,
+  matchesDiscoveryQuery,
   seoulDate,
   shiftMonth,
   toArchiveMovie,
   validViewingDate,
 } from "../src/archive/model";
 import { createArchiveStore } from "../src/archive/store";
+import { averageRating, type ArchiveOverview } from "../src/archive/overview";
 
 const movie: ArchiveMovie = {
   id: "10",
@@ -46,6 +49,10 @@ const stored: ArchiveResponse = {
 
 type Request = Parameters<typeof createArchiveStore>[0];
 function mockStore(...responses: unknown[]) {
+  return mockArchive(false, responses);
+}
+
+function mockArchive(startWithOverview: boolean, responses: unknown[]) {
   const requests: { path: string; token: string; method: string; body: unknown; signal: AbortSignal }[] = [];
   const request: Request = async <T>(path: string, token: string, options: Parameters<Request>[2]) => {
     requests.push({ path, token, method: options.method ?? "GET", body: options.body, signal: options.signal });
@@ -53,8 +60,146 @@ function mockStore(...responses: unknown[]) {
     if (response instanceof Error) throw response;
     return response as T;
   };
-  return { store: createArchiveStore(request, "test-token"), requests };
+  return { store: createArchiveStore(request, "test-token", undefined, startWithOverview), requests };
 }
+
+function summary(count: number, revision = stored.revision): ArchiveOverview {
+  const ids = Array.from({ length: count }, (_, index) => String(index + 1));
+  return {
+    revision,
+    hero: { cards: [], monthlyCount: 0, monthPosters: [], ratedCount: count },
+    watchedRatings: ids.map(id => [id, 4.3]),
+    watchlistIds: ["other"],
+    firstWatchedMovies: ids.slice(0, 15).map(id => ({ ...movie, id })),
+  };
+}
+
+function waitForRead(store: ReturnType<typeof createArchiveStore>) {
+  return new Promise<void>(resolve => {
+    if (!store.getSnapshot().loading) return resolve();
+    const unsubscribe = store.subscribe(() => {
+      if (store.getSnapshot().loading) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+for (const count of [10, 1000]) {
+  test(`회원 ${count}편 첫 조회·복귀는 요약, 편집은 한 편, 컬렉션은 한 번만 전체 조회한다`, async () => {
+    const overview = summary(count);
+    const { store, requests } = mockArchive(true, [overview, overview, stored, stored, overview]);
+    await store.refresh();
+    assert.equal(store.getSnapshot().overview?.watchedRatings.length, count);
+    assert.equal(store.getSnapshot().archive.logs.length, 0);
+    assert.equal(await store.saveRecord(movie, log), false);
+    await store.revalidate();
+    store.selectMovie(movie.id);
+    await waitForRead(store);
+    assert.deepEqual(store.getSnapshot().archive.logs, [log]);
+    assert.deepEqual(store.getSnapshot().archive.watchlist, ["other"]);
+    store.requireFullArchive();
+    store.requireFullArchive();
+    await waitForRead(store);
+    assert.equal(store.getSnapshot().overview, undefined);
+    await store.revalidate();
+    assert.deepEqual(requests.map(item => item.path), [
+      "/api/archive/discovery?view=preview", "/api/archive/discovery?view=preview", "/api/archive/log?movieId=10",
+      "/api/archive", "/api/archive/discovery?view=preview",
+    ]);
+  });
+}
+
+test("요약 서버가 없으면 전체 경로로 복구하고 인증 오류에는 재요청하지 않는다", async () => {
+  const oldServer = mockArchive(true, [Object.assign(new Error("missing"), { status: 404 }), stored]);
+  await oldServer.store.refresh();
+  assert.deepEqual(oldServer.store.getSnapshot().archive, stored.archive);
+  const denied = mockArchive(true, [Object.assign(new Error("unauthorized"), { status: 401 })]);
+  await denied.store.refresh();
+  assert.equal(denied.requests.length, 1);
+  assert.equal(denied.store.getSnapshot().revision, null);
+});
+
+test("다른 기기에서 기록을 바꾸면 버전이 다른 요약과 영화별 기록을 합치지 않는다", async () => {
+  const { store, requests } = mockArchive(true, [summary(10, 1), stored, stored]);
+  await store.refresh();
+  store.selectMovie(movie.id);
+  await waitForRead(store);
+  assert.equal(requests.at(-1)?.path, "/api/archive");
+  assert.equal(store.getSnapshot().overview, undefined);
+  assert.deepEqual(store.getSnapshot().archive, stored.archive);
+});
+
+test("편집을 닫고 복귀한 경우 다른 기기의 찜 변경만 받고 닫은 영화는 재조회하지 않는다", async () => {
+  const updated = { ...summary(10, 3), watchlistIds: ["added"] };
+  const { store, requests } = mockArchive(true, [summary(10), stored, updated]);
+  await store.refresh();
+  store.selectMovie(movie.id);
+  await waitForRead(store);
+  store.clearSelection();
+  await store.revalidate();
+  assert.equal(requests.length, 3);
+  assert.equal(store.getSnapshot().revision, 3);
+  assert.deepEqual(store.getSnapshot().archive.watchlist, ["added"]);
+  assert.equal(store.getSnapshot().historyMovieId, undefined);
+});
+
+test("한 편 저장 후 최신 요약을 불러오고 완료되지 않은 저장은 성공으로 처리하지 않는다", async () => {
+  const updated = summary(10, 3);
+  const { store, requests } = mockArchive(true, [
+    summary(10), stored, { log, movie, revision: 3 }, updated, new Error("offline"),
+  ]);
+  await store.refresh();
+  store.selectMovie(movie.id);
+  await waitForRead(store);
+  assert.equal(await store.saveRecord(movie, log, log), true);
+  store.clearSelection();
+  await waitForRead(store);
+  assert.equal(store.getSnapshot().overview?.revision, 3);
+  assert.equal(await store.saveWatchlist(movie, true), false);
+  assert.ok(store.getSnapshot().error);
+  assert.equal(requests.filter(request => request.path === "/api/archive").length, 0);
+});
+
+test("기록이 저장되고 요약 갱신만 실패해도 찜에서 빠진 영화가 본 영화에 남는다", async () => {
+  const initial = { ...summary(0), watchlistIds: [movie.id] };
+  const first = { archive: { ...empty.archive, watchlist: [movie.id] }, revision: 2 };
+  const { store } = mockArchive(true, [initial, first, { movie, log, revision: 3 }, new Error("offline")]);
+  await store.refresh();
+  store.selectMovie(movie.id);
+  await waitForRead(store);
+  assert.equal(await store.saveRecord(movie, log), true);
+  await waitForRead(store);
+  const current = store.getSnapshot();
+  assert.ok(current.error);
+  assert.equal(current.revision, 3);
+  assert.deepEqual(current.archive.watchlist, []);
+  assert.deepEqual(current.overview?.watchedRatings, [[movie.id, log.rating]]);
+  assert.equal(current.overview?.firstWatchedMovies[0].id, movie.id);
+});
+
+test("늦은 요약이 컬렉션 전체 조회의 결과를 덮지 않는다", async () => {
+  let resolve!: (value: ArchiveOverview) => void;
+  const pending = new Promise<ArchiveOverview>(finish => { resolve = finish; });
+  const { store, requests } = mockArchive(true, [pending, stored]);
+  const loading = store.refresh();
+  store.requireFullArchive();
+  await waitForRead(store);
+  resolve(summary(1000));
+  await loading;
+  assert.equal(requests[0].signal.aborted, true);
+  assert.equal(store.getSnapshot().overview, undefined);
+  assert.deepEqual(store.getSnapshot().archive, stored.archive);
+});
+
+test("발견 검색은 원제·감독까지, 컬렉션은 감상문과 장르까지 대조하고 평균에 0점을 포함한다", () => {
+  assert.equal(matchesDiscoveryQuery(movie, " 김감독 "), true);
+  assert.equal(matchesDiscoveryQuery(movie, "CINEMA"), true);
+  assert.equal(matchesDiscoveryQuery(movie, "드라마"), false);
+  assert.equal(matchesDiscoveryQuery(movie, "석양"), false);
+  assert.equal(matchesQuery(movie, [log], "석양"), true);
+  assert.equal(averageRating([["1", 0], ["2", 5], ["3", null]]), 2.5);
+});
 
 test("비로그인 상태와 첫 조회 실패 시 빈 기록으로 저장하지 않는다", async () => {
   const { store, requests } = mockStore(new Error("offline"));
@@ -222,4 +367,17 @@ test("별점 비교는 현재 영화와 미평가를 빼고 재관람의 최근 
   const peers = indexRatingPeers(archive, movie.id);
   assert.deepEqual([...peers.keys()], [44]);
   assert.deepEqual(peers.get(44)?.map(item => item.log.review), ["다시 보니 더 좋았다"]);
+});
+
+test("같은 ID의 게스트가 회원이 되거나 서버·프로젝트·계정이 바뀌면 저장소와 초안을 분리한다", () => {
+  const origin = "https://movie.example";
+  const project = "https://auth.example";
+  const member = { id: "user", is_anonymous: false };
+  const key = archiveSessionKey(origin, project, member);
+  assert.equal(archiveSessionKey(origin, project, { id: member.id }), key);
+  assert.notEqual(archiveSessionKey(origin, project, { ...member, is_anonymous: true }), key);
+  assert.notEqual(archiveSessionKey(origin, project, { id: "another" }), key);
+  assert.notEqual(archiveSessionKey(origin, project, undefined), key);
+  assert.notEqual(archiveSessionKey(origin, "https://other.example", member), key);
+  assert.notEqual(archiveSessionKey("https://other.example", project, member), key);
 });

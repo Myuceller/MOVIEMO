@@ -20,7 +20,7 @@ interface AccountSummary {
   notifications: number;
 }
 
-export function useWorkspaceAccount(origin: string) {
+export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
   const { session } = useAuth();
   const { revision } = useSocialRefresh();
   const [account, setAccount] = useState<AccountSummary>();
@@ -31,35 +31,41 @@ export function useWorkspaceAccount(origin: string) {
     const controller = new AbortController();
     const { signal } = controller;
     let updating = false;
-    async function updateHeader(viewerId: string, accessToken: string) {
+    async function updateHeader(viewerId: string, accessToken: string, includeProfile = true) {
       if (updating || signal.aborted) return;
       updating = true;
       const [profile, summary] = await Promise.allSettled([
-        requestJson<OwnProfile>(origin, "/api/profile", accessToken, { signal }),
+        includeProfile ? requestJson<OwnProfile>(origin, "/api/profile", accessToken, { signal }) : undefined,
         requestJson<SocialSummary>(origin, "/api/social?tab=summary", accessToken, { signal }),
       ]);
       updating = false;
       if (signal.aborted) return;
-      const notifications = summary.status === "fulfilled"
-        ? summary.value.incomingRequests + summary.value.incomingGroupInvitations
-        : 0;
-      setAccount({
-        userId: viewerId,
-        revision,
-        profile: profile.status === "fulfilled" && profile.value.id === viewerId ? profile.value : undefined,
-        notifications,
+      setAccount(previous => {
+        const current = previous?.userId === viewerId ? previous : undefined;
+        return {
+          userId: viewerId,
+          revision,
+          profile: profile.status === "fulfilled" && profile.value?.id === viewerId ? profile.value : current?.profile,
+          notifications: summary.status === "fulfilled"
+            ? summary.value.incomingRequests + summary.value.incomingGroupInvitations
+            : current?.notifications ?? 0,
+        };
       });
     }
 
     void updateHeader(userId, token);
+    const poll = setInterval(() => {
+      if (AppState.currentState === "active") void updateHeader(userId, token, false);
+    }, friendsVisible ? 15_000 : 30_000);
     const subscription = AppState.addEventListener("change", state => {
       if (state === "active") void updateHeader(userId, token);
     });
     return () => {
       controller.abort();
+      clearInterval(poll);
       subscription.remove();
     };
-  }, [origin, token, userId, revision]));
+  }, [origin, token, userId, revision, friendsVisible]));
 
   const current = userId && account?.userId === userId && account.revision === revision ? account : undefined;
   return { hasSession: !!session, profile: current?.profile, notifications: current?.notifications ?? 0 };

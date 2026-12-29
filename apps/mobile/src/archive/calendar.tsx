@@ -7,22 +7,30 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { calendarCells, seoulDate, shiftMonth } from "./model";
 import { accent, useUiStyles } from "./components";
 
-const koreanWeekdays = ["일", "월", "화", "수", "목", "금", "토"];
+export const weekdaysByLocale = {
+  ko: ["일", "월", "화", "수", "목", "금", "토"],
+  en: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
+};
 
-export function Calendar({ month, onMonth, selected, onDay }: {
+export function Calendar({
+  month, onMonth, selected, onDay, today = seoulDate(), minDate = "0001-01-01", maxDate = today,
+}: {
   month: string;
   onMonth: (month: string) => void;
   selected?: string;
   onDay: (date: string) => void;
+  today?: string;
+  minDate?: string;
+  maxDate?: string;
 }) {
   const { t, locale } = useI18n();
-  const weekdays = locale === "ko" ? koreanWeekdays : diaryWeekdays;
+  const weekdays = weekdaysByLocale[locale];
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
-  const today = seoulDate();
-  const firstMonth = month === "0001-01";
-  const latestMonth = month >= today.slice(0, 7);
+  const firstMonth = month <= minDate.slice(0, 7);
+  const latestMonth = month >= maxDate.slice(0, 7);
+  const currentMonth = (today < minDate ? minDate : today).slice(0, 7);
   return (
     <View style={styles.board}>
       <View style={uiStyles.between}>
@@ -32,7 +40,7 @@ export function Calendar({ month, onMonth, selected, onDay }: {
         >
           <Ionicons name="chevron-back" size={22} color={firstMonth ? colors.border : colors.text} />
         </Pressable>
-        <Pressable accessibilityLabel={t("이번 달로 돌아가기")} accessibilityRole="button" onPress={() => onMonth(today.slice(0, 7))}>
+        <Pressable accessibilityLabel={t("이번 달로 돌아가기")} accessibilityRole="button" onPress={() => onMonth(currentMonth)}>
           <Text style={uiStyles.heading}>{formatMonth(month, locale, true)}</Text>
         </Pressable>
         <Pressable
@@ -46,19 +54,20 @@ export function Calendar({ month, onMonth, selected, onDay }: {
         {weekdays.map(day => <Text key={day} style={[styles.column, styles.weekday]}>{day}</Text>)}
         {calendarCells(month).map((day, index) => {
           if (!day) return <View key={"gap-" + index} style={styles.column} />;
+          const disabled = day < minDate || day > maxDate;
           return (
             <Pressable
               key={day}
               accessibilityRole="button"
               accessibilityLabel={day}
-              accessibilityState={{ selected: day === selected, disabled: day > today }}
-              disabled={day > today}
+              accessibilityState={{ selected: day === selected, disabled }}
+              disabled={disabled}
               onPress={() => onDay(day)}
               style={[styles.column, styles.day]}
             >
               <View style={[styles.tile, day === today && styles.today, selected === day && styles.selected]}>
                 <Text style={[
-                  styles.number, day === today && styles.bold, day > today && styles.disabled,
+                  styles.number, day === today && styles.bold, disabled && styles.disabled,
                   day === selected && styles.highlight,
                 ]}>
                   {Number(day.slice(-2))}
@@ -90,8 +99,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   highlight: { color: "white", fontWeight: "800", backgroundColor: accent },
   disabled: { color: colors.border },
 }));
-
-const diaryWeekdays = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay, disabled }: {
   month: string;
@@ -132,7 +139,7 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
         </View>
       </View>
       <View style={styles.weekdays}>
-        {diaryWeekdays.map((day, index) => (
+        {weekdaysByLocale.en.map((day, index) => (
           <Text key={day} style={[styles.weekday, index === 0 && styles.sunday]} maxFontSizeMultiplier={1.1}>
             {day}
           </Text>

@@ -12,6 +12,7 @@ import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
 import { BackupUnavailable, LoginSheet } from "./login-sheet";
 import { recoveryProject } from "./recovery";
+import { loginMethods } from "./login-methods";
 
 interface AuthValue {
   deviceArchive: LocalArchive;
@@ -20,6 +21,7 @@ interface AuthValue {
   loading: boolean;
   loginVisible: boolean;
   openLogin: () => void;
+  openPasswordReset: () => void;
   openWithdrawal: () => void;
   signOut: () => Promise<void>;
 }
@@ -40,6 +42,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   const [loading, setLoading] = useState(true);
   const [loginVisible, setLoginVisible] = useState(false);
   const [withdrawalId, setWithdrawalId] = useState<string>();
+  const [resetUserId, setResetUserId] = useState<string>();
   const [problem, setProblem] = useState<{ message: string; project?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -70,6 +73,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
         if (event === "SIGNED_OUT") {
+          setResetUserId(undefined);
           setLoading(true);
           setWithdrawalId(undefined);
           setAccount(null);
@@ -103,6 +107,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }, [origin, attempt, deviceArchive]);
 
   function retry() {
+    setResetUserId(undefined);
     setLoading(true);
     setProblem(null);
     setAccount(null);
@@ -138,6 +143,12 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     setLoginVisible(true);
   }
 
+  function openPasswordReset() {
+    if (!session || loading || loginVisible || withdrawalId) return;
+    if (!loginMethods(session.user).recoveryEmail) return;
+    setResetUserId(session.user.id);
+  }
+
   function openWithdrawal() {
     if (!session || session.user.is_anonymous || loading) return;
     setWithdrawalId(session.user.id);
@@ -158,15 +169,23 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }
 
   const damagedProject = problem?.project;
+  const recoveryEmail = session && session.user.id === resetUserId && !session.user.is_anonymous
+    ? loginMethods(session.user).recoveryEmail : undefined;
   return (
     <AuthContext.Provider value={{
       session, loading, deviceArchive,
-      loginVisible: loginVisible || Boolean(withdrawalId),
+      loginVisible: loginVisible || Boolean(withdrawalId || recoveryEmail),
+      openPasswordReset,
       openLogin, openWithdrawal, signOut, project: account?.project,
     }}>
       {session && !session.user.is_anonymous ? (
         <MembershipBoundary key={session.user.id} member={session} origin={origin} onExit={signOut}>
           {children}
+          {account && recoveryEmail && (
+            <LoginSheet key={recoveryEmail} account={account} deviceArchive={deviceArchive}
+              recoveryMember={{ id: session.user.id, email: recoveryEmail }}
+              onClose={() => setResetUserId(undefined)} onRetrySession={retry} />
+          )}
           {withdrawalId === session.user.id && (
             <WithdrawalSheet key={withdrawalId} member={session} origin={origin}
               onClose={() => setWithdrawalId(undefined)}

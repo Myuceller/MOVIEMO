@@ -51,6 +51,7 @@ function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "
   return (
     <MovieLayout key={page}>
       <FilmsPage
+        initialMoviesOnly={route.params.moviesOnly}
         baseUrl={origin}
         query={query}
         page={page}
@@ -65,7 +66,7 @@ function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "
 }
 
 function AccountScreen({ route, navigation }: AccountScreenProps) {
-  const { origin } = useArchive();
+  const { origin } = useArchive(route.name === "Profile" ? "full" : "current");
   const props = {
     origin,
     onSettings: () => navigation.push("Settings"),
@@ -81,7 +82,8 @@ function AccountScreen({ route, navigation }: AccountScreenProps) {
     return <MemberProfileScreen {...props} profileId={route.params.id} />;
   }
   if (route.name === "Group") {
-    return <GroupScreen {...props} groupId={route.params.id} onLeave={navigation.goBack} />;
+    return <GroupScreen {...props} groupId={route.params.id} sharedListId={route.params.sharedListId}
+      onLeave={navigation.goBack} />;
   }
   return <FriendsScreen {...props} initialTab="public" />;
 }
@@ -143,9 +145,11 @@ function NativeApp({ origin, pendingTierRef }: {
           <Stack.Screen name="Movie" component={MovieScreen} options={{ title: t("영화 상세") }} />
           <Stack.Screen name="Community" component={AccountScreen} options={{ title: t("공개 기록") }} />
           <Stack.Screen name="MemberProfile" component={AccountScreen} options={{ title: t("회원 프로필") }} />
-          <Stack.Screen name="Group" component={AccountScreen} options={{ title: t("그룹") }} />
+          <Stack.Screen name="Group" component={AccountScreen} options={({ route }) => ({
+            title: route.params.sharedListId ? t("공유 리스트") : t("그룹"),
+          })} />
           <Stack.Screen name="Profile" component={AccountScreen} options={{ title: session ? t("내 프로필") : t("내 계정") }} />
-          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t("설정") }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: t("계정 설정") }} />
           <Stack.Screen name="Lists" options={({ route }) => ({
             title: route.params.kind === "lists" ? t("영화 리스트") : t("티어표"),
           })}>

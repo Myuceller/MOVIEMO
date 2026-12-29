@@ -14,6 +14,15 @@ export const reasons = {
 
 export type ReportReason = keyof typeof reasons;
 
+export function isBlockedMemberProfile(route: { name: string; params?: object }, blockedMemberId: string) {
+  if (route.name !== "MemberProfile" || !route.params || !("id" in route.params)) return false;
+  return route.params.id === blockedMemberId;
+}
+
+export function reportDate(createdAt: string) {
+  return createdAt.slice(0, 10);
+}
+
 export function reportBody(target: ReportTarget, reason: ReportReason, details: string) {
   const message = details.trim();
   return { ...target, reason, details: message || undefined };
