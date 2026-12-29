@@ -58,6 +58,34 @@ function waitForDiscoveryPaint(signal: AbortSignal) {
   });
 }
 
+function isDiscoveryVisible() {
+  return !document.hidden && (!location.hash || location.hash === "#discover");
+}
+
+function loadWorkspaceCode() {
+  if (hasSavedSession) {
+    // 인증과 가입 동의 확인 전에는 코드만 요청한다. 회원 요약을 준비할 코드를 본문보다 먼저 받는다.
+    void import("@/lib/supabase/client").catch(() => undefined);
+    void loadMemberModule().catch(() => undefined);
+  }
+  return loadWorkspace();
+}
+
+// 첫 HTML의 캐릭터가 이미 보이면 React가 메뉴를 연결하는 동안 본문 코드도 받는다.
+function preloadPaintedDiscovery() {
+  if (typeof document === "undefined" || !isDiscoveryVisible()) return;
+  if (!window.PerformanceObserver?.supportedEntryTypes?.includes("element")) return;
+
+  // 버퍼에 남은 이전 표시만 읽는다. 늦게 도착하는 이미지는 아래 기존 대기 경로가 처리한다.
+  const observer = new PerformanceObserver(() => {});
+  observer.observe({ type: "element", buffered: true });
+  const painted = observer.takeRecords().some(isDiscoveryPosterPaint);
+  observer.disconnect();
+  if (painted) return loadWorkspaceCode().catch(() => undefined);
+}
+
+const initialDiscovery = preloadPaintedDiscovery();
+
 export function MoviemoApp() {
   const [canCheckSession, setCanCheckSession] = useState(!hasSavedSession);
   const session = useSupabaseUser({ deferGuestAuth: true, enabled: canCheckSession });
@@ -81,17 +109,15 @@ export function MoviemoApp() {
 
     async function prepareWorkspace() {
       // 리스트 상세 등 다른 해시로 진입하면 첫 HTML에서 포스터가 숨겨진다.
-      const showPoster = !document.hidden && (!location.hash || location.hash === "#discover");
-      if (showPoster) await waitForDiscoveryPaint(controller.signal);
+      const showPoster = isDiscoveryVisible();
+      const preloaded = showPoster ? initialDiscovery : undefined;
+      if (showPoster && !preloaded) await waitForDiscoveryPaint(controller.signal);
       if (controller.signal.aborted) return;
 
-      if (hasSavedSession) {
-        // 세션 힌트로는 코드만 미리 받는다. 개인 기록은 인증과 가입 동의 확인 후 조회한다.
-        void import("@/lib/supabase/client").catch(() => undefined);
-        void loadMemberModule().catch(() => undefined);
-        setCanCheckSession(true);
-      }
-      const workspaceModule = await loadWorkspace();
+      if (hasSavedSession) setCanCheckSession(true);
+      const prepared = preloaded && await preloaded;
+      if (controller.signal.aborted) return;
+      const workspaceModule = prepared ?? await loadWorkspaceCode();
       if (controller.signal.aborted) return;
       if (showPoster) startTransition(() => setWorkspace(workspaceModule));
       else setWorkspace(workspaceModule);

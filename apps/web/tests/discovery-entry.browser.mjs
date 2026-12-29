@@ -3,6 +3,13 @@ import { setTimeout as delay } from "node:timers/promises";
 
 // 빌드마다 파일 이름이 달라지므로 접근성 이름과 리소스 경로로 탭 코드를 구분한다.
 export async function checkTabCodeLoading(page, base) {
+  async function checkGuestLoginDestination(expectedPath) {
+    const destination = await page.$eval('header a[href^="/login"]', link =>
+      new URL(link.href).searchParams.get("next")
+    );
+    assert.equal(destination, expectedPath, "Guest login returns to the current tab");
+  }
+
   const scripts = [];
   function collectScript(response) {
     if (response.request().resourceType() === "script" && response.url().startsWith(base.origin + "/_next/")) {
@@ -20,12 +27,14 @@ export async function checkTabCodeLoading(page, base) {
     await page.goto(new URL("/app#collection", base).href, { waitUntil: "domcontentloaded" });
     const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
     const accessibleName = await search.evaluate(input => input.getAttribute("aria-label"));
+    await checkGuestLoginDestination("/app#collection");
     const figureLoader = "/glass-figure/glass-figure.js";
     assert.equal(await countScriptsContaining(accessibleName), 1, "Direct entry and rendering share the collection code");
     assert.equal(await countScriptsContaining(figureLoader), 0, "Collection does not download the character loader");
 
     await page.locator('nav a[href="#discover"]').click();
     await page.waitForSelector("main button[aria-controls][aria-expanded=false]", { visible: true });
+    await checkGuestLoginDestination("/app#discover");
     assert.equal(await countScriptsContaining(figureLoader), 1, "Switching to discovery loads the character once");
     assert.equal(await countScriptsContaining("data-appearance-picker"), 0, "Appearance controls stay on settings");
     assert.equal(await countScriptsContaining("/api/archive/discovery"), 0, "Guests skip the personal archive client");
@@ -38,6 +47,7 @@ export async function checkTabCodeLoading(page, base) {
       page.locator('nav a[href="#friends"]').click(),
     ]);
     await page.waitForSelector('.public-community:not(:has([role="status"], [role="alert"]))');
+    await checkGuestLoginDestination("/app#friends");
     assert.equal(await countScriptsContaining(publicFeedPath), 1, "Friends loads one copy of the public feed");
     await page.locator('nav a[href="#collection"]').click();
     await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });

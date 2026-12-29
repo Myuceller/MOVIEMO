@@ -41,6 +41,7 @@ import {
   loadCollectionViews, loadGuestTasteHero, loadListDiscovery,
   loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
 } from "./workspace-tab-modules";
+import { GuestLoginLink } from "./guest-login-link";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { FilmCalendar, DayRecords } from "./film-calendar";
 import { buildMonthSummary } from "@/lib/month-summary";
@@ -388,9 +389,28 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     view, filter, libraryMode, liveMovies, movies, query, latestLogByMovieId, watchlistMovies, overview,
     usesRemoteWatchedPage, watchedResult,
   ]);
+
+  const guestLoginLink = !user && (
+    <GuestLoginLink
+      locationHash={locationHash}
+      collectionView={collectionView}
+      diaryMonth={month}
+      onGuestLogin={prepareGuestTierLogin}
+    />
+  );
+
   if (!state) return <div className={styles.app}>
     <div className={styles.viewportFrame}>
-      <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={!error || profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
+      <WorkspaceHeader
+        user={user}
+        profile={profile}
+        socialSummary={socialSummary}
+        accountLoading={!error || profileLoading}
+        view={view}
+        navigate={navigate}
+        onOpenCollectionRecords={openCollectionRecords}
+        guestLoginLink={guestLoginLink}
+      />
       {error
         ? <main id="main" className={styles.loading}><p role="alert">{error}</p><button className={styles.blackButton} onClick={reload}>다시 불러오기</button></main>
         : <WorkspaceSkeleton view={view} month={month} collectionView={collectionView} />}
@@ -615,7 +635,20 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   );
   const activeCollectionView = listLocation?.saved ? "lists" : collectionView;
   const workspaceContent = <>
-    <WorkspaceHeader user={user} profile={profile} socialSummary={socialSummary} accountLoading={profileLoading} view={view} navigate={navigate} onOpenCollectionRecords={openCollectionRecords} saving={saving} stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined} onRequestStats={loadDiscoveryOverview} onOpenMovie={movie => openMovie(movie)} collectionView={collectionView} diaryMonth={month} onGuestLogin={prepareGuestTierLogin} />
+    <WorkspaceHeader
+      user={user}
+      profile={profile}
+      socialSummary={socialSummary}
+      accountLoading={profileLoading}
+      view={view}
+      navigate={navigate}
+      onOpenCollectionRecords={openCollectionRecords}
+      saving={saving}
+      stats={fullState || overview ? { ratedMovies: ratings.length, reviews: reviewCount } : undefined}
+      onRequestStats={loadDiscoveryOverview}
+      onOpenMovie={movie => openMovie(movie)}
+      guestLoginLink={guestLoginLink}
+    />
     {isGuest && view !== "themes" && <GuestNotice />}
     {storageError && <p className={styles.storageWarning} role="alert">브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.</p>}
     {error && !isRecordVisible && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>최신 기록 불러오기</button></div>}

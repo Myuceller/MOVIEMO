@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useSyncExternalStore, type MouseEvent } from "react";
+import type { ReactNode } from "react";
 import { Printer, Search } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
@@ -13,8 +13,7 @@ import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import { RequestBadge } from "@/components/social/request-badge";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
-import { formatProfileLocation, navigateToHash, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
-import { loginHref, workspaceAuthReturnPath } from "@/lib/supabase/auth-return-path";
+import { formatProfileLocation, navigateToHash } from "@/lib/group-navigation";
 import { MainNav } from "./main-nav";
 import { workspaceViews as views, type View } from "./workspace-navigation";
 import styles from "./workspace-shell.module.css";
@@ -35,14 +34,13 @@ function MovieSearchLink() {
 export function WorkspaceHeader({
   user, view, navigate, onOpenCollectionRecords, stats, onRequestStats, onOpenMovie,
   profile, socialSummary, saving = false, accountLoading = false,
-  collectionView = "vhs", diaryMonth, onGuestLogin,
+  guestLoginLink,
 }: {
   user: User | null;
   view: View | null;
   navigate: (view: View) => void;
   saving?: boolean;
-  collectionView?: string;
-  diaryMonth?: string;
+  guestLoginLink?: ReactNode;
   onOpenCollectionRecords: (filter: RecordFilter) => void;
   stats?: { ratedMovies: number; reviews: number };
   onRequestStats?: () => void;
@@ -50,39 +48,12 @@ export function WorkspaceHeader({
   profile?: OwnProfile;
   socialSummary: SocialSummary;
   accountLoading?: boolean;
-  onGuestLogin?: (sameTab: boolean) => string | null | undefined;
 }) {
   const { incomingRequests, incomingGroupInvitations } = socialSummary;
   const notificationCount = incomingRequests + incomingGroupInvitations;
-  const locationHash = useSyncExternalStore(subscribeToLocation, readLocationHash, () => "");
-  const guestLoginHref = loginHref(workspaceAuthReturnPath(locationHash, collectionView, diaryMonth));
 
   function openProfile(profileId: string) {
     navigateToHash(formatProfileLocation(profileId));
-  }
-
-  function handleGuestLogin(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.button !== 0 && event.button !== 1) return;
-    const sameTab = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
-    const draftReturnPath = onGuestLogin?.(sameTab);
-    if (draftReturnPath === null) {
-      event.preventDefault();
-      return;
-    }
-    if (!draftReturnPath) return;
-
-    const destination = loginHref(draftReturnPath);
-    if (sameTab) {
-      event.preventDefault();
-      window.location.assign(destination);
-      return;
-    }
-    // The browser handles modifier and middle clicks using the prepared draft address.
-    const link = event.currentTarget;
-    link.setAttribute("href", destination);
-    window.setTimeout(() => {
-      if (link.getAttribute("href") === destination) link.setAttribute("href", guestLoginHref);
-    }, 0);
   }
 
   return (
@@ -125,11 +96,7 @@ export function WorkspaceHeader({
                 onOpenCollectionRecords={onOpenCollectionRecords}
               />
             )}
-            {!user && !accountLoading && (
-              <Link className={styles.blackButton} prefetch={false} href={guestLoginHref} onClick={handleGuestLogin} onAuxClick={handleGuestLogin}>
-                로그인
-              </Link>
-            )}
+            {!user && !accountLoading && guestLoginLink}
           </div>
         </div>
       </header>
