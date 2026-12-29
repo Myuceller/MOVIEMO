@@ -78,10 +78,18 @@ API 실행 지역은 루트 `vercel.json`의 `"regions": ["sin1"]`로 지정합�
 
 1. GitHub **Actions → CI / Vercel**에서 `Quality checks`, `Deploy production` 결과를 확인합니다.
 2. 성공한 실행 요약의 배포 주소를 열고 로그인·영화 조회·기록 읽기/저장을 확인합니다.
-3. 환경변수 수정 후에는 Actions에서 최신 main 실행을 다시 실행하거나 수동 실행합니다.
-4. `main has changed`로 실패한 이전 실행은 재시도하지 않고 최신 main 실행을 확인합니다.
+3. 배포에 성공하면 아래 절차에 따라 [패치노트](patch-notes.md)를 갱신합니다.
+4. 환경변수 수정 후에는 Actions에서 최신 main 실행을 다시 실행하거나 수동 실행합니다.
+5. `main has changed`로 실패한 이전 실행은 재시도하지 않고 최신 main 실행을 확인합니다.
 
 Supabase Authentication의 Site URL과 Redirect URLs에는 운영 사이트 주소와 `/auth/callback`, `/auth/reset-password`를 등록합니다.
+
+### 운영 배포 후 패치노트
+
+1. [CI / Vercel 실행 내역](https://github.com/Myuceller/MOVIEMO/actions/workflows/ci-cd.yml)에서 `main`의 `Deploy production` 작업이 성공했는지 확인합니다. 병합일과 배포일이 다르면 성공한 실행의 완료 시각을 한국 시간으로 적습니다. 기기 테스트와 앱 스토어 출시는 웹 배포와 구분합니다.
+2. [패치노트](patch-notes.md)의 마지막 성공 버전과 이번 버전을 비교합니다. `git log --no-merges --oneline 이전SHA..이번SHA`로 변경을 찾고 `git diff 이전SHA 이번SHA`로 실제 반영된 내용을 확인합니다. 실패하거나 취소된 배포의 변경은 이후 성공한 버전에 포함됐을 때 한 번만 적습니다.
+3. 최신 날짜를 맨 위에 두고 같은 날의 배포는 `### HH:MM · 제목`으로 구분합니다. 어떤 화면에서 무엇을 할 수 있게 됐는지, 어떤 불편을 고쳤는지 적고 실행 링크와 PR 또는 커밋 링크를 붙입니다. 내부 정비나 같은 버전 재배포, 이전 버전 복구는 따로 표시합니다.
+4. 같은 실행 링크가 이미 있다면 해당 항목을 갱신합니다. 패치노트는 다음 변경과 함께 반영하고, 기록만을 위해 운영 배포를 다시 시작하지 않습니다.
 
 ### 운영 DB 검사 실패 시
 
