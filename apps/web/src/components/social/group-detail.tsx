@@ -67,6 +67,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
   onList: (shareId: string) => void;
 }) {
   const [openSheet, setOpenSheet] = useState<OpenSheet | null>(null);
+  const [selectedTab, setSelectedTab] = useState<GroupSection | null>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const groupId = detail.group.id;
@@ -96,6 +97,7 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
         - tabBarRef.current.offsetHeight - 14;
       if (window.scrollY > stuckFrom) window.scrollTo({ top: stuckFrom, behavior: "instant" });
     }
+    if (nextSection !== section) setSelectedTab(nextSection);
     onSectionChange(nextSection);
   }
 
@@ -135,7 +137,9 @@ export function GroupDetailView({ userId, detail, section, photo, isSaving, erro
       onBack={onBack} onOpenMembers={() => showSheet({ type: "members" })} />
     {errorMessage && !openSheet && <p role="alert" className={styles.alert}>{errorMessage}</p>}
     <GroupTabs section={section} tabBarRef={tabBarRef} hasPollToVote={hasPollToVote} onSelect={selectTab} />
-    <div ref={pageRef} key={section} className={styles.page}>{renderTab()}</div>
+    <div ref={pageRef} key={section} className={styles.page} data-entering={selectedTab === section || undefined}>
+      {renderTab()}
+    </div>
 
     {openSheet?.type === "newPoll" && <GroupPollForm isSaving={isSaving} errorMessage={errorMessage}
       onCreate={(poll) => void handleCreatePoll(poll)} onClose={closeSheet} />}

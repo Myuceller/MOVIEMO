@@ -21,7 +21,7 @@ const logs = [1, 2].map(day => ({
   createdAt: `2026-04-0${day}T12:00:00Z`, review: `${day}번째 관람 후기`, spoiler: false, themes: {},
 }));
 
-function createFixture(origin) {
+function createFixture(origin, tasteHero) {
   const headers = { "access-control-allow-origin": origin, "cache-control": "no-store" };
   const archiveReads = [];
   const detailReads = [];
@@ -85,7 +85,7 @@ function createFixture(origin) {
         return json({
           revision, watchedRatings: ratedFilms.map(movie => [movie.id, movie.rating]),
           watchlistIds: watchlist, reviewCount: 2, firstWatchedMovies: [watched],
-          hero: { cards: [], ratedFilms, ratedCount: ratedFilms.length, monthlyCount: 0, monthPosters: [] },
+          hero: tasteHero ?? { cards: [], ratedFilms, ratedCount: ratedFilms.length, monthlyCount: 0, monthPosters: [] },
         });
       case "/api/archive/log":
         if (url.searchParams.get("movieId") !== watched.id) return reject();
@@ -207,6 +207,53 @@ async function openMemberDiscovery(page, origin, fixture, { entryUrl, authUrl, w
   await fixture.intercept(workspaceRequest);
 }
 
+async function checkMemberTasteCards(page, origin) {
+  const insights = ["감독", "장르", "시대"].map((label, index) => ({
+    id: ["director", "like", "decade"][index], label, name: ["봉준호", "드라마", "2000년대"][index],
+    hue: 220, big: "4.5", sentence: label + "별 선호도를 확인했어요.",
+    compare: { value: 4.5, base: 3, baseLabel: "평균", valueLabel: "내 별점" },
+    films: [{ id: watched.id, title: watched.title, poster: watched.poster, rating: 5 }],
+    totalFilmCount: 1, stats: [["내 별점", "★ 5.0"]],
+  }));
+  const cards = insights.map(card => ({ label: card.label, title: card.name, lines: [card.big] }));
+  const fixture = createFixture(origin, { cards, insights, ratedCount: 10, monthlyCount: 0, monthPosters: [] });
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  page.on("request", fixture.intercept);
+  try {
+    await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    await activate(page, 'button[aria-label="내 취향 카드 보기"]');
+    const first = '[data-taste-card="0"]';
+    await page.waitForSelector(first, { visible: true });
+    await page.$eval(first, card => {
+      const animations = card.parentElement.getAnimations({ subtree: true });
+      // The scroll-driven tilt never finishes. Only wait for the opening motion.
+      return Promise.all(animations.filter(item => item.timeline === document.timeline).map(item => item.finished));
+    });
+    await activate(page, first);
+    const next = 'button[aria-label="다음 카드"]';
+    await page.waitForSelector(next, { visible: true });
+    const buttonPosition = () => page.$eval(next, button => {
+      const { left, top } = button.getBoundingClientRect();
+      return { left, top };
+    });
+    const initial = await buttonPosition();
+    for (const label of ["장르", "시대", "감독"]) {
+      await activate(page, next);
+      await page.waitForSelector(`[role="dialog"][aria-label="${label}"]`, { visible: true });
+      assert.deepEqual(await buttonPosition(), initial, "Paging keeps the same arrow under the pointer");
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(first + ":focus");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("main [data-taste-deck-close]", { hidden: true });
+    assert.deepEqual(fixture.archiveReads, ["/api/archive/discovery"]);
+  } finally {
+    await page.goto("about:blank");
+    page.off("request", fixture.intercept);
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  }
+}
+
 async function checkMemberEarlyRatings(page, expectedFilms) {
   const trigger = 'main section[aria-label="나의 영화 취향 분석"] button[aria-controls][aria-expanded="false"]';
   await activate(page, trigger);
@@ -241,6 +288,7 @@ export async function checkMemberMovie(browser, base, viewport) {
         expires_at: Math.floor(Date.now() / 1000) + 3600,
       }));
     }, { origin, token, user });
+    await checkMemberTasteCards(page, origin);
     const entryScripts = await checkMemberHeader(page, origin);
     const fixture = createFixture(origin);
     await openMemberDiscovery(page, origin, fixture, entryScripts);

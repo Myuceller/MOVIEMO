@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import type { FigureCard } from "@/lib/figure-cards";
@@ -15,8 +15,9 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 type LoadRemainingFilms = (signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
 
 /** The detail keeps its controls in place while the card content fades between pages. */
-export function TasteDetail({ cards, insights, revision, index, archiveError, onRetry, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
+export function TasteDetail({ cards, insights, revision, index, origin, archiveError, onRetry, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
   cards: FigureCard[];
+  origin?: DOMRect;
   insights?: TasteCardDetail[];
   archiveError?: string | null;
   onRetry: () => void;
@@ -28,12 +29,29 @@ export function TasteDetail({ cards, insights, revision, index, archiveError, on
   onLoadRemainingFilms: LoadRemainingFilms;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const count = (insights ?? cards).length;
   const active = insights?.[index];
   const preview = cards[index];
+
+  // 처음 탭한 카드에서만 확대한다. 하단 화살표와 페이지 전환은 같은 자리를 유지한다.
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!element || !origin?.width || reducedMotion()) return;
+    const bounds = element.getBoundingClientRect();
+    const offsetX = origin.left + origin.width / 2 - (bounds.left + bounds.width / 2);
+    const offsetY = origin.top + origin.height / 2 - (bounds.top + bounds.height / 2);
+    const scale = Math.min(.86, origin.width / bounds.width);
+    const entrance = element.animate([
+      { transform: `translate(${offsetX}px, ${offsetY}px) scale(${scale})`, opacity: .35 },
+      { transform: "none", opacity: 1 },
+    ], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    return () => entrance.cancel();
+  }, [origin]);
+
   // Keep the title list when paging between cards in the same archive revision.
   const remainingFilmsCache = useRef<{ loader: LoadRemainingFilms; films: TasteCardFilmTitle[] } | null>(null);
   const loadRemainingFilms = useCallback<LoadRemainingFilms>(async signal => {
@@ -91,7 +109,7 @@ export function TasteDetail({ cards, insights, revision, index, archiveError, on
     <div className={styles.veil} onClick={close} />
     <button ref={closeButton} className={styles.close} onClick={close} aria-label="닫기"><X size={20} /></button>
     <div ref={panel} className={styles.detail} role="dialog" aria-modal="true" aria-label={active?.label ?? preview.label}>
-      <div className={styles.sheet}
+      <div ref={sheet} className={styles.sheet}
         onTouchStart={event => {
           const touch = event.touches[0];
           touchStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;

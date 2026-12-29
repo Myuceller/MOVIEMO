@@ -47,6 +47,47 @@ export async function checkTabCodeLoading(page, base) {
   }
 }
 
+// Collect entrance frames before tapping so the check also works on slow CI runners.
+export async function checkTastePreview(page, base) {
+  const trigger = 'main section[aria-label="나의 영화 취향 분석"] button[aria-controls][aria-expanded="false"]';
+  const preview = 'main article[aria-label="취향 카드 예시"]';
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  await page.goto(new URL("/app#discover", base).href, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(trigger, { visible: true });
+  const head = await page.$eval(trigger, async button => {
+    await document.fonts.ready;
+    const stage = document.getElementById(button.getAttribute("aria-controls")).parentElement;
+    stage.scrollIntoView({ block: "center", behavior: "instant" });
+    const bounds = stage.getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height * .2 };
+  });
+  const positions = await page.evaluateHandle(selector => {
+    const samples = [];
+    document.addEventListener("animationstart", event => {
+      if (event.target.matches(selector)) samples.push(event.target.getBoundingClientRect().top);
+    });
+    return samples;
+  }, preview);
+  if (page.viewport().hasTouch) await page.touchscreen.tap(head.x, head.y);
+  else await page.mouse.click(head.x, head.y);
+  await page.waitForSelector(preview, { visible: true });
+  const top = await page.$eval(preview, async card => {
+    await Promise.all(card.getAnimations().map(animation => animation.finished));
+    return card.getBoundingClientRect().top;
+  });
+  assert.ok(await positions.evaluate((samples, top) => samples.some(start => start > top), top),
+    "The sample rises into place when the head is tapped");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(trigger + ":focus", { visible: true });
+
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(preview, { visible: true });
+  assert.equal(await page.$eval(preview, card => card.getAnimations().length), 0);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(trigger + ":focus", { visible: true });
+}
+
 async function readPosterTop(page) {
   return page.evaluate(async () => {
     // Chrome can wait for the paused scripts before resolving fonts.ready
