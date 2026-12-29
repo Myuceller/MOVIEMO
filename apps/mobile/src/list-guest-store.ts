@@ -8,6 +8,18 @@ interface DraftStorage {
 }
 
 const storageKey = "guest-tier-v1";
+const transferKey = "guest-tier-transfer-v1";
+
+export type GuestTransfer = { scope: string; transferId: string };
+export type TransferredDraft = { transfer: GuestTransfer; draft: BoardDraft };
+
+export function guestTransferKey(transfer: GuestTransfer) {
+  return JSON.stringify([transfer.scope, transfer.transferId]);
+}
+
+export function memberTransferScope(origin: string, project: string | undefined, userId: string) {
+  return JSON.stringify([transferKey, origin, project ?? null, userId]);
+}
 
 export function guestDraftScope(origin: string, project: string | undefined, anonymousId: string | undefined) {
   return JSON.stringify([storageKey, origin, project ?? null, anonymousId ?? null]);
@@ -56,6 +68,20 @@ function parseDraft(value: unknown): BoardDraft {
   return { title: value.title, visibility: value.visibility, ranks, items, description: "" };
 }
 
+async function readTransfers(storage: DraftStorage): Promise<TransferredDraft[]> {
+  const raw = await storage.getItem(transferKey);
+  if (!raw) return [];
+  const snapshots: unknown = JSON.parse(raw);
+  const invalid = new Error("계정에 연결한 초안을 읽지 못했어요.");
+  if (!Array.isArray(snapshots)) throw invalid;
+  return snapshots.map(snapshot => {
+    if (!isRecord(snapshot) || !isRecord(snapshot.transfer)) throw invalid;
+    const { scope, transferId } = snapshot.transfer;
+    if (typeof scope !== "string" || typeof transferId !== "string") throw invalid;
+    return { transfer: { scope, transferId }, draft: parseDraft(snapshot.draft) };
+  });
+}
+
 export function createGuestDraftStore(openStorage: (scope: string) => Promise<DraftStorage>) {
   let pending = Promise.resolve();
   // 지연된 저장이 버린 초안을 되살리거나 다음 화면에서 이전 버전을 읽지 않도록 순서대로 처리한다.
@@ -69,14 +95,59 @@ export function createGuestDraftStore(openStorage: (scope: string) => Promise<Dr
     read(scope: string) {
       return run(scope, async storage => {
         const saved = await storage.getItem(storageKey);
-        return saved === null ? null : parseDraft(JSON.parse(saved));
+        if (saved === null) return null;
+        const source: unknown = JSON.parse(saved);
+        return isRecord(source) && source.claimed === true ? null : parseDraft(source);
       });
     },
-    write(scope: string, draft: BoardDraft) {
-      return run(scope, storage => storage.setItem(storageKey, JSON.stringify(parseDraft(draft))));
+    write(scope: string, draft: BoardDraft, transferId?: string) {
+      return run(scope, storage => storage.setItem(storageKey, JSON.stringify({ ...parseDraft(draft), transferId })));
     },
     discard(scope: string) {
       return run(scope, storage => storage.removeItem(storageKey));
+    },
+    // 계정에 원본을 먼저 보관해야 로그아웃한 뒤 다른 사람이 새 기기 초안을 써도 덮어쓰지 않는다.
+    // 로그인 후의 추가 편집은 회원 편집기에만 남긴다.
+    link(memberScope: string, transfer: GuestTransfer) {
+      return run(memberScope, async storage => {
+        const previous = await readTransfers(storage);
+        const key = guestTransferKey(transfer);
+        const alreadyLinked = previous.some(snapshot => guestTransferKey(snapshot.transfer) === key);
+        const source = await openStorage(transfer.scope);
+        const raw = await source.getItem(storageKey);
+        const stored: unknown = raw && JSON.parse(raw);
+        if (!isRecord(stored) || stored.claimed || stored.transferId !== transfer.transferId) {
+          if (alreadyLinked) return;
+          throw new Error("계정에 연결할 원본을 찾지 못했어요.");
+        }
+        if (!alreadyLinked) {
+          const snapshot = { transfer, draft: parseDraft(stored) };
+          await storage.setItem(transferKey, JSON.stringify([snapshot, ...previous]));
+        }
+        // 계정에 복사한 직후 기기 저장이 실패했다면 재시도 때 원본만 연결 완료로 표시한다.
+        await source.setItem(storageKey, JSON.stringify({ ...stored, claimed: true }));
+      });
+    },
+    recover(memberScope: string) {
+      return run(memberScope, readTransfers);
+    },
+    complete(memberScope: string, transfer: GuestTransfer) {
+      return run(memberScope, async storage => {
+        // 오래 걸린 응답이 뒤늦게 도착해도 다음 초안의 원본이나 연결을 지우지 않는다.
+        const previous = await readTransfers(storage);
+        const key = guestTransferKey(transfer);
+        const remaining = previous.filter(snapshot => guestTransferKey(snapshot.transfer) !== key);
+        const wasLinked = previous.length !== remaining.length;
+        const source = await openStorage(transfer.scope);
+        const raw = await source.getItem(storageKey);
+        const stored: unknown = raw && JSON.parse(raw);
+        if (isRecord(stored) && stored.transferId === transfer.transferId && (!stored.claimed || wasLinked)) {
+          await source.removeItem(storageKey);
+        }
+        if (!wasLinked) return;
+        if (remaining.length) await storage.setItem(transferKey, JSON.stringify(remaining));
+        else await storage.removeItem(transferKey);
+      });
     },
   };
 }

@@ -5,7 +5,6 @@ import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   AppState,
   Image,
@@ -15,6 +14,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { SkeletonBlock } from "../archive/components";
 import {
   WATCHMODE_ATTRIBUTION_URL,
   type MovieWatchAvailability as RegionalAvailability,
@@ -255,9 +255,15 @@ export function MovieWatchAvailability({ offers, title }: MovieWatchAvailability
         </Text>
       )}
       {isLoading && (
-        <View style={styles.row}>
-          <ActivityIndicator size="small" color="#ff4b21" />
-          <Text style={styles.message}>{t("시청처를 확인하고 있어요.")}</Text>
+        <View style={styles.groups} accessible accessibilityRole="progressbar" accessibilityLabel={t("시청처 확인 중")}>
+          <View style={styles.row}>
+            <SkeletonBlock style={{ width: 46, height: 17, marginVertical: 13 }} />
+            <View style={styles.providers}>
+              {[0, 1, 2].map(index => (
+                <View key={index} style={styles.offer}><SkeletonBlock style={styles.logo} /></View>
+              ))}
+            </View>
+          </View>
         </View>
       )}
       {!isLoading && !availability && (

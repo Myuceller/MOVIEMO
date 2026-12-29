@@ -1,6 +1,11 @@
+import type { ArchiveLog } from "@moviemo/types";
 import type { collectionRows, SortOrder } from "./model";
 
 export type CollectionItem = ReturnType<typeof collectionRows>[number];
+
+export function countRecordedMovies(logs: readonly ArchiveLog[]) {
+  return new Set(logs.map(log => log.movieId)).size;
+}
 
 export function collectionPage(items: CollectionItem[], order: SortOrder, page: number, pageSize: number) {
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));

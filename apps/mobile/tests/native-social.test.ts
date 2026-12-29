@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, setClientLocale } from "@moviemo/i18n/store";
 import { searchMembersAndMovies } from "../src/member-search-api";
-import { requestJson } from "../src/native-api";
+import type { ArchiveMovie } from "@moviemo/types";
+import { ApiError, requestJson } from "../src/native-api";
+import { isBlockedMemberProfile, reportDate } from "../src/social/safety-model";
 import {
   achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner,
 } from "@moviemo/domain";
 import {
-  describePollVotes, friendshipActions, getProfileChanges, hasWatcherListChanged, pollDeadline, publicQuery,
+  availablePollSuggestions, describePollVotes, friendshipActions, getProfileChanges, hasWatcherListChanged,
+  orderedCandidates, pollDate, pollDeadline, publicQuery,
   readSharedCollection, sharedListQuery, socialQuery, socialViewer, toggleSelection, watcherPermissions,
 } from "../src/social/model";
 
@@ -38,6 +43,18 @@ test("친구 관계마다 신청·수락·거절·취소·해제 중 가능한 �
   assert.deepEqual(friendshipActions.friends, ["remove"]);
 });
 
+test("차단한 당사자의 프로필에서만 목록으로 돌아가고 다른 프로필과 그룹은 유지한다", () => {
+  const profile = { name: "MemberProfile", params: { id: "member" } };
+  assert.equal(isBlockedMemberProfile(profile, "member"), true);
+  assert.equal(isBlockedMemberProfile(profile, "other"), false);
+  assert.equal(isBlockedMemberProfile({ name: "Group", params: { id: "member" } }, "member"), false);
+  assert.equal(isBlockedMemberProfile({ name: "Community" }, "member"), false);
+});
+
+test("한국 시각으로 새해 새벽에 접수해도 웹과 동일한 신고 원본 날짜를 표시한다", () => {
+  assert.equal(reportDate("2026-12-31T15:30:00Z"), "2026-12-31");
+});
+
 test("검색어의 기호와 공개 기록 커서가 다른 쿼리로 해석되지 않는다", () => {
   const origin = "https://unit.test";
   const member = new URL(socialQuery("discover", "  김&민 + ?  ", 2), origin);
@@ -47,6 +64,39 @@ test("검색어의 기호와 공개 기록 커서가 다른 쿼리로 해석되�
   assert.equal(publicPage.pathname, "/api/public/social");
   assert.deepEqual(Object.fromEntries(publicPage.searchParams), { profile: "a_b", cursor: "next_2", q: "민" });
   assert.equal(sharedListQuery("blue", "list"), "/api/groups?id=blue&list=list");
+});
+
+test("그룹 추천에서 기존 후보, 중복 영화, 함께 본 영화와 리스트는 제외한다", () => {
+  const movie: ArchiveMovie = {
+    id: "1", title: "후보", originalTitle: "", year: null, genres: [], rating: null, poster: "",
+    description: "", source: "sample", director: null, runtime: null, detailLoaded: false,
+  };
+  const suggestion = { ...movie, id: "2", title: "추천" };
+  const results = availablePollSuggestions([
+    { movie, movieCategory: "recommendation" },
+    { movie: suggestion, movieCategory: "recommendation" },
+    { movie: suggestion, movieCategory: "recommendation" },
+    { movie: { ...movie, id: "3" }, movieCategory: "watched" },
+    { movie: null, movieCategory: null },
+  ], [{ movie }]);
+  assert.deepEqual(results, [suggestion]);
+});
+
+test("마감 투표만 득표순으로 정렬하고 동점과 진행 중인 후보는 등록 순서를 유지한다", () => {
+  const first = { id: "first", voteCount: 1 };
+  const second = { id: "second", voteCount: 3 };
+  const third = { id: "third", voteCount: 3 };
+  const candidates = [first, second, third];
+  assert.deepEqual(orderedCandidates(candidates, true), [second, third, first]);
+  assert.deepEqual(orderedCandidates(candidates, false), [first, second, third]);
+});
+
+test("직접 지정 기본값은 윤년과 연말에도 현지 날짜로 일주일 뒤 18시다", () => {
+  const leapYear = new Date(2028, 1, 22, 23, 59);
+  const yearEnd = new Date(2028, 11, 28, 0, 1);
+  assert.equal(pollDate(7, leapYear), "2028-02-29");
+  assert.equal(pollDate(7, yearEnd), "2029-01-04");
+  assert.equal(pollDeadline("date", pollDate(7, yearEnd), yearEnd), new Date(2029, 0, 4, 18).toISOString());
 });
 
 test("마감 날짜는 현지 시각 18시로 계산하고 과거와 존재하지 않는 날짜를 거부한다", () => {
@@ -99,6 +149,16 @@ test("익명 투표는 투표자 이름 없이 득표수로만 결과를 표시�
   assert.equal(findPollWinner({ ...poll, isClosed: false }), null);
 });
 
+test("영어 투표 결과는 득표수에 따라 단·복수를 구분하고 익명일 때만 닉네임을 숨긴다", () => {
+  const t = getTranslator("en");
+  const names = new Map([["viewer", "영화친구"]]);
+  const candidate = { voteCount: 1, voterIds: ["viewer"] };
+  assert.equal(describePollVotes(candidate, false, names, t), "1 vote · 영화친구");
+  assert.equal(describePollVotes(candidate, true, names, t), "1 vote");
+  assert.equal(describePollVotes({ ...candidate, voteCount: 2 }, true, names, t), "2 votes");
+  assert.equal(describePollVotes({ ...candidate, voteCount: null }, false, names, t), undefined);
+});
+
 test("함께 본 명단은 작성자만 수정하고 다른 관람자는 본인만 뺄 수 있다", () => {
   const share = { authorId: "author", watchers: [{ id: "friend", name: "친구", avatarUrl: null }] };
   assert.deepEqual(watcherPermissions(share, "author"), { canEdit: true, canRemoveSelf: false });
@@ -147,16 +207,39 @@ test("게스트로 친구를 찾고 같은 ID로 가입하면 새 인증 정보�
   await searchMembersAndMovies(origin, guest.token, "kim", "user", 1, new AbortController().signal);
   await requestJson(origin, socialQuery("discover", "kim", 1), guest.token);
   await requestJson(origin, "/api/groups", guest.token);
+  await requestJson(origin, sharedListQuery("blue", "list"), guest.token);
   const linked = socialViewer({ user: { id: "viewer", is_anonymous: false }, access_token: "linked" });
   assert.equal(linked.userId, guest.userId);
   assert.equal(linked.isMember, true);
   await requestJson(origin, "/api/groups", linked.token);
+  await requestJson(origin, sharedListQuery("blue", "list"), linked.token);
   assert.deepEqual(requests, [
     { path: "/api/search?q=kim&category=user&page=1", authorization: "Bearer first" },
     { path: "/api/social?tab=discover&page=1&q=kim", authorization: "Bearer first" },
     { path: "/api/groups", authorization: "Bearer first" },
+    { path: "/api/groups?id=blue&list=list", authorization: "Bearer first" },
     { path: "/api/groups", authorization: "Bearer linked" },
+    { path: "/api/groups?id=blue&list=list", authorization: "Bearer linked" },
   ]);
+});
+
+test("영어로 그룹 공유 리스트를 열 때 권한이 없으면 오류 문구만 번역하고 거절 상태와 코드를 유지한다", async context => {
+  const previousLocale = getClientLocale();
+  context.after(() => setClientLocale(previousLocale));
+  setClientLocale("en");
+  context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+    assert.equal(new Headers(options.headers).get("Accept-Language"), "en");
+    return Response.json({
+      error: { code: "GROUP_NOT_FOUND", message: "그룹을 찾을 수 없거나 접근 권한이 없어요." },
+    }, { status: 404 });
+  });
+  await assert.rejects(requestJson("https://unit.test", sharedListQuery("blue", "list"), "guest-session"), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 404);
+    assert.equal(error.code, "GROUP_NOT_FOUND");
+    assert.equal(error.message, "This group is unavailable or you don’t have access.");
+    return true;
+  });
 });
 
 test("앱과 웹이 같은 칭호 장식과 카탈로그를 사용한다", () => {

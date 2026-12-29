@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
-import { collectionPage, type CollectionItem } from "../src/archive/collection-page";
+import { collectionPage, countRecordedMovies, type CollectionItem } from "../src/archive/collection-page";
 import { collectionRows } from "../src/archive/model";
 
 function makeItem(id: string, watchedOn: string): CollectionItem {
@@ -27,6 +27,7 @@ test("재관람 때 리뷰를 생략해도 이전 리뷰와 전체 관람 이력
     logs: [first, second, last, { ...other.entries[0], review: "  \n " }],
   };
   const reviewed = collectionRows(archive, "watched", false, "reviews");
+  assert.equal(countRecordedMovies(archive.logs), 2);
   assert.equal(reviewed.length, 1);
   assert.equal(reviewed[0].entries.length, 3);
   assert.equal(reviewed[0].log, second);

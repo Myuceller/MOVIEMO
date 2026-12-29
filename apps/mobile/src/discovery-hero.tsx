@@ -1,16 +1,17 @@
-import { formatMonth } from "./language-preference";
 import { useI18n } from "@moviemo/i18n/client";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { formatMonth } from "./language-preference";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MIN_RATED } from "@moviemo/domain/taste-insights";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { useArchive } from "./archive";
 import { Poster } from "./archive/components";
 import { seoulDate } from "./archive/model";
-import { monthlyPreview } from "./discovery-model";
+import { buildHeroData } from "./hero-data";
 import { InteractiveFigure } from "./figure/interactive-figure";
 import { TasteDeck } from "./taste-deck";
+import { tasteDeckLayout } from "./taste-deck-layout";
 import type { useTaste } from "./use-taste";
 
 const navigationSpace = 94;
@@ -42,19 +43,23 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
   const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
-  const { archive, origin } = useArchive();
+  const { archive, origin, overview } = useArchive();
   const [deckOpen, setDeckOpen] = useState(false);
   const [seenBubble, setSeenBubble] = useState("");
   const month = seoulDate().slice(0, 7);
-  const preview = useMemo(() => monthlyPreview(archive.logs, archive.catalog, month), [archive.logs, archive.catalog, month]);
-  const { ratedCount, insights } = taste;
-  const hasCards = insights.length > 0;
+  const hero = useMemo(
+    () => buildHeroData(overview?.hero, archive, taste, month, locale),
+    [overview, archive, taste, month, locale],
+  );
+  const { ratedCount, cards, monthlyCount, monthPosters } = hero;
+  const hasCards = cards.length > 0;
   const bubble = useSpeech(ratedCount, hasCards);
-  const canRecommend = insights.some(insight => insight.id === "rank" || insight.id === "like");
+  const canRecommend = cards.some(card => card.id === "rank" || card.id === "like");
   const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [bubbleHeight, setBubbleHeight] = useState(0);
   const [stageTop, setStageTop] = useState(126);
   const stageHeight = Math.min(520, Math.max(332, availableHeight - stageTop - navigationSpace));
+  const deckHeight = Math.max(stageHeight, tasteDeckLayout(width).minHeight);
   const showingRecommendation = canRecommend && thought === "showing";
   const placement = width >= 590
     ? { left: width / 2 + 112, top: 191, width: Math.min(188, width / 2 - 124) }
@@ -78,6 +83,8 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
     setDeckOpen(true);
   }
 
+  const closeDeck = useCallback(() => setDeckOpen(false), []);
+
   function recordMovie() {
     setDeckOpen(false);
     onSearch();
@@ -90,25 +97,27 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
         {locale === "ko" ? (
           <>
             {hasCards ? "내가 몰랐던 내 취향\n" : "기록이 쌓이면,\n"}
-            <Text style={styles.accent}>{hasCards ? `${insights.length}가지` : "내 취향"}</Text>
+            <Text style={styles.accent}>{hasCards ? `${cards.length}가지` : "내 취향"}</Text>
             {hasCards ? "를 찾았어요" : "이 보여요"}
           </>
         ) : (
           <Text style={styles.accent}>
             {hasCards
-              ? t("내가 몰랐던 내 취향 {count}가지를 찾았어요", { count: insights.length })
+              ? t("내가 몰랐던 내 취향 {count}가지를 찾았어요", { count: cards.length })
               : t("기록이 쌓이면, 내 취향이 보여요")}
           </Text>
         )}
       </Text>
-      <View style={[styles.stage, { height: deckOpen ? Math.max(stageHeight, 472) : stageHeight }]}
+      <View style={[styles.stage, { height: deckOpen ? deckHeight : stageHeight }]}
         onLayout={({ nativeEvent: { layout } }) => {
           setStageTop(layout.y);
           onFigureLayout(layout.y + layout.height);
         }}>
         {availableHeight > 0 && (
-          <InteractiveFigure key={width + "/" + stageHeight} width={width} height={stageHeight}
-            active={active && !deckOpen} onDrag={onDrag} onHeadTap={openDeck} />
+          <View style={deckOpen && styles.hiddenFigure} accessibilityElementsHidden={deckOpen}>
+            <InteractiveFigure key={width + "/" + stageHeight} width={width} height={stageHeight}
+              active={active && !deckOpen} onDrag={onDrag} onHeadTap={openDeck} />
+          </View>
         )}
         {!deckOpen && (showingRecommendation || seenBubble !== bubble.text) && (
           <Pressable style={[styles.bubble, placement]} onPress={showingRecommendation ? openRecommendations : openDeck}
@@ -121,7 +130,18 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
           </Pressable>
         )}
         {deckOpen && (
-          <TasteDeck width={width} taste={taste} onClose={() => setDeckOpen(false)} onSearch={recordMovie} onOpenInsight={onTaste} />
+          <>
+            <Image
+              // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
+              source={require("../assets/figure.webp")}
+              accessible={false}
+              blurRadius={5}
+              resizeMode={width > deckHeight ? "contain" : "cover"}
+              style={{ width, height: deckHeight, opacity: 0.9 }}
+            />
+            <TasteDeck width={width} hero={hero} onClose={closeDeck} onSearch={recordMovie}
+              onOpenInsight={onTaste} onDrag={onDrag} />
+          </>
         )}
       </View>
       {deckOpen ? (
@@ -140,11 +160,11 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
       <Pressable style={styles.month} onPress={onDiary} accessibilityRole="button">
         <Text style={styles.monthTitle}>
           {t("{month}의 장면", { month: formatMonth(month, locale) })}{"  "}
-          <Text style={styles.monthCount}>{t("{count}회", { count: preview.count })}</Text>
+          <Text style={styles.monthCount}>{t("{count}회", { count: monthlyCount })}</Text>
         </Text>
-        {preview.posters.length > 0 && (
+        {monthPosters.length > 0 && (
           <View style={styles.posters}>
-            {preview.posters.map(movie => <Poster key={movie.id} movie={movie} origin={origin} style={styles.thumbnail} />)}
+            {monthPosters.map(movie => <Poster key={movie.id} movie={movie} origin={origin} style={styles.thumbnail} />)}
           </View>
         )}
         <Ionicons name="arrow-forward" size={17} color={colors.secondary} />
@@ -159,6 +179,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   headline: { fontSize: 27, lineHeight: 34, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 14 },
   accent: { color: colors.accent },
   stage: { borderRadius: 32, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#ebe8fb" },
+  hiddenFigure: { position: "absolute", opacity: 0 },
   bubble: {
     position: "absolute", gap: 3, paddingHorizontal: 16, paddingVertical: 13,
     backgroundColor: colors.card, borderRadius: 22, shadowColor: "#282c82", shadowOpacity: 0.28,
@@ -175,7 +196,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   bubbleText: { fontSize: 17, lineHeight: 22, fontWeight: "700" },
   bubbleAction: { fontSize: 16, fontWeight: "600", color: colors.accentText },
   hint: { minHeight: 44, marginTop: 4, alignItems: "center", justifyContent: "center" },
-  hintText: { fontSize: 17, color: colors.muted, textAlign: "center" },
+  hintText: { fontSize: 14, fontWeight: "600", color: colors.muted, textAlign: "center" },
   underline: { textDecorationLine: "underline", fontWeight: "600", color: colors.text },
   primary: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 18, gap: 8,

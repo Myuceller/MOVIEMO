@@ -8,6 +8,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { appearanceModes, type AppearanceMode } from "@moviemo/domain/appearance";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useAuth } from "../auth";
+import { loginMethods } from "../auth/login-methods";
+import { AccountBoundary, SettingsProfile, SettingsSafety } from "../social";
 import { useArchive } from "../archive";
 import type { AppRoutes } from "../navigation";
 import { LanguagePicker } from "../language";
@@ -51,13 +53,21 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
   const { t } = useI18n();
   const styles = useStyles();
   const { mode, setMode } = useAppearance();
-  const { session, openLogin, openWithdrawal, loading } = useAuth();
-  const { archive, ready, saving, loading: refreshing, error } = useArchive();
+  const { session, openLogin, openPasswordReset, openWithdrawal, signOut, loading } = useAuth();
+  const { archive, origin, ready, saving, loading: refreshing, error } = useArchive("full");
   const [exporting, setExporting] = useState(false);
   const { openGuide } = useGuide();
   const [reading, setReading] = useState<DocumentName>();
   const isGuest = session?.user.is_anonymous === true;
   const isMember = Boolean(session && !isGuest);
+  const methods = isMember && session ? loginMethods(session.user, t) : undefined;
+
+  function confirmSignOut() {
+    Alert.alert(t("이 기기에서 로그아웃할까요?"), t("계정에 저장한 기록은 그대로 남아요."), [
+      { text: t("취소"), style: "cancel" },
+      { text: t("로그아웃"), onPress: () => void signOut() },
+    ]);
+  }
 
   async function exportRecords() {
     setExporting(true);
@@ -81,61 +91,70 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
 
   return (
     <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.heading}>{t("언어")}</Text>
-        <LanguagePicker />
-        <RegionPicker />
-        <Text style={styles.heading}>{t("화면 모드")}</Text>
-        <View style={styles.modes} accessibilityRole="radiogroup">
-          {appearanceModes.map(option => (
-            <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: mode === option }}
-              style={[styles.mode, mode === option && styles.active]} onPress={() => setMode(option)}>
-              <Text style={[styles.modeText, mode === option && styles.selected]}>{t(modeNames[option])}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text style={styles.heading}>{t("계정과 기록")}</Text>
-        <View style={styles.section}>
-          {session && (
-            <Row icon="person-circle-outline" label={t("내 프로필")} onPress={() => navigation.navigate("Profile")} />
+      <AccountBoundary origin={origin} onMovie={id => navigation.push("Movie", { id })}
+        onOpenList={id => navigation.push("Lists", { kind: "lists", id })}
+        onOpenTier={id => navigation.push("Lists", { kind: "tier-lists", id })}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          {session && <SettingsProfile />}
+          <Text style={styles.heading}>{t("언어")}</Text>
+          <LanguagePicker />
+          <RegionPicker />
+          <Text style={styles.heading}>{t("화면 모드")}</Text>
+          <View style={styles.modes} accessibilityRole="radiogroup">
+            {appearanceModes.map(option => (
+              <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: mode === option }}
+                style={[styles.mode, mode === option && styles.active]} onPress={() => setMode(option)}>
+                <Text style={[styles.modeText, mode === option && styles.selected]}>{t(modeNames[option])}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.heading}>{t("계정과 기록")}</Text>
+          <View style={styles.section}>
+            {session && methods && (
+              <>
+                <View style={styles.account}>
+                  <Text style={styles.address} selectable>{session.user.email || t("연결된 이메일 없음")}</Text>
+                  {methods.names.length > 0 && <Text style={styles.hint}>{t("{methods} 로그인", { methods: methods.names.join(" · ") })}</Text>}
+                  <Text style={styles.hint}>{t("관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정으로 이어서 볼 수 있어요.")}</Text>
+                </View>
+                {methods.recoveryEmail && <Row icon="key-outline" label={t("비밀번호 재설정")} onPress={openPasswordReset}
+                  disabled={saving || loading} />}
+              </>
+            )}
+            {!isMember && (
+              <Row
+                icon="cloud-upload-outline"
+                label={isGuest ? t("계정 연결") : t("계정 연결과 기록 백업")}
+                disabled={saving || loading}
+                onPress={openLogin}
+              />
+            )}
+            <Row icon="download-outline" label={exporting ? t("내보내는 중…") : t("기록 파일 내보내기")}
+              disabled={!ready || loading || saving || refreshing || exporting || Boolean(error)} onPress={confirmExport} />
+            <Row icon="library-outline" label={t("내 컬렉션")} onPress={() => navigation.popTo("Home", { tab: "collection" })} />
+          </View>
+          {isGuest && (
+            <Text style={styles.hint}>
+              {t("게스트 기록과 친구, 그룹은 서버에 저장돼요. 앱을 삭제하거나 기기를 바꾸기 전에 계정을 연결해야 다시 불러올 수 있어요.")}
+            </Text>
           )}
-          {!isMember && (
-            <Row
-              icon="cloud-upload-outline"
-              label={isGuest ? t("계정 연결") : t("계정 연결과 기록 백업")}
-              disabled={saving || loading}
-              onPress={openLogin}
-            />
-          )}
-          <Row icon="download-outline" label={exporting ? t("내보내는 중…") : t("기록 파일 내보내기")}
-            disabled={!ready || loading || saving || refreshing || exporting || Boolean(error)} onPress={confirmExport} />
-          <Row icon="library-outline" label={t("내 컬렉션")} onPress={() => navigation.popTo("Home", { tab: "collection" })} />
-        </View>
-        {isGuest && (
-          <Text style={styles.hint}>
-            {t("게스트 기록과 친구, 그룹은 서버에 저장돼요. 앱을 삭제하거나 기기를 바꾸기 전에 계정을 연결해야 다시 불러올 수 있어요.")}
-          </Text>
-        )}
-        {!session && <Text style={styles.hint}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>}
-        <Text style={styles.heading}>{t("도움말과 정책")}</Text>
-        <View style={styles.section}>
-          <Row icon="help-circle-outline" label={t("무비모 사용법 다시 보기")} onPress={openGuide} />
-          <Row icon="mail-outline" label={t("문의·신고")} onPress={() => setReading("support")} />
-          <Row icon="document-text-outline" label={t("서비스 이용약관")} onPress={() => setReading("terms")} />
-          <Row icon="shield-checkmark-outline" label={t("개인정보 처리방침")} onPress={() => setReading("privacy")} />
-          {isMember && (
-            <Row
-              icon="person-remove-outline"
-              label={t("회원 탈퇴")}
-              onPress={openWithdrawal}
-              disabled={saving || loading}
-              destructive
-            />
-          )}
-        </View>
-        <Image source={tmdbLogo} style={styles.tmdb} resizeMode="contain" accessibilityLabel="TMDB" />
-        <Text style={styles.hint}>{t("영화 정보 제공 · TMDB")}{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
-      </ScrollView>
+          {!session && <Text style={styles.hint}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>}
+          {session && <SettingsSafety />}
+          <Text style={styles.heading}>{t("도움말과 정책")}</Text>
+          <View style={styles.section}>
+            <Row icon="help-circle-outline" label={t("무비모 사용법 다시 보기")} onPress={openGuide} />
+            <Row icon="mail-outline" label={t("문의·신고")} onPress={() => setReading("support")} />
+            <Row icon="document-text-outline" label={t("서비스 이용약관")} onPress={() => setReading("terms")} />
+            <Row icon="shield-checkmark-outline" label={t("개인정보 처리방침")} onPress={() => setReading("privacy")} />
+          </View>
+          {isMember && <View style={styles.section}>
+            <Row icon="log-out-outline" label={t("이 기기에서 로그아웃")} onPress={confirmSignOut} disabled={saving || loading || exporting} />
+            <Row icon="person-remove-outline" label={t("회원 탈퇴")} onPress={openWithdrawal} disabled={saving || loading || exporting} destructive />
+          </View>}
+          <Image source={tmdbLogo} style={styles.tmdb} resizeMode="contain" accessibilityLabel="TMDB" />
+          <Text style={styles.hint}>{t("영화 정보 제공 · TMDB")}{"\n"}This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
+        </ScrollView>
+      </AccountBoundary>
       {reading && <PolicyReader document={reading} onClose={() => setReading(undefined)}
         onWithdraw={isMember && !saving && !loading ? () => {
           setReading(undefined);
@@ -150,6 +169,8 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 20, gap: 12, paddingBottom: 32 },
   heading: { fontWeight: "700", fontSize: 14, color: colors.muted, marginTop: 16 },
   section: { backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 16 },
+  account: { paddingVertical: 16, gap: 6 },
+  address: { color: colors.text, fontSize: 16, fontWeight: "700" },
   modes: { flexDirection: "row", backgroundColor: colors.subtle, padding: 4, borderRadius: 26 },
   mode: { minHeight: 44, flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 22 },
   modeText: { fontWeight: "600", color: colors.muted },

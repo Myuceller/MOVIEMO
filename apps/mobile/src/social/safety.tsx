@@ -1,12 +1,17 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Alert, Text, TextInput, View } from "react-native";
+import type { AppRoutes } from "../navigation";
 import { useAppearance } from "../appearance";
 import { ReportAction } from "./report";
 import { Action, confirmAction, useSocialStyles } from "./ui";
 import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests";
-import { reasons, reportBody, type OwnReport, type ReportTarget, type ReportReason } from "./safety-model";
+import {
+  isBlockedMemberProfile, reasons, reportBody, reportDate, type OwnReport, type ReportTarget, type ReportReason,
+} from "./safety-model";
 
 const targets = { profile: defineMessage("프로필"), review: defineMessage("관람 기록"), group_post: defineMessage("그룹 게시물") };
 const statuses = { pending: defineMessage("접수"), resolved: defineMessage("처리 완료"), dismissed: defineMessage("조치 없이 종료") };
@@ -18,6 +23,7 @@ interface BlockedMember {
 
 function BlockAction({ member, undo = false }: { member: BlockedMember; undo?: boolean }) {
   const { t } = useI18n();
+  const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { saving, save } = useMutation();
   const { refresh } = useSocialRefresh();
   const label = undo ? t("차단 해제") : t("회원 차단");
@@ -27,8 +33,14 @@ function BlockAction({ member, undo = false }: { member: BlockedMember; undo?: b
 
   function changeBlock() {
     void save("/api/blocks", undo ? "DELETE" : "POST", { userId: member.userId }, () => {
+      const { routes, index } = navigation.getState();
+      if (!undo && navigation.isFocused() && isBlockedMemberProfile(routes[index], member.userId)) {
+        if (navigation.canGoBack()) navigation.goBack();
+        else navigation.replace("Home", { tab: "friends" });
+      }
       refresh();
-      Alert.alert(undo ? t("차단을 해제했어요") : t("차단했어요"), t("내 프로필의 차단 목록에서 확인할 수 있어요."));
+      if (undo) Alert.alert(t("차단을 해제했어요"));
+      else Alert.alert(t("차단했어요"), t("계정 설정의 차단 목록에서 확인할 수 있어요."));
     });
   }
 
@@ -47,7 +59,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
     if (!reason) return;
     const result = await save<{ id: string }>("/api/reports", "POST", reportBody(target, reason, details));
     if (result?.id) {
-      Alert.alert(t("신고를 접수했어요"), t("내 프로필의 신고 내역에서 처리 상태를 확인할 수 있어요."));
+      Alert.alert(t("신고를 접수했어요"), t("계정 설정의 신고 내역에서 처리 상태를 확인할 수 있어요."));
       onClose();
     }
   }
@@ -104,7 +116,7 @@ export function SafetyActions({ target, name }: { target: ReportTarget; name: st
 }
 
 export function SafetySettings() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const [panel, setPanel] = useState<"blocks" | "reports">();
   return (
@@ -138,7 +150,7 @@ export function SafetySettings() {
                 {t(targets[report.targetType])} · {t(reasons[report.reason])} · {t(statuses[report.status])}
               </Text>
               <Text selectable style={styles.caption}>
-                {new Date(report.createdAt).toLocaleDateString(locale)} · {report.id}
+                {reportDate(report.createdAt)} · {report.id}
               </Text>
             </View>
           )) : <Text style={styles.caption}>{t("접수한 신고가 없어요.")}</Text>}

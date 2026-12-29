@@ -3,6 +3,10 @@ import { getClientLocale } from "@moviemo/i18n/store";
 import { ratingToTier, themes } from "@moviemo/domain";
 import type { ArchiveLog } from "@moviemo/types";
 
+export function recordForSave(draft: ArchiveLog, original: ArchiveLog | undefined, now = new Date()) {
+  return { ...draft, createdAt: original?.createdAt ?? now.toISOString() };
+}
+
 export function recordSummary(entry: ArchiveLog) {
   const tier = entry.tier ?? (entry.rating === null ? null : ratingToTier(entry.rating));
   const scored = themes.flatMap(({ key, label }) => {

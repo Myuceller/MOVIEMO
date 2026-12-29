@@ -1,12 +1,13 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Movie } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { Chip, Poster } from "./archive/components";
+import { Chip, Poster, SkeletonBlock } from "./archive/components";
 import { Avatar } from "./social/avatar";
+import { useSocialRefresh } from "./social/requests";
 import {
   fetchFilmography, searchMembersAndMovies, type Person, type SearchCategory, type SearchGroup, type SearchResponse,
 } from "./member-search-api";
@@ -20,6 +21,8 @@ interface MemberSearchProps {
   onDetails: (id: string) => void;
   onProfile?: (id: string) => void;
   onMovieSearch: () => void;
+  initialCategory?: SearchCategory;
+  onCategory?: (category: SearchCategory) => void;
 }
 
 const categories = [
@@ -27,18 +30,56 @@ const categories = [
   { id: "person", label: defineMessage("인물") }, { id: "user", label: defineMessage("유저") },
 ] as const;
 
-export function MemberSearch({ origin, token, query, onDetails, onRecord, onProfile, onMovieSearch }: MemberSearchProps) {
-  const { t, locale } = useI18n();
+type PanelProps = Omit<MemberSearchProps, "query" | "onMovieSearch"> & {
+  onClose: () => void;
+  onMovieSearch: (query: string) => void;
+};
+
+export function MemberSearchPanel({ onClose, onMovieSearch, ...props }: PanelProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
-  const [person, setPerson] = useState<Person>();
+  const [input, setInput] = useState("");
+  const { revision } = useSocialRefresh();
+  const [term, setTerm] = useState("");
   const [category, setCategory] = useState<SearchCategory>("all");
+  const query = input.trim();
+  useEffect(() => {
+    if (!query) return;
+    const timeout = setTimeout(() => setTerm(query), 300);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  return (
+    <View style={styles.panel} accessibilityViewIsModal onAccessibilityEscape={onClose}>
+      <View style={styles.row}>
+        <TextInput autoFocus maxLength={60} returnKeyType="search" clearButtonMode="while-editing"
+          accessibilityLabel={t("영화, 인물, 유저 검색")} style={styles.search} value={input}
+          placeholder={t("영화, 인물, 유저 검색")} placeholderTextColor={colors.muted}
+          onChangeText={setInput} onSubmitEditing={() => setTerm(query)} />
+        <Chip onPress={onClose} label={t("닫기")} />
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <MemberSearch {...props} key={revision + "/" + query} query={term === query ? query : ""}
+          initialCategory={category} onCategory={setCategory} onMovieSearch={() => onMovieSearch(query)} />
+      </ScrollView>
+    </View>
+  );
+}
+
+export function MemberSearch({
+  origin, token, query, onDetails, onRecord, onProfile, onMovieSearch, initialCategory, onCategory,
+}: MemberSearchProps) {
+  const { t, locale } = useI18n();
+  const styles = useStyles();
+  const [person, setPerson] = useState<Person>();
+  const [category, setCategory] = useState<SearchCategory>(initialCategory ?? "all");
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<SearchResponse | null>();
   // 첫 페이지에 받은 세 묶음은 탭 전환 때 재사용한다. 다음 페이지는 선택한 묶음만 요청한다.
   const requestCategory = page === 1 ? "all" : category;
   useEffect(() => {
+    if (!query) return;
     const controller = new AbortController();
     const { signal } = controller;
     void searchMembersAndMovies(origin, token, query, requestCategory, page, signal).then(result => {
@@ -50,6 +91,7 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
   }, [origin, token, query, requestCategory, page, attempt, locale]);
 
   function selectTab(next: SearchCategory) {
+    onCategory?.(next);
     setCategory(next);
     if (page !== 1) goToPage(1);
   }
@@ -96,7 +138,7 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
           <Chip key={item.id} label={t(item.label)} selected={item.id === category} onPress={() => selectTab(item.id)} />
         ))}
       </View>
-      {response === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel={t("통합 검색 중")} />}
+      {!!query && response === undefined && <SearchPlaceholders category={category} />}
       {response === null && (
         <View style={styles.section}>
           <Text style={styles.body}>{t("통합 검색을 불러오지 못했어요.")}</Text>
@@ -125,10 +167,34 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
       {onProfile && section("user", response?.users, user => (
         <Pressable key={user.id} accessibilityRole="button" style={styles.item} onPress={() => onProfile(user.id)}>
           <Avatar size={40} name={user.displayName} uri={user.avatarUrl} titleId={user.equippedTitle} animate={false} />
-          <Text style={[styles.flex, styles.name]}>{user.displayName}</Text>
+          <View style={styles.flex}>
+            <Text style={styles.name}>{user.displayName}</Text>
+            <Text style={styles.body}>{user.canViewCollection && user.ratedCount !== null
+              ? t("평가 {count}편", { count: user.ratedCount }) : t("비공개 컬렉션")}</Text>
+          </View>
         </Pressable>
       ))}
       {person && <Filmography origin={origin} person={person} onClose={() => setPerson(undefined)} onDetails={onDetails} />}
+    </View>
+  );
+}
+
+export function SearchPlaceholders({ category = "all", films = false }: { category?: SearchCategory; films?: boolean }) {
+  const { t } = useI18n();
+  const styles = useStyles();
+  const portrait = category === "person" || category === "user";
+  return (
+    <View accessible accessibilityLabel={films ? t("출연작 불러오는 중") : t("통합 검색 중")} style={styles.section}>
+      {!films && <SkeletonBlock style={{ width: 110, height: 26 }} />}
+      {[1, 2, 3].map(index => (
+        <View key={index} style={styles.item}>
+          <SkeletonBlock style={portrait ? styles.photo : { width: 64, aspectRatio: 2 / 3, borderRadius: 8 }} />
+          <View style={styles.flex}>
+            <SkeletonBlock style={{ width: "70%", height: 20 }} />
+            <SkeletonBlock style={{ width: "48%", height: 16 }} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -150,7 +216,6 @@ interface FilmographyProps {
 function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
   const { t, locale } = useI18n();
   const styles = useStyles();
-  const { colors } = useAppearance();
   const [attempt, setAttempt] = useState(0);
   const [films, setFilms] = useState<(Movie & { character: string })[] | null>();
   useEffect(() => {
@@ -171,7 +236,7 @@ function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
           <Text style={[styles.title, styles.flex]}>{t("{name} 출연작", { name: person.name })}</Text>
           <Chip label={t("닫기")} onPress={onClose} />
         </View>
-        {films === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel={t("출연작 불러오는 중")} />}
+        {films === undefined && <SearchPlaceholders films />}
         {films === null && <Chip label={t("출연작 다시 불러오기")} onPress={() => {
           setFilms(undefined);
           setAttempt(count => count + 1);
@@ -199,6 +264,9 @@ function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
+  panel: { ...StyleSheet.absoluteFill, backgroundColor: colors.background, padding: 16, gap: 16 },
+  search: { flex: 1, minHeight: 46, paddingHorizontal: 16, borderRadius: 24, color: colors.text,
+    fontSize: 16, backgroundColor: colors.card },
   modal: { flex: 1, paddingHorizontal: 18, backgroundColor: colors.background, gap: 16 },
   flex: { flex: 1, gap: 4 },
   row: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" },

@@ -1,7 +1,7 @@
 import { getTranslator } from "@moviemo/i18n";
 import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "./appearance";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator, Alert, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View,
 } from "react-native";
@@ -11,35 +11,39 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { randomUUID } from "expo-crypto";
 import { listVisibilityLabels, type FilmListSummary, type ListVisibility, type Movie, type TierListSummary } from "@moviemo/types";
 import { useSocialRefresh } from "./social/requests";
+import { createVisibleRequest } from "./social/visible-request";
 import { getMemberToken, socialViewer } from "./social/model";
 import { useAuth } from "./auth";
 import { useArchive } from "./archive";
-import { Action, Chip, Poster } from "./archive/components";
+import { Action, Chip } from "./archive/components";
 import { toArchiveMovie } from "./archive/model";
-import { GuestDraftDirectory, useGuestDraft } from "./list-guest-draft";
+import { finishTransfer, GuestDraftDirectory, GuestRecovery, useGuestDraft, useGuestTransfer } from "./list-guest-draft";
 import { useMemberDrafts } from "./member-draft-provider";
 import { resumeDraft } from "./member-drafts";
-import { guestDraftScope } from "./list-guest-store";
+import { guestDraftScope, guestTransferKey, memberTransferScope } from "./list-guest-store";
 import { ListImagePreview } from "./list-image-preview";
+import { FilmListGallery, FilmListSharePreview } from "./list-gallery";
 import { ListPicker } from "./list-picker";
+import { createTransferredTier, defaultTierPath, tierSummariesPath } from "./list-tier-transfer";
 import { TierBoard, useTierDrag } from "./tier-drag";
-import { moveTierEntry } from "./tier-drag-model";
+import { moveTierEntry, rankColors } from "./tier-drag-model";
 import { AccountBoundary } from "./social";
 import { SafetyActions } from "./social/safety";
 import { ApiError, requestJson } from "./native-api";
 import { ListDiscovery, ListExposure } from "./list-discovery";
+import { ListPosters } from "./list-browser";
 import { canManageExposure } from "./list-discovery-model";
 import {
   appendBoardMovies, defaultBoard, getRankPosition, listContent, makeDraft, makeGuestTier,
   moveWithinRank, removeRank, reorder, type BoardDraft, type SavedBoard,
 } from "./list-model";
 import type { AppRoutes } from "./navigation";
-import { shareImage } from "./share-image";
 
 type Props = NativeStackScreenProps<AppRoutes, "Lists"> & {
   onConnectForTier: (draft: BoardDraft) => void;
 };
 type Summary = FilmListSummary | TierListSummary;
+const noTierItems: BoardDraft["items"] = [];
 
 function failureMessage(error: unknown) {
   const t = getTranslator(getClientLocale());
@@ -50,15 +54,15 @@ export function ListsScreen(props: Props) {
   const { t } = useI18n();
   const styles = useStyles();
   const { session, openLogin, loading, project } = useAuth();
-  const { saving, ready, origin } = useArchive();
+  const { saving, ready, origin } = useArchive("full");
   const focused = useIsFocused();
   const guestScope = guestDraftScope(origin, project, session?.user.is_anonymous ? session.user.id : undefined);
-  const { kind, id, discoveryId } = props.route.params;
+  const { kind, id, discoveryId, browseLists } = props.route.params;
   const token = getMemberToken(socialViewer(session));
   if (kind === "lists" && !id) {
     return (
       <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
-        <ListDiscovery navigation={props.navigation} discoveryId={discoveryId}>
+        <ListDiscovery navigation={props.navigation} discoveryId={discoveryId} browseLists={browseLists}>
           <Directory {...props} token={token} />
         </ListDiscovery>
       </SafeAreaView>
@@ -97,17 +101,20 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
   const { kind } = route.params;
   const { drafts, discard } = useMemberDrafts();
   const pending = token ? drafts.filter(item => item.kind === kind) : [];
+  const pendingTransferKeys = pending.flatMap(item => item.guestTransfer ? [guestTransferKey(item.guestTransfer)] : []);
   const { origin, archive, ready } = useArchive();
+  const { session, project } = useAuth();
+  const transferScope = token && session ? memberTransferScope(origin, project, session.user.id) : undefined;
   const [boards, setBoards] = useState<Summary[]>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const focused = useIsFocused();
   const [creating, setCreating] = useState(false);
   const tiers = kind === "tier-lists";
-  const endpoint = tiers ? "/api/tier-lists?summary=1" : "/api/lists?view=summary";
+  const endpoint = tiers ? tierSummariesPath : "/api/lists?view=summary";
 
   useEffect(() => {
-    if (!focused) return;
+    if (!focused || !token) return;
     const controller = new AbortController();
     requestJson<Summary[]>(origin, endpoint, token, { signal: controller.signal })
       .then(rows => {
@@ -127,8 +134,8 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
   async function createDefault() {
     setCreating(true);
     try {
-      const board = await requestJson<SavedBoard>(origin, "/api/tier-lists/default", token, {
-        method: "POST", body: defaultBoard(archive),
+      const board = await requestJson<SavedBoard>(origin, defaultTierPath, token, {
+        method: "POST", body: defaultBoard(archive, t),
       });
       if (navigation.isFocused()) navigation.push("Lists", { kind, id: board.id });
     } catch (reason) {
@@ -142,16 +149,27 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
     <ScrollView contentContainerStyle={styles.content}>
       <Action label={tiers ? t("새 티어표 만들기") : t("새 리스트 만들기")}
         onPress={() => navigation.push("Lists", { kind, id: "new" })} />
+      {tiers && focused && transferScope && (
+        <GuestRecovery key={JSON.stringify([transferScope, pendingTransferKeys])} memberScope={transferScope} pendingKeys={pendingTransferKeys}
+          onOpen={guestTier => navigation.push("Lists", { kind, id: "new", guestTier })} />
+      )}
       {pending.map(item => (
         <View key={item.key} style={styles.card}>
           <Text style={styles.heading}>{item.draft.title.trim() || t("제목 없는 초안")}</Text>
-          <Text style={styles.muted}>{t("임시 보관 · {count}편 · 앱 종료 또는 로그아웃 시 삭제", { count: item.draft.items.length })}</Text>
+          <Text style={styles.muted}>
+            {item.guestTransfer
+              ? t("임시 보관 · {count}편 · 앱 종료 또는 로그아웃 시 로그인 전 원본만 남아요.", { count: item.draft.items.length })
+              : t("임시 보관 · {count}편 · 앱 종료 또는 로그아웃 시 삭제", { count: item.draft.items.length })}
+          </Text>
           <View style={styles.row}>
             <Chip label={t("이어서 편집")} onPress={() =>
               navigation.push("Lists", { kind, id: item.boardId, draftKey: item.key })} />
             <Chip label={t("초안 버리기")} onPress={() => Alert.alert(t("보관한 초안을 버릴까요?"), t("버린 초안은 복구할 수 없어요."), [
               { text: t("취소"), style: "cancel" },
-              { text: t("버리기"), style: "destructive", onPress: () => discard(item.key) },
+              { text: t("버리기"), style: "destructive", onPress: async () => {
+                await finishTransfer(transferScope, item.guestTransfer);
+                discard(item.key);
+              } },
             ])} />
           </View>
         </View>
@@ -166,7 +184,17 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
         {boards.map(board => (
           <Pressable key={board.id} accessibilityRole="button" style={styles.card}
             onPress={() => navigation.push("Lists", { kind, id: board.id })}>
+            {"ranks" in board ? (
+              <View style={styles.row}>
+                {board.ranks.map((rank, index) => (
+                  <Text key={rank.id} numberOfLines={1}
+                    style={[styles.rankPreview, { backgroundColor: rankColors[index % rankColors.length] }]}>{rank.name}</Text>
+                ))}
+              </View>
+            ) : <ListPosters posters={board.posters} />}
             <Text style={styles.heading}>{board.title}</Text>
+            {"description" in board && !!board.description && <Text style={styles.muted} numberOfLines={2}>{board.description}</Text>}
+            {"isDefault" in board && board.isDefault && <Text style={styles.label}>{t("기본 티어표")}</Text>}
             <Text style={styles.muted}>{t(listVisibilityLabels[board.visibility])} · {t("{count}편", { count: "movieCount" in board ? board.movieCount : board.itemCount })}</Text>
           </Pressable>
         ))}
@@ -187,25 +215,25 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const endpoint = isNew ? root : root + "/" + encodeURIComponent(id ?? "");
   const { revision: socialRevision } = useSocialRefresh();
   const focused = useIsFocused();
-  const [foreground, setForeground] = useState(AppState.currentState !== "background");
-  const canReadShared = focused && foreground;
   // 공유 링크는 게스트의 차단 관계도 확인한다. 편집과 저장에는 회원 토큰만 사용한다.
   const viewerToken = session?.access_token;
   const [loaded, setLoaded] = useState<{ board: SavedBoard; socialRevision: number }>();
   // 회원 차단 뒤 타인의 공유 내용은 재확인한다. 내가 편집 중인 초안은 유지한다.
-  const ownBoard = session && session.user.id === loaded?.board.ownerId;
-  const board = ownBoard || (canReadShared && loaded?.socialRevision === socialRevision) ? loaded?.board : undefined;
+  const ownBoard = Boolean(token && session && session.user.id === loaded?.board.ownerId);
+  const sharedAccessChecked = focused && loaded?.socialRevision === socialRevision;
+  const board = ownBoard || sharedAccessChecked ? loaded?.board : undefined;
   const guestEditing = !token && tiers && isNew;
   const resumedTier = isNew && tiers ? route.params.guestTier : undefined;
   const memberDrafts = useMemberDrafts();
   const [draftKey] = useState(() => isNew ? route.params.draftKey ?? randomUUID() : kind + "/" + id);
-  const [pending] = useState(() => token && !resumedTier
+  const pending = token && !resumedTier
     ? memberDrafts.drafts.find(item => item.key === draftKey && item.kind === kind && item.boardId === id)
-    : undefined);
+    : undefined;
+  const [viewingLatest, setViewingLatest] = useState(false);
   const [draft, setDraft] = useState<BoardDraft>(() => {
     if (pending && isNew) return pending.draft;
     if (resumedTier) return resumedTier;
-    return guestEditing ? makeGuestTier(archive) : makeDraft();
+    return guestEditing ? makeGuestTier(archive, t) : makeDraft();
   });
   const [dirty, setDirty] = useState(Boolean(resumedTier || (isNew && pending)));
   const [saving, setSaving] = useState(false);
@@ -216,15 +244,16 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const [conflicted, setConflicted] = useState(Boolean(isNew && pending?.conflicted));
   const [preview, setPreview] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
-  const sheet = useRef<ComponentRef<typeof View>>(null);
   const canWrite = Boolean(token && (isNew || ownBoard));
   const editable = editing && (canWrite || guestEditing) && !saving;
 
   const guestStorage = useGuestDraft(
     guestEditing ? guestDraftScope(origin, project, session?.user.id) : undefined,
     draft,
-    token ? resumedTier : undefined,
   );
+  const transferScope = token && session ? memberTransferScope(origin, project, session.user.id) : undefined;
+  const connectedTransfer = useGuestTransfer(transferScope, token ? resumedTier : undefined);
+  const guestTransfer = pending?.guestTransfer ?? connectedTransfer;
 
   usePreventRemove(dirty || saving || guestEditing, ({ data }) => {
     if (saving) return;
@@ -234,61 +263,86 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
     }
     Alert.alert(t("잠시 보관할까요?"), t("이 앱을 종료하거나 로그아웃하기 전까지 목록에서 이어서 편집할 수 있어요."), [
       { text: t("계속 편집"), style: "cancel" },
-      { text: t("초안 버리기"), style: "destructive", onPress: () => {
+      { text: t("초안 버리기"), style: "destructive", onPress: async () => {
+        await finishTransfer(transferScope, guestTransfer);
         memberDrafts.discard(draftKey);
         navigation.dispatch(data.action);
       } },
       { text: t("초안 보관"), onPress: () => {
         if (!canWrite || !id) return;
-        memberDrafts.retain({ key: draftKey, kind, boardId: id, revision: board?.revision, conflicted, draft });
+        memberDrafts.retain({ key: draftKey, kind, boardId: id, revision: board?.revision, conflicted, draft, guestTransfer });
         navigation.dispatch(data.action);
       } },
     ]);
   });
 
   useEffect(() => {
-    if (isNew || ownBoard) return;
-    // 다른 앱과 화면을 다녀온 사이 공유가 취소되면 재확인 전까지 영화 메모도 가린다.
-    function hideSharedBoard() {
-      setLoaded(undefined);
-      setPreview(false);
-      setError("");
-    }
-    const unsubscribe = navigation.addListener("blur", hideSharedBoard);
-    const subscription = AppState.addEventListener("change", state => {
-      if (state === "background") {
-        hideSharedBoard();
-        setForeground(false);
-      }
-      if (state === "active") setForeground(true);
-    });
-    return () => {
-      unsubscribe();
-      subscription.remove();
-    };
-  }, [navigation, ownBoard, isNew]);
-
-  useEffect(() => {
-    // 토큰 갱신으로 편집 중인 초안을 덮어쓰지 않는다.
-    if (isNew || ownBoard || !canReadShared) return;
-    const controller = new AbortController();
-    requestJson<SavedBoard>(origin, endpoint, viewerToken, { signal: controller.signal })
-      .then(response => {
-        if (controller.signal.aborted) return;
+    // 타인의 표만 권한을 재조회한다. 내 표를 편집할 때는 토큰이 갱신돼도 초안을 유지한다.
+    if (isNew || ownBoard || !focused) return;
+    const request = createVisibleRequest<SavedBoard>({
+      fetchData: signal => requestJson<SavedBoard>(origin, endpoint, viewerToken, { signal }),
+      describeError: reason => ({ message: failureMessage(reason), retryable: false }),
+      revalidateAccess: true,
+      publish(result) {
+        if (result.status !== "ready") {
+          setLoaded(undefined);
+          setPreview(false);
+          setError(result.status === "error" ? result.message : "");
+          return;
+        }
+        const response = result.data;
+        setError("");
         setLoaded({ board: response, socialRevision });
-        const restored = pending && resumeDraft(pending, response, session?.user.id);
+        const restored = !viewingLatest && pending ? resumeDraft(pending, response, session?.user.id) : undefined;
         setDraft(restored?.draft ?? makeDraft(response));
         if (restored) {
           setDirty(true);
           setEditing(true);
           setConflicted(restored.conflicted);
         }
-      })
-      .catch(reason => {
-        if (!controller.signal.aborted) setError(failureMessage(reason));
-      });
-    return () => controller.abort();
-  }, [isNew, ownBoard, canReadShared, origin, endpoint, viewerToken, attempt, socialRevision, pending, session?.user.id]);
+      },
+    });
+    // 복귀 시 접근을 다시 확인할 때까지 공유 메모와 이미지 미리보기를 모두 가린다.
+    const unsubscribeBlur = navigation.addListener("blur", () => request.changeVisibility(false));
+    const appState = AppState.addEventListener("change", state => {
+      request.changeVisibility(state === "active" && navigation.isFocused());
+    });
+    function refresh() {
+      if (AppState.currentState === "active" && navigation.isFocused()) void request.load();
+    }
+    const unsubscribeFocus = navigation.addListener("focus", refresh);
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    return () => {
+      unsubscribeBlur();
+      unsubscribeFocus();
+      appState.remove();
+      clearInterval(timer);
+      request.cancel();
+    };
+  }, [isNew, ownBoard, focused, navigation, origin, endpoint, viewerToken, attempt, socialRevision, pending, session?.user.id, viewingLatest]);
+
+  function openLatestAndKeepDraft() {
+    if (!ownBoard || !board || !conflicted || saving) return;
+    memberDrafts.retain({ key: draftKey, kind, boardId: board.id, revision: board.revision, conflicted, draft });
+    setViewingLatest(true);
+    setDirty(false);
+    setEditing(false);
+    setPicking(false);
+    setConflicted(false);
+    setLoaded(undefined);
+  }
+
+  function reopenConflict() {
+    if (!pending || !board) return;
+    const restored = resumeDraft(pending, board, session?.user.id);
+    if (!restored) return;
+    setViewingLatest(false);
+    setDraft(restored.draft);
+    setDirty(true);
+    setEditing(true);
+    setConflicted(restored.conflicted);
+  }
 
   function update(changes: Partial<BoardDraft>) {
     if (saving) return;
@@ -297,6 +351,13 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   }
 
   const cancelsGroupSharing = !tiers && !!board && board.visibility !== "private" && draft.visibility === "private";
+
+  function saveLabel() {
+    if (saving) return t("저장 중");
+    if (conflicted) return t("비공개 사본 저장");
+    if (guestEditing) return t("계정 연결하고 계속 편집");
+    return t("저장하기");
+  }
 
   function confirmSave() {
     if (cancelsGroupSharing && !conflicted) {
@@ -316,16 +377,30 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
     }
     Keyboard.dismiss();
     if (!token) {
-      if (guestEditing) guestStorage.connect(onConnectForTier);
+      if (guestEditing) {
+        setSaving(true);
+        try {
+          await guestStorage.connect(onConnectForTier);
+        } finally {
+          setSaving(false);
+        }
+      }
       return;
     }
     setSaving(true);
     try {
       const content = listContent(kind, conflicted ? { ...draft, visibility: "private" } : draft);
       const creating = isNew || conflicted;
-      const saved = await requestJson<SavedBoard>(origin, creating ? root : endpoint, token, {
-        method: creating ? "POST" : "PUT", body: creating ? content : { content, revision: board?.revision },
-      });
+      const saved = isNew && guestTransfer && !conflicted && "ranks" in content
+        ? await createTransferredTier(origin, token, content)
+        : await requestJson<SavedBoard>(origin, creating ? root : endpoint, token, {
+          method: creating ? "POST" : "PUT", body: creating ? content : { content, revision: board?.revision },
+        });
+      if (!saved) {
+        Alert.alert(t("다른 기기에서 기본 티어표를 만들었어요."), t("초안은 그대로 보관했어요. 다시 저장하면 별도의 티어표로 만들어요."));
+        return;
+      }
+      await finishTransfer(transferScope, guestTransfer);
       setDirty(false);
       memberDrafts.discard(draftKey);
       setConflicted(false);
@@ -377,11 +452,11 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
 
   const [rankEditorOpen, setRankEditorOpen] = useState(false);
   const tierDrag = useTierDrag({
-    enabled: tiers && editable && focused && foreground,
-    items: draft.items, ranks: draft.ranks, onSelect: setSelectedId,
+    enabled: tiers && editable && focused,
+    items: tiers ? draft.items : noTierItems, ranks: draft.ranks, onSelect: setSelectedId,
     onChange: items => update({ items }),
   });
-  const selected = draft.items.find(entry => entry.movie.id === selectedId);
+  const selected = selectedId ? draft.items.find(entry => entry.movie.id === selectedId) : undefined;
   const position = selected && getRankPosition(draft.items, selected);
   const isDefault = board && "isDefault" in board && board.isDefault;
   if (!board && !isNew) return (
@@ -398,9 +473,8 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       </> : <ActivityIndicator color="#ff4b21" />}
     </View>
   );
-  return (
-    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content}
-      {...(tiers ? tierDrag.scrollProps : {})}>
+  const header = (
+    <View style={styles.stack}>
       {editing ? <>
         <TextInput style={styles.input} placeholder={t("제목")} accessibilityLabel={t("제목")} maxLength={60}
           value={draft.title} editable={editable} onChangeText={title => update({ title })} />
@@ -435,16 +509,24 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
               : t("이 기기에만 임시 저장해요. 계정을 연결하면 이어서 편집하고 저장할 수 있어요.")}
           </Text>
         )}
-        {token && resumedTier && <Text style={styles.muted}>{t("로그인 전에 작성한 초안이에요. 공개 범위를 확인한 후 저장해 주세요.")}</Text>}
-        <Action disabled={saving} onPress={confirmSave}
-          label={saving ? t("저장 중") : conflicted ? t("비공개 사본 저장") : guestEditing ? t("계정 연결하고 계속 편집") : t("저장하기")} />
+        {token && guestTransfer && (
+          <Text style={styles.muted}>
+            {t("저장하거나 초안을 버릴 때까지 로그인 전 원본을 기기에 보관해요. 기본 티어표가 없으면 이 표가 기본이 되고 새로 별점을 남긴 영화도 추가돼요. 공개 범위를 확인해 주세요.")}
+          </Text>
+        )}
+        <Action disabled={saving} onPress={confirmSave} label={saveLabel()} />
+        {conflicted && !isNew && (
+          <Action secondary disabled={saving} label={t("초안 보관하고 최신본 열기")} onPress={openLatestAndKeepDraft} />
+        )}
         <Action secondary disabled={saving} label={picking ? t("영화 선택 마치기") : t("＋ 영화 추가")} onPress={() => setPicking(!picking)} />
         {picking && editable && (
           <ListPicker ranks={tiers ? draft.ranks : undefined} items={draft.items} onAdd={addMovies} onRemove={removeMovie} />
         )}
       </> : (
         <View style={styles.row}>
-          {canWrite && !saving && <Chip label={t("편집")} onPress={() => setEditing(true)} />}
+          {canWrite && !saving && (viewingLatest
+            ? <Chip label={t("보관한 초안 계속 편집")} onPress={reopenConflict} />
+            : <Chip label={t("편집")} onPress={() => setEditing(true)} />)}
           {board && board.visibility !== "private" && (
             <Chip label={t("링크 공유")} onPress={() => {
               void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => Alert.alert(t("링크를 공유하지 못했어요.")));
@@ -453,11 +535,10 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
           {tiers ? (
             draft.items.some(item => item.rankId !== null) && <Chip label={t("이미지 저장")} onPress={() => setPreview(true)} />
           ) : (
-            <Chip label={t("이미지 공유")} onPress={() => {
-              void shareImage(sheet).catch(() => Alert.alert(t("이미지를 공유하지 못했어요.")));
-            }} />
+            <Chip label={t("이미지 공유")} onPress={() => setPreview(true)} />
           )}
           {preview && tiers && <ListImagePreview tier={draft} origin={origin} owner={board?.ownerName} onClose={() => setPreview(false)} />}
+          {preview && !tiers && <FilmListSharePreview draft={draft} origin={origin} owner={board?.ownerName} onClose={() => setPreview(false)} />}
         </View>
       )}
       {!editing && board && !ownBoard && (
@@ -471,7 +552,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
           )}
         </AccountBoundary>
       )}
-      {!editing && token && board && canManageExposure(board, session?.user.id) && (
+      {!editing && !viewingLatest && token && board && canManageExposure(board, session?.user.id) && (
         <ListExposure
           key={board.id + ":" + board.revision}
           list={board}
@@ -486,7 +567,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
           <Chip label={rankEditorOpen ? t("수정 완료") : t("티어 수정")} onPress={() => setRankEditorOpen(open => !open)} />
           {draft.ranks.length < 20 && <Chip label={t("＋ 티어 추가")} onPress={() => {
             setRankEditorOpen(true);
-            update({ ranks: [...draft.ranks, { id: randomUUID(), name: "새 등급" }] });
+            update({ ranks: [...draft.ranks, { id: randomUUID(), name: t("새 등급") }] });
           }} />}
         </View>
       )}
@@ -535,31 +616,30 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       {editing && <Text style={styles.muted}>{tiers
         ? t("포스터를 길게 눌러 옮기세요. 한 번 누르면 등급과 순서를 바꿀 수 있어요.")
         : t("영화를 누르면 메모와 순서를 바꿀 수 있어요.")}</Text>}
-      {(!tiers || !editing) && <View ref={sheet} collapsable={false} style={styles.card}>
+      {(!tiers || !editing) && <View style={styles.card}>
         <Text style={styles.label}>MOVIEMO　/　{draft.items.length} FILMS</Text>
         <Text style={styles.heading}>{draft.title || (tiers ? t("새 티어표") : t("새 리스트"))}</Text>
         {board && <Text style={styles.muted}>{board.ownerName} · {t(listVisibilityLabels[draft.visibility])}</Text>}
         {Boolean(draft.description) && <Text style={styles.muted}>{draft.description}</Text>}
-        {!tiers && <View style={styles.line}>
-          {draft.items.map(item => (
-            <Pressable key={item.movie.id} style={styles.film}
-              onPress={() => editing ? setSelectedId(item.movie.id) : navigation.push("Movie", { id: item.movie.id })}>
-              <Poster movie={item.movie} origin={origin} style={styles.poster} />
-              <View style={styles.flex}>
-                <Text style={styles.name} numberOfLines={4}>{item.movie.title}</Text>
-                {!!item.note && <Text style={styles.muted}>{item.note}</Text>}
-              </View>
-            </Pressable>
-          ))}
-        </View>}
       </View>}
-      {tiers && <TierBoard drag={tierDrag} origin={origin} disabled={saving}
-        onDetails={id => navigation.push("Movie", { id })} />}
-      {canWrite && !editing && !isDefault &&
-        <Action secondary disabled={saving} label={tiers ? t("티어표 삭제") : t("리스트 삭제")}
-          onPress={() => Alert.alert(t("정말 삭제할까요?"), draft.title, [
-            { text: t("취소"), style: "cancel" }, { text: t("삭제"), style: "destructive", onPress: remove },
-          ])} />}
+    </View>
+  );
+  const deleteAction = canWrite && !editing && !isDefault && !viewingLatest ? (
+    <Action secondary disabled={saving} label={tiers ? t("티어표 삭제") : t("리스트 삭제")}
+      onPress={() => Alert.alert(t("정말 삭제할까요?"), draft.title, [
+        { text: t("취소"), style: "cancel" }, { text: t("삭제"), style: "destructive", onPress: remove },
+      ])} />
+  ) : undefined;
+  if (!tiers) return (
+    <FilmListGallery header={header} footer={deleteAction} items={draft.items} origin={origin}
+      onPress={id => editing ? setSelectedId(id) : navigation.push("Movie", { id })} />
+  );
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content}
+      {...tierDrag.scrollProps}>
+      {header}
+      <TierBoard drag={tierDrag} origin={origin} disabled={saving} onDetails={id => navigation.push("Movie", { id })} />
+      {deleteAction}
     </ScrollView>
   );
 }
@@ -576,9 +656,10 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   card: { borderRadius: 18, backgroundColor: colors.card, padding: 16, gap: 12 },
   input: { minHeight: 48, fontSize: 16, padding: 12, borderRadius: 12, borderColor: colors.border, borderWidth: 1, color: colors.text, backgroundColor: colors.card },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  line: { gap: 8, borderTopWidth: 1, paddingTop: 12, borderColor: colors.border },
+  stack: { gap: 14 },
   rankInput: { minWidth: 100, flexGrow: 1 },
-  film: { width: "100%", flexDirection: "row", alignItems: "center", gap: 12 },
-  poster: { width: 66, borderRadius: 8 },
-  name: { fontSize: 14, color: colors.text, fontWeight: "700" },
+  rankPreview: {
+    minWidth: 30, maxWidth: "100%", paddingVertical: 6, paddingHorizontal: 8, borderRadius: 6,
+    color: "#292929", fontSize: 13, fontWeight: "800", textAlign: "center",
+  },
 }));

@@ -8,9 +8,9 @@ import { ScreenHint } from "../onboarding/screen-hint";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { ArchiveEmpty, ArchiveHeading } from "./archive-heading";
 import { CollectionControls, CollectionTabs, type CollectionFilters } from "./collection-controls";
-import { collectionPage, type CollectionPageRow } from "./collection-page";
-import { CollectionRecord } from "./collection-record";
-import { Empty, LoadNotice, useUiStyles } from "./components";
+import { collectionPage, countRecordedMovies, type CollectionPageRow } from "./collection-page";
+import { CollectionRecord, CollectionRowsPlaceholder } from "./collection-record";
+import { Empty, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
 import { useArchive } from "./context";
 import { collectionRows, matchesQuery } from "./model";
 
@@ -89,7 +89,8 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
   const list = useRef<FlatList<CollectionPageRow>>(null);
   const resultsOffset = useRef(0);
   const { order, query, pageSize, repeatOnly } = filters;
-  const rows = useMemo(() => collectionRows(archive, order, false, filter), [archive, order, filter]);
+  const rows = useMemo(() => ready ? collectionRows(archive, order, false, filter) : [], [ready, archive, order, filter]);
+  const totalMovies = useMemo(() => countRecordedMovies(archive.logs), [archive.logs]);
   const repeatCount = useMemo(() => rows.filter(row => row.entries.length > 1).length, [rows]);
   const visible = useMemo(() => rows.filter(row => {
     if (repeatOnly && row.entries.length < 2) return false;
@@ -147,7 +148,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
           <ArchiveHeading label={"03 / COLLECTED BY " + (profileName?.toUpperCase() || t("나의 계정"))}
             title={t("나의 영화")} emphasis={t("컬렉션.")}
             description={ready
-              ? t("좋아하는 만큼, 나만의 순서로. {count}편의 취향이 모였어요.", { count: rows.length })
+              ? t("좋아하는 만큼, 나만의 순서로. {count}편의 취향이 모였어요.", { count: totalMovies })
               : t("좋아하는 만큼, 나만의 순서로. …편의 취향이 모였어요.")}>
             {onAddMovie && (
               <View style={showHint && styles.hidden}>
@@ -164,25 +165,33 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
               </Pressable>
             </View>
           )}
-          {(!ready || error) && <LoadNotice loading={loading} error={error} refresh={refresh} />}
-          {ready && (
-            <>
+          {(ready || loading) && (
+            <View pointerEvents={ready ? "auto" : "none"} accessibilityElementsHidden={!ready}
+              importantForAccessibility={ready ? "auto" : "no-hide-descendants"}>
               <CollectionControls filters={filters} repeatCount={repeatCount} onChange={changeFilters} />
-              <View onLayout={event => { resultsOffset.current = event.nativeEvent.layout.y; }}>
-                <Text accessibilityLiveRegion="polite" style={styles.resultCount}>
-                  {visible.length > 0
-                    ? t("전체 {total, number}편 중 {first}–{last}편 · {page} / {pages} 페이지", {
-                        total: visible.length,
-                        first: page.start + 1,
-                        last: page.start + page.rows.length,
-                        page: page.currentPage,
-                        pages: page.totalPages,
-                      })
-                    : t("전체 {itemCount}편", { itemCount: 0 })}
-                </Text>
-                {visible.length > 0 && !page.rows[0].heading && <View style={styles.rule} />}
-              </View>
-            </>
+            </View>
+          )}
+          {(!ready || error) && (
+            <LoadNotice loading={!ready && loading} error={error} refresh={refresh}>
+              <SkeletonBlock style={{ width: "60%", marginTop: 24, height: 23, marginBottom: 4 }} />
+              <CollectionRowsPlaceholder grouped={order === "watched" || order === "recorded"} />
+            </LoadNotice>
+          )}
+          {ready && (
+            <View onLayout={event => { resultsOffset.current = event.nativeEvent.layout.y; }}>
+              <Text accessibilityLiveRegion="polite" style={styles.resultCount}>
+                {visible.length > 0
+                  ? t("전체 {total, number}편 중 {first}–{last}편 · {page} / {pages} 페이지", {
+                      total: visible.length,
+                      first: page.start + 1,
+                      last: page.start + page.rows.length,
+                      page: page.currentPage,
+                      pages: page.totalPages,
+                    })
+                  : t("전체 {itemCount}편", { itemCount: 0 })}
+              </Text>
+              {visible.length > 0 && !page.rows[0].heading && <View style={styles.rule} />}
+            </View>
           )}
         </View>
       )}

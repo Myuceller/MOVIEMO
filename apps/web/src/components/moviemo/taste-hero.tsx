@@ -15,7 +15,7 @@ import type { Movie } from "@/types/movie";
 import { MIN_RATINGS_FOR_INSIGHTS, type DiscoveryHero } from "@/types/discovery";
 import { Modal } from "./ui";
 import { GlassFigure } from "./glass-figure";
-import { localizeTasteCards } from "./taste-labels";
+import { localizeTasteCards } from "@/lib/taste-labels";
 import { SampleTasteCard, TasteHeroFrame } from "./taste-hero-frame";
 import { TasteRecommendationsSkeleton } from "./taste-recommendations-layout";
 import type { WatchlistControls } from "./recommendation-items";

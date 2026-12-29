@@ -9,6 +9,15 @@ import type {
 
 import { themes } from "@moviemo/domain";
 
+// 게스트가 같은 ID로 계정을 연결해도 초안과 기록 저장소는 회원용으로 다시 만든다.
+export function archiveSessionKey(
+  origin: string,
+  project: string | undefined,
+  user: { id: string; is_anonymous?: boolean } | undefined,
+) {
+  return JSON.stringify([origin, project, user?.id, user?.is_anonymous === true]);
+}
+
 // 서버의 strict 영화 스키마에 맞춰 검색 결과나 추천 카드에 붙은 부가 필드를 제외한다.
 export function toArchiveMovie(movie: Movie | MovieDetail, catalog: ArchiveMovie[]): ArchiveMovie {
   const existing = catalog.find(item => item.id === movie.id);
@@ -124,6 +133,11 @@ export function collectionRows(
     if (order === "watched") return right.log.watchedOn.localeCompare(left.log.watchedOn) || newest;
     return newest;
   });
+}
+
+export function matchesDiscoveryQuery(movie: Movie & { director?: string | null }, query: string) {
+  const term = query.trim().toLowerCase();
+  return !term || `${movie.title} ${movie.originalTitle} ${movie.director ?? ""}`.toLowerCase().includes(term);
 }
 
 export function matchesQuery(movie: Movie, entries: FilmLog[], query: string, genreLabel?: (genre: string) => string) {

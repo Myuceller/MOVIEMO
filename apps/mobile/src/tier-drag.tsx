@@ -10,13 +10,12 @@ import { Poster } from "./archive/components";
 import type { BoardEntry } from "./list-model";
 import {
   captionHeight, findTierTarget, groupTierRows, holdDurationMs, labelWidth, movementThreshold,
-  moveTierEntry, tierScrollStep, tileGap, tileWidth, type TierTarget,
+  moveTierEntry, rankColors, tierPreviewSlots, tierScrollStep, tileGap, tileWidth, type TierTarget,
 } from "./tier-drag-model";
-
-const rankColors = ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"];
 
 interface Gesture {
   entry: BoardEntry;
+  sourceHeight?: number;
   startX: number;
   startY: number;
   x: number;
@@ -49,7 +48,7 @@ export function useTierDrag({ enabled, items, ranks, onChange, onSelect }: TierD
   const scrollY = useRef(0);
   const contentHeight = useRef(0);
   const [pointer] = useState(() => new Animated.ValueXY());
-  const [preview, setPreview] = useState<{ entry: BoardEntry; target: TierTarget | null }>();
+  const [preview, setPreview] = useState<Pick<Gesture, "entry" | "target" | "sourceHeight">>();
 
   const cancel = useCallback(() => {
     const current = gesture.current;
@@ -77,14 +76,14 @@ export function useTierDrag({ enabled, items, ranks, onChange, onSelect }: TierD
     const y = current.y - current.boardTop + scrollY.current;
     pointer.setValue({ x: x - tileWidth / 2, y: y - tileWidth / 2 });
     if (current.y < current.viewportTop || current.y >= current.viewportTop + current.viewportHeight) return null;
-    return findTierTarget(rows, rowFrames.current, x, y);
+    return findTierTarget(rows, rowFrames.current, x, y, current);
   }
 
   function refreshPreview(current: Gesture) {
     const target = locate(current);
     if (current.target?.rankId !== target?.rankId || current.target?.slot !== target?.slot) {
       current.target = target;
-      setPreview({ entry: current.entry, target });
+      setPreview({ entry: current.entry, target, sourceHeight: current.sourceHeight });
     }
   }
 
@@ -119,8 +118,9 @@ export function useTierDrag({ enabled, items, ranks, onChange, onSelect }: TierD
       if (gesture.current !== current || !Number.isFinite(current.boardTop) || !current.viewportHeight) return;
       Keyboard.dismiss();
       current.active = true;
+      current.sourceHeight = rowFrames.current.get(entry.rankId)?.height;
       current.target = locate(current);
-      setPreview({ entry, target: current.target });
+      setPreview({ entry, target: current.target, sourceHeight: current.sourceHeight });
       autoScroll(current);
     }, holdDurationMs);
   }
@@ -203,17 +203,24 @@ export function TierBoard({ origin, drag, onDetails, disabled }: TierBoardProps)
           const { rankId, entries } = row;
           const rankName = rankId === null ? t("미분류") : row.name;
           const target = preview?.target?.rankId === rankId ? preview.target : null;
+          const source = preview?.target && preview.entry.rankId === rankId;
           const color = rankId === null ? "#f1f1f3" : rankColors[rowIndex % rankColors.length];
           return (
-            <View key={rankId ?? "unranked"} style={[styles.row, target && styles.target]}
+            <View key={rankId ?? "unranked"}
+              style={[styles.row, target && styles.target, source && { minHeight: preview.sourceHeight }]}
               onLayout={event => recordRowLayout(rankId, event.nativeEvent.layout)}>
               <View style={[styles.rank, { backgroundColor: color }]}>
                 <Text style={styles.rankName} numberOfLines={3} adjustsFontSizeToFit>{rankName || "—"}</Text>
               </View>
-              {!entries.length && (
-                <Text style={[styles.empty, target && styles.highlight]}>{target ? t("여기에 놓기") : t("비어 있어요")}</Text>
+              {!target && (!entries.length || (source && entries.length === 1)) && (
+                <Text style={styles.empty}>{t("비어 있어요")}</Text>
               )}
-              {entries.map((entry, index) => {
+              {tierPreviewSlots(row, target).map((entry, index) => {
+                if (!entry) return (
+                  <View key="drop-slot" pointerEvents="none" style={[styles.tile, styles.dropSlot]}>
+                    <Text style={styles.highlight}>{t("놓기")}</Text>
+                  </View>
+                );
                 const { movie } = entry;
                 const tile = (
                   <View pointerEvents="none" style={[styles.tile, preview?.entry === entry && styles.source]}>
@@ -227,13 +234,10 @@ export function TierBoard({ origin, drag, onDetails, disabled }: TierBoardProps)
                 );
                 return (
                   <View key={movie.id} accessible accessibilityRole="button" accessibilityLabel={movie.title}
+                    style={source && preview.entry === entry ? styles.dragSource : undefined}
                     accessibilityHint={t("{name} {position}번째, 누르면 등급과 순서를 바꿀 수 있어요.", { name: rankName, position: index + 1 })}
                     {...responder(entry)}>
                     {tile}
-                    {target?.slot === index && <View pointerEvents="none" style={[styles.marker, { left: -4 }]} />}
-                    {target?.slot === entries.length && index === entries.length - 1 && (
-                      <View pointerEvents="none" style={[styles.marker, { right: -4 }]} />
-                    )}
                   </View>
                 );
               })}
@@ -269,7 +273,8 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   name: { fontSize: 12, fontWeight: "600", lineHeight: 14, color: colors.text, paddingHorizontal: 3, textAlign: "center", marginVertical: "auto" },
   empty: { paddingHorizontal: 6, lineHeight: 42, color: colors.muted, fontSize: 12 },
   highlight: { color: colors.accentText, fontWeight: "700" },
-  marker: { width: 3, borderRadius: 2, position: "absolute", top: 0, bottom: 0, backgroundColor: colors.accent },
+  dragSource: { position: "absolute", opacity: 0 },
+  dropSlot: { alignItems: "center", borderWidth: 2, borderStyle: "dashed", borderColor: colors.accent },
   source: { opacity: 0.3 },
   ghost: { position: "absolute", left: 0, top: 0, borderRadius: 6, boxShadow: "0 9px 18px #0005", elevation: 12 },
 }));

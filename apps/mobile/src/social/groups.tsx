@@ -5,12 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { BackHandler, Image, Pressable, Text, TextInput, View } from "react-native";
 import { fromByteArray } from "base64-js";
+import { findAchievement } from "@moviemo/domain";
 import type {
   GroupAction, GroupDetail, GroupMovieCategory, GroupOverview, SocialList,
 } from "@moviemo/types";
 import { socialQuery, toggleSelection } from "./model";
 import { pickPhoto } from "./photo";
 import { GroupPolls } from "./polls";
+import { DirectoryPlaceholder, GroupPlaceholder, InvitePlaceholder } from "./placeholders";
 import { needsMyVote } from "./profile-model";
 import { ReportAction } from "./report";
 import { SafetyActions } from "./safety";
@@ -51,8 +53,8 @@ function GroupPhoto({ group, size }: { group: GroupDetail["group"]; size?: numbe
   return <Avatar name={group.name} uri={group.hasPhoto ? uri : undefined} size={size} />;
 }
 
-function InviteFriends({ excluded, selected, onSelect }: {
-  excluded: string[];
+function InviteFriends({ membership, selected, onSelect }: {
+  membership?: ReadonlyMap<string, string>;
   selected: string[];
   onSelect: (ids: string[]) => void;
 }) {
@@ -70,22 +72,35 @@ function InviteFriends({ excluded, selected, onSelect }: {
           setPage(1);
         }}
       />
-      <Resource<SocialList> path={socialQuery("friends", query, page)}>
+      <Resource<SocialList> path={socialQuery("friends", query, page)} placeholder={<InvitePlaceholder />}>
         {({ users, hasNext }) => (
           <>
-            <View style={styles.wrap}>
-              {users.filter(person => !excluded.includes(person.id)).map(person => (
-                <Action
-                  key={person.id}
-                  label={person.displayName}
-                  selected={selected.includes(person.id)}
-                  disabled={selected.length >= 100 && !selected.includes(person.id)}
-                  onPress={() => onSelect(toggleSelection(selected, person.id))}
-                />
-              ))}
-              {users.every(person => excluded.includes(person.id)) && (
-                <Text style={styles.caption}>{t("이 페이지에 초대 가능한 친구가 없어요.")}</Text>
-              )}
+            <View style={styles.stack}>
+              {!users.length && <Text style={styles.caption}>{t("초대할 친구가 없어요.")}</Text>}
+              {users.map(person => {
+                const status = membership?.get(person.id);
+                const checked = selected.includes(person.id);
+                const disabled = !!status || (selected.length >= 100 && !checked);
+                return (
+                  <Pressable
+                    key={person.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ disabled, checked }}
+                    disabled={disabled}
+                    onPress={() => onSelect(toggleSelection(selected, person.id))}
+                    style={[styles.row, { minHeight: 56 }]}
+                  >
+                    <Avatar name={person.displayName} uri={person.avatarUrl} titleId={person.equippedTitle} animate={false} />
+                    <View style={styles.grow}>
+                      <Text style={styles.label}>{person.displayName}</Text>
+                      <Text style={styles.caption}>{t(findAchievement(person.equippedTitle).title)}</Text>
+                    </View>
+                    <Text style={checked ? styles.accent : styles.caption}>
+                      {status ?? (checked ? t("✓ 선택됨") : t("선택하기"))}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             <Pager page={page} hasNext={hasNext} onPage={setPage} />
           </>
@@ -131,7 +146,7 @@ function CreateGroup({ onOpen }: { onOpen: (id: string) => void }) {
         <Action label={t("그룹 사진 선택")} onPress={choosePhoto} />
         {photoBase64 && <Action label={t("지우기")} onPress={() => setPhotoBase64(undefined)} />}
       </View>
-      <InviteFriends selected={invitees} excluded={[]} onSelect={setInvitees} />
+      <InviteFriends selected={invitees} onSelect={setInvitees} />
       <Action label={t("그룹 만들기")} primary onPress={create} disabled={!name.trim() || saving} />
     </View>
   );
@@ -158,7 +173,7 @@ export function GroupDirectory({ onOpen, onChange, revision }: {
   }
   return (
     <>
-      <Resource<GroupOverview> key={revision} path="/api/groups" refreshWhileVisible>
+      <Resource<GroupOverview> key={revision} path="/api/groups" refreshWhileVisible placeholder={<DirectoryPlaceholder groups />}>
         {({ groups, invitations }) => (
           <>
             <View style={styles.row}>
@@ -215,6 +230,9 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
   const { userId } = useAccount();
   const [invitees, setInvitees] = useState<string[]>([]);
   const { group, members, pendingInvites } = detail;
+  const membership = new Map(members.map(member => [member.id, t("이미 멤버")]));
+  for (const invite of pendingInvites) membership.set(invite.id, t("초대 보냄"));
+  const availableInvitees = invitees.filter(id => !membership.has(id));
   const owner = group.ownerId === userId;
   const groupId = group.id;
 
@@ -270,15 +288,15 @@ function GroupMembers({ detail, saving, onSubmit }: GroupControls) {
       {owner ? (
         <>
           <InviteFriends
-            excluded={[...members, ...pendingInvites].map(item => item.id)}
-            selected={invitees}
+            membership={membership}
+            selected={availableInvitees}
             onSelect={setInvitees}
           />
           <Action
             label={t("선택한 친구 초대")}
             primary
-            disabled={!invitees.length || saving}
-            onPress={() => onSubmit({ action: "invite", groupId, invitees })}
+            disabled={!availableInvitees.length || saving}
+            onPress={() => onSubmit({ action: "invite", groupId, invitees: availableInvitees })}
           />
         </>
       ) : (
@@ -334,7 +352,12 @@ export function GroupPage({ groupId, onLeave }: { groupId: string; onLeave: () =
 
   return (
     <Page>
-      <Resource<GroupDetail> key={revision} path={"/api/groups?id=" + encodeURIComponent(groupId)} refreshWhileVisible>
+      <Resource<GroupDetail>
+        key={revision}
+        path={"/api/groups?id=" + encodeURIComponent(groupId)}
+        refreshWhileVisible
+        placeholder={<GroupPlaceholder section={section} members={showMembers} />}
+      >
         {detail => (
           <>
             <View style={styles.row}>

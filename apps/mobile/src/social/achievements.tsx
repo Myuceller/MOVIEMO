@@ -16,7 +16,8 @@ import {
   achievementProgressValue, filterTitles, hasCurrentCatalog, titleFilters, type TitleFilter,
 } from "./profile-model";
 import { useAccount, useMutation } from "./requests";
-import { Action, Avatar, IconButton, Loading, useSocialStyles } from "./ui";
+import { TitlePlaceholder } from "./placeholders";
+import { Action, Avatar, IconButton, useSocialStyles } from "./ui";
 
 type Viewer = { avatarUrl: string | null; name: string };
 const batchSize = 24;
@@ -159,7 +160,7 @@ export function TitleGallery({ userId, onEquipped, ...viewer }: Viewer & {
           }} />
         </View>
       )}
-      {!collection && !error && <Loading />}
+      {!collection && !error && <TitlePlaceholder />}
       {collection && <GalleryContent {...viewer} collection={collection} onEquip={handleEquip} />}
     </>
   );
@@ -225,7 +226,7 @@ function GalleryContent({ collection, onEquip, ...viewer }: Viewer & {
           setVisibleCount(batchSize);
         }}
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      <View style={styles.wrap}>
         {titleFilters.map(option => (
           <Action
             key={option}
@@ -237,7 +238,7 @@ function GalleryContent({ collection, onEquip, ...viewer }: Viewer & {
             }}
           />
         ))}
-      </ScrollView>
+      </View>
       {!!notice && <Text accessibilityLiveRegion="polite" style={styles.accent}>{notice}</Text>}
       <Text style={styles.caption}>
         {matches.length ? t("{count}개 도전과제 · {visible}개 표시", { count: matches.length, visible: Math.min(visibleCount, matches.length) }) : t("조건에 맞는 도전과제가 없어요.")}
