@@ -1,3 +1,5 @@
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import {
   createContext, useContext, useEffect, useRef, useState,
   type ReactNode,
@@ -41,9 +43,10 @@ export function useAccount() {
 }
 
 function messageForError(error: unknown) {
-  if (!(error instanceof ApiError)) return "네트워크 연결을 확인한 뒤 다시 시도해 주세요.";
-  if (error.status === 401) return "인증 시간이 만료됐어요. 계정을 다시 연결해 주세요.";
-  if (error.status === 429) return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
+  const t = getTranslator(getClientLocale());
+  if (!(error instanceof ApiError)) return t("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+  if (error.status === 401) return t("인증 시간이 만료됐어요. 계정을 다시 연결해 주세요.");
+  if (error.status === 429) return t("요청이 많아요. 잠시 후 다시 시도해 주세요.");
   return error.message;
 }
 
@@ -75,6 +78,7 @@ export function Resource<T>(props: ResourceProps<T>) {
 function Request<T>({
   path, memberTokenOnly, placeholder, children, onRetry, refreshWhileVisible,
 }: ResourceProps<T> & { onRetry: () => void }) {
+  const { t } = useI18n();
   const styles = useSocialStyles();
   const account = useAccount();
   const { origin } = account;
@@ -128,7 +132,7 @@ function Request<T>({
     return (
       <View style={styles.center}>
         <Text accessibilityRole="alert" style={styles.caption}>{result.message}</Text>
-        <Action label="다시 시도" onPress={onRetry} />
+        <Action label={t("다시 시도")} onPress={onRetry} />
       </View>
     );
   }
@@ -141,6 +145,7 @@ function Request<T>({
 }
 
 export function useMutation() {
+  const { t } = useI18n();
   const { origin, token } = useAccount();
   const active = useRef<AbortController | null>(null);
   const [saving, setSaving] = useState(false);
@@ -169,7 +174,7 @@ export function useMutation() {
       onSuccess?.();
       return data;
     } catch (error) {
-      if (!controller.signal.aborted) Alert.alert("저장하지 못했어요", messageForError(error));
+      if (!controller.signal.aborted) Alert.alert(t("저장하지 못했어요"), messageForError(error));
     } finally {
       if (!controller.signal.aborted) setSaving(false);
       active.current = null;

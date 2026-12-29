@@ -1,3 +1,5 @@
+import { defineMessage, getTranslator } from "@moviemo/i18n";
+import { getClientLocale } from "@moviemo/i18n/store";
 import { signupDocuments } from "@moviemo/domain/signup-documents";
 import type { Session } from "@supabase/supabase-js";
 import { ApiError, requestJson } from "../native-api";
@@ -66,18 +68,20 @@ export async function prepareMembership(
   return status;
 }
 
-export const withdrawalPhrase = "회원 탈퇴";
+export const withdrawalPhrase = defineMessage("회원 탈퇴");
 
 export async function withdrawMember(
   origin: string, member: MemberCredentials, confirmation: string, requestUnlinkCode?: () => Promise<string | null>,
 ) {
   requireMember(member);
-  if (confirmation !== withdrawalPhrase) throw authFailure("CONFIRMATION_REQUIRED");
+  // 입력한 언어의 문구를 먼저 검증하고, 서버에는 기존 확인 값을 보낸다.
+  const expectedPhrase = getTranslator(getClientLocale())(withdrawalPhrase);
+  if (!expectedPhrase || confirmation !== expectedPhrase) throw authFailure("CONFIRMATION_REQUIRED");
   const appleAuthorizationCode = await requestUnlinkCode?.();
   if (appleAuthorizationCode === null) return "cancelled";
   const result = await requestJson<{ status: string } | undefined>(origin, "/api/account", member.access_token, {
     method: "DELETE",
-    body: { expectedUserId: member.user.id, confirmation, appleAuthorizationCode },
+    body: { expectedUserId: member.user.id, confirmation: withdrawalPhrase, appleAuthorizationCode },
   });
   if (result === undefined) return "deleted";
   if (result?.status === "cleanup_pending") return "cleanup_pending";

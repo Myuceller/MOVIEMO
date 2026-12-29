@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import Feather from "@expo/vector-icons/Feather";
 import {
@@ -32,10 +33,11 @@ type FilmsPageProps = {
 
 type CatalogState =
   | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; result: MovieListResponse };
+  | { status: "error"; key: string; message: string }
+  | { status: "ready"; key: string; result: MovieListResponse };
 
 export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, onRecord, onProfile }: FilmsPageProps) {
+  const { locale, region, t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const { session } = useAuth();
@@ -47,7 +49,11 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
   const isWide = width > 760;
   const [searchInput, setSearchInput] = useState(query);
   const [attempt, setAttempt] = useState(0);
-  const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
+  const requestKey = JSON.stringify([baseUrl, query, page, region, locale]);
+  const [response, setResponse] = useState<CatalogState>({ status: "loading" });
+  const catalog: CatalogState = response.status === "loading" || response.key === requestKey
+    ? response
+    : { status: "loading" };
   const pendingQuery = searchInput.trim();
   const waiting = pendingQuery !== query;
 
@@ -55,7 +61,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
     if (!waiting) return;
     const timer = setTimeout(() => {
       setMoviesOnly(false);
-      setCatalog({ status: "loading" });
+      setResponse({ status: "loading" });
       onSearch(pendingQuery);
     }, 350);
     return () => clearTimeout(timer);
@@ -70,7 +76,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
       try {
         const result = await loadMovies({ baseUrl, query, page, scope: "korea", signal });
         if (!signal.aborted) {
-          setCatalog({ status: "ready", result });
+          setResponse({ status: "ready", key: requestKey, result });
         }
       } catch (error) {
         if (signal.aborted) {
@@ -78,17 +84,17 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
         }
         const message = error instanceof Error && error.name === "Error"
           ? error.message
-          : "영화를 불러오지 못했어요. 연결 상태를 확인해 주세요.";
-        setCatalog({ status: "error", message });
+          : t("영화를 불러오지 못했어요. 연결 상태를 확인해 주세요.");
+        setResponse({ status: "error", key: requestKey, message });
       }
     }
 
     void loadPage();
     return () => request.abort();
-  }, [baseUrl, query, page, attempt, unified, waiting]);
+  }, [baseUrl, query, page, attempt, unified, waiting, requestKey, t]);
 
   function handleRetry() {
-    setCatalog({ status: "loading" });
+    setResponse({ status: "loading" });
     setAttempt((previousAttempt) => previousAttempt + 1);
   }
 
@@ -100,7 +106,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
       handleRetry();
       return;
     }
-    setCatalog({ status: "loading" });
+    setResponse({ status: "loading" });
     onSearch(nextQuery);
   }
 
@@ -109,9 +115,9 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
       <View style={styles.form}>
         <Feather name="search" size={18} color={colors.muted} />
         <TextInput
-          accessibilityLabel={token ? "영화, 인물, 유저 검색" : "영화 검색"}
+          accessibilityLabel={token ? t("영화, 인물, 유저 검색") : t("영화 검색")}
           style={styles.input}
-          placeholder={token ? "영화, 인물, 유저 검색" : "영화 제목 검색"}
+          placeholder={token ? t("영화, 인물, 유저 검색") : t("영화 제목 검색")}
           placeholderTextColor={colors.muted}
           value={searchInput}
           maxLength={100}
@@ -122,21 +128,21 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="검색"
+          accessibilityLabel={t("검색")}
           onPress={handleSearch}
           style={({ pressed }) => [styles.searchButton, pressed && styles.pressed]}
         >
           <Feather name="arrow-right" size={19} color={colors.onAction} />
         </Pressable>
       </View>
-      {!waiting && !query && <Text accessibilityRole="header" style={styles.title}>다음 장면을 골라볼까요?</Text>}
+      {!waiting && !query && <Text accessibilityRole="header" style={styles.title}>{t("다음 장면을 골라볼까요?")}</Text>}
       {!waiting && unified && token && (
         <MemberSearch key={JSON.stringify([socialRevision, attempt, query])} origin={baseUrl} query={query} token={token}
           onRecord={onRecord} onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />
       )}
-      {!waiting && token && query.length > 60 && <Text style={styles.message}>60자가 넘는 검색어는 영화만 검색해요.</Text>}
+      {!waiting && token && query.length > 60 && <Text style={styles.message}>{t("60자가 넘는 검색어는 영화만 검색해요.")}</Text>}
       {(waiting || (!unified && catalog.status === "loading")) && (
-        <ActivityIndicator accessibilityLabel="영화 목록 불러오는 중" color={colors.accent} />
+        <ActivityIndicator accessibilityLabel={t("영화 목록 불러오는 중")} color={colors.accent} />
       )}
       {!waiting && !unified && catalog.status === "error" && (
         <View style={styles.error}>
@@ -146,21 +152,21 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
             onPress={handleRetry}
             style={({ pressed }) => [styles.pageLink, pressed && styles.pressed]}
           >
-            <Text style={styles.pageLabel}>다시 시도</Text>
+            <Text style={styles.pageLabel}>{t("다시 시도")}</Text>
           </Pressable>
         </View>
       )}
       {!waiting && !unified && catalog.status === "ready" && (
         <>
           <MovieGrid origin={baseUrl} movies={catalog.result.data} onRecord={onRecord} />
-          <View style={styles.pagination} accessibilityLabel="영화 목록 페이지">
+          <View style={styles.pagination} accessibilityLabel={t("영화 목록 페이지")}>
             {page > 1 && (
               <Pressable
                 accessibilityRole="link"
                 onPress={() => onPage(page - 1)}
                 style={({ pressed }) => [styles.pageLink, pressed && styles.pressed]}
               >
-                <Text style={styles.pageLabel}>이전 페이지</Text>
+                <Text style={styles.pageLabel}>{t("이전 페이지")}</Text>
               </Pressable>
             )}
             <Text style={styles.pageLabel}>
@@ -172,7 +178,7 @@ export function FilmsPage({ baseUrl, query, page, onSearch, onPage, onDetails, o
                 onPress={() => onPage(page + 1)}
                 style={({ pressed }) => [styles.pageLink, pressed && styles.pressed]}
               >
-                <Text style={styles.pageLabel}>다음 페이지</Text>
+                <Text style={styles.pageLabel}>{t("다음 페이지")}</Text>
               </Pressable>
             )}
           </View>
@@ -189,14 +195,14 @@ type MovieGridProps = {
 };
 
 function MovieGrid({ movies, onRecord, origin }: MovieGridProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const isWide = width > 760;
   if (movies.length === 0) {
     return (
       <Text accessibilityLiveRegion="polite" style={[styles.message, styles.empty]}>
-        검색 결과가 없어요. 다른 영화 제목을 입력해 보세요.
-      </Text>
+        {t("검색 결과가 없어요. 다른 영화 제목을 입력해 보세요.")}</Text>
     );
   }
 
@@ -219,7 +225,7 @@ function MovieGrid({ movies, onRecord, origin }: MovieGridProps) {
             {movie.title}
           </Text>
           <Text style={styles.metadata}>
-            {movie.year ?? "개봉일 미정"} · {movie.genres.join(" / ")}
+            {movie.year ?? t("개봉일 미정")} · {movie.genres.map(genre => t(genre)).join(" / ")}
           </Text>
         </Pressable>
       ))}

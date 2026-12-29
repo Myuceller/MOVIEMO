@@ -1,3 +1,4 @@
+import { defineMessage } from "@moviemo/i18n";
 import type {
   ArchiveLog as FilmLog,
   ArchiveMovie,
@@ -73,10 +74,10 @@ export function isSameLog(previous: FilmLog | undefined, current: FilmLog | unde
 }
 
 export const sortLabels = {
-  watched: "본 날짜 순",
-  recorded: "기록한 순",
-  rating: "별점 높은 순",
-  count: "많이 본 순",
+  watched: defineMessage("본 날짜 순"),
+  recorded: defineMessage("기록한 순"),
+  rating: defineMessage("별점 높은 순"),
+  count: defineMessage("많이 본 순"),
 };
 
 export type SortOrder = keyof typeof sortLabels;
@@ -125,11 +126,12 @@ export function collectionRows(
   });
 }
 
-export function matchesQuery(movie: Movie, entries: FilmLog[], query: string) {
+export function matchesQuery(movie: Movie, entries: FilmLog[], query: string, genreLabel?: (genre: string) => string) {
   const term = query.trim().toLowerCase();
   if (!term) return true;
   const fields = [movie.title, movie.originalTitle, ...movie.genres];
   return fields.some(text => text.toLowerCase().includes(term))
+    || movie.genres.some(genre => genreLabel?.(genre).toLowerCase().includes(term))
     || entries.some(entry => entry.review.toLowerCase().includes(term));
 }
 

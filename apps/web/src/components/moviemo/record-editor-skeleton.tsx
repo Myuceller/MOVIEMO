@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { Star } from "lucide-react";
 import { ModalFooter } from "./ui";
 import design from "./record-design.module.css";
@@ -5,26 +6,27 @@ import rating from "./precision-rating.module.css";
 import styles from "./moviemo.module.css";
 
 export function RecordEditorSkeleton() {
+  const { t } = useI18n();
   return (
     <div role="status">
       <ModalFooter>
         <div aria-hidden="true" className={design.pendingSubmit} />
       </ModalFooter>
-      <span className="sr-only">영화 상세를 불러오는 중</span>
+      <span className="sr-only">{t("영화 상세를 불러오는 중")}</span>
       <div inert aria-hidden="true">
         <div className={styles.tabs}>
-          <button type="button" disabled className={styles.activeTab}>나의 기록</button>
+          <button type="button" disabled className={styles.activeTab}>{t("나의 기록")}</button>
         </div>
         <div className={styles.recordForm}>
           <div className={design.ratingHeading}>
             <div className={design.ratingTitle}>
-              <h3>이 영화, 어땠나요?</h3>
+              <h3>{t("이 영화, 어땠나요?")}</h3>
               <div className={design.statusBadges}>
-                <span className={design.statusBadge}>관람 여부</span>
-                <span className={design.statusBadge}>평가 여부</span>
+                <span className={design.statusBadge}>{t("관람 여부")}</span>
+                <span className={design.statusBadge}>{t("평가 여부")}</span>
               </div>
             </div>
-            <span className={design.later}>별점은 나중에<i /></span>
+            <span className={design.later}>{t("별점은 나중에")}<i /></span>
           </div>
           <div className={rating.control}>
             <div className={rating.readout}><span className={rating.pendingScore} /></div>
@@ -35,10 +37,10 @@ export function RecordEditorSkeleton() {
                 </span>
               ))}
             </div>
-            <div className={rating.fine}><button className={rating.zero} disabled>0점</button></div>
+            <div className={rating.fine}><button className={rating.zero} disabled>{t("0점")}</button></div>
           </div>
           <div className={design.fields}>
-            {["관람일", "나의 티어"].map(label => (
+            {[t("관람일"), t("나의 티어")].map(label => (
               <div className={design.field} key={label}>
                 <span className={design.fieldLabel}>{label}</span>
                 <span className={design.control} />
@@ -46,7 +48,7 @@ export function RecordEditorSkeleton() {
             ))}
           </div>
           <div className={design.field}>
-            <span className={design.fieldLabel}>기억하고 싶은 이야기</span>
+            <span className={design.fieldLabel}>{t("기억하고 싶은 이야기")}</span>
             <span className={design.textarea} />
           </div>
         </div>

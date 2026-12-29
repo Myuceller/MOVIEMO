@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getListPage } from "@/lib/list-pagination";
@@ -29,6 +30,7 @@ interface PageJumpProps {
 }
 
 function PageJump({ totalPages, onClose, onJump }: PageJumpProps) {
+  const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   const page = Number(draft);
@@ -41,11 +43,11 @@ function PageJump({ totalPages, onClose, onJump }: PageJumpProps) {
   }
 
   return (
-    <Modal title="페이지 이동" initialFocusRef={input} onClose={onClose}>
+    <Modal title={t("페이지 이동")} initialFocusRef={input} onClose={onClose}>
       <form className={styles.pageJump} onSubmit={submitPage}>
         <input
           ref={input}
-          aria-label="이동할 페이지 번호"
+          aria-label={t("이동할 페이지 번호")}
           aria-invalid={showError}
           placeholder={`1–${totalPages}`}
           inputMode="numeric"
@@ -54,14 +56,15 @@ function PageJump({ totalPages, onClose, onJump }: PageJumpProps) {
           value={draft}
           onChange={event => setDraft(event.target.value)}
         />
-        <button type="submit" disabled={!isValid}>이동</button>
-        {showError && <p role="alert">1부터 {totalPages}까지의 정수를 입력해 주세요.</p>}
+        <button type="submit" disabled={!isValid}>{t("이동")}</button>
+        {showError && <p role="alert">{t("1부터 {totalPages}까지의 정수를 입력해 주세요.", { totalPages })}</p>}
       </form>
     </Modal>
   );
 }
 
 function PageControls({ label, currentPage, totalPages, onPageChange }: PageControlsProps) {
+  const { t } = useI18n();
   const [isJumpOpen, setJumpOpen] = useState(false);
 
   function jumpToPage(page: number) {
@@ -72,21 +75,21 @@ function PageControls({ label, currentPage, totalPages, onPageChange }: PageCont
   return (
     <>
       <nav className={styles.pagination} aria-label={label}>
-        <button type="button" aria-label="이전 페이지" disabled={currentPage === 1}
+        <button type="button" aria-label={t("이전 페이지")} disabled={currentPage === 1}
           onClick={() => onPageChange(currentPage - 1)}>
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
         <button
           type="button"
           className={styles.pagePosition}
-          aria-label={`전체 ${totalPages}페이지 중 ${currentPage}페이지, 페이지 이동`}
+          aria-label={t("전체 {totalPages}페이지 중 {currentPage}페이지, 페이지 이동", { totalPages, currentPage })}
           aria-haspopup="dialog"
-          title="페이지 번호 입력"
+          title={t("페이지 번호 입력")}
           onClick={() => setJumpOpen(true)}
         >
           <strong>{currentPage}</strong> / {totalPages}
         </button>
-        <button type="button" aria-label="다음 페이지" disabled={currentPage === totalPages}
+        <button type="button" aria-label={t("다음 페이지")} disabled={currentPage === totalPages}
           onClick={() => onPageChange(currentPage + 1)}>
           <ChevronRight size={20} aria-hidden="true" />
         </button>
@@ -99,6 +102,7 @@ function PageControls({ label, currentPage, totalPages, onPageChange }: PageCont
 }
 
 export function ListPages<T>({ items, label, unit, page, onPageChange, children }: ListPagesProps<T>) {
+  const { locale, t } = useI18n();
   const { currentPage, totalPages, start, pageItems } = getListPage(items, page);
   const pageSummary = useRef<HTMLDivElement>(null);
 
@@ -116,11 +120,11 @@ export function ListPages<T>({ items, label, unit, page, onPageChange, children 
     <>
       <div className={styles.pageSummary} tabIndex={-1} ref={pageSummary}>
         <span className={styles.pageRange} aria-live="polite" aria-atomic="true">
-          <strong>{start + 1}–{start + pageItems.length}{unit}</strong>
-          <span>총 {items.length}{unit}</span>
+          <strong>{start + 1}–{start + pageItems.length}{locale === "ko" && unit}</strong>
+          <span>{unit === "편" ? t("총 {count}편", { count: items.length }) : t("총 {count}개", { count: items.length })}</span>
         </span>
         <PageControls
-          label={label + " 페이지 바로가기"}
+          label={t("{label} 페이지 바로가기", { label })}
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={onPageChange}
@@ -128,7 +132,7 @@ export function ListPages<T>({ items, label, unit, page, onPageChange, children 
       </div>
       {children(pageItems)}
       <PageControls
-        label={label + " 페이지"}
+        label={t("{label} 페이지", { label })}
         currentPage={currentPage}
         totalPages={totalPages}
         onPageChange={changePageFromBottom}

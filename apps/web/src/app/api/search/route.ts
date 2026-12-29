@@ -1,6 +1,8 @@
+import { getTranslator } from "@moviemo/i18n";
 import { z } from "zod";
 import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
+import { parseMovieLanguage } from "@/server/movies/validation";
 import { searchAll } from "@/server/search/service";
 
 export const runtime = "nodejs";
@@ -14,9 +16,15 @@ export async function GET(request: Request) {
   try {
     const user = await authenticateMemberOrGuest(request);
     const params = new URL(request.url).searchParams;
+    const language = parseMovieLanguage(params);
+    params.delete("language");
     const parsed = schema.safeParse(Object.fromEntries(params));
-    if (!parsed.success || [...params.keys()].some(key => params.getAll(key).length > 1)) throw new ApiError(400, "INVALID_SEARCH", "검색어는 60자 이내로 입력해 주세요.");
+    if (!parsed.success || [...params.keys()].some(key => params.getAll(key).length > 1)) {
+      const t = getTranslator(language);
+      throw new ApiError(400, "INVALID_SEARCH", t("검색어는 60자 이내로 입력해 주세요."));
+    }
     const { q, category, page } = parsed.data;
-    return Response.json(await searchAll(user, q, category, page), { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
+    const result = await searchAll(user, q, category, page, language);
+    return Response.json(result, { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
   } catch (error) { return errorResponse(error); }
 }

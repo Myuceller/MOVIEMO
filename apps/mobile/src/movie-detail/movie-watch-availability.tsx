@@ -1,3 +1,7 @@
+import { RegionPicker } from "../region-picker";
+import { formatReleaseDate } from "@moviemo/i18n/region";
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import {
@@ -13,7 +17,7 @@ import {
 } from "react-native";
 import {
   WATCHMODE_ATTRIBUTION_URL,
-  type KoreanMovieWatchAvailability,
+  type MovieWatchAvailability as RegionalAvailability,
   type WatchProvider,
 } from "@moviemo/types";
 import {
@@ -26,14 +30,16 @@ import {
 const won = new Intl.NumberFormat("ko-KR");
 
 interface AvailabilityResult {
-  requestId: number;
-  availability: KoreanMovieWatchAvailability | null;
+  key: string;
+  availability: RegionalAvailability | null;
 }
 
 export function useWatchAvailability(baseUrl: string, movieId: string | undefined) {
   const [requestId, setRequestId] = useState(0);
   const [result, setResult] = useState<AvailabilityResult | null>(null);
-  const current = result?.requestId === requestId ? result : null;
+  const { region } = useI18n();
+  const key = JSON.stringify([baseUrl, movieId, region, requestId]);
+  const current = result?.key === key ? result : null;
 
   useEffect(() => {
     if (!movieId) return;
@@ -41,20 +47,20 @@ export function useWatchAvailability(baseUrl: string, movieId: string | undefine
 
     async function loadAvailability(id: string) {
       try {
-        const availability = await fetchWatchAvailability(baseUrl, id, controller.signal);
+        const availability = await fetchWatchAvailability(baseUrl, id, controller.signal, region);
         if (!controller.signal.aborted) {
-          setResult({ requestId, availability });
+          setResult({ key, availability });
         }
       } catch {
         if (!controller.signal.aborted) {
-          setResult({ requestId, availability: null });
+          setResult({ key, availability: null });
         }
       }
     }
 
     void loadAvailability(movieId);
     return () => controller.abort();
-  }, [baseUrl, movieId, requestId]);
+  }, [baseUrl, movieId, region, key]);
 
   const expiresAt = current?.availability?.expiresAt;
   useEffect(() => {
@@ -89,6 +95,7 @@ export function useWatchAvailability(baseUrl: string, movieId: string | undefine
 }
 
 async function openExternalLink(url: string) {
+  const t = getTranslator(getClientLocale());
   const safeUrl = getHttpsUrl(url);
   if (!safeUrl) {
     return;
@@ -96,16 +103,17 @@ async function openExternalLink(url: string) {
   try {
     await Linking.openURL(safeUrl);
   } catch {
-    Alert.alert("링크를 열 수 없어요.", "잠시 후 다시 시도해 주세요.");
+    Alert.alert(t("링크를 열 수 없어요."), t("잠시 후 다시 시도해 주세요."));
   }
 }
 
 function ProviderOffer({ provider, sourceUrl }: { provider: WatchProvider; sourceUrl: string | null }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const [hasLogoError, setHasLogoError] = useState(false);
   const logoUrl = getHttpsUrl(provider.logoUrl);
   const offerUrl = getHttpsUrl(provider.url) ?? getHttpsUrl(sourceUrl);
-  const price = provider.priceKrw === undefined ? null : `${won.format(provider.priceKrw)}원`;
+  const price = provider.priceKrw === undefined ? null : t("{value}원", { value: won.format(provider.priceKrw) });
   const accessibleName = price ? `${provider.name} ${price}` : provider.name;
   const badge = (
     <>
@@ -144,19 +152,20 @@ function ProviderOffer({ provider, sourceUrl }: { provider: WatchProvider; sourc
   );
 }
 
-function OfferList({ availability }: { availability: KoreanMovieWatchAvailability }) {
+function OfferList({ availability }: { availability: RegionalAvailability }) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const groups = getOfferGroups(availability);
   const justWatchUrl = getHttpsUrl(availability.justWatchUrl);
   if (groups.length === 0) {
-    return <Text style={styles.message}>확인된 국내 시청처가 없어요.</Text>;
+    return <Text style={styles.message}>{t("이 지역에서 확인된 시청처가 없어요.")}</Text>;
   }
   return (
     <>
       <View style={styles.groups}>
         {groups.map(({ label, providers }) => (
           <View key={label} style={styles.row}>
-            <Text style={styles.groupLabel}>{label}</Text>
+            <Text style={[styles.groupLabel, locale === "en" && styles.englishLabel]}>{t(label)}</Text>
             <View style={styles.providers}>
               {providers.map((provider) => (
                 <ProviderOffer
@@ -199,32 +208,36 @@ interface MovieWatchAvailabilityProps {
 }
 
 export function MovieWatchAvailability({ offers, title }: MovieWatchAvailabilityProps) {
+  const { t, locale, region } = useI18n();
   const styles = useStyles();
   const { availability, isLoading, recheck } = offers;
+  const country = availability?.region ?? (region === "auto" ? undefined : region);
+  const releaseDate = availability?.theatricalReleaseDate;
   const canSearchYouTube = !isLoading && (!availability || !hasYouTubeOffer(availability));
-  const youtubeSearch = new URLSearchParams({ search_query: title, gl: "KR", hl: "ko" });
+  const youtubeSearch = new URLSearchParams({ search_query: title, hl: locale });
+  if (country) youtubeSearch.set("gl", country);
 
   return (
     <View style={styles.availability}>
       <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={styles.title}>국내 OTT 시청처</Text>
+        <Text accessibilityRole="header" style={styles.title}>{t("OTT 시청처")}</Text>
         <View style={styles.actions}>
           {canSearchYouTube && (
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel="YouTube 영화 검색"
+              accessibilityLabel={t("YouTube 영화 검색")}
               onPress={() => openExternalLink(`https://www.youtube.com/results?${youtubeSearch}`)}
               style={({ pressed }) => [styles.searchLink, pressed && styles.pressed]}
             >
               <View style={styles.searchIcon}>
                 <View style={styles.searchHandle} />
               </View>
-              <Text style={styles.searchLabel}>YouTube 검색</Text>
+              <Text style={styles.searchLabel}>{t("YouTube 검색")}</Text>
             </Pressable>
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="시청처 다시 확인"
+            accessibilityLabel={t("시청처 다시 확인")}
             accessibilityState={{ disabled: isLoading, busy: isLoading }}
             disabled={isLoading}
             hitSlop={4}
@@ -235,16 +248,21 @@ export function MovieWatchAvailability({ offers, title }: MovieWatchAvailability
           </Pressable>
         </View>
       </View>
+      <RegionPicker detectedRegion={availability?.region} />
+      {releaseDate !== undefined && (
+        <Text style={styles.message}>
+          {releaseDate ? t("극장 개봉일 · {date}", { date: formatReleaseDate(releaseDate, locale) }) : t("극장 개봉일 정보 없음")}
+        </Text>
+      )}
       {isLoading && (
         <View style={styles.row}>
           <ActivityIndicator size="small" color="#ff4b21" />
-          <Text style={styles.message}>시청처를 확인하고 있어요.</Text>
+          <Text style={styles.message}>{t("시청처를 확인하고 있어요.")}</Text>
         </View>
       )}
       {!isLoading && !availability && (
         <Text accessibilityLiveRegion="polite" style={styles.message}>
-          시청처를 확인할 수 없어요. 잠시 후 다시 확인해 주세요.
-        </Text>
+          {t("시청처를 확인할 수 없어요. 잠시 후 다시 확인해 주세요.")}</Text>
       )}
       {availability && <OfferList availability={availability} />}
     </View>
@@ -304,6 +322,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   groups: { gap: 8, marginVertical: 6 },
   row: { flexDirection: "row", gap: 8 },
   groupLabel: { width: 46, paddingVertical: 13, color: colors.muted, fontWeight: "600", fontSize: 13 },
+  englishLabel: { width: 94 },
   providers: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: 8 },
   offer: { minWidth: 44, minHeight: 44, alignItems: "center", gap: 3, padding: 5 },
   logo: {

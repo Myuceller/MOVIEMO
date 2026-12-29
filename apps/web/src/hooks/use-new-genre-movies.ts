@@ -1,11 +1,14 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import { fetchMovies } from "@/lib/api/movies";
 import type { GenreMovies } from "@moviemo/types";
 
 /** Widely rated, highly scored films of each genre. A genre that fails to load is left out. */
 export function useNewGenreMovies(genres: readonly { id: number; name: string }[]) {
+  const { locale, region } = useI18n();
+  const catalogKey = locale + ":" + region;
   const genresJson = JSON.stringify(genres);
   const [result, setResult] = useState<{ key: string; genreMovies: GenreMovies[] } | null>(null);
 
@@ -18,11 +21,11 @@ export function useNewGenreMovies(genres: readonly { id: number; name: string }[
     })).then(outcomes => {
       if (controller.signal.aborted) return;
       const genreMovies = outcomes.flatMap(outcome => outcome.status === "fulfilled" ? [outcome.value] : []);
-      setResult({ key: genresJson, genreMovies });
+      setResult({ key: catalogKey, genreMovies });
     });
     return () => controller.abort();
-  }, [genresJson]);
+  }, [genresJson, catalogKey]);
 
   // The previous picks stay on screen while the next genres load.
-  return result?.genreMovies ?? [];
+  return result?.key === catalogKey ? result.genreMovies : [];
 }

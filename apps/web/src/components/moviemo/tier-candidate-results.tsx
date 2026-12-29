@@ -1,5 +1,7 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { fetchTierCandidateBatch } from "@/lib/api/tier-candidates";
@@ -23,7 +25,7 @@ type CatalogResult = CandidateBatch & {
 
 const watchedBatchSize = 48;
 const prefetchDistancePx = 180;
-const noMatchingMovies = "조건에 맞는 영화가 없어요.";
+const noMatchingMovies = defineMessage("조건에 맞는 영화가 없어요.");
 
 export function TierCatalogResults({
   query,
@@ -37,6 +39,7 @@ export function TierCatalogResults({
   genreId?: number;
   isSearchReady: boolean;
 }) {
+  const { t } = useI18n();
   const [requestedPage, setRequestedPage] = useState(1);
   const [retryCount, setRetryCount] = useState(0);
   const [result, setResult] = useState<CatalogResult | null>(null);
@@ -71,11 +74,11 @@ export function TierCatalogResults({
           nextPage: previous?.nextPage ?? null,
           requestedPage,
           retryCount,
-          error: error instanceof Error ? error.message : "영화를 불러오지 못했어요.",
+          error: error instanceof Error ? error.message : t("영화를 불러오지 못했어요."),
         }));
       });
     return () => controller.abort();
-  }, [query, year, genreId, isSearchReady, requestedPage, retryCount]);
+  }, [query, year, genreId, isSearchReady, requestedPage, retryCount, t]);
 
   const nextPage = result?.nextPage;
   const error = isLoading ? undefined : result?.error;
@@ -93,7 +96,7 @@ export function TierCatalogResults({
       movies={isSearchReady ? result?.movies ?? [] : []}
       isLoading={isLoading}
       error={error}
-      emptyMessage={noMatchingMovies}
+      emptyMessage={t(noMatchingMovies)}
       onLoadNextBatch={canLoadNextPage && !needsSearchContinuation ? loadNextCatalogPage : undefined}
       onContinueSearch={needsSearchContinuation ? loadNextCatalogPage : undefined}
       onRetry={error ? () => setRetryCount((count) => count + 1) : undefined}
@@ -105,6 +108,7 @@ export function TierWatchedResults({
   movies,
   ...selection
 }: SelectionProps & { movies: ArchiveMovie[] }) {
+  const { t } = useI18n();
   const [displayLimit, setDisplayLimit] = useState(watchedBatchSize);
   const displayedMovies = useMemo(() => movies.slice(0, displayLimit), [movies, displayLimit]);
   const showNextWatchedBatch = useCallback(() => {
@@ -116,7 +120,7 @@ export function TierWatchedResults({
       {...selection}
       movies={displayedMovies}
       totalMovies={movies.length}
-      emptyMessage="조건에 맞는 관람 기록이 없어요."
+      emptyMessage={t("조건에 맞는 관람 기록이 없어요.")}
       onLoadNextBatch={movies.length > displayLimit ? showNextWatchedBatch : undefined}
     />
   );
@@ -144,6 +148,7 @@ function CandidateResults({
   onContinueSearch?: () => void;
   onRetry?: () => void;
 }) {
+  const { t } = useI18n();
   const resultsRef = useRef<HTMLDivElement>(null);
   const loadMarkerRef = useRef<HTMLDivElement>(null);
   const unselectedMovies = useMemo(
@@ -172,7 +177,7 @@ function CandidateResults({
     <>
       <div className={styles.resultMeta}>
         <span aria-live="polite">
-          {totalMovies > movies.length ? `${totalMovies}편 중 ${movies.length}편 표시` : `${movies.length}편`}
+          {totalMovies > movies.length ? t("{totalMovies}편 중 {count}편 표시", { totalMovies, count: movies.length }) : t("{count}편", { count: movies.length })}
         </span>
         <button
           type="button"
@@ -180,14 +185,14 @@ function CandidateResults({
           disabled={!unselectedMovies.length}
           onClick={() => onAdd(unselectedMovies)}
         >
-          {unselectedMovies.length ? `표시된 ${unselectedMovies.length}편 담기` : "표시된 영화 담기"}
+          {unselectedMovies.length ? t("표시된 {count}편 담기", { count: unselectedMovies.length }) : t("표시된 영화 담기")}
         </button>
       </div>
       <div
         ref={resultsRef}
         className={`${styles.results} ${styles.candidateResults}`}
         role="region"
-        aria-label="후보 영화"
+        aria-label={t("후보 영화")}
         tabIndex={0}
       >
         {movies.length > 0 && (
@@ -196,7 +201,7 @@ function CandidateResults({
         {isLoading && !movies.length && <TierCandidateGridSkeleton />}
         {isLoading && movies.length > 0 && (
           <div className={styles.candidateFeedback}>
-            <LoadingIndicator size="small" label="영화를 불러오는 중…" />
+            <LoadingIndicator size="small" label={t("영화를 불러오는 중…")} />
           </div>
         )}
         {!isLoading && !error && !onContinueSearch && !movies.length && (
@@ -205,12 +210,12 @@ function CandidateResults({
         {error && (
           <div className={styles.candidateFeedback}>
             <span role="alert">{error}</span>
-            <button type="button" onClick={onRetry}>다시 시도</button>
+            <button type="button" onClick={onRetry}>{t("다시 시도")}</button>
           </div>
         )}
         {onContinueSearch && (
           <div className={styles.candidateFeedback}>
-            <button type="button" onClick={onContinueSearch}>조건에 맞는 영화 더 찾기</button>
+            <button type="button" onClick={onContinueSearch}>{t("조건에 맞는 영화 더 찾기")}</button>
           </div>
         )}
         {onLoadNextBatch && (

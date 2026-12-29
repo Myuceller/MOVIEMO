@@ -1,3 +1,5 @@
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback } from "react";
 import { BackHandler, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
@@ -16,11 +18,11 @@ import { ThemesScreen } from "./themes";
 import { useWorkspaceAccount, WorkspaceHeader } from "./workspace-header";
 
 const tabs = [
-  { name: "discover", label: "발견", icon: "compass" },
-  { name: "diary", label: "일지", icon: "calendar" },
-  { name: "collection", label: "컬렉션", icon: "book-open" },
-  { name: "themes", label: "취향", icon: "pie-chart" },
-  { name: "friends", label: "친구", icon: "users" },
+  { name: "discover", label: defineMessage("발견"), icon: "compass" },
+  { name: "diary", label: defineMessage("일지"), icon: "calendar" },
+  { name: "collection", label: defineMessage("컬렉션"), icon: "book-open" },
+  { name: "themes", label: defineMessage("취향"), icon: "pie-chart" },
+  { name: "friends", label: defineMessage("친구"), icon: "users" },
 ] as const;
 
 type HomeTab = NonNullable<AppRoutes["Home"]>["tab"];
@@ -32,6 +34,7 @@ interface NavigationProps {
 }
 
 function FloatingNavigation({ active, notifications, onSelect }: NavigationProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   return (
@@ -42,13 +45,13 @@ function FloatingNavigation({ active, notifications, onSelect }: NavigationProps
         const hasNotifications = item.name === "friends" && notifications > 0;
         return (
           <Pressable key={item.name} accessibilityRole="tab" accessibilityState={{ selected }}
-            accessibilityLabel={hasNotifications ? `친구, 새 요청 ${notifications}개` : item.label}
+            accessibilityLabel={hasNotifications ? t("친구, 새 요청 {notifications}개", { notifications }) : t(item.label)}
             style={[styles.tab, selected && styles.selected]} onPress={() => onSelect(item.name)}>
             <View>
               <Feather name={item.icon} size={20} color={color} />
               {hasNotifications && <View style={styles.dot} />}
             </View>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, { color }]}>{item.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, { color }]}>{t(item.label)}</Text>
           </Pressable>
         );
       })}

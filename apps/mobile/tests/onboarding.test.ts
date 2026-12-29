@@ -1,7 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTranslator } from "@moviemo/i18n";
 import { guideSteps, markGuideSeen, nextGuideIndex, shouldShowGuide } from "../src/onboarding/guide";
-import { markHintSeen, readPendingHints, isFullCollection } from "../src/onboarding/hints";
+import { getScreenHint, markHintSeen, readPendingHints, isFullCollection } from "../src/onboarding/hints";
+
+test("첫 기록 안내는 언어를 바꿔도 선택한 별점과 게스트 안내 단계를 유지한다", () => {
+  const ko = getTranslator("ko");
+  const en = getTranslator("en");
+  const saveStep = { name: "save", rating: 4.2 } as const;
+  assert.match(getScreenHint(saveStep, ko).description, /4\.2점/);
+  assert.match(getScreenHint(saveStep, en).description, /4\.2/);
+  for (const step of [{ name: "collection" }, { name: "rating" }, saveStep] as const) {
+    const hint = getScreenHint(step, en);
+    for (const text of Object.values(hint)) {
+      assert.match(text, /[A-Za-z]/);
+      assert.doesNotMatch(text, /[가-힣]/);
+    }
+  }
+  const accountGuide = guideSteps.find(step => step.id === "backup");
+  assert.ok(accountGuide);
+  assert.match(ko(accountGuide.description), /게스트/);
+  assert.match(en(accountGuide.description), /guest/i);
+});
 
 test("예전 홈 안내를 봤어도 컬렉션과 별점 안내를 방문 순서대로 각각 한 번만 보여 준다", () => {
   for (const first of ["collection", "rating"] as const) {

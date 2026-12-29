@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { Alert, type LayoutChangeEvent, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,6 +19,7 @@ type ReaderProps = {
 };
 
 function useContact() {
+  const { t } = useI18n();
   const [contact, setContact] = useState<Contact>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -32,7 +34,7 @@ function useContact() {
         if (typeof data.policyContact !== "string") throw new Error();
         if (active) setContact(data);
       } catch {
-        if (active) setContact({ policyContact: "문의처를 불러오지 못했어요." });
+        if (active) setContact({ policyContact: t("문의처를 불러오지 못했어요.") });
       } finally {
         clearTimeout(timer);
       }
@@ -43,19 +45,20 @@ function useContact() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [attempt]);
+  }, [attempt, t]);
   return { contact, retry: () => { setContact(undefined); setAttempt(attempt + 1); } };
 }
 
 export function PolicyReader({ document, initialSection, onClose, onWithdraw }: ReaderProps) {
+  const { locale, t } = useI18n();
   const styles = useStyles();
   const { contact, retry } = useContact();
   const [history, setHistory] = useState<Page[]>([{ name: document, section: initialSection }]);
   const current = history[history.length - 1];
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const operator = contact?.policyContact ?? "문의처를 확인하고 있어요.";
-  const policy = current.name === "terms" ? getTermsDocument(operator)
-    : current.name === "privacy" ? getPrivacyDocument(operator) : null;
+  const operator = contact?.policyContact ? t(contact.policyContact) : t("문의처를 확인하고 있어요.");
+  const policy = current.name === "terms" ? getTermsDocument(operator, locale)
+    : current.name === "privacy" ? getPrivacyDocument(operator, locale) : null;
 
   function back() {
     if (history.length === 1) onClose();
@@ -69,9 +72,9 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
       setHistory([...history, { name, section }]);
     } else if (path === "/account/delete") {
       if (onWithdraw) onWithdraw();
-      else Alert.alert("회원 탈퇴", "계정 연결 후 설정에서 회원 탈퇴를 선택하세요. 계정에 접근하기 어렵다면 문의·신고에서 계정 문의를 이용해 주세요.");
+      else Alert.alert(t("회원 탈퇴"), t("계정 연결 후 설정에서 회원 탈퇴를 선택하세요. 계정에 접근하기 어렵다면 문의·신고에서 계정 문의를 이용해 주세요."));
     } else if (href.startsWith("https://") || href.startsWith("mailto:")) {
-      Linking.openURL(href).catch(() => Alert.alert("링크를 열 수 없어요", operator));
+      Linking.openURL(href).catch(() => Alert.alert(t("링크를 열 수 없어요"), operator));
     }
   }
 
@@ -94,9 +97,9 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
     <Modal visible animationType="slide" onRequestClose={back}>
       <SafeAreaView style={styles.page}>
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.heading}>{policy?.title ?? "문의·신고"}</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{policy?.title ?? t("문의·신고")}</Text>
           <Pressable accessibilityRole="button" hitSlop={12} onPress={back}>
-            <Text style={styles.action}>{history.length > 1 ? "이전" : "닫기"}</Text>
+            <Text style={styles.action}>{history.length > 1 ? t("이전") : t("닫기")}</Text>
           </Pressable>
         </View>
         <ScrollView key={history.length} ref={scroll} contentContainerStyle={styles.content}>
@@ -115,25 +118,29 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
           ) : (
             <>
               <Text selectable style={styles.body}>{operator}</Text>
-              <Text style={styles.muted}>메일 앱에서 내용을 확인한 후 보내 주세요. 비밀번호와 인증번호는 적지 마세요.</Text>
+              <Text style={styles.muted}>{t("메일 앱에서 내용을 확인한 후 보내 주세요. 비밀번호와 인증번호는 적지 마세요.")}</Text>
               {supportTopics.map(topic => (
                 <View key={topic.id} style={styles.section} onLayout={jumpToSection(topic.id)}>
-                  <Text style={styles.title}>{topic.title}</Text>
+                  <Text style={styles.title}>{t(topic.title)}</Text>
                   {topic.id === "reports" && (
-                    <Text style={styles.body}>회원은 프로필과 감상 기록, 그룹 공유 글에서 직접 신고할 수 있어요. 내 프로필에서 신고 상태와 차단한 회원을 확인하세요.</Text>
+                    <Text style={styles.body}>{t("회원은 프로필과 감상 기록, 그룹 공유 글에서 직접 신고할 수 있어요. 내 프로필에서 신고 상태와 차단한 회원을 확인하세요.")}</Text>
                   )}
-                  <Text style={styles.body}>{topic.description}</Text>
-                  {link(topic.link.label, topic.link.href)}
-                  {contact?.contactEmail && link(topic.action + " 메일 작성", buildSupportMailto(contact.contactEmail, topic))}
+                  <Text style={styles.body}>{t(topic.description)}</Text>
+                  {link(t(topic.link.label), topic.link.href)}
+                  {contact?.contactEmail && link(t("{topic} 메일 작성", { topic: t(topic.action) }), buildSupportMailto(contact.contactEmail, {
+                    ...topic,
+                    action: t(topic.action),
+                    prompts: topic.prompts.map(prompt => t(prompt)),
+                  }))}
                 </View>
               ))}
             </>
           )}
           {contact && !contact.contactEmail && (
             <>
-              {serverOrigin && link("웹에서 문의처 확인하기", serverOrigin + "/support")}
+              {serverOrigin && link(t("웹에서 문의처 확인하기"), serverOrigin + "/support")}
               <Pressable accessibilityRole="button" onPress={retry} style={styles.link}>
-                <Text style={styles.action}>문의처 다시 확인</Text>
+                <Text style={styles.action}>{t("문의처 다시 확인")}</Text>
               </Pressable>
             </>
           )}

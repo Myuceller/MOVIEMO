@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { FilmLog } from "@moviemo/domain";
@@ -15,6 +16,7 @@ interface TasteCardProps {
 }
 
 export function TasteCard({ insight, latest }: TasteCardProps) {
+  const { t } = useI18n();
   const styles = useStyles();
   const { origin, openMovie, archive } = useArchive();
   const [mode, setMode] = useState<RankMode>("liked");
@@ -34,19 +36,19 @@ export function TasteCard({ insight, latest }: TasteCardProps) {
       {rank ? (
         <>
           <View style={styles.controls}>
-            <Chip label="좋아한 순" selected={mode === "liked"} onPress={() => selectMode("liked")} />
-            <Chip label="많이 본 순" selected={mode === "watched"} onPress={() => selectMode("watched")} />
+            <Chip label={t("좋아한 순")} selected={mode === "liked"} onPress={() => selectMode("liked")} />
+            <Chip label={t("많이 본 순")} selected={mode === "watched"} onPress={() => selectMode("watched")} />
           </View>
           {rank[mode].map((row, index) => (
             <View style={styles.line} key={row.name}>
-              <Text style={styles.label}>{index + 1}위　{row.name}</Text>
+              <Text style={styles.label}>{t("{rank}위 {genre}", { rank: index + 1, genre: t(row.name) })}</Text>
               <Text style={styles.body}>{mode === "liked"
-                ? `★ ${row.average.toFixed(1)} · ${row.count}편`
-                : `${row.count}편 · ★ ${row.average.toFixed(1)}`}</Text>
+                ? t("★ {score} · {count}편", { score: row.average.toFixed(1), count: row.count })
+                : t("{count}편 · ★ {score}", { score: row.average.toFixed(1), count: row.count })}</Text>
             </View>
           ))}
-          <Text style={styles.body}>{rank.criteria[mode]}</Text>
-          <Text style={styles.label}>1위 {rank[mode][0]?.name}에 남긴 별점</Text>
+          <Text style={styles.body}>{t(rank.criteria[mode])}</Text>
+          <Text style={styles.label}>{t("1위 {genre}에 남긴 별점", { genre: t(rank[mode][0]?.name ?? "") })}</Text>
         </>
       ) : <Text style={styles.body}>{insight.sentence}</Text>}
       {insight.bars?.map(row => <RatingBar key={row.label} label={row.label} rating={row.average} />)}
@@ -66,7 +68,7 @@ export function TasteCard({ insight, latest }: TasteCardProps) {
         ))}
       </View>
       {remaining > 0 && (
-        <Chip label={expanded ? "접기" : `나머지 ${remaining}편 보기`} onPress={() => setExpanded(value => !value)} />
+        <Chip label={expanded ? t("접기") : t("나머지 {remaining}편 보기", { remaining })} onPress={() => setExpanded(value => !value)} />
       )}
       {expanded && films.slice(posterCount).map(({ movie, log }) => (
         <Pressable key={movie.id} onPress={() => openMovie(movie, log)} style={styles.line} accessibilityRole="button">
@@ -81,10 +83,11 @@ export function TasteCard({ insight, latest }: TasteCardProps) {
 
 function RatingBar({ label, rating }: { label: string; rating: number }) {
   const styles = useStyles();
+  const { t } = useI18n();
   const percent = Math.max(0, Math.min(5, rating)) * 20;
   return (
-    <View style={styles.line} accessible accessibilityLabel={label + " " + rating.toFixed(1) + "점"}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={styles.line} accessible accessibilityLabel={t("{label} {score}점", { label: t(label), score: rating.toFixed(1) })}>
+      <Text style={styles.label}>{t(label)}</Text>
       <View style={styles.track}><View style={[styles.fill, { width: `${percent}%` }]} /></View>
       <Text style={styles.body}>{rating.toFixed(1)}</Text>
     </View>

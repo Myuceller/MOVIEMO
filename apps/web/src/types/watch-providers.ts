@@ -4,6 +4,8 @@ export {
   WATCH_PROVIDER_FRESHNESS_MS,
   type KoreanMovieWatchAvailability,
   type KoreanWatchAvailability,
+  type MovieWatchAvailability,
+  type WatchAvailability,
   type WatchlistAvailabilityResponse,
   type WatchProvider,
   type WatchService,

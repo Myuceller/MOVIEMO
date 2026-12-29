@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { coverColors, type FilmJournal } from "@/lib/journal-model";
@@ -12,13 +13,14 @@ const bump = (r: number) => Math.abs(r) < 1 ? (r + Math.sin(Math.PI * r) / Math.
 const measure = (width: number): Geometry => { const d = Math.min(width * .58, 250), H = d / .7; return { H, d, ws: H * .16, gap: H * .035 }; };
 
 function Faces({ item }: { item: ShelfItem }) {
+  const { t } = useI18n();
   const { book, year } = item;
   const style = book ? { "--cover": coverColors[book.cover] } as CSSProperties : undefined;
   return <>
-    <div className={styles.sp} style={style}><span className={styles.spYear}>{year}</span><span className={styles.spTitle}>{book ? book.title : "비어 있는 해"}</span><span className={styles.spMark}>{book ? "SL" : "+"}</span></div>
+    <div className={styles.sp} style={style}><span className={styles.spYear}>{year}</span><span className={styles.spTitle}>{book ? book.title : t("비어 있는 해")}</span><span className={styles.spMark}>{book ? "SL" : "+"}</span></div>
     <div className={styles.cv} style={style}>{book
       ? <><span className={styles.cvLabel}>MOVIEMO<br />PERSONAL FILM JOURNAL</span><strong className={styles.cvYear}>{year}</strong><span className={styles.cvTitle}>{book.title}</span><span className={styles.cvFoot}><BookOpen size={16} />{book.pages.length} PAGES</span></>
-      : <><span className={styles.cvPlus}><Plus size={30} strokeWidth={1.2} /></span><strong className={styles.cvYear}>{year}</strong><span className={styles.cvTitle}>이 해의 첫 페이지</span></>}
+      : <><span className={styles.cvPlus}><Plus size={30} strokeWidth={1.2} /></span><strong className={styles.cvYear}>{year}</strong><span className={styles.cvTitle}>{t("이 해의 첫 페이지")}</span></>}
     </div>
   </>;
 }
@@ -28,6 +30,7 @@ export function JournalShelf({ items, initialYear, onOpen, onCreate, onActive, f
   /** Called with the year of the book at the front of the shelf. */ onActive?: (year: number) => void;
   /** When this year changes, the shelf turns to that book. */ focusYear?: number;
 }) {
+  const { t } = useI18n();
   const count = items.length, firstYear = items[0].year;
   const shelf = useRef<HTMLDivElement>(null), tapes = useRef<(HTMLDivElement | null)[]>([]);
   const position = useRef({ s: initialYear - firstYear, T: initialYear - firstYear, shown: initialYear - firstYear, lo: firstYear });
@@ -106,7 +109,7 @@ export function JournalShelf({ items, initialYear, onOpen, onCreate, onActive, f
   const shown = items.find(item => item.year === active) ?? items[0], shownIndex = items.indexOf(shown);
 
   return <div className={styles.wrap}>
-    <div ref={shelf} className={styles.shelf} role="group" aria-roledescription="carousel" aria-label="연도별 다이어리 책장" tabIndex={0}
+    <div ref={shelf} className={styles.shelf} role="group" aria-roledescription="carousel" aria-label={t("연도별 다이어리 책장")} tabIndex={0}
       style={{ "--H": `${geo.H}px`, "--ws": `${geo.ws}px`, "--d": `${geo.d}px` } as CSSProperties}
       onPointerDown={event => { if (event.pointerType === "mouse" && event.button !== 0) return; drag.current = { x: event.clientX, T: position.current.T, moved: false, id: event.pointerId }; }}
       onPointerMove={event => {
@@ -128,14 +131,14 @@ export function JournalShelf({ items, initialYear, onOpen, onCreate, onActive, f
     <div className={styles.caption} aria-live="polite">
       <div key={shown.year} className={styles.captionIn}>
         <strong>{shown.year}</strong>
-        <span>{shown.book ? shown.book.title : "아직 쓰지 않은 한 해"}</span>
-        {shown.book && <small>{shown.book.pages.length}쪽</small>}
+        <span>{shown.book ? shown.book.title : t("아직 쓰지 않은 한 해")}</span>
+        {shown.book && <small>{t("{count}쪽", { count: shown.book.pages.length })}</small>}
       </div>
     </div>
     <div className={styles.controls}>
-      <button type="button" aria-label="이전 해" disabled={shownIndex <= 0} onClick={() => go(-1)}><ChevronLeft size={20} /></button>
-      <button type="button" className={styles.primary} onClick={() => activate(shownIndex)}>{shown.book ? <><BookOpen size={17} />다이어리 열기</> : <><Plus size={17} />{shown.year}년 만들기</>}</button>
-      <button type="button" aria-label="다음 해" disabled={shownIndex >= count - 1} onClick={() => go(1)}><ChevronRight size={20} /></button>
+      <button type="button" aria-label={t("이전 해")} disabled={shownIndex <= 0} onClick={() => go(-1)}><ChevronLeft size={20} /></button>
+      <button type="button" className={styles.primary} onClick={() => activate(shownIndex)}>{shown.book ? <><BookOpen size={17} />{t("다이어리 열기")}</> : <><Plus size={17} />{t("{year}년 만들기", { year: shown.year })}</>}</button>
+      <button type="button" aria-label={t("다음 해")} disabled={shownIndex >= count - 1} onClick={() => go(1)}><ChevronRight size={20} /></button>
     </div>
   </div>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { Check } from "lucide-react";
 import type { GroupMember } from "@/types/group";
 import { MemberFace } from "./member-face";
@@ -14,6 +15,7 @@ interface WatcherPickerProps {
 }
 
 export function WatcherPicker({ userId, members, watcherIds, disabled, onChange }: WatcherPickerProps) {
+  const { t } = useI18n();
   const selectedIds = new Set(watcherIds);
   const viewer = members.find((member) => member.id === userId);
   const choices = viewer ? [viewer, ...members.filter((member) => member.id !== userId)] : members;
@@ -28,8 +30,8 @@ export function WatcherPicker({ userId, members, watcherIds, disabled, onChange 
 
   return (
     <fieldset className={styles.picker} disabled={disabled}>
-      <legend>함께 본 사람 <span aria-live="polite">{watcherIds.length}명</span></legend>
-      <p>실제로 함께 본 멤버만 골라 주세요. 명단은 그룹에 공개돼요.</p>
+      <legend>{t("함께 본 사람")}{" "}<span aria-live="polite">{t("{count}명", { count: watcherIds.length })}</span></legend>
+      <p>{t("실제로 함께 본 멤버만 골라 주세요. 명단은 그룹에 공개돼요.")}</p>
       <div className={styles.choices}>
         {choices.map((member) => (
           <button
@@ -43,7 +45,7 @@ export function WatcherPicker({ userId, members, watcherIds, disabled, onChange 
                 ? <Check size={16} strokeWidth={3} />
                 : <MemberFace member={member} />}
             </span>
-            <span>{member.name}{member.id === userId && " (나)"}</span>
+            <span>{member.name}{member.id === userId && t(" (나)")}</span>
           </button>
         ))}
       </div>

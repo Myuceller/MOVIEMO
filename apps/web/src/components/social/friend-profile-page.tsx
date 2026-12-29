@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Check, LockKeyhole } from "lucide-react";
@@ -50,6 +51,7 @@ function useHasScrolledPast(target: RefObject<HTMLElement | null>, isReady: bool
 
 /** A friend's screen: who they are, what their records say about their taste, and their records. */
 export function FriendProfilePage({ userId, profileId, onBack, onMovie }: FriendProfilePageProps) {
+  const { t } = useI18n();
   const [retryCount, setRetryCount] = useState(0);
   const { data, loading, error } = useSocialResource<SocialCollection>(userId, buildProfileQuery(profileId, 1), retryCount);
   const nameRef = useRef<HTMLHeadingElement>(null);
@@ -58,7 +60,7 @@ export function FriendProfilePage({ userId, profileId, onBack, onMovie }: Friend
   return <div className={styles.page}>
     {/* Stays at the top while scrolling; the friend's name appears in it once the big header has scrolled away. */}
     <div className={styles.top} data-collapsed={isNameCollapsed}>
-      <button type="button" className={styles.back} onClick={onBack}><BackIcon /> 친구</button>
+      <button type="button" className={styles.back} onClick={onBack}><BackIcon /> {" "}{t("친구")}</button>
       {data && <span className={styles.pinnedName} aria-hidden="true">
         <UserAvatar userId={data.profile.id} name={data.profile.displayName} imageUrl={data.profile.avatarUrl} titleId={data.profile.equippedTitle} />
         <b>{data.profile.displayName}</b>
@@ -66,7 +68,7 @@ export function FriendProfilePage({ userId, profileId, onBack, onMovie }: Friend
       {data?.profile.friendship === "friends" && <FriendMenu userId={userId} profile={data.profile} />}
     </div>
     {loading && <UserProfileSkeleton />}
-    {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRetryCount(count => count + 1)}>다시 시도</button></p>}
+    {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRetryCount(count => count + 1)}>{t("다시 시도")}</button></p>}
     {data && <>
       <ProfileHeader userId={userId} profile={data.profile} nameRef={nameRef} onBlocked={onBack} />
       {data.profile.canViewCollection
@@ -78,51 +80,54 @@ export function FriendProfilePage({ userId, profileId, onBack, onMovie }: Friend
 }
 
 function ProfileHeader({ userId, profile, nameRef, onBlocked }: { userId: string; profile: SocialProfile; nameRef: RefObject<HTMLHeadingElement | null>; onBlocked: () => void }) {
+  const { t } = useI18n();
   const isFriend = profile.friendship === "friends";
   const isSelf = profile.id === userId;
   return <header className={styles.who}>
     <UserAvatar userId={profile.id} name={profile.displayName} size="large" imageUrl={profile.avatarUrl} titleId={profile.equippedTitle} />
     <h1 ref={nameRef}>{profile.displayName}</h1>
-    <p className={styles.achievementTitle}>{findAchievement(profile.equippedTitle).title}</p>
-    <p className={styles.friendCount}>친구 <b>{profile.friendCount}명</b></p>
-    {isFriend && <span className={styles.friendState}><Check size={16} aria-hidden="true" /> 친구</span>}
+    <p className={styles.achievementTitle}>{t(findAchievement(profile.equippedTitle).title)}</p>
+    <p className={styles.friendCount}>{t("친구")}{" "}<b>{t("{count}명", { count: profile.friendCount })}</b></p>
+    {isFriend && <span className={styles.friendState}><Check size={16} aria-hidden="true" /> {" "}{t("친구")}</span>}
     {!isFriend && !isSelf && <FriendshipActions key={profile.id} userId={userId} person={profile} />}
     <SafetyActions viewerId={userId} target={{ targetType: "profile", targetUserId: profile.id }}
-      label={`${profile.displayName} 회원`} onBlocked={onBlocked} />
+      label={t("{displayName} 회원", { displayName: profile.displayName })} onBlocked={onBlocked} />
   </header>;
 }
 
 /** "⋯" menu with the one rarely wanted action: removing this friend. */
 function FriendMenu({ userId, profile }: { userId: string; profile: SocialProfile }) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const { busy, error, act } = useFriendshipAction(userId, profile.id);
   const commonGroupNames = profile.commonGroupNames ?? [];
 
   return <>
-    <button type="button" className={styles.menuButton} aria-label="친구 관리" onClick={() => setIsOpen(true)}>⋯</button>
-    {isOpen && <Modal title="친구 관리" onClose={() => setIsOpen(false)}>
+    <button type="button" className={styles.menuButton} aria-label={t("친구 관리")} onClick={() => setIsOpen(true)}>⋯</button>
+    {isOpen && <Modal title={t("친구 관리")} onClose={() => setIsOpen(false)}>
       <div className={styles.sheet}>
-        <p className={styles.confirmText}>{profile.displayName}님을 친구에서 삭제할까요?</p>
-        <p className={styles.confirmNote}>삭제하면 서로의 기록을 볼 수 없어요. 다시 친구 요청을 보낼 수 있어요.</p>
+        <p className={styles.confirmText}>{t("{name}님을 친구에서 삭제할까요?", { name: profile.displayName })}</p>
+        <p className={styles.confirmNote}>{t("삭제하면 서로의 기록을 볼 수 없어요. 다시 친구 요청을 보낼 수 있어요.")}</p>
         <p className={styles.confirmNote}>
-          서로 주고받은 그룹 초대 중 아직 수락하지 않은 초대는 모두 취소돼요.
+          {t("서로 주고받은 그룹 초대 중 아직 수락하지 않은 초대는 모두 취소돼요.")}
           {commonGroupNames.length > 0 && <>
-            <br />이미 함께 가입한 그룹에는 두 사람 모두 남아요.
+            <br />{t("이미 함께 가입한 그룹에는 두 사람 모두 남아요.")}
             <br /><strong>{commonGroupNames.join(" · ")}</strong>
           </>}
         </p>
         {error && <p className={styles.error} role="alert">{error}</p>}
-        <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void act("remove").then(() => setIsOpen(false))}>친구 삭제</button>
-        <button type="button" className={styles.quietButton} disabled={busy} onClick={() => setIsOpen(false)}>취소</button>
+        <button type="button" className={styles.dangerButton} disabled={busy} onClick={() => void act("remove").then(() => setIsOpen(false))}>{t("친구 삭제")}</button>
+        <button type="button" className={styles.quietButton} disabled={busy} onClick={() => setIsOpen(false)}>{t("취소")}</button>
       </div>
     </Modal>}
   </>;
 }
 
 function HiddenCollection({ profile }: { profile: SocialProfile }) {
+  const { t } = useI18n();
   const message = profile.collectionVisibility === "friends"
-    ? "친구에게만 공개된 기록이에요.\n친구가 되면 볼 수 있어요."
-    : `${profile.displayName}님은 기록을 공개하지 않았어요.\n별점과 리뷰는 본인만 볼 수 있어요.`;
+    ? t("친구에게만 공개된 기록이에요.\n친구가 되면 볼 수 있어요.")
+    : t("{displayName}님은 기록을 공개하지 않았어요.\n별점과 리뷰는 본인만 볼 수 있어요.", { displayName: profile.displayName });
   return <p className={styles.hidden}>
     <span className={styles.lockIcon}><LockKeyhole size={22} aria-hidden="true" /></span>
     {message}
@@ -136,20 +141,21 @@ function Collection({ userId, profile, collection, onMovie, onBlocked }: {
   onMovie: (movie: ArchiveMovie) => void;
   onBlocked: () => void;
 }) {
+  const { t } = useI18n();
   const [isListOpen, setIsListOpen] = useState(false);
   const { records } = collection;
   return <>
     <dl className={styles.stats}>
-      <div><dd>{profile.ratedCount ?? 0}편</dd><dt>평가한 영화</dt></div>
-      <div><dd>{profile.reviewCount ?? 0}개</dd><dt>작성한 리뷰</dt></div>
+      <div><dd>{t("{count}편", { count: profile.ratedCount ?? 0 })}</dd><dt>{t("평가한 영화")}</dt></div>
+      <div><dd>{t("{count}개", { count: profile.reviewCount ?? 0 })}</dd><dt>{t("작성한 리뷰")}</dt></div>
     </dl>
     <TasteFacts collection={collection} />
-    <section aria-label="기록">
+    <section aria-label={t("기록")}>
       <div className={styles.sectionHead}>
-        <h2>{isListOpen ? "모든 기록" : "최근 기록"}</h2>
-        {records.length > 0 && <button type="button" onClick={() => setIsListOpen(open => !open)}>{isListOpen ? "접기" : "전체 보기 ›"}</button>}
+        <h2>{isListOpen ? t("모든 기록") : t("최근 기록")}</h2>
+        {records.length > 0 && <button type="button" onClick={() => setIsListOpen(open => !open)}>{isListOpen ? t("접기") : t("전체 보기 ›")}</button>}
       </div>
-      {records.length === 0 && <p className={styles.empty}>아직 기록한 영화가 없어요.</p>}
+      {records.length === 0 && <p className={styles.empty}>{t("아직 기록한 영화가 없어요.")}</p>}
       {!isListOpen && <RecentPosters records={records} onMovie={onMovie} />}
       {isListOpen && <RecordPages userId={userId} profileId={profile.id} page={1} firstPage={collection} onMovie={onMovie} onBlocked={onBlocked} />}
     </section>
@@ -157,10 +163,11 @@ function Collection({ userId, profile, collection, onMovie, onBlocked }: {
 }
 
 function TasteFacts({ collection }: { collection: SocialCollection }) {
-  const facts = getProfileTasteFacts(collection);
+  const { t } = useI18n();
+  const facts = getProfileTasteFacts(collection, t);
   if (facts.length === 0) return null;
-  return <section aria-label="이 친구의 취향">
-    <div className={styles.sectionHead}><h2>이 친구의 취향</h2></div>
+  return <section aria-label={t("이 친구의 취향")}>
+    <div className={styles.sectionHead}><h2>{t("이 친구의 취향")}</h2></div>
     <dl className={styles.facts}>
       {facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
     </dl>
@@ -168,12 +175,13 @@ function TasteFacts({ collection }: { collection: SocialCollection }) {
 }
 
 function RecentPosters({ records, onMovie }: { records: SocialRecord[]; onMovie: (movie: ArchiveMovie) => void }) {
+  const { t } = useI18n();
   if (records.length === 0) return null;
   return <div className={styles.posters}>
     {records.slice(0, RECENT_POSTER_COUNT).map(record => <button
       type="button"
       key={record.id}
-      aria-label={`${record.movie.title} ${record.rating === null ? "미평가" : `${record.rating.toFixed(1)}점`}`}
+      aria-label={`${record.movie.title} ${record.rating === null ? t("미평가") : t("{rating}점", { rating: record.rating.toFixed(1) })}`}
       onClick={() => onMovie(record.movie)}
     >
       <Image src={record.movie.poster} alt="" width={192} height={288} sizes="96px" />
@@ -190,23 +198,25 @@ function RecordPages({ userId, profileId, page, firstPage, onMovie, onBlocked }:
   onMovie: (movie: ArchiveMovie) => void;
   onBlocked: () => void;
 }) {
+  const { t } = useI18n();
   const [isNextOpen, setIsNextOpen] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const resource = useSocialResource<SocialCollection>(userId, firstPage ? null : buildProfileQuery(profileId, page), retryCount);
   const collection = firstPage ?? resource.data;
 
   return <>
-    {resource.error && <p className={styles.error} role="alert">{resource.error} <button type="button" onClick={() => setRetryCount(count => count + 1)}>다시 시도</button></p>}
+    {resource.error && <p className={styles.error} role="alert">{resource.error} <button type="button" onClick={() => setRetryCount(count => count + 1)}>{t("다시 시도")}</button></p>}
     {resource.loading && <ProfileRecordsSkeleton />}
     {collection && <>
       {collection.records.map(record => <RecordRow key={record.id} viewerId={userId} record={record} onMovie={onMovie} onBlocked={onBlocked} />)}
-      {collection.hasNext && !isNextOpen && <button type="button" className={styles.moreButton} onClick={() => setIsNextOpen(true)}>더 보기</button>}
+      {collection.hasNext && !isNextOpen && <button type="button" className={styles.moreButton} onClick={() => setIsNextOpen(true)}>{t("더 보기")}</button>}
       {collection.hasNext && isNextOpen && <RecordPages userId={userId} profileId={profileId} page={page + 1} onMovie={onMovie} onBlocked={onBlocked} />}
     </>}
   </>;
 }
 
 function RecordRow({ viewerId, record, onMovie, onBlocked }: { viewerId: string; record: SocialRecord; onMovie: (movie: ArchiveMovie) => void; onBlocked: () => void }) {
+  const { t } = useI18n();
   const [isSpoilerShown, setIsSpoilerShown] = useState(false);
   const hasHiddenReview = record.review !== "" && record.spoiler && !isSpoilerShown;
   return <article className={styles.record}>
@@ -214,12 +224,12 @@ function RecordRow({ viewerId, record, onMovie, onBlocked }: { viewerId: string;
       <Image src={record.movie.poster} alt="" width={112} height={168} sizes="56px" />
       <span>
         <strong>{record.movie.title}</strong>
-        <small>{record.movie.year ?? "개봉일 미정"} · <b>{record.rating === null ? "미평가" : `★ ${record.rating.toFixed(1)}`}</b></small>
+        <small>{record.movie.year ?? t("개봉일 미정")} · <b>{record.rating === null ? t("미평가") : `★ ${record.rating.toFixed(1)}`}</b></small>
       </span>
     </button>
-    {hasHiddenReview && <button type="button" className={styles.spoiler} onClick={() => setIsSpoilerShown(true)}>스포일러가 포함된 리뷰 보기</button>}
+    {hasHiddenReview && <button type="button" className={styles.spoiler} onClick={() => setIsSpoilerShown(true)}>{t("스포일러가 포함된 리뷰 보기")}</button>}
     {record.review !== "" && !hasHiddenReview && <p className={styles.review}>{record.review}</p>}
-    <SafetyActions viewerId={viewerId} label={`${record.displayName}님의 ${record.movie.title} 기록`}
+    <SafetyActions viewerId={viewerId} label={t("{displayName}님의 {title} 기록", { displayName: record.displayName, title: record.movie.title })}
       target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }} onBlocked={onBlocked} />
   </article>;
 }

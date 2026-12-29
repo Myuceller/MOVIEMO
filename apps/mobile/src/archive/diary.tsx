@@ -1,3 +1,5 @@
+import { formatMonth } from "../language-preference";
+import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useEffect, useMemo, useState } from "react";
@@ -29,6 +31,7 @@ export function DiaryScreen({ profileName }: { profileName?: string }) {
 }
 
 function Diary({ scope, profileName }: { scope: string; profileName?: string }) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const uiStyles = useUiStyles();
@@ -50,7 +53,7 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
   const coverByDay = useMemo(() => new Map(
     Array.from(logsByDay, ([day, entries]) => [day, dayCover(entries, covers?.[day])] as const),
   ), [logsByDay, covers]);
-  const monthNumber = Number(month.slice(5));
+  const monthName = formatMonth(month, locale);
 
   useEffect(() => {
     let active = true;
@@ -59,10 +62,10 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
     }).catch(() => {
       if (!active) return;
       setCovers({});
-      setCoverError("대표 포스터를 불러오지 못해 최근 기록으로 표시해요.");
+      setCoverError(t("대표 포스터를 불러오지 못해 최근 기록으로 표시해요."));
     });
     return () => { active = false; };
-  }, [scope]);
+  }, [scope, t]);
 
   async function selectCover(day: string, logId: string) {
     setPendingCoverSaves(count => count + 1);
@@ -71,7 +74,7 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
       setCovers(saved);
       setCoverError(undefined);
     } catch {
-      setCoverError("대표 포스터를 저장하지 못했어요. 다시 선택해 주세요.");
+      setCoverError(t("대표 포스터를 저장하지 못했어요. 다시 선택해 주세요."));
     } finally {
       setPendingCoverSaves(count => count - 1);
     }
@@ -116,12 +119,12 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
         refreshing={ready && loading}
         ListHeaderComponent={(
           <>
-            <ArchiveHeading label="02 / DAYS IN FILM" title="달력에 남은" emphasis="장면들."
-              description="본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.">
+            <ArchiveHeading label="02 / DAYS IN FILM" title={t("달력에 남은")} emphasis={t("장면들.")}
+              description={t("본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.")}>
               <Pressable accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
                 onPress={() => setSelection({ day: seoulDate(), pickingMovie: true })}>
                 <Ionicons name="add" size={18} color={colors.onAction} />
-                <Text style={styles.addText}>관람 기록</Text>
+                <Text style={styles.addText}>{t("관람 기록")}</Text>
               </Pressable>
             </ArchiveHeading>
             <View style={styles.paper}>
@@ -135,21 +138,20 @@ function Diary({ scope, profileName }: { scope: string; profileName?: string }) 
             {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
             {ready && covers && monthly.length > 0 && (
               <Pressable accessibilityRole="button" style={styles.save} disabled={pendingCoverSaves > 0}
-                accessibilityHint={(profileName ?? "나") + "의 관람 달력 공유하기"}
+                accessibilityHint={profileName ? t("{name}의 관람 달력 공유하기", { name: profileName }) : t("나의 관람 달력 공유하기")}
                 onPress={() => setPreview(true)}>
                 <Ionicons name="download-outline" size={18} color={colors.text} />
                 <Text style={styles.saveText}>
-                  {pendingCoverSaves > 0 ? "준비 중…" : monthNumber + "월 달력 이미지로 저장"}
+                  {pendingCoverSaves > 0 ? t("준비 중…") : t("{month} 달력 이미지로 저장", { month: monthName })}
                 </Text>
               </Pressable>
             )}
             <Text style={styles.helper}>
-              날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.
-            </Text>
+              {t("날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.")}</Text>
             {ready && monthly.length > 0 && (
               <Pressable style={styles.monthly} accessibilityRole="button" accessibilityState={{ expanded: showMonthly }}
                 onPress={() => setShowMonthly(!showMonthly)}>
-                <Text style={styles.saveText}>{monthNumber}월 관람 기록 {monthly.length}회</Text>
+                <Text style={styles.saveText}>{t("{month} 관람 기록 {count}회", { month: monthName, count: monthly.length })}</Text>
                 <Ionicons name={showMonthly ? "chevron-up" : "chevron-down"} size={18} color={colors.text} />
               </Pressable>
             )}

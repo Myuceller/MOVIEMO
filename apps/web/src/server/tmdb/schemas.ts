@@ -28,4 +28,6 @@ export const movieDetailSchema = movieSchema.extend({
 });
 
 export type TmdbMovie = z.infer<typeof movieSchema>;
+export type TmdbGenre = z.infer<typeof genreSchema>;
+export type TmdbMovieListItem = z.infer<typeof movieListItemSchema>;
 export type TmdbMovieDetail = z.infer<typeof movieDetailSchema>;

@@ -1,4 +1,6 @@
 "use client";
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Trash2 } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
@@ -19,14 +21,14 @@ export type JournalTool = "select" | "pen" | "marker" | "hand";
 type Point = { x: number; y: number };
 const handles = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const handleNames = [
-  "왼쪽 위",
-  "위",
-  "오른쪽 위",
-  "오른쪽",
-  "오른쪽 아래",
-  "아래",
-  "왼쪽 아래",
-  "왼쪽",
+  defineMessage("왼쪽 위"),
+  defineMessage("위"),
+  defineMessage("오른쪽 위"),
+  defineMessage("오른쪽"),
+  defineMessage("오른쪽 아래"),
+  defineMessage("아래"),
+  defineMessage("왼쪽 아래"),
+  defineMessage("왼쪽"),
 ];
 export function JournalSpread({
   book,
@@ -59,6 +61,7 @@ export function JournalSpread({
   onDelete: (id: string) => void;
   onEditPhoto: () => void;
 }) {
+  const { t } = useI18n();
   const surface = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [draft, setDraft] = useState<JournalItem | null>(null);
@@ -241,7 +244,7 @@ export function JournalSpread({
         ref={canvas}
         width={1800}
         height={1200}
-        aria-label={`${start + 1}–${start + 2}쪽 다이어리 편집 영역`}
+        aria-label={t("{first}–{last}쪽 다이어리 편집 영역", { first: start + 1, last: start + 2 })}
       />
       {!locked &&
         tool === "select" &&
@@ -249,18 +252,18 @@ export function JournalSpread({
           const item = draft?.id === original.id ? draft : original;
           const label =
             item.kind === "stamp"
-              ? `${movies.find((movie) => movie.id === item.movieId)?.title ?? "영화"} 우표`
+              ? t("{title} 우표", { title: movies.find(movie => movie.id === item.movieId)?.title ?? t("영화") })
               : item.kind === "text"
-                ? `문장: ${item.text?.slice(0, 30)}`
+                ? t("문장: {text}", { text: item.text?.slice(0, 30) ?? "" })
                 : item.kind === "photo"
-                  ? "사진"
-                  : "그림";
+                  ? t("사진")
+                  : t("그림");
           return (
             <div
               key={item.id}
               role="button"
               tabIndex={0}
-              aria-label={`${label} 선택`}
+              aria-label={t("{label} 선택", { label })}
               className={styles.objectBox}
               data-selected={selected === item.id}
               style={{
@@ -322,8 +325,8 @@ export function JournalSpread({
                 <button
                   type="button"
                   tabIndex={-1}
-                  aria-label="페이지에서 선택한 조각 삭제"
-                  title="삭제"
+                  aria-label={t("페이지에서 선택한 조각 삭제")}
+                  title={t("삭제")}
                   className={styles.deleteHandle}
                   data-below={item.y < 0.08 ? "true" : undefined}
                   onPointerDown={(event) => event.stopPropagation()}
@@ -342,7 +345,7 @@ export function JournalSpread({
                     key={handle}
                     type="button"
                     tabIndex={-1}
-                    aria-label={`${handleNames[index]} 크기 조절`}
+                    aria-label={t("{handle} 크기 조절", { handle: t(handleNames[index]) })}
                     className={styles.resizeHandle}
                     data-handle={handle}
                     onPointerDown={(event) => beginItemDrag(event, item, handle)}
@@ -412,7 +415,7 @@ export function JournalSpread({
         <textarea
           key={editing.id}
           autoFocus
-          aria-label="페이지에서 문장 편집"
+          aria-label={t("페이지에서 문장 편집")}
           className={styles.inlineText}
           value={editing.text}
           maxLength={3000}

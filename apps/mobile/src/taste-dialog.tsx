@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import Feather from "@expo/vector-icons/Feather";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -11,6 +12,7 @@ import { TasteCard } from "./taste-card";
 import { useTaste } from "./use-taste";
 
 export function TasteDialog({ navigation, route }: NativeStackScreenProps<AppRoutes, "Taste">) {
+  const { t } = useI18n();
   const { colors } = useAppearance();
   const styles = useStyles();
   const { ready, loading, error, refresh } = useArchive();
@@ -22,15 +24,15 @@ export function TasteDialog({ navigation, route }: NativeStackScreenProps<AppRou
       <Pressable style={StyleSheet.absoluteFill} onPress={navigation.goBack} accessible={false} />
       <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={navigation.goBack}>
         <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">{insightId ? "나의 취향 분석" : "오늘은 이 영화 어때요?"}</Text>
-          <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel="닫기" onPress={navigation.goBack}>
+          <Text style={styles.title} accessibilityRole="header">{insightId ? t("나의 취향 분석") : t("오늘은 이 영화 어때요?")}</Text>
+          <Pressable style={styles.close} accessibilityRole="button" accessibilityLabel={t("닫기")} onPress={navigation.goBack}>
             <Feather name="x" size={22} color={colors.text} />
           </Pressable>
         </View>
         <ScrollView>
           <LoadNotice loading={loading} error={error} refresh={refresh} />
           {ready && insight && <TasteCard insight={insight} latest={latest} />}
-          {ready && insightId && !insight && <Text style={styles.empty}>기록이 바뀌어 이 분석은 더 이상 표시되지 않아요.</Text>}
+          {ready && insightId && !insight && <Text style={styles.empty}>{t("기록이 바뀌어 이 분석은 더 이상 표시되지 않아요.")}</Text>}
           {ready && !insightId && (
             <Recommendations latest={latest} category="overall"
               onSeeAll={() => navigation.popTo("Home", { tab: "themes" })} />

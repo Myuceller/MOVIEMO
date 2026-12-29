@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import styles from "./discovery-page-frame.module.css";
 import workspace from "./moviemo.module.css";
@@ -21,6 +22,7 @@ export function DiscoveryPageFrame({
   loadingSlots,
   feedback,
 }: DiscoveryPageFrameProps) {
+  const { t } = useI18n();
   // Keep the buttons, labels and card geometry available before the first scroll.
   // Only the grid needs to update when the live catalog approaches the viewport.
   // Back can restore the scroll position before the next observer notification.
@@ -46,8 +48,8 @@ export function DiscoveryPageFrame({
   const gridClass = `${workspace.movieGrid} ${styles.grid}`;
 
   return <>
-    {isLoadingPage && <span role="status" className="sr-only">영화 목록을 불러오고 있어요.</span>}
-    <section ref={listRef} className={styles.frame} aria-label="영화 목록" tabIndex={-1} aria-busy={isLoadingPage}>
+    {isLoadingPage && <span role="status" className="sr-only">{t("영화 목록을 불러오고 있어요.")}</span>}
+    <section ref={listRef} className={styles.frame} aria-label={t("영화 목록")} tabIndex={-1} aria-busy={isLoadingPage}>
       {isLoadingPage && (
         <div className={gridClass} aria-hidden="true" data-skeleton="visible">
           {Array.from({ length: loadingSlots }, (_, index) => (

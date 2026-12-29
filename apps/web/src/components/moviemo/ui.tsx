@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@moviemo/i18n/client";
 import { createPortal } from "react-dom";
 import { createContext, useContext, useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
@@ -72,6 +73,7 @@ type ModalProps = {
 };
 
 export function Modal({ title, children, onClose, wide = false, beforeClose, initialFocusRef, historyKey, scrollRef }: ModalProps) {
+  const { t } = useI18n();
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -108,7 +110,7 @@ export function Modal({ title, children, onClose, wide = false, beforeClose, ini
     <div className={styles.grabber} aria-hidden="true" />
     <div className={styles.dialogHead}>
       <h2 id={titleId} className={styles.dialogTitle} tabIndex={-1} data-modal-title>{title}</h2>
-      <button type="button" className={styles.iconButton} onClick={close} aria-label="닫기"><X size={22} /></button>
+      <button type="button" className={styles.iconButton} onClick={close} aria-label={t("닫기")}><X size={22} /></button>
     </div>
     {children}
   </>;

@@ -1,3 +1,5 @@
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,11 +23,12 @@ interface MemberSearchProps {
 }
 
 const categories = [
-  { id: "all", label: "전체" }, { id: "movie", label: "영화" },
-  { id: "person", label: "인물" }, { id: "user", label: "유저" },
+  { id: "all", label: defineMessage("전체") }, { id: "movie", label: defineMessage("영화") },
+  { id: "person", label: defineMessage("인물") }, { id: "user", label: defineMessage("유저") },
 ] as const;
 
 export function MemberSearch({ origin, token, query, onDetails, onRecord, onProfile, onMovieSearch }: MemberSearchProps) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const [person, setPerson] = useState<Person>();
@@ -44,7 +47,7 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
       if (!signal.aborted) setResponse(null);
     });
     return () => controller.abort();
-  }, [origin, token, query, requestCategory, page, attempt]);
+  }, [origin, token, query, requestCategory, page, attempt, locale]);
 
   function selectTab(next: SearchCategory) {
     setCategory(next);
@@ -69,17 +72,17 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
     return (
       <View style={styles.section}>
         <View style={styles.row}>
-          <Text accessibilityRole="header" style={[styles.title, styles.flex]}>{label}{group.total !== null && " · " + group.total}</Text>
-          {preview && (group.hasNext || group.items.length > items.length) && <Chip label="더 보기" onPress={() => selectTab(id)} />}
+          <Text accessibilityRole="header" style={[styles.title, styles.flex]}>{label && t(label)}{group.total !== null && " · " + group.total}</Text>
+          {preview && (group.hasNext || group.items.length > items.length) && <Chip label={t("더 보기")} onPress={() => selectTab(id)} />}
         </View>
-        {group.error && <Chip label="불러오지 못했어요 · 다시 시도" onPress={retry} />}
-        {!group.error && !items.length && <Text style={styles.body}>검색 결과가 없어요.</Text>}
+        {group.error && <Chip label={t("불러오지 못했어요 · 다시 시도")} onPress={retry} />}
+        {!group.error && !items.length && <Text style={styles.body}>{t("검색 결과가 없어요.")}</Text>}
         {items.map(render)}
         {!preview && (page > 1 || group.hasNext) && (
           <View style={styles.row}>
-            {page > 1 && <Chip label="← 이전" onPress={() => goToPage(page - 1)} />}
-            <Text style={styles.body}>{page} 페이지</Text>
-            {group.hasNext && <Chip label="다음 →" onPress={() => goToPage(page + 1)} />}
+            {page > 1 && <Chip label={t("← 이전")} onPress={() => goToPage(page - 1)} />}
+            <Text style={styles.body}>{t("{page} 페이지", { page })}</Text>
+            {group.hasNext && <Chip label={t("다음 →")} onPress={() => goToPage(page + 1)} />}
           </View>
         )}
       </View>
@@ -90,15 +93,15 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
     <View style={styles.section}>
       <View style={styles.row}>
         {categories.map(item => (item.id !== "user" || onProfile) && (
-          <Chip key={item.id} label={item.label} selected={item.id === category} onPress={() => selectTab(item.id)} />
+          <Chip key={item.id} label={t(item.label)} selected={item.id === category} onPress={() => selectTab(item.id)} />
         ))}
       </View>
-      {response === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel="통합 검색 중" />}
+      {response === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel={t("통합 검색 중")} />}
       {response === null && (
         <View style={styles.section}>
-          <Text style={styles.body}>통합 검색을 불러오지 못했어요.</Text>
-          <Chip label="다시 시도" onPress={retry} />
-          <Chip label="영화만 검색하기" onPress={onMovieSearch} />
+          <Text style={styles.body}>{t("통합 검색을 불러오지 못했어요.")}</Text>
+          <Chip label={t("다시 시도")} onPress={retry} />
+          <Chip label={t("영화만 검색하기")} onPress={onMovieSearch} />
         </View>
       )}
       {section("movie", response?.movies, movie => (
@@ -106,7 +109,7 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
           <Poster movie={movie} origin={origin} />
           <View style={styles.flex}>
             <Text style={styles.name}>{movie.title}</Text>
-            <Text style={styles.body}>{movie.year ?? "미정"} · {movie.genres.join(" / ")}</Text>
+            <Text style={styles.body}>{movie.year ?? t("개봉 연도 미정")} · {movie.genres.map(genre => t(genre)).join(" / ")}</Text>
           </View>
         </Pressable>
       ))}
@@ -115,7 +118,7 @@ export function MemberSearch({ origin, token, query, onDetails, onRecord, onProf
           <Portrait uri={item.photo} name={item.name} />
           <View style={styles.flex}>
             <Text style={styles.name}>{item.name} · {item.department}</Text>
-            <Text style={styles.body}>{item.knownFor.join(" · ") || "출연작 보기"}</Text>
+            <Text style={styles.body}>{item.knownFor.join(" · ") || t("출연작 보기")}</Text>
           </View>
         </Pressable>
       ))}
@@ -145,6 +148,7 @@ interface FilmographyProps {
 }
 
 function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
+  const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors } = useAppearance();
   const [attempt, setAttempt] = useState(0);
@@ -157,24 +161,24 @@ function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
       if (!controller.signal.aborted) setFilms(null);
     });
     return () => controller.abort();
-  }, [origin, person.id, attempt]);
+  }, [origin, person.id, attempt, locale]);
 
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.modal}>
         <View style={styles.item}>
           <Portrait name={person.name} uri={person.photo} />
-          <Text style={[styles.title, styles.flex]}>{person.name} 출연작</Text>
-          <Chip label="닫기" onPress={onClose} />
+          <Text style={[styles.title, styles.flex]}>{t("{name} 출연작", { name: person.name })}</Text>
+          <Chip label={t("닫기")} onPress={onClose} />
         </View>
-        {films === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel="출연작 불러오는 중" />}
-        {films === null && <Chip label="출연작 다시 불러오기" onPress={() => {
+        {films === undefined && <ActivityIndicator color={colors.accent} accessibilityLabel={t("출연작 불러오는 중")} />}
+        {films === null && <Chip label={t("출연작 다시 불러오기")} onPress={() => {
           setFilms(undefined);
           setAttempt(count => count + 1);
         }} />}
         {films && (
           <FlatList data={films} keyExtractor={film => film.id}
-            ListEmptyComponent={<Text style={styles.body}>등록된 출연작이 없어요.</Text>}
+            ListEmptyComponent={<Text style={styles.body}>{t("등록된 출연작이 없어요.")}</Text>}
             renderItem={({ item }) => (
               <Pressable accessibilityRole="button" style={styles.item} onPress={() => {
                 onClose();
@@ -183,7 +187,7 @@ function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
                 <Poster movie={item} origin={origin} />
                 <View style={styles.flex}>
                   <Text style={styles.name}>{item.title}</Text>
-                  <Text style={styles.body}>{item.year ?? "미정"}{item.character && " · " + item.character}</Text>
+                  <Text style={styles.body}>{item.year ?? t("개봉 연도 미정")}{item.character && " · " + item.character}</Text>
                 </View>
               </Pressable>
             )}

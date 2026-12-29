@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
@@ -32,6 +33,7 @@ export function useAuth() {
 }
 
 export function AuthProvider({ origin, children }: { origin: string; children: ReactNode }) {
+  const { t } = useI18n();
   const [deviceArchive] = useState(() => createDeviceArchive(origin, () => createArchiveStorage(origin)));
   const [account, setAccount] = useState<Account | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -110,11 +112,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
 
   function confirmFreshLogin(project: string) {
     Alert.alert(
-      "계정 연결을 다시 시작할까요?",
-      "기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요.",
+      t("계정 연결을 다시 시작할까요?"),
+      t("기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요."),
       [
-        { text: "취소", style: "cancel" },
-        { text: "새로 연결", style: "destructive", onPress: () => void startFresh(project) },
+        { text: t("취소"), style: "cancel" },
+        { text: t("새로 연결"), style: "destructive", onPress: () => void startFresh(project) },
       ],
     );
   }
@@ -128,7 +130,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       setLoginVisible(true);
     } catch {
       setLoading(false);
-      Alert.alert("기존 파일을 보관하지 못했어요", "계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요.");
+      Alert.alert(t("기존 파일을 보관하지 못했어요"), t("계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요."));
     }
   }
 
@@ -151,7 +153,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const { error } = await account.auth.signOut({ scope: "local" });
       if (error) throw error;
     } catch {
-      Alert.alert("로그아웃하지 못했어요", "연결 상태를 확인한 뒤 다시 시도해 주세요.");
+      Alert.alert(t("로그아웃하지 못했어요"), t("연결 상태를 확인한 뒤 다시 시도해 주세요."));
     }
   }
 

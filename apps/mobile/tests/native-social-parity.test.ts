@@ -82,6 +82,18 @@ test("황금과 장르 조건을 함께 검색하고 획득 필터에는 실제 
   assert.equal(hasCurrentCatalog({ ...collection, achievements: duplicate }), false);
 });
 
+test("칭호와 달성 조건의 번역으로 검색해도 원래 분류와 달성 상태를 유지한다", () => {
+  const achievement = achievements.find(item => item.id === "horror-100")!;
+  const translations = new Map([[achievement.title, "Horror fan"], [achievement.condition, "Watch 100 frightening movies"]]);
+  const translate = (message: string) => translations.get(message) ?? message;
+  for (const query of ["horror", "Frightening", "공포"]) {
+    const matches = filterTitles(collection, "황금", query, translate);
+    assert.deepEqual(matches.map(match => match.title.id), [achievement.id]);
+    assert.equal(matches[0].title.title, achievement.title);
+  }
+  assert.equal(filterTitles(collection, "획득", "Horror fan", translate).length, 0);
+});
+
 test("달성 후 기록을 수정해도 완료를 유지하고 진행률은 100%를 넘지 않는다", () => {
   const progress = { ...collection.achievements[0], current: 1, target: 10 };
   assert.equal(achievementProgressValue({ ...progress, unlockedAt: "2026-12-20" }), 10);

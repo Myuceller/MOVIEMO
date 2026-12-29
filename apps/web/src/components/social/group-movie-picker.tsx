@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { Plus, Search } from "lucide-react";
 import { useMovieSearch } from "@/hooks/use-movie-search";
@@ -12,6 +14,7 @@ export function GroupMoviePicker({ isSaving, onSelect }: {
   isSaving: boolean;
   onSelect: (movie: ArchiveMovie) => void;
 }) {
+  const { t } = useI18n();
   const {
     searchInput, setSearchInput, page: pageNumber, setPage: setPageNumber, result: shownResult, retry,
   } = useMovieSearch();
@@ -20,11 +23,11 @@ export function GroupMoviePicker({ isSaving, onSelect }: {
   return <>
     <label className={styles.shareSearch}>
       <Search size={18} aria-hidden="true" />
-      <span className="sr-only">영화 검색</span>
-      <input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder="영화 제목 검색" />
+      <span className="sr-only">{t("영화 검색")}</span>
+      <input value={searchInput} onChange={event => setSearchInput(event.target.value)} placeholder={t("영화 제목 검색")} />
     </label>
     {isWaiting && (
-      <LoadingRegion label="영화를 검색하는 중">
+      <LoadingRegion label={t("영화를 검색하는 중")}>
         <div className={styles.results}>
           {Array.from({ length: 4 }, (_, index) => (
             <div key={index} className={styles.movieSearchResult}>
@@ -40,7 +43,7 @@ export function GroupMoviePicker({ isSaving, onSelect }: {
       </LoadingRegion>
     )}
     {shownResult?.status === "error" && <p role="alert">
-      {shownResult.message} <button type="button" onClick={retry}>다시 시도</button>
+      {shownResult.message} <button type="button" onClick={retry}>{t("다시 시도")}</button>
     </p>}
     {shownResult?.status === "success" && <>
       <div className={styles.results}>
@@ -51,19 +54,19 @@ export function GroupMoviePicker({ isSaving, onSelect }: {
               sizes="40px" />
             <span className={styles.movieSearchText}>
               <strong>{movie.title}</strong>
-              <small>{movie.year ?? "개봉일 미정"}</small>
+              <small>{movie.year ?? t("개봉일 미정")}</small>
             </span>
             <Plus size={18} aria-hidden="true" className={styles.movieSearchAdd} />
           </button>)}
-        {shownResult.data.data.length === 0 && <p>검색 결과가 없어요.</p>}
+        {shownResult.data.data.length === 0 && <p>{t("검색 결과가 없어요.")}</p>}
       </div>
       {shownResult.data.pagination.totalPages > 1 && <div className={detailStyles.links}>
         <button type="button" className={detailStyles.link} disabled={pageNumber === 1}
-          onClick={() => setPageNumber((page) => page - 1)}>이전</button>
-        <span>{pageNumber} 페이지</span>
+          onClick={() => setPageNumber((page) => page - 1)}>{t("이전")}</button>
+        <span>{pageNumber} {" "}{t("페이지")}</span>
         <button type="button" className={detailStyles.link}
           disabled={pageNumber >= shownResult.data.pagination.totalPages}
-          onClick={() => setPageNumber((page) => page + 1)}>다음</button>
+          onClick={() => setPageNumber((page) => page + 1)}>{t("다음")}</button>
       </div>}
     </>}
   </>;

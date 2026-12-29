@@ -1,6 +1,7 @@
+import { getClientRegion } from "@moviemo/i18n/store";
 import type {
-  KoreanMovieWatchAvailability,
-  KoreanWatchAvailability,
+  MovieWatchAvailability,
+  WatchAvailability,
   WatchlistAvailabilityResponse,
   WatchService,
 } from "@/types/watch-providers";
@@ -9,7 +10,8 @@ export const WATCH_AVAILABILITY_UPDATED = "moviemo:watch-availability-updated";
 
 export interface WatchAvailabilityUpdate {
   movieId: string;
-  availability: KoreanWatchAvailability | null;
+  region: string;
+  availability: WatchAvailability | null;
 }
 
 export function announceWatchAvailability(update: WatchAvailabilityUpdate) {
@@ -20,7 +22,10 @@ export function announceWatchAvailability(update: WatchAvailabilityUpdate) {
 }
 
 async function requestWatchData<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal, cache: "no-store" });
+  const region = getClientRegion();
+  const separator = url.includes("?") ? "&" : "?";
+  const path = region ? url + separator + new URLSearchParams({ region }) : url;
+  const response = await fetch(path, { signal, cache: "no-store" });
   if (!response.ok) {
     throw new Error("OTT 정보를 확인하지 못했어요. 다시 시도해 주세요.");
   }
@@ -31,7 +36,7 @@ export function requestMovieWatchAvailability(
   movieId: string,
   signal: AbortSignal,
 ) {
-  return requestWatchData<KoreanMovieWatchAvailability>(
+  return requestWatchData<MovieWatchAvailability>(
     `/api/movies/${encodeURIComponent(movieId)}/watch-providers`,
     signal,
   );
@@ -45,7 +50,7 @@ export function requestWatchlistAvailability(movieIds: string[], signal: AbortSi
   );
 }
 
-export async function requestKoreanWatchServices(signal: AbortSignal) {
+export async function requestWatchServices(signal: AbortSignal) {
   const { services } = await requestWatchData<{ services: WatchService[] }>(
     "/api/watch-providers/services",
     signal,

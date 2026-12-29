@@ -1,4 +1,6 @@
 "use client";
+
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
@@ -49,6 +51,7 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds =
   onAction: (action: GroupAction) => Promise<boolean>;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const isCreating = !groupId;
   const [groupName, setGroupName] = useState("");
   const [newPhoto, setNewPhoto] = useState<string | null>(null);
@@ -64,8 +67,8 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds =
   }
 
   function describeSubmit() {
-    if (isCreating) return "그룹 만들기";
-    return inviteeIds.length ? `${inviteeIds.length}명 초대하기` : "친구를 골라 주세요";
+    if (isCreating) return t("그룹 만들기");
+    return inviteeIds.length ? t("{count}명 초대하기", { count: inviteeIds.length }) : t("친구를 골라 주세요");
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -77,9 +80,9 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds =
     if (isSaved) onClose();
   }
 
-  return <Modal title={isCreating ? "그룹 만들기" : "친구 초대"} onClose={onClose}>
+  return <Modal title={isCreating ? t("그룹 만들기") : t("친구 초대")} onClose={onClose}>
     <form className={styles.sheet} onSubmit={(event) => void handleSubmit(event)}>
-      <p className={styles.sheetNote}>친구가 초대를 수락하면 함께할 수 있어요.</p>
+      <p className={styles.sheetNote}>{t("친구가 초대를 수락하면 함께할 수 있어요.")}</p>
       {errorMessage && <p role="alert" className={styles.alert}>{errorMessage}</p>}
       {isCreating && <>
         <GroupPhotoPicker userId={userId} hasPhoto={false} isSaving={isSaving || isPreparingPhoto}
@@ -88,14 +91,14 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds =
             return true;
           }} />
         <label className={styles.field}>
-          <span>그룹 이름</span>
-          <input value={groupName} maxLength={60} placeholder="예: 주말 영화 모임"
+          <span>{t("그룹 이름")}</span>
+          <input value={groupName} maxLength={60} placeholder={t("예: 주말 영화 모임")}
             onChange={(event) => setGroupName(event.target.value)} />
         </label>
       </>}
-      <span className={styles.label}>친구 선택 {inviteeIds.length > 0 && `· ${inviteeIds.length}명`}</span>
+      <span className={styles.label}>{t("친구 선택")}{" "}{inviteeIds.length > 0 && t("· {count}명", { count: inviteeIds.length })}</span>
       {!currentResult && (
-        <LoadingRegion label="친구 목록을 불러오는 중">
+        <LoadingRegion label={t("친구 목록을 불러오는 중")}>
           {Array.from({ length: 4 }, (_, index) => (
             <div key={index} className={styles.friendRow}>
               <AvatarPlaceholder />
@@ -118,18 +121,18 @@ export function GroupInviteSheet({ userId, groupId, memberIds = [], invitedIds =
             titleId={friend.equippedTitle} />
           <span className={styles.friendName}>{friend.displayName}</span>
           {isUnavailable
-            ? <small>{isMember ? "이미 멤버" : "초대 보냄"}</small>
+            ? <small>{isMember ? t("이미 멤버") : t("초대 보냄")}</small>
             : <span className={styles.check} aria-hidden="true"><Check size={18} strokeWidth={3.5} /></span>}
         </button>;
       })}
       {currentResult && !currentResult.friends.length && !currentResult.errorMessage && <p className={styles.empty}>
-        초대할 친구가 없어요.
+        {t("초대할 친구가 없어요.")}
       </p>}
       {(pageNumber > 1 || currentResult?.hasNext) && <div className={styles.links}>
         <button type="button" className={styles.link} disabled={pageNumber === 1}
-          onClick={() => setPageNumber((page) => page - 1)}>이전</button>
+          onClick={() => setPageNumber((page) => page - 1)}>{t("이전")}</button>
         <button type="button" className={styles.link} disabled={!currentResult?.hasNext}
-          onClick={() => setPageNumber((page) => page + 1)}>다음</button>
+          onClick={() => setPageNumber((page) => page + 1)}>{t("다음")}</button>
       </div>}
       <div className={styles.foot}>
         <button type="submit" className={styles.main} disabled={isSaving || isPreparingPhoto || !isReady}>

@@ -1,3 +1,4 @@
+import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useState, type ReactNode } from "react";
 import {
@@ -78,14 +79,15 @@ export function LoadNotice({ error, refresh, loading }: {
   refresh: () => Promise<void>;
   loading: boolean;
 }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
-  if (loading) return <ActivityIndicator color={accent} accessibilityLabel="기록 불러오는 중" style={styles.spinner} />;
+  if (loading) return <ActivityIndicator color={accent} accessibilityLabel={t("기록 불러오는 중")} style={styles.spinner} />;
   if (!error) return null;
   return (
     <View style={styles.notice}>
-      <Text accessibilityRole="alert" style={uiStyles.error}>{error}</Text>
-      <Action secondary label="최신 기록 불러오기" onPress={() => void refresh()} />
+      <Text accessibilityRole="alert" style={uiStyles.error}>{t(error)}</Text>
+      <Action secondary label={t("최신 기록 불러오기")} onPress={() => void refresh()} />
     </View>
   );
 }
@@ -102,6 +104,7 @@ export function ArchiveRow({ origin, movie, log, onPress, views }: {
   views?: number;
   onPress: () => void;
 }) {
+  const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
@@ -115,11 +118,11 @@ export function ArchiveRow({ origin, movie, log, onPress, views }: {
       <View style={styles.rowContent}>
         <Text style={uiStyles.subheading} numberOfLines={2}>{movie.title}</Text>
         <Text style={uiStyles.muted}>
-          {log ? log.watchedOn || "관람일 미정" : [movie.year, ...movie.genres].filter(Boolean).join(" · ")}
-          {views && views > 1 ? "   ·   " + views + "회 관람" : null}
+          {log ? log.watchedOn || t("관람일 미정") : [movie.year, ...movie.genres.map(genre => t(genre))].filter(Boolean).join(" · ")}
+          {views && views > 1 ? "   ·   " + t("{count}회 관람", { count: views }) : null}
         </Text>
-        {log && <Text style={styles.rating}>{log.rating == null ? "미평가" : "★ " + log.rating.toFixed(1)}</Text>}
-        {!!log?.review && <Text numberOfLines={2} style={styles.review}>{log.spoiler ? "스포일러가 포함된 감상" : log.review}</Text>}
+        {log && <Text style={styles.rating}>{log.rating == null ? t("미평가") : "★ " + log.rating.toFixed(1)}</Text>}
+        {!!log?.review && <Text numberOfLines={2} style={styles.review}>{log.spoiler ? t("스포일러가 포함된 감상") : log.review}</Text>}
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>

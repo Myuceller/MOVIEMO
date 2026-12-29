@@ -1,5 +1,7 @@
 "use client";
 
+import { defineMessage } from "@moviemo/i18n";
+import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Globe2, Info, LockKeyhole, UsersRound } from "lucide-react";
 import { requestSocial } from "@/lib/api/social";
@@ -12,17 +14,17 @@ import shimmer from "@/components/ui/content-skeleton.module.css";
 import styles from "./social-settings.module.css";
 
 const visibilityOptions = [
-  { value: "private", label: "나만 보기", icon: LockKeyhole },
-  { value: "friends", label: "친구만 보기", icon: UsersRound },
-  { value: "public", label: "전체 공개", icon: Globe2 },
+  { value: "private", label: defineMessage("나만 보기"), icon: LockKeyhole },
+  { value: "friends", label: defineMessage("친구만 보기"), icon: UsersRound },
+  { value: "public", label: defineMessage("전체 공개"), icon: Globe2 },
 ] as const;
 
 const visibilityDescriptions: Record<CollectionVisibility, string> = {
-  private: "내 별점과 리뷰는 나만 볼 수 있어요.",
-  friends: "친구만 내 별점과 리뷰를 볼 수 있어요.",
-  public: "비회원도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.",
+  private: defineMessage("내 별점과 리뷰는 나만 볼 수 있어요."),
+  friends: defineMessage("친구만 내 별점과 리뷰를 볼 수 있어요."),
+  public: defineMessage("비회원도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요."),
 };
-const listVisibilityNote = "영화 리스트와 티어표는 각각 공개 범위를 설정해요.";
+const listVisibilityNote = defineMessage("영화 리스트와 티어표는 각각 공개 범위를 설정해요.");
 
 interface SavingProps {
   disabled: boolean;
@@ -36,8 +38,9 @@ interface SocialSettingsProps extends SavingProps {
 }
 
 export function SocialSettings({ profile, loading, ...formProps }: SocialSettingsProps) {
+  const { t } = useI18n();
   if (!loading && !profile) {
-    return <p className={styles.help}>프로필을 다시 불러오면 설정을 변경할 수 있어요.</p>;
+    return <p className={styles.help}>{t("프로필을 다시 불러오면 설정을 변경할 수 있어요.")}</p>;
   }
   return <ProfileForm key={profile?.id} profile={profile} {...formProps} />;
 }
@@ -45,6 +48,7 @@ export function SocialSettings({ profile, loading, ...formProps }: SocialSetting
 type ProfileChanges = Partial<Pick<OwnProfile, "displayName" | "collectionVisibility">>;
 
 function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProps & { profile?: OwnProfile }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<ProfileChanges>({});
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -89,7 +93,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
       setSaved(true);
     } catch (error) {
       if (!controller.signal.aborted) {
-        setError(error instanceof Error ? error.message : "설정을 저장하지 못했어요. 다시 시도해 주세요.");
+        setError(error instanceof Error ? error.message : t("설정을 저장하지 못했어요. 다시 시도해 주세요."));
       }
     } finally {
       pending.current = null;
@@ -100,7 +104,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
   return (
     <form className={styles.form} onSubmit={submit} aria-busy={!profile} inert={!profile}>
       <label className={styles.name}>
-        공개 닉네임
+        {t("공개 닉네임")}
         <span className={styles.inputBox}>
           <input
             name={profile ? "displayName" : undefined}
@@ -119,9 +123,9 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
           {!profile && <span className={`${shimmer.block} ${styles.pendingNickname}`} />}
         </span>
       </label>
-      {nicknameError && <p id="nickname-error" role="alert" className={styles.error}>{nicknameError}</p>}
+      {nicknameError && <p id="nickname-error" role="alert" className={styles.error}>{t(nicknameError)}</p>}
       <fieldset className={styles.sharing} disabled={disabled || !profile} aria-describedby="visibility-help">
-        <legend>컬렉션 공개 범위</legend>
+        <legend>{t("컬렉션 공개 범위")}</legend>
         <div className={styles.visibilityOptions}>
           {visibilityOptions.map(({ value, label, icon: Icon }) => (
             <label key={value} className={styles.visibilityOption}>
@@ -133,7 +137,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
                 onChange={() => editProfile({ ...draft, collectionVisibility: value })}
               />
               <Icon size={19} aria-hidden="true" />
-              {label}
+              {t(label)}
               <span className={styles.check} aria-hidden="true"><Check size={11} strokeWidth={3.5} /></span>
             </label>
           ))}
@@ -142,28 +146,28 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
           <Info size={15} aria-hidden="true" />
           <div className={styles.visibilityDescription}>
             <div aria-hidden="true">
-              <p>{visibilityDescriptions.public}</p>
-              <p>{listVisibilityNote}</p>
+              <p>{t(visibilityDescriptions.public)}</p>
+              <p>{t(listVisibilityNote)}</p>
             </div>
             <div>
               <p aria-live="polite">
-                {visibility ? visibilityDescriptions[visibility] : (
+                {visibility ? t(visibilityDescriptions[visibility]) : (
                   <span className={`${shimmer.block} ${styles.pendingDescription}`} />
                 )}
               </p>
-              <p>{listVisibilityNote}</p>
+              <p>{t(listVisibilityNote)}</p>
             </div>
           </div>
         </div>
       </fieldset>
       <div className={styles.actions}>
-        {saved && <span className={styles.success} role="status"><Check size={16} />저장했어요.</span>}
+        {saved && <span className={styles.success} role="status"><Check size={16} />{t("저장했어요.")}</span>}
         {error && <span className={styles.error} role="alert">{error}</span>}
         {profile && (changes || name !== profile.displayName) && (
-          <button className={styles.cancel} type="button" disabled={disabled} onClick={() => editProfile({})}>취소</button>
+          <button className={styles.cancel} type="button" disabled={disabled} onClick={() => editProfile({})}>{t("취소")}</button>
         )}
         <button className={styles.save} type="submit" disabled={disabled || !changes || !!nicknameError}>
-          {isSaving ? <LoadingIndicator size="small" label="저장 중…" /> : "변경사항 저장"}
+          {isSaving ? <LoadingIndicator size="small" label={t("저장 중…")} /> : t("변경사항 저장")}
         </button>
       </div>
     </form>

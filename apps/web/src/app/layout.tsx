@@ -1,3 +1,6 @@
+import { RegionSettings } from "@/components/appearance/region-picker";
+import { LocaleProvider } from "@moviemo/i18n/client";
+import { getServerI18n } from "@/lib/i18n-server";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AnalyticsController } from "@/components/analytics/analytics-controller";
@@ -6,13 +9,18 @@ import { appearanceInitializationScript } from "@/lib/appearance";
 import { homeDescription, homeTitle } from "@/lib/public-metadata";
 import { siteUrl } from "@/lib/site-url";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  applicationName: "무비모",
-  openGraph: { siteName: "무비모", locale: "ko_KR", type: "website" },
-  title: { default: homeTitle, template: "%s | 무비모" },
-  description: homeDescription,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, t } = await getServerI18n();
+  const siteName = t("무비모");
+  return {
+    metadataBase: new URL(siteUrl),
+    applicationName: siteName,
+    openGraph: { siteName, locale: locale === "en" ? "en_US" : "ko_KR", type: "website" },
+    title: { default: t(homeTitle), template: `%s | ${siteName}` },
+    description: t(homeDescription),
+  };
+}
+
 export const viewport: Viewport = { colorScheme: "light dark" };
 
 // Run before the theme script waits for CSS. Only the browser knows the entry tab.
@@ -30,18 +38,23 @@ const preloadDiscoveryPortrait = `
   }
 `;
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { locale, region, detectedRegion, regionPreference, t } = await getServerI18n();
   return (
-    <html lang="ko" data-theme="system" suppressHydrationWarning>
+    <html lang={locale} data-region={region} data-theme="system" suppressHydrationWarning>
       <head>
         <script type="module" async dangerouslySetInnerHTML={{ __html: preloadDiscoveryPortrait }} />
         <script dangerouslySetInnerHTML={{ __html: appearanceInitializationScript }} />
       </head>
       <body>
-        <a href="#main" className="skip-link">본문 바로가기</a>
-        {children}
-        <AppearanceSync />
-        <AnalyticsController />
+        <LocaleProvider locale={locale} region={region}>
+          <RegionSettings initialPreference={regionPreference} detectedRegion={detectedRegion}>
+            <a href="#main" className="skip-link">{t("본문 바로가기")}</a>
+            {children}
+            <AppearanceSync />
+            <AnalyticsController />
+          </RegionSettings>
+        </LocaleProvider>
       </body>
     </html>
   );

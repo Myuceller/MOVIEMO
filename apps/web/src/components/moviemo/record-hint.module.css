@@ -108,7 +108,7 @@
   height: .22em;
   background: url("/guide/underline.png") center / 100% 100% no-repeat;
 }
-.note .detail { margin-top: .85em; font-size: .58em; line-height: 1.12; }
+.note .detail { margin-top: .85em; font-size: .58em; line-height: 1.12; white-space: pre-line; }
 .note button {
   border: 0;
   margin-top: 10px;
