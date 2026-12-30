@@ -2,44 +2,62 @@ import { defineMessage } from "@moviemo/i18n";
 
 export const guideSteps = [
   {
-    id: "search",
-    title: defineMessage("최근에 본 영화가 있나요?"),
-    description: defineMessage("‘＋ 영화 기록하기’를 눌러 영화를 찾아보세요.\n포스터를 누르면 바로 별점과 감상을 남길 수 있어요."),
+    id: "collection",
+    title: defineMessage("본 영화를 추가해요"),
+    description: defineMessage("컬렉션에서 영화를 찾아 별점과 감상을 남겨요."),
   },
   {
-    id: "rate",
-    title: defineMessage("별점으로 취향을 찾아요"),
-    description: defineMessage("관람일과 별점을 저장하면 ‘일지’에 남아요.\n{count}편에 별점을 매긴 뒤 ‘취향’을 열어 보세요."),
+    id: "poster",
+    title: defineMessage("포스터를 눌러 보세요"),
+    description: defineMessage("제목으로 검색하거나 목록에서 본 영화를 골라요."),
   },
   {
-    id: "backup",
-    title: defineMessage("가입 전에도 친구와 함께해요"),
-    description: defineMessage("게스트로 영화를 기록하고 친구와 그룹 투표를 할 수 있어요.\n앱을 지우거나 휴대폰을 바꾸기 전에 ‘계정 연결’을 눌러 기록과 친구를 이어 가세요."),
+    id: "rating",
+    title: defineMessage("별을 밀어 점수를 정해요"),
+    description: defineMessage("별을 톡 누르거나 옆으로 밀면 0.1점씩 조절할 수 있어요."),
+  },
+  {
+    id: "save",
+    title: defineMessage("감상은 나중에 써도 돼요"),
+    description: defineMessage("실제 기록은 ‘나의 장면으로 저장’을 눌러야 남아요. 이 예시는 저장되지 않아요."),
   },
 ] as const;
 
+export type GuideStep = typeof guideSteps[number]["id"];
 export type GuideAction = "next" | "back" | "skip";
+export type GuideState = "pending" | "open" | "closed";
 
-export interface GuideMarker {
+interface GuideMarker {
   readonly exists: boolean;
   create(): void;
 }
 
-export function shouldShowGuide(openMarker: () => GuideMarker) {
+type OpenMarker = (filename: string) => GuideMarker;
+
+const guideMarker = "moviemo-first-record-guide-seen";
+const previousMarkers = ["moviemo-hint-collection-seen", "moviemo-hint-rating-seen", "moviemo-guide-seen"];
+
+export function initialGuideState(openMarker: OpenMarker): GuideState {
   try {
-    return !openMarker().exists;
+    // 구버전에서 안내를 닫은 기기도 첫 방문으로 처리하지 않는다.
+    const seen = [guideMarker, ...previousMarkers].some(filename => openMarker(filename).exists);
+    return seen ? "closed" : "pending";
   } catch {
-    // 기기가 잠겨 있어도 앱을 시작할 수 있고, 사용법은 설정에서 다시 열 수 있다.
-    return false;
+    return "closed";
   }
 }
 
-export function markGuideSeen(openMarker: () => GuideMarker) {
+export function openGuideFrom(state: GuideState, source: "home" | "manual"): GuideState {
+  if (source === "manual" || state === "pending") return "open";
+  return state;
+}
+
+export function markGuideSeen(openMarker: OpenMarker) {
   try {
-    const marker = openMarker();
+    const marker = openMarker(guideMarker);
     if (!marker.exists) marker.create();
   } catch {
-    // 저장 공간이 부족해도 사용법을 닫고 계속 쓸 수 있어야 한다.
+    // 저장 공간이 부족해도 현재 실행 중에는 다시 열지 않는다.
   }
 }
 

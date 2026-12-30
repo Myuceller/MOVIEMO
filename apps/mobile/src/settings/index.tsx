@@ -144,7 +144,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
           {session && <SettingsSafety />}
           <Text style={styles.heading}>{t("도움말과 정책")}</Text>
           <View style={styles.section}>
-            <Row icon="help-circle-outline" label={t("무비모 사용법 다시 보기")} onPress={openGuide} />
+            <Row icon="help-circle-outline" label={t("무비모 사용법 보기")} onPress={openGuide} />
             <Row icon="mail-outline" label={t("문의·신고")} onPress={() => setReading("support")} />
             <Row icon="document-text-outline" label={t("서비스 이용약관")} onPress={() => setReading("terms")} />
             <Row icon="shield-checkmark-outline" label={t("개인정보 처리방침")} onPress={() => setReading("privacy")} />
