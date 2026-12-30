@@ -156,7 +156,15 @@ async function checkMemberHeader(page, origin) {
     assert.deepEqual(extraFonts, [], "회원 이름을 표시할 때 전체 UI용 글꼴을 추가로 받지 않아야 합니다.");
 
     await activate(page, 'button[aria-label="통합 검색 열기"]');
-    await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
+    const searchField = await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
+    const searchGroup = '[aria-label="검색 종류"]';
+    const searchButtons = await page.$$(searchGroup + " button");
+    assert.equal(searchButtons.length, 4);
+    await activate(page, searchGroup + " button:last-child");
+    await page.waitForSelector(searchGroup + ' button:last-child[aria-pressed="true"]');
+    for (const control of [searchField, ...searchButtons]) {
+      assert.ok(await control.evaluate(node => node.isConnected), "검색 종류를 바꿔도 입력창과 버튼을 유지합니다.");
+    }
     await activate(page, 'button[aria-label="검색 닫기"]');
     await activate(page, 'button[aria-label="내 프로필 열기"]');
     await page.waitForSelector('dialog[open] [role="tabpanel"]:not([hidden])', { visible: true });
@@ -177,7 +185,7 @@ async function checkMemberHeader(page, origin) {
     // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.
     const achievementCopies = sources.flatMap(source => source.match(/["']small-cinema["']/g) ?? []);
     assert.equal(achievementCopies.length, 1, "Member entry and profile share one achievement catalog");
-    const friendsMenu = scripts.find((_, index) => sources[index].includes("--menu-index"));
+    const friendsMenu = scripts.find((_, index) => sources[index].includes('("친구와 그룹 메뉴")'));
     assert.ok(friendsMenu, "친구 목록보다 먼저 메뉴를 준비해야 합니다.");
     assert.ok(
       !sources.some(source => source.includes("public-records-title")),

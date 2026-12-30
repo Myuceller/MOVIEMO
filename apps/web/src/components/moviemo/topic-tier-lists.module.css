@@ -25,9 +25,8 @@
 .editor { display:grid; gap:24px; border:0; padding:0; margin:0; min-width:0; }.shareLink { display:grid; gap:8px; font-size:14px; }.shareLink input { padding:10px; border:1px solid light-dark(#ddd, #3a3a41); border-radius:8px; width:100%; }.editor>label { display:grid; gap:8px; font-weight:600; }.editor>label input,.editor>label select { width:100%; min-height:46px; padding:10px 14px; border:1px solid light-dark(#e1e1e6, #3a3a41); border-radius:10px; background:var(--surface); font-size:15px; }.editor input::placeholder { color:light-dark(#aaaab4, #9696a1); font-weight:400; }.editor>.primary { justify-self:start; }
 .error { color:light-dark(#b63122, #ff8a70); font-size:14px; }.error button { margin-left:8px; }
 @media (max-width:600px) { .heading,.sectionHeading { align-items:flex-start; } }
-.rankPicker { display:flex; gap:8px; overflow-x:auto; padding:2px 0 5px; }
-.rankPicker button { flex:none; min-width:48px; max-width:100%; overflow-wrap:anywhere; padding:9px 13px; border:1px solid light-dark(#e1e1e6, #3a3a41); border-radius:999px; background:var(--surface); color:light-dark(#666873, #c8c8d0); font-size:14px; cursor:pointer; }
-.rankPicker button[aria-pressed="true"] { border-color:light-dark(#27272a, #f0f0f2); background:light-dark(#27272a, #f0f0f2); color:var(--on-ink); }
+.rankPicker { flex-wrap:wrap; border-radius:26px; --segment-padding:13px; }
+.rankPicker button { min-width:48px; max-width:100%; }
 .autoNotice { margin:-12px 0 0; color:light-dark(#71717a, #b5b5bf); font-size:13px; line-height:1.5; }
 /* Keep the title and visibility compact while preserving visible input focus. */
 .editorMeta { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,180px); gap:12px; align-items:start; }

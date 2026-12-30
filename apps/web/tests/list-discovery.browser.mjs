@@ -603,6 +603,22 @@ function createMemberFixture(origin) {
       }
       case `/api/list-discovery/${listId}`:
         return json({ ...list, items });
+      case "/api/list-discovery/annie":
+      case "/api/list-discovery/annie-independent": {
+        const id = url.pathname.split("/").at(-1);
+        const winners = id === "annie" ? items : [items[1]];
+        return json({
+          ...list, id, kind: "award", title: "애니 어워즈", itemCount: winners.length, items: winners,
+          description: id === "annie" ? "장편 부문 설명입니다. 부문에 따라 설명 길이가 달라도 필터는 움직이지 않아요." : "",
+          award: {
+            name: "애니 어워즈", primaryId: "annie",
+            categories: [
+              { id: "annie", label: "장편 애니메이션상", itemCount: 2 },
+              { id: "annie-independent", label: "독립 장편 애니메이션상", itemCount: 1 },
+            ],
+          },
+        });
+      }
       case "/api/list-discovery/cannes":
         return json({
           ...list, id: "cannes", kind: "award", title: "칸 황금종려상", itemCount: 1,
@@ -631,6 +647,63 @@ function createMemberFixture(origin) {
     }
   }
   return { writes, directoryStatuses, intercept };
+}
+
+async function checkPersistentAwardControls(page, origin, fixture) {
+  const categoryBar = 'nav[aria-label="시상 부문"]';
+  const filters = '[aria-label="리스트 관람 여부"]';
+  const layout = '[aria-label="리스트 보기 방식"]';
+  const response = Promise.withResolvers();
+  page.off("request", fixture.intercept);
+  page.on("request", async request => {
+    if (new URL(request.url()).pathname === "/api/list-discovery/annie-independent") {
+      await response.promise;
+    }
+    return fixture.intercept(request);
+  });
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  await page.goto(origin + "/app#lists/annie", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(categoryBar + "[data-ready]", { visible: true });
+  const controls = await page.$$(
+    `[data-list-detail] h1, ${categoryBar} a, ${filters} button, ${layout} button, ${saveButton}`,
+  );
+  assert.equal(controls.length, 9);
+  const filterOffset = () => page.$eval(filters, node => node.getBoundingClientRect().top + scrollY);
+  const initialFilterOffset = await filterOffset();
+  async function checkControls() {
+    assert.ok(Math.abs(await filterOffset() - initialFilterOffset) <= 1, "Keep the filter row in place");
+    for (const control of controls) {
+      assert.ok(await control.evaluate(node => node.isConnected && node.getClientRects().length > 0),
+        "The award heading and controls should remain visible without remounting");
+    }
+  }
+  await activate(page, filters + " button:last-child");
+  await page.waitForSelector(parasiteTile, { hidden: true });
+  const target = categoryBar + ' a[href="#lists/annie-independent"]';
+  try {
+    await activate(page, target);
+    await page.waitForSelector(target + '[aria-current="page"]');
+    await page.waitForSelector('[data-list-detail][aria-busy="true"] [inert]');
+    assert.ok(await page.$eval(saveButton, button => button.disabled), "Cannot save the previous category");
+    await checkControls();
+    await page.waitForFunction(selector => {
+      const link = document.querySelector(selector);
+      const pill = link.parentElement.querySelector("span[aria-hidden]");
+      const rect = pill.getBoundingClientRect();
+      return parseFloat(getComputedStyle(pill).transitionDuration) >= 0.1
+        && Math.abs(rect.left - link.getBoundingClientRect().left) < 1
+        && Math.abs(rect.width - link.offsetWidth) < 1;
+    }, {}, target);
+  } finally {
+    response.resolve();
+  }
+  await page.waitForSelector('[data-list-detail] progress[max="1"]');
+  await page.waitForSelector(saveButton + ":enabled");
+  await checkControls();
+  assert.ok(await page.$(filters + ' button:last-child[aria-pressed="true"]'));
+  await page.goBack();
+  await page.waitForSelector('[data-list-detail] progress[max="2"]');
+  await checkControls();
 }
 
 export async function checkMemberListDiscovery(browser, base, viewport) {
@@ -723,6 +796,9 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     await page.goForward();
     await page.waitForSelector(winner);
     assert.match(await page.$eval(winner, button => button.textContent), /기생충.*수상/);
+    await page.goBack();
+    await page.waitForSelector("dialog[open]", { hidden: true });
+    await checkPersistentAwardControls(page, origin, fixture);
   });
 }
 

@@ -2,7 +2,7 @@
 
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
-import type { CSSProperties } from "react";
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import Link from "next/link";
 import { Settings } from "lucide-react";
 import { RequestBadge } from "./request-badge";
@@ -23,7 +23,6 @@ interface FriendsHeaderProps {
 
 export function FriendsHeader({ selectedMenu, incomingRequests = 0, onSelect }: FriendsHeaderProps) {
   const { t } = useI18n();
-  const selectedIndex = menuItems.findIndex(item => item.id === selectedMenu);
   const gear = <Settings size={20} aria-hidden="true" />;
 
   return (
@@ -36,7 +35,7 @@ export function FriendsHeader({ selectedMenu, incomingRequests = 0, onSelect }: 
           <span className={styles.gear}>{gear}</span>
         )}
       </div>
-      <div className={styles.menu} role="group" aria-label={t("친구와 그룹 메뉴")}>
+      <SlidingGroup className={styles.menu} label={t("친구와 그룹 메뉴")} value={selectedMenu}>
         {menuItems.map(item => {
           const showsRequestCount = item.id === "friends" && incomingRequests > 0;
           return <button
@@ -52,8 +51,7 @@ export function FriendsHeader({ selectedMenu, incomingRequests = 0, onSelect }: 
             </span>
           </button>;
         })}
-        <i className={styles.menuLine} style={{ "--menu-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-      </div>
+      </SlidingGroup>
     </>
   );
 }
