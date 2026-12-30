@@ -4,9 +4,17 @@
   "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
+  "imports": {
+    "#english-messages": {
+      "react-native": "./src/english-messages.ts",
+      "browser": "./src/english-store.ts",
+      "default": "./src/english-messages.ts"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./english": "./src/english-messages.ts",
     "./region": "./src/region.ts",
     "./store": "./src/store.ts"
   },

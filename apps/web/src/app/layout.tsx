@@ -1,5 +1,5 @@
 import { RegionSettings } from "@/components/appearance/region-picker";
-import { LocaleProvider } from "@moviemo/i18n/client";
+import { LocaleProvider } from "@/components/appearance/locale-provider";
 import { getServerI18n } from "@/lib/i18n-server";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
