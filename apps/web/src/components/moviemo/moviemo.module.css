@@ -49,7 +49,15 @@
 .search input { width:100%; min-width:0; border:none; background:none; font-size:var(--fs-12); outline:0; }
 .search:focus-within { border-color:var(--foreground); }
 .search>button { border:0; background:none; font-size:var(--fs-18); padding:0; }
-.filterBar { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+.filterBar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:24px; }
+.movieFilters button { flex:auto; }
+.movieFilters i { font-size:.87em; font-weight:550; font-style:normal; font-variant-numeric:tabular-nums; }
+@media(max-width:600px) {
+  .filterBar .movieFilters { width:100%; --segment-padding:5px; --segment-size:13px; --segment-gap:4px; }
+}
+@media(max-width:360px) {
+  .filterBar .movieFilters { --segment-size:12px; --segment-padding:2px; --segment-gap:2px; }
+}
 .filterBar>span { font-size:var(--fs-9); letter-spacing:.8px; display:flex; align-items:center; gap:8px; color:var(--muted); }
 .filterBar>.catalogOrdering { font-size:12px; letter-spacing:0; color:light-dark(#707079, #b5b5bf); }
 @media(max-width:600px) { .filterBar:has(.catalogOrdering) { flex-wrap:wrap; }.filterBar>.catalogOrdering { display:block; flex-basis:100%; margin-top:6px; } }
@@ -366,23 +374,29 @@
   .main .archiveStrip strong { font-size:36px; }
 }
 
-/* Dialogs rise in and settle out; on phones they are a bottom sheet that slides up. */
-.dialog[open] { animation:dialogIn .4s var(--ease) both; }
-.dialog[open]::backdrop { animation:backdropIn .3s ease both; }
-.dialog[data-closing] { animation:dialogOut .22s cubic-bezier(.4,0,1,1) both; }
-.dialog[data-closing]::backdrop { animation:backdropOut .22s ease both; }
-@keyframes dialogIn { from { opacity:0; transform:translateY(28px) scale(.98); } to { opacity:1; transform:none; } }
-@keyframes dialogOut { to { opacity:0; transform:translateY(20px) scale(.98); } }
-@keyframes sheetIn { from { transform:translateY(100%); } to { transform:none; } }
-@keyframes sheetOut { to { transform:translateY(100%); } }
-@keyframes backdropIn { from { opacity:0; } to { opacity:1; } }
-@keyframes backdropOut { to { opacity:0; } }
+/* 열리는 도중에도 현재 위치에서 바로 닫히도록 같은 속성을 양방향으로 전환한다. */
+@media (prefers-reduced-motion:no-preference) {
+  .dialog[open] {
+    --closed-position:translateY(24px) scale(.98);
+    --closed-opacity:0;
+    transition:transform .32s var(--ease), opacity .22s ease;
+  }
+  .dialog[open]::backdrop { transition:opacity .22s ease; }
+  .dialog[data-closing] {
+    transform:var(--closed-position);
+    opacity:var(--closed-opacity);
+    transition:transform .22s ease-in, opacity .22s ease;
+  }
+  .dialog[data-closing]::backdrop { opacity:0; }
+  @starting-style {
+    .dialog[open] { transform:var(--closed-position); opacity:var(--closed-opacity); }
+    .dialog[open]::backdrop { opacity:0; }
+  }
+}
 @media(max-width:600px) {
   .dialog { width:100%; max-width:100%; margin:auto 0 0; max-height:88dvh; padding-bottom:calc(26px + env(safe-area-inset-bottom)); }
-  .dialog[open] { animation:sheetIn .45s var(--ease) both; }
-  .dialog[data-closing] { animation:sheetOut .24s cubic-bezier(.4,0,1,1) both; }
+  .dialog[open] { --closed-position:translateY(100%); --closed-opacity:1; }
 }
-@media(prefers-reduced-motion:reduce) { .dialog[open],.dialog[open]::backdrop,.dialog[data-closing],.dialog[data-closing]::backdrop { animation:none; } }
 
 /* Dialog header: just the title and a close button; phones get a grab handle */
 .grabber { display:none; }
@@ -391,6 +405,11 @@
 .dialogHead .dialogTitle { min-width:0; overflow-wrap:anywhere; margin:0; font-size:28px; font-weight:800; letter-spacing:-1px; line-height:1.2; }
 @media(max-width:600px) { .grabber { display:block; width:40px; height:5px; margin:-8px auto 14px; border-radius:99px; background:light-dark(#d4d4da, #46464f); } }
 .dialogHead .dialogTitle:focus { outline:none; }
+.dialog[data-history-key="moviemoLogin"] .dialogTitle {
+  font-size:clamp(20px, 6vw, 27px);
+  word-break:keep-all;
+  text-wrap:balance;
+}
 .dayAction { width:100%; min-height:54px; margin-top:18px; font-size:var(--fs-15); }
 .dialog .filmIntro { align-items:flex-start; gap:16px; margin-bottom:22px; }
 .dialog .filmIntro>img { width:96px; height:144px; flex:none; border-radius:8px; box-shadow:0 14px 24px -14px #0007; }
@@ -407,13 +426,13 @@
 .dialogFooter:not(:empty) { margin-top:14px; }
 
 /* Menu switch: the new page eases in from the side it sits on in the menu. */
-.viewPane { animation:paneIn .42s var(--ease) backwards; }
-.viewPane[data-dir=forward] { --pane-from:28px; }
-.viewPane[data-dir=back] { --pane-from:-28px; }
-/* The first data-backed screen should paint immediately; animate menu changes only. */
-.viewPane[data-dir=fade] { --pane-from:0px; animation:none; }
-@keyframes paneIn { from { opacity:0; transform:translateX(var(--pane-from)); } }
-@media(prefers-reduced-motion:reduce) { .viewPane { animation:none; } }
+@media (prefers-reduced-motion:no-preference) {
+  .viewPane[data-dir=forward] { --pane-from:12px; }
+  .viewPane[data-dir=back] { --pane-from:-12px; }
+  .viewPane[data-dir] { animation:paneIn .24s var(--ease); }
+}
+/* 이전 탭이 사라진 뒤에도 새 본문은 첫 프레임부터 보인다. */
+@keyframes paneIn { from { transform:translateX(var(--pane-from)); } }
 
 .collectionToolbar .segmented>button:disabled { opacity:.8; }
 @media(max-width:600px) {

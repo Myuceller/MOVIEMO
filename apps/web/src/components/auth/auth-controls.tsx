@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { useI18n } from "@moviemo/i18n/client";
 import { useState, type CSSProperties } from "react";
 import type { RecordFilter } from "@/lib/collection-insights";
@@ -81,7 +82,7 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
       <UserAvatar userId={user.id} name={name} imageUrl={profile?.avatarUrl} titleId={profile?.equippedTitle} key={profile?.equippedTitle} animate />
     </button> : <div className={styles.controls}><button onClick={() => setOpen("login")}>{t("로그인 / 가입")}</button></div>}
     {!loading && open === "profile" && user && <Modal title={t("내 프로필")} wide={profileTab === "achievements"} onClose={() => setOpen(null)}>
-      <div className={styles.profileTabs} role="tablist" aria-label={t("내 프로필 메뉴")} onKeyDown={event => {
+      <SlidingGroup className={styles.profileTabs} value={profileTab} label={t("내 프로필 메뉴")} onTabKeyDown={event => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
         const next = event.key === "Home" ? "profile" : event.key === "End" ? "achievements" : profileTab === "profile" ? "achievements" : "profile";
@@ -90,7 +91,7 @@ export function AuthControls({ user, disabled = false, loading = false, stats, o
       }}>
         <button id="profile-overview-tab" role="tab" tabIndex={profileTab === "profile" ? 0 : -1} aria-selected={profileTab === "profile"} aria-controls="profile-overview-panel" onClick={() => setProfileTab("profile")}>{t("내 프로필")}</button>
         <button id="profile-achievements-tab" role="tab" tabIndex={profileTab === "achievements" ? 0 : -1} aria-selected={profileTab === "achievements"} aria-controls="profile-achievements-panel" onClick={() => setProfileTab("achievements")}>{t("도전과제")}</button>
-      </div>
+      </SlidingGroup>
       <div id="profile-achievements-panel" role="tabpanel" aria-labelledby="profile-achievements-tab" hidden={profileTab !== "achievements"}>
         <AchievementsPanel key={user.id} userId={user.id} name={name} profile={profile} active={profileTab === "achievements"} />
       </div>

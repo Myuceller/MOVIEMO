@@ -9,12 +9,15 @@ import { cancelGroupInvitationsBetween, INVITATION_FRIENDSHIP } from "@/server/g
 import { ApiError } from "@/server/http/errors";
 import type { ServerTiming } from "@/server/http/server-timing";
 import type {
-  CollectionVisibility, FriendshipAction, FriendshipState, OwnProfile, SocialCollection,
+  FriendshipAction, FriendshipState, OwnProfile, SocialCollection,
   SocialList, SocialProfile, SocialRecord, SocialSummary, SocialTab,
 } from "@moviemo/types";
 import { avatarUrl } from "@/server/supabase/storage";
 import { inTransaction } from "@/server/db/transaction";
 import { lockMemberPair } from "./blocks";
+import {
+  CAN_VIEW_COLLECTION_SQL, CAN_VIEW_RATINGS_SQL, CAN_VIEW_REVIEWS_SQL, sharedRecordFieldsSql,
+} from "./collection-visibility";
 import { readTasteSummary } from "./taste-summary";
 
 type WithAvatarPath<T> = Omit<T, "avatarUrl"> & { avatarPath: string | null };
@@ -28,11 +31,9 @@ function actorId(actor: SocialActor) { return typeof actor === "string" ? actor 
 function actorName(actor: SocialActor) { return initialProfileName(actorId(actor), typeof actor === "string" ? undefined : actor.user_metadata?.display_name); }
 
 const PAGE_SIZE = 10;
-// Reused in profile statistics, records, search results and the friends feed.
-export const CAN_VIEW_COLLECTION_SQL = `(p.user_id = $1 OR p.collection_visibility = 'public' OR
-  (p.collection_visibility = 'friends' AND EXISTS (SELECT 1 FROM moviemo.friendships access
-    WHERE access.status = 'accepted' AND ((access.requester_id = $1 AND access.recipient_id = p.user_id)
-      OR (access.recipient_id = $1 AND access.requester_id = p.user_id)))))`;
+const OWN_PROFILE = `user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility",
+  share_ratings AS "shareRatings", share_reviews AS "shareReviews",
+  avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`;
 const PROFILE = `p.user_id AS id, p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", p.collection_visibility AS "collectionVisibility",
   ${CAN_VIEW_COLLECTION_SQL} AS "canViewCollection",
   COALESCE((SELECT CASE WHEN f.status = 'accepted' THEN 'friends'
@@ -41,15 +42,15 @@ const PROFILE = `p.user_id AS id, p.display_name AS "displayName", p.avatar_path
        OR (f.recipient_id = $1 AND f.requester_id = p.user_id)), 'none') AS friendship,
   (SELECT count(*)::int FROM moviemo.friendships WHERE status = 'accepted'
     AND (requester_id = p.user_id OR recipient_id = p.user_id)) AS "friendCount",
-  CASE WHEN ${CAN_VIEW_COLLECTION_SQL} THEN
+  CASE WHEN ${CAN_VIEW_COLLECTION_SQL} AND ${CAN_VIEW_RATINGS_SQL} THEN
     (SELECT count(*)::int FROM (SELECT DISTINCT ON (movie_id) rating_tenths FROM moviemo.viewing_logs
       WHERE user_id = p.user_id ORDER BY movie_id, created_at DESC, position DESC) latest WHERE rating_tenths IS NOT NULL)
     ELSE NULL END AS "ratedCount",
-  CASE WHEN ${CAN_VIEW_COLLECTION_SQL} THEN
+  CASE WHEN ${CAN_VIEW_COLLECTION_SQL} AND ${CAN_VIEW_REVIEWS_SQL} THEN
     (SELECT count(*)::int FROM moviemo.viewing_logs WHERE user_id = p.user_id AND btrim(review) <> '')
     ELSE NULL END AS "reviewCount"`;
 const RECORD = `l.id, l.user_id AS "userId", p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", m.metadata AS movie,
-  l.rating_tenths / 10.0 AS rating, l.review, l.spoiler,
+  ${sharedRecordFieldsSql("social")},
   to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
 
 async function withSocial<T>(actor: SocialActor, work: (client: DatabaseClient) => Promise<T>, timing?: ServerTiming): Promise<T> {
@@ -131,27 +132,40 @@ export function listSocial(actor: SocialActor, tab: SocialTab, query: string, pa
   });
 }
 
-export function saveSocialProfile(
-  actor: SocialActor,
-  displayName: string | undefined,
-  collectionVisibility: CollectionVisibility | undefined,
-) {
+type SharingSettings = Required<Pick<OwnProfile, "collectionVisibility" | "shareRatings" | "shareReviews">>;
+interface ProfileChanges extends Partial<SharingSettings> {
+  displayName?: string;
+  expectedSharing?: SharingSettings;
+}
+
+export function saveSocialProfile(actor: SocialActor, changes: ProfileChanges) {
   const userId = actorId(actor);
+  const { displayName, collectionVisibility, shareRatings, shareReviews, expectedSharing } = changes;
   return withSocial(actor, async client => {
     try {
-      // 생략한 항목은 다른 탭이 저장한 최신 값을 같은 UPDATE 안에서 유지한다.
+      // 확인한 대상과 공개 항목을 같은 UPDATE에서 비교해 서로 다른 기기의 공개 요청이 합쳐지지 않게 한다.
       const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(
         `UPDATE moviemo.profiles
          SET display_name = COALESCE($2, display_name),
              collection_visibility = COALESCE($3, collection_visibility),
              collection_public = COALESCE($3 = 'public', collection_public),
+             share_ratings = COALESCE($4, share_ratings),
+             share_reviews = COALESCE($5, share_reviews),
              updated_at = now()
          WHERE user_id = $1
-         RETURNING user_id AS id, display_name AS "displayName",
-                   collection_visibility AS "collectionVisibility",
-                   avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`,
-        [userId, displayName ?? null, collectionVisibility ?? null],
+           AND ($6::text IS NULL OR (
+             collection_visibility = $6 AND share_ratings = $7 AND share_reviews = $8
+           ))
+         RETURNING ${OWN_PROFILE}`,
+        [
+          userId, displayName ?? null, collectionVisibility ?? null, shareRatings ?? null, shareReviews ?? null,
+          expectedSharing?.collectionVisibility ?? null, expectedSharing?.shareRatings ?? null,
+          expectedSharing?.shareReviews ?? null,
+        ],
       );
+      if (!profile) {
+        throw new ApiError(409, "SHARING_CHANGED", "다른 기기에서 공개 설정이 바뀌었어요. 다시 불러온 뒤 확인해 주세요.");
+      }
       return withAvatar(profile);
     } catch (error) {
       if (isNicknameConflict(error)) {
@@ -165,7 +179,9 @@ export function saveSocialProfile(
 export function readOwnProfile(actor: SocialActor, timing?: ServerTiming): Promise<OwnProfile> {
   const uid = actorId(actor);
   return withSocial(actor, async client => {
-    const query = () => client.query<WithAvatarPath<OwnProfile>>(`SELECT user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility", avatar_path AS "avatarPath", equipped_title AS "equippedTitle" FROM moviemo.profiles WHERE user_id = $1`, [uid]);
+    const query = () => client.query<WithAvatarPath<OwnProfile>>(
+      `SELECT ${OWN_PROFILE} FROM moviemo.profiles WHERE user_id = $1`, [uid],
+    );
     const { rows: [profile] } = await (timing ? timing.measure("db_query", query) : query());
     return withAvatar(profile);
   }, timing);
@@ -178,7 +194,7 @@ export async function replaceAvatar(actor: SocialActor, path: string | null): Pr
       await client.query(`INSERT INTO moviemo.profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [uid, actorName(actor)]);
       const { rows: [previous] } = await client.query<{ avatar_path: string | null }>("SELECT avatar_path FROM moviemo.profiles WHERE user_id = $1 FOR UPDATE", [uid]);
       const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(`UPDATE moviemo.profiles SET avatar_path = $2, updated_at = now() WHERE user_id = $1
-        RETURNING user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility", avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`, [uid, path]);
+        RETURNING ${OWN_PROFILE}`, [uid, path]);
       return { previousPath: previous.avatar_path, profile: withAvatar(profile) };
     });
   } catch { throw new ApiError(503, "PROFILE_SAVE_FAILED", "프로필 사진을 저장하지 못했습니다. 다시 시도해 주세요."); }

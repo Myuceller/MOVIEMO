@@ -2,11 +2,11 @@
   "expo": {
     "name": "무비모",
     "userInterfaceStyle": "automatic",
-    "slug": "scenelog",
+    "slug": "moviemo",
     "icon": "./assets/icon.png",
-    "scheme": "com.myuceller.scenelog",
+    "scheme": "com.myuceller.moviemo",
     "ios": {
-      "bundleIdentifier": "com.myuceller.scenelog",
+      "bundleIdentifier": "com.myuceller.moviemo",
       "infoPlist": {
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": false,
@@ -15,7 +15,7 @@
       }
     },
     "android": {
-      "package": "com.myuceller.scenelog",
+      "package": "com.myuceller.moviemo",
       "blockedPermissions": [
         "android.permission.CAMERA",
         "android.permission.SYSTEM_ALERT_WINDOW",

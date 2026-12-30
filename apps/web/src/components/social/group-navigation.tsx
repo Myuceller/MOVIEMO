@@ -2,7 +2,8 @@
 
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
-import type { CSSProperties, Ref } from "react";
+import type { Ref } from "react";
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { BackIcon } from "@/components/ui/back-icon";
 import type { GroupSection } from "@/lib/group-navigation";
 import styles from "./group-detail.module.css";
@@ -34,18 +35,23 @@ interface GroupTabsProps {
 
 export function GroupTabs({ section, tabBarRef, hasPollToVote, onSelect }: GroupTabsProps) {
   const { t } = useI18n();
-  const selectedIndex = tabs.findIndex((tab) => tab.id === section);
   return (
-    <div ref={tabBarRef} className={styles.tabs} role="group" aria-label={t("그룹 화면 메뉴")}>
-      {tabs.map((tab) => {
+    <SlidingGroup ref={tabBarRef} className={styles.tabs} label={t("그룹 화면 메뉴")} value={section}>
+      {tabs.map(tab => {
         const showsDot = tab.id === "polls" && hasPollToVote;
-        return <button type="button" key={tab.id} aria-pressed={section === tab.id}
-          aria-label={showsDot ? t("투표, 아직 안 한 투표 있음") : undefined} onClick={onSelect && (() => onSelect(tab.id))}>
-          {t(tab.label)}
-          {showsDot && <i className={styles.dot} aria-hidden="true" />}
-        </button>;
+        return (
+          <button
+            type="button"
+            key={tab.id}
+            aria-pressed={section === tab.id}
+            aria-label={showsDot ? t("투표, 아직 안 한 투표 있음") : undefined}
+            onClick={onSelect && (() => onSelect(tab.id))}
+          >
+            {t(tab.label)}
+            {showsDot && <i className={styles.dot} aria-hidden="true" />}
+          </button>
+        );
       })}
-      <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-    </div>
+    </SlidingGroup>
   );
 }

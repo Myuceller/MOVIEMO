@@ -3,8 +3,9 @@ import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "./appearance";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, View,
 } from "react-native";
+import { Text, TextInput } from "./typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useIsFocused, usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";

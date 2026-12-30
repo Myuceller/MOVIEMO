@@ -1,17 +1,19 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useState, type ReactNode } from "react";
-import { Image, Pressable, ScrollView, SectionList, Text, TextInput, View } from "react-native";
+import { Image, ScrollView, SectionList, View } from "react-native";
+import { Text, TextInput } from "./typography";
+import { FeedbackButton } from "./press-feedback";
 import type { DiscoveryList, DiscoveryOverview } from "@moviemo/types";
 import { useAppearance } from "./appearance";
 import { useArchive } from "./archive";
 import { useAuth } from "./auth";
-import { directoryGroups, discoveryListTitle, discoveryPath, type DirectoryEntry, type ListSection } from "./list-discovery-model";
-import { watchedPercentage } from "./list-model";
+import {
+  directoryGroups, discoveryListTitle, discoveryPath, getListProgress, listSectionNeedsAccount,
+  type BrowserSection, type DirectoryEntry,
+} from "./list-discovery-model";
 import { getHttpsUrl } from "./movie-detail/watch-providers";
 import { Resource, useAccount } from "./social/requests";
 import { Action, Choices, IconButton, useSocialStyles } from "./social/ui";
-
-type Section = ListSection | "all" | "mine";
 
 interface BrowserProps {
   browseLists?: boolean;
@@ -23,22 +25,23 @@ export function ListBrowser({ browseLists, onOpen, children }: BrowserProps) {
   const styles = useSocialStyles();
   const { colors } = useAppearance();
   const { t } = useI18n();
-  const { isMember } = useAccount();
+  const viewer = useAccount();
   const { openLogin } = useAuth();
   const { saving } = useArchive();
-  const [section, setSection] = useState<Section>(browseLists ? "all" : "mine");
+  const [section, setSection] = useState<BrowserSection>(browseLists ? "all" : "mine");
   const [search, setSearch] = useState("");
-  const sections: Record<Section, string> = {
+  const sections: Record<BrowserSection, string> = {
     mine: t("내 리스트"), all: t("둘러보기"), award: t("수상작"), director: t("감독"),
     members: t("회원"), saved: t("저장됨"), recommended: t("추천"),
   };
-  const needsAccount = !isMember && ["mine", "saved", "recommended"].includes(section);
-
   function renderSection() {
-    if (needsAccount) {
+    if (listSectionNeedsAccount(viewer, section)) {
+      const notice = viewer.userId
+        ? t("계정을 연결하면 리스트를 만들고 친구와 공유할 수 있어요. 관람 기록과 찜은 지금도 남길 수 있어요.")
+        : t("계정을 연결하면 리스트를 만들고 저장하거나 내 취향에 맞는 추천을 받을 수 있어요.");
       return (
         <View style={styles.center}>
-          <Text style={styles.note}>{t("계정을 연결하면 리스트를 만들고 저장하거나 내 취향에 맞는 추천을 받을 수 있어요.")}</Text>
+          <Text style={styles.note}>{notice}</Text>
           <Action primary label={t("계정 연결하기")} disabled={saving} onPress={openLogin} />
         </View>
       );
@@ -106,22 +109,23 @@ function ListCard({ list, onOpen, recommended }: {
 }) {
   const styles = useSocialStyles();
   const { t } = useI18n();
-  const { isMember } = useAccount();
+  const viewer = useAccount();
+  const progress = getListProgress(viewer, list);
   return (
-    <Pressable accessibilityRole="button" style={styles.card} onPress={() => onOpen(list.id)}>
+    <FeedbackButton accessibilityRole="button" style={styles.card} onPress={() => onOpen(list.id)}>
       <Text style={styles.title}>{discoveryListTitle(list, t)}</Text>
       <Text style={styles.caption}>
         {list.kind === "member" ? list.ownerName : t(list.ownerName)} · {t("{count}편", { count: list.itemCount })}
-        {isMember && " · " + t("{count}편 관람 ({percent}%)", {
-          count: list.watchedCount,
-          percent: watchedPercentage(list.watchedCount, list.itemCount),
+        {progress && " · " + t("{count}편 관람 ({percent}%)", {
+          count: progress.watchedCount,
+          percent: progress.percentage,
         })}
         {list.saved && " · " + t("저장됨")}
       </Text>
       <ListPosters posters={list.posters} />
       {recommended && <Text style={styles.note}>{t("내가 4점 이상 준 영화가 {count}편 있어요.", { count: list.likedCount })}</Text>}
       {!!list.description && <Text numberOfLines={2} style={styles.note}>{list.kind === "member" ? list.description : t(list.description)}</Text>}
-    </Pressable>
+    </FeedbackButton>
   );
 }
 

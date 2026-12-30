@@ -1,4 +1,4 @@
-import { isFriendsLocation, parseGroupLocation } from "../group-navigation";
+import { isFriendsLocation, parseGroupLocation, parseProfileLocation } from "../group-navigation";
 import { isDiaryMonth } from "../diary-navigation";
 import { readListLocation } from "../list-navigation";
 
@@ -6,6 +6,7 @@ const defaultReturnPath = "/app";
 const returnPages = new Set(["/app", "/films", "/community", "/settings"]);
 const workspaceHashes = new Set(["#discover", "#diary", "#collection", "#themes", "#friends", "#print"]);
 const moviePath = /^\/movies\/[1-9]\d*$/;
+const profilePath = /^\/people\/[a-zA-Z0-9_-]{1,128}$/;
 const sharedListPath = /^\/lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const sharedTierListPath = /^\/tier-lists\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -16,6 +17,7 @@ export function safeAuthReturnPath(candidate: string | null) {
   if (
     returnPages.has(pathname) ||
     moviePath.test(pathname) ||
+    profilePath.test(pathname) ||
     sharedListPath.test(pathname) ||
     sharedTierListPath.test(pathname)
   ) return candidate;
@@ -32,7 +34,7 @@ export function workspaceAuthReturnPath(locationHash: string, collectionView: st
   if (readListLocation(hash)) return `/app${hash}`;
   if (!workspaceHashes.has(hash)) {
     if (!isFriendsLocation(hash)) return defaultReturnPath;
-    if (!parseGroupLocation(hash)) hash = "#friends";
+    if (!parseGroupLocation(hash) && !parseProfileLocation(hash)) hash = "#friends";
   }
 
   if (hash === "#collection" && (collectionView === "lists" || collectionView === "tier")) {

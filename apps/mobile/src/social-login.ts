@@ -1,6 +1,5 @@
-import { MOBILE_LOGIN_TIMEOUT_MS } from "@moviemo/types";
+import { MOBILE_AUTH_CALLBACK, MOBILE_AUTH_STATE_PARAM, MOBILE_LOGIN_TIMEOUT_MS } from "@moviemo/types";
 
-const appCallback = "com.myuceller.scenelog://auth/callback";
 const statePattern = /^[a-f0-9]{32}$/;
 const codePattern = /^[A-Za-z0-9_-]{16,256}$/;
 const challengePattern = /^[A-Za-z0-9_-]{43}$/;
@@ -32,14 +31,19 @@ function isIdentityLink(address: URL, provider: "google" | "kakao", supabaseUrl?
   return isAuthServer(redirect, supabaseUrl) && redirect.pathname === "/auth/v1/callback" && !redirect.search;
 }
 
+export function createMobileAuthRedirect(origin: string, state: string) {
+  const callback = new URL("/auth/callback", origin);
+  callback.hash = MOBILE_AUTH_STATE_PARAM + "=" + state;
+  return callback;
+}
+
 function isAuthorizationUrl(request: LoginRequest, origin: string, supabaseUrl?: string) {
   const address = new URL(request.url);
   if (address.protocol !== "https:" || address.username || address.password || address.hash) return false;
-  const callback = new URL("/auth/callback", origin);
+  const callback = createMobileAuthRedirect(origin, request.state);
   if (callback.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(callback.hostname)) return false;
   if (request.linkProvider) return isIdentityLink(address, request.linkProvider, supabaseUrl);
   if (address.pathname !== "/auth/v1/authorize" || !isAuthServer(address, supabaseUrl)) return false;
-  callback.hash = "app_state=" + request.state;
   const params = address.searchParams;
   const provider = params.get("provider");
   if (provider !== "google" && provider !== "kakao") return false;
@@ -54,7 +58,7 @@ function isAuthorizationUrl(request: LoginRequest, origin: string, supabaseUrl?:
 
 export function readCallbackCode(address: string, state: string) {
   const callback = new URL(address);
-  if (address.split("?")[0] !== appCallback || callback.hash) return null;
+  if (address.split("?")[0] !== MOBILE_AUTH_CALLBACK || callback.hash) return null;
   const params = callback.searchParams;
   if (params.get("state") !== state || Array.from(params.keys()).length !== 2) return null;
   const code = params.get("code");
@@ -73,7 +77,7 @@ export async function openSocialLogin(
     if (!statePattern.test(state) || !isAuthorizationUrl(request, origin, supabaseUrl)) {
       return { state, status: "error" };
     }
-    const result = await openBrowser(request.url, appCallback);
+    const result = await openBrowser(request.url, MOBILE_AUTH_CALLBACK);
     if (result.type === "cancel" || result.type === "dismiss") return { state, status: "cancel" };
     if (result.type === "success" && result.url) {
       const code = readCallbackCode(result.url, state);

@@ -1,5 +1,5 @@
 import { useI18n } from "@moviemo/i18n/client";
-import type { CSSProperties } from "react";
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { themes, type ThemeKey } from "@/lib/scene-model";
 import { RecommendationHeader } from "./recommendation-heading";
 import app from "./moviemo.module.css";
@@ -27,8 +27,7 @@ export function CategoryTabs({ selected, onSelect }: {
 }) {
   const { t } = useI18n();
   const tabs = [{ key: null, label: t("전체") }, ...themes];
-  const selectedIndex = tabs.findIndex(tab => tab.key === selected);
-  return <nav className={styles.tabs} aria-label={t("추천 항목")}>
+  return <SlidingGroup as="nav" className={styles.tabs} label={t("추천 항목")} value={selected}>
     {tabs.map(tab => <button
       type="button"
       key={tab.key ?? "all"}
@@ -38,8 +37,7 @@ export function CategoryTabs({ selected, onSelect }: {
     >
       {t(tab.label)}
     </button>)}
-    <i className={styles.tabLine} style={{ "--tab-index": selectedIndex } as CSSProperties} aria-hidden="true" />
-  </nav>;
+  </SlidingGroup>;
 }
 
 export function RecommendationHeroSkeleton() {

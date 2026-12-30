@@ -10,21 +10,33 @@ async function unexpectedExchange(): Promise<never> {
   assert.fail("앱 인증 코드를 웹 세션으로 교환했습니다.");
 }
 
-test("앱 인증은 고정된 앱 주소로 state와 코드만 돌려보내고 웹 세션을 만들지 않는다", async () => {
-  const url = new URL(`${callback}?code=${code}#app_state=${state}`);
-  assert.deepEqual(await completeAuthReturn(url, false, unexpectedExchange), {
-    status: "return-to-app", href: `com.myuceller.scenelog://auth/callback?state=${state}&code=${code}`,
-  });
-  for (const search of ["?code=bad", "?error=denied", `?code=${code}&next=https://other.invalid`, `?code=${code}&code=${code}`]) {
-    url.search = search;
+for (const [stateParam, appId] of [
+  ["moviemo_state", "com.myuceller.moviemo"],
+  ["app_state", "com.myuceller.scenelog"],
+]) {
+  test(appId + " 로그인은 요청한 앱으로만 돌아가고 웹 세션을 만들지 않는다", async () => {
+    const url = new URL(callback + "?code=" + code + "#" + stateParam + "=" + state);
+    const destination = appId + "://auth/callback?state=" + state;
     assert.deepEqual(await completeAuthReturn(url, false, unexpectedExchange), {
-      status: "return-to-app", href: `com.myuceller.scenelog://auth/callback?state=${state}&error=1`,
+      status: "return-to-app", href: destination + "&code=" + code,
     });
-  }
-});
+    for (const search of [
+      "?code=bad", "?error=denied", "?code=" + code + "&next=https://other.invalid", "?code=" + code + "&code=" + code,
+    ]) {
+      url.search = search;
+      assert.deepEqual(await completeAuthReturn(url, false, unexpectedExchange), {
+        status: "return-to-app", href: destination + "&error=1",
+      });
+    }
+  });
+}
 
 test("앱 상태값 오염, 중복, 다른 경로는 이동과 세션 교환을 모두 중단한다", async () => {
   for (const href of [
+    callback + "?code=" + code + "#moviemo_state=bad",
+    callback + "?code=" + code + "#moviemo_state=" + state + "&app_state=" + state,
+    callback + "?code=" + code + "#moviemo_state=" + state + "&scheme=other",
+    callback + "?code=" + code + "#moviemo_state=" + state + "&moviemo_state=" + state,
     `${callback}?code=${code}#app_state=bad`,
     `${callback}?code=${code}#app_state=${state}&app_state=${state}`,
     `${callback}?code=${code}#app_state=${state}&next=/app`,

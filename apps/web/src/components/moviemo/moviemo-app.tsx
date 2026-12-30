@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { startTransition, useEffect, useState } from "react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { getActionScrollBehavior } from "@/lib/scroll-behavior";
 import { hasSavedSession, loadFriendsTab, loadMemberModule, loadWorkspace } from "./workspace-tab-modules";
 import { discoveryPosterAttributes, WorkspaceLoading } from "./workspace-skeleton";
 
@@ -140,7 +141,7 @@ export function MoviemoApp() {
       event.preventDefault();
       main.tabIndex = -1;
       main.focus({ preventScroll: true });
-      main.scrollIntoView({ block: "start" });
+      main.scrollIntoView({ block: "start", behavior: getActionScrollBehavior() });
     }
     skipLink?.addEventListener("click", skipToWorkspace);
     return () => skipLink?.removeEventListener("click", skipToWorkspace);

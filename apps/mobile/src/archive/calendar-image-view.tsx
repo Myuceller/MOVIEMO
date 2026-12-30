@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import type { ArchiveMovie } from "@moviemo/types";
 import type { CalendarSummary } from "./calendar-image";
 import { weekdaysByLocale } from "./calendar";
@@ -21,7 +22,7 @@ function StoryBest({ month, width, ink, poster }: CalendarImageProps) {
   if (!top || !top.movies.length) return null;
   const size = width * 0.115;
   const hidden = top.count - top.movies.length;
-  const score = <Text><Text style={styles.accent}>★ </Text>{top.rating.toFixed(1)}</Text>;
+  const score = <><Text style={[styles.bold, styles.accent]}>★ </Text>{top.rating.toFixed(1)}</>;
   const posters = top.movies.map(movie => poster(movie, size, size * 1.5, "best"));
   const heading = { color: ink, fontSize: width * 0.034 };
   return (
@@ -60,7 +61,7 @@ export function CalendarImageView(props: CalendarImageProps) {
   const cellHeight = Math.min(cellWidth * 1.5, width * (story ? 0.93 : 0.83) / month.weeks.length);
   const monthName = locale === "ko" ? month.number : month.englishMonth;
   const storyDate = locale === "ko" ? t("{year}년 {month}월", { year: month.year, month: month.number }) : month.year;
-  const count = <Text style={styles.accent}>{t("영화 {count}편", { count: month.count })}</Text>;
+  const count = <Text style={[styles.bold, styles.accent]}>{t("영화 {count}편", { count: month.count })}</Text>;
   const caption = { color: ink, fontSize: width * 0.034 };
   const overlay = { fontSize: width * 0.026 };
   return (

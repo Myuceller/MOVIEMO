@@ -8,7 +8,7 @@
   display:grid; grid-template-rows:minmax(0,1fr) 48px; gap:12px;
 }
 .sheet { min-height:0; overflow:hidden; background:var(--surface); border-radius:32px; box-shadow:0 40px 70px -36px #282c8280; }
-.page { height:100%; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; touch-action:pan-y pinch-zoom; scrollbar-gutter:stable; scrollbar-width:thin; animation:fade .14s ease-out; }
+.page { height:100%; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; touch-action:pan-y pinch-zoom; scrollbar-gutter:stable; scrollbar-width:thin; }
 .nav { display:grid; grid-template-columns:48px 64px 48px; align-items:center; justify-content:center; gap:12px; }
 .nav button { width:48px; height:48px; border:0; border-radius:50%; background:var(--surface); box-shadow:0 2px 10px #0000001a; display:grid; place-items:center; color:var(--ink); touch-action:manipulation; }
 .nav button:active svg { transform:scale(.94); }
@@ -91,6 +91,15 @@
 @keyframes fade { from { opacity:0; } to { opacity:1; } }
 
 @media (prefers-reduced-motion:no-preference) {
+  .page[data-slide=next] { --slide-from:16px; }
+  .page[data-slide=previous] { --slide-from:-16px; }
+  .page[data-slide] { animation:slideCard .2s var(--ease); }
+  .nav button svg { transition:transform .2s var(--ease); }
+  .more button img { transition:transform .25s var(--ease); }
+  .more button:focus-visible img { transform:translateY(-4px); }
+  @media (hover:hover) {
+    .more button:hover img { transform:translateY(-4px); }
+  }
   .fillBar, .mini i::after {
     transform-origin:left;
     animation:fillRating .32s cubic-bezier(.2,.75,.3,1) backwards;
@@ -101,8 +110,9 @@
   .more > button:nth-child(2), .ranking li:nth-child(2) { animation-delay:35ms; }
   .more > button:nth-child(n+3), .ranking li:nth-child(n+3) { animation-delay:70ms; }
 }
+@keyframes slideCard { from { transform:translateX(var(--slide-from)); } }
 @keyframes fillRating { from { transform:scaleX(0); } }
-@keyframes revealResult { from { opacity:0; transform:translateY(9px); } }
+@keyframes revealResult { from { opacity:.75; transform:translateY(9px); } }
 
 @media(min-width:1000px) {
   .detail { width:min(400px,calc(100vw - 40px)); }
@@ -111,6 +121,6 @@
   .detail { --top-gap:calc(64px + env(safe-area-inset-top)); }
 }
 @media(prefers-reduced-motion:reduce) {
-  .page,.veil { animation:none; }
+  .veil { animation:none; }
   .thumb,.toggle button { transition:none; }
 }

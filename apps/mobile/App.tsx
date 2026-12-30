@@ -4,7 +4,9 @@ import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
 import { serverOrigin } from "./src/server-origin";
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet } from "react-native";
+import { MotionProvider } from "./src/press-feedback";
+import { Text, appFont, useAppFonts } from "./src/typography";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ArchiveProvider, useArchive } from "./src/archive";
 import { AuthProvider, useAuth } from "./src/auth";
@@ -22,8 +24,7 @@ import { MemberDraftProvider } from "./src/member-draft-provider";
 import { SettingsScreen } from "./src/settings";
 import { AppearanceProvider, useAppearance } from "./src/appearance";
 import { LanguageProvider } from "./src/language";
-import { GuideProvider, useGuide } from "./src/onboarding";
-import { isFullCollection } from "./src/onboarding/hints";
+import { GuideProvider } from "./src/onboarding";
 
 const Stack = createNativeStackNavigator<AppRoutes>();
 type AccountScreenProps =
@@ -95,7 +96,6 @@ function NativeApp({ origin, pendingTierRef }: {
   const { t } = useI18n();
   const { colors, isDark } = useAppearance();
   const navigation = useNavigationContainerRef<AppRoutes>();
-  const { pendingHints } = useGuide();
   const { session, openLogin, loginVisible, loading } = useAuth();
 
   // 계정 연결 시 ArchiveProvider가 이전 계정의 화면을 초기화한다.
@@ -129,17 +129,15 @@ function NativeApp({ origin, pendingTierRef }: {
         <Stack.Navigator screenOptions={{
           statusBarStyle: isDark ? "light" : "dark",
           headerTintColor: colors.text,
+          headerTitleStyle: appFont("700"),
           headerStyle: { backgroundColor: colors.background },
           headerShadowVisible: false,
           headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: colors.background },
         }}>
-          <Stack.Screen name="Home" component={MainTabs} options={({ route }) => {
-            const showHint = pendingHints.collection && isFullCollection(route.params);
-            return { headerShown: false, statusBarStyle: isDark || showHint ? "light" : "dark" };
-          }} />
+          <Stack.Screen name="Home" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="Taste" component={TasteDialog} options={{
-            headerShown: false, presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" },
+            headerShown: false, presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" },
           }} />
           <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: t("영화 검색") }} />
           <Stack.Screen name="Movie" component={MovieScreen} options={{ title: t("영화 상세") }} />
@@ -187,10 +185,15 @@ function Root() {
 }
 
 export default function App() {
+  const fontsReady = useAppFonts();
+  if (!fontsReady) return null;
+
   return (
     <AppearanceProvider>
       <LanguageProvider>
-        <Root />
+        <MotionProvider>
+          <Root />
+        </MotionProvider>
       </LanguageProvider>
     </AppearanceProvider>
   );

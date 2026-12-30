@@ -4,7 +4,7 @@ import { signupDocuments } from "@moviemo/domain/signup-documents";
 import { authFailure, type PublicConfig } from "./config";
 import { hasAllAgreements, prepareMembership, type Agreements } from "./membership";
 import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
-import type { LoginRequest, LoginResult } from "../social-login";
+import { createMobileAuthRedirect, type LoginRequest, type LoginResult } from "../social-login";
 
 export type SocialProvider = "google" | "kakao";
 export type GuestSignup = { guestId: string; agreements: Agreements };
@@ -180,7 +180,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     const credentials = {
       provider,
       options: {
-        redirectTo: origin + "/auth/callback#app_state=" + state,
+        redirectTo: createMobileAuthRedirect(origin, state).href,
         queryParams: provider === "kakao" ? { scope: "profile_nickname,profile_image" } : undefined,
         skipBrowserRedirect: true,
       },

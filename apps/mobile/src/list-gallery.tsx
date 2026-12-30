@@ -1,8 +1,9 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useRef, useState, type ComponentRef, type ReactElement } from "react";
 import {
-  Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+  Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions,
 } from "react-native";
+import { Text } from "./typography";
 import { listVisibilityLabels } from "@moviemo/types";
 import { createThemedStyles } from "./appearance";
 import { Action, Chip, Poster } from "./archive/components";

@@ -9,6 +9,7 @@ const tmdbLanguage: Record<Locale, string> = { ko: "ko-KR", en: "en-US" };
 
 interface TmdbRequestOptions {
   language?: Locale;
+  signal?: AbortSignal;
   params?: Record<string, string>;
   /** false면 검색 결과를 서버 캐시에 저장하지 않습니다. */
   revalidate: number | false;
@@ -17,7 +18,7 @@ interface TmdbRequestOptions {
 export async function tmdbRequest<T>(
   path: string,
   schema: z.ZodType<T>,
-  { params = {}, language = "ko", revalidate }: TmdbRequestOptions,
+  { params = {}, language = "ko", signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS), revalidate }: TmdbRequestOptions,
 ): Promise<T> {
   const t = getTranslator(language);
   // 빌드 시가 아닌 실제 요청 시 읽어 토큰 없이도 빌드할 수 있게 합니다.
@@ -28,7 +29,6 @@ export async function tmdbRequest<T>(
 
   const url = new URL(path, TMDB_BASE_URL);
   url.search = new URLSearchParams({ ...params, language: tmdbLanguage[language] }).toString();
-  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const started = Date.now();
 
   try {

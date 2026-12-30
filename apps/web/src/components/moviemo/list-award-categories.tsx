@@ -4,12 +4,13 @@ import { useI18n } from "@moviemo/i18n/client";
 import { ArrowUpRight, Check, ChevronDown, Trophy } from "lucide-react";
 import { useState } from "react";
 import type { AwardSeries, DiscoveryListItem, UnlinkedWinner } from "@/types/list-discovery";
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { Modal } from "./ui";
 import styles from "./list-discovery.module.css";
 
 interface CategoryProps {
   award: AwardSeries;
-  items: DiscoveryListItem[];
+  items?: DiscoveryListItem[];
   listId: string;
   saved: boolean;
 }
@@ -42,14 +43,14 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
   const current = award.categories.find(category => category.id === listId);
   if (!current) return null;
 
-  const firstYear = items.at(-1)?.awardYear;
-  const lastYear = items[0]?.awardYear;
+  const firstYear = items?.at(-1)?.awardYear;
+  const lastYear = items?.[0]?.awardYear;
   const yearRange = firstYear && lastYear && firstYear !== lastYear
     ? `${firstYear}–${lastYear}`
     : firstYear;
   const summary = (
     <span className={styles.awardSummary}>
-      {t("수상작")} <strong>{t("{count}편", { count: items.length })}</strong>
+      {t("수상작")} <strong>{t("{count}편", { count: items?.length ?? current.itemCount })}</strong>
       {yearRange && <span>{t("{year}년", { year: yearRange })}</span>}
     </span>
   );
@@ -58,6 +59,7 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
   }
 
   const destination = saved ? "#saved-lists/" : "#lists/";
+  const hasTwoCategories = award.categories.length === 2;
   const links = award.categories.map(category => {
     const isCurrent = category.id === listId;
     return (
@@ -67,20 +69,25 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
         aria-current={isCurrent ? "page" : undefined}
         onClick={() => setPickerOpen(false)}
       >
-        {isCurrent && <Check size={16} aria-hidden="true" />}
-        {t(category.label)}
-        <span>{t("{count}편", { count: category.itemCount })}</span>
+        {isPickerOpen && isCurrent && <Check size={16} aria-hidden="true" />}
+        <span>{t(category.label)}</span>
+        <span className={styles.categoryCount}>{t("{count}편", { count: category.itemCount })}</span>
       </a>
     );
   });
 
   return (
     <>
-      <nav className={styles.categoryBar} aria-label={t("시상 부문")}>
+      <SlidingGroup
+        as="nav"
+        className={hasTwoCategories ? styles.categoryPair : styles.categoryBar}
+        label={t("시상 부문")}
+        value={listId}
+      >
         {links}
-      </nav>
+      </SlidingGroup>
       {summary}
-      <button
+      {!hasTwoCategories && <button
         type="button"
         className={styles.categoryTrigger}
         aria-haspopup="dialog"
@@ -94,7 +101,7 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
         </span>
         <span className={styles.changeCategory}>{t("부문 변경")}</span>
         <ChevronDown size={20} aria-hidden="true" />
-      </button>
+      </button>}
       {isPickerOpen && (
         <Modal title={t("{award} 부문 선택", { award: t(award.name) })} onClose={() => setPickerOpen(false)}>
           <nav className={styles.categoryOptions} aria-label={t("시상 부문")}>

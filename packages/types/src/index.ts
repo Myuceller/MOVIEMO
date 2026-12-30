@@ -1,4 +1,7 @@
 export type { ApiErrorResponse } from "./api";
+export const MOBILE_APP_ID = "com.myuceller.moviemo";
+export const MOBILE_AUTH_CALLBACK = MOBILE_APP_ID + "://auth/callback";
+export const MOBILE_AUTH_STATE_PARAM = "moviemo_state";
 export const MOBILE_LOGIN_TIMEOUT_MS = 5 * 60_000;
 export type {
   Movie,

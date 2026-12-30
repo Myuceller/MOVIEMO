@@ -1,6 +1,8 @@
 /** Drawing helpers shared by the images people save and post (calendar, tier list). */
 import type { ArchiveMovie } from "./archive-movies";
-import { uiFontFamily } from "./ui-font";
+import { loadCanvasPoster, type PosterWidth } from "./canvas-poster";
+import { wrapText } from "./tier-image-layout";
+import { loadUiFont, uiFontFamily } from "./ui-font";
 
 export type ImageStyle = "white" | "black" | "story";
 
@@ -22,20 +24,17 @@ export function paletteFor(style: ImageStyle): Palette {
   return style === "black" ? PALETTES.dark : PALETTES.light;
 }
 
-/** Posters keyed by movie id. `sourceWidth` selects the poster resolution. */
-export async function loadPosters(movies: ArchiveMovie[], sourceWidth: number) {
-  // TMDB 주소는 브라우저가 캔버스를 저장할 수 있도록 익명 CORS로 읽는다.
-  const { getImageProps } = await import("next/image");
-  const entries = await Promise.all(movies.map(async movie => {
-    const poster = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error(`〈${movie.title}〉 포스터를 읽지 못했어요. 다시 시도해 주세요.`));
-      image.src = getImageProps({ src: movie.poster, alt: movie.title, width: sourceWidth, height: sourceWidth * 1.5 }).props.src;
-    });
-    return [movie.id, poster] as const;
+type CanvasPoster = { title: string; image: HTMLImageElement | null };
+export type PostersByMovieId = Map<string, CanvasPoster>;
+
+export async function loadPosters(movies: ArchiveMovie[], width: PosterWidth): Promise<PostersByMovieId> {
+  const moviesById = new Map(movies.map(movie => [movie.id, movie]));
+  const entries = await Promise.all([...moviesById.values()].map(async movie => {
+    const image = await loadCanvasPoster(movie.poster, width);
+    return [movie.id, { image, title: movie.title }] as const;
   }));
+  const missingTitles = entries.flatMap(([, poster]) => poster.image ? [] : [poster.title]);
+  if (missingTitles.length) await loadUiFont(missingTitles.join("") + "…");
   return new Map(entries);
 }
 
@@ -71,14 +70,47 @@ export function drawParts(ctx: CanvasRenderingContext2D, parts: [string, string]
   }
 }
 
-export function drawPoster(ctx: CanvasRenderingContext2D, poster: HTMLImageElement, x: number, y: number, width: number, height: number) {
-  const cropWidth = Math.min(poster.width, poster.height * width / height);
-  const cropHeight = cropWidth * height / width;
+function drawPosterTitle(ctx: CanvasRenderingContext2D, title: string, width: number, height: number) {
+  ctx.fillStyle = "#303038";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = "#fff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const fontSize = Math.round(width * 0.15);
+  setFont(ctx, 700, fontSize);
+  const textWidth = width * 0.88;
+  const lines = wrapText(title, textWidth, text => ctx.measureText(text).width);
+  const visibleLines = lines.slice(0, 3);
+  if (lines.length > 3) visibleLines[2] = fitText(ctx, lines[2] + "…", textWidth);
+  const lineHeight = fontSize * 1.3;
+  const firstY = (height - (visibleLines.length - 1) * lineHeight) / 2;
+  visibleLines.forEach((line, index) => ctx.fillText(line, width / 2, firstY + index * lineHeight));
+}
+
+export function drawPoster(
+  ctx: CanvasRenderingContext2D,
+  poster: CanvasPoster,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  cornerRadius = Math.min(10, width * 0.1),
+) {
   ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, Math.min(10, width * 0.1));
-  ctx.clip();
-  ctx.drawImage(poster, (poster.width - cropWidth) / 2, (poster.height - cropHeight) / 2, cropWidth, cropHeight, x, y, width, height);
+  ctx.translate(x, y);
+  if (cornerRadius > 0) {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, cornerRadius);
+    ctx.clip();
+  }
+  const { image, title } = poster;
+  if (image) {
+    const cropWidth = Math.min(image.width, image.height * width / height);
+    const cropHeight = cropWidth * height / width;
+    ctx.drawImage(image, (image.width - cropWidth) / 2, (image.height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
+  } else {
+    drawPosterTitle(ctx, title, width, height);
+  }
   ctx.restore();
 }
 

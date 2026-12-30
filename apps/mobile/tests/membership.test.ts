@@ -64,6 +64,7 @@ test("탈퇴 문구 확인 뒤 Apple 인증을 요청하고 취소하면 삭제 
     assert.equal(init.method, "DELETE");
     assert.deepEqual(JSON.parse(String(init.body)), {
       expectedUserId: member.user.id, confirmation: "회원 탈퇴", appleAuthorizationCode: "fresh-code",
+      appleBundleId: "com.myuceller.moviemo",
     });
     return new Response(null, { status: 204 });
   });

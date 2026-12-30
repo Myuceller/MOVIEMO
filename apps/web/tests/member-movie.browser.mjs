@@ -21,7 +21,7 @@ const logs = [1, 2].map(day => ({
   createdAt: `2026-04-0${day}T12:00:00Z`, review: `${day}번째 관람 후기`, spoiler: false, themes: {},
 }));
 
-function createFixture(origin, { deferFirstDetail = false, tasteHero } = {}) {
+function createFixture(origin, { deferFirstDetail = false, tasteHero, initialWatchlist = [] } = {}) {
   const headers = { "access-control-allow-origin": origin, "cache-control": "no-store" };
   const archiveReads = [];
   const detailReads = [];
@@ -29,7 +29,7 @@ function createFixture(origin, { deferFirstDetail = false, tasteHero } = {}) {
   const recordWrites = [];
   const movieLogs = [...logs];
   let revision = 7;
-  let watchlist = [];
+  let watchlist = initialWatchlist;
   let failFirstRecordRead = true;
   function intercept(request) {
     const url = new URL(request.url());
@@ -156,7 +156,15 @@ async function checkMemberHeader(page, origin) {
     assert.deepEqual(extraFonts, [], "회원 이름을 표시할 때 전체 UI용 글꼴을 추가로 받지 않아야 합니다.");
 
     await activate(page, 'button[aria-label="통합 검색 열기"]');
-    await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
+    const searchField = await page.waitForSelector('input[aria-label="영화,인물,유저 검색"]', { visible: true });
+    const searchGroup = '[aria-label="검색 종류"]';
+    const searchButtons = await page.$$(searchGroup + " button");
+    assert.equal(searchButtons.length, 4);
+    await activate(page, searchGroup + " button:last-child");
+    await page.waitForSelector(searchGroup + ' button:last-child[aria-pressed="true"]');
+    for (const control of [searchField, ...searchButtons]) {
+      assert.ok(await control.evaluate(node => node.isConnected), "검색 종류를 바꿔도 입력창과 버튼을 유지합니다.");
+    }
     await activate(page, 'button[aria-label="검색 닫기"]');
     await activate(page, 'button[aria-label="내 프로필 열기"]');
     await page.waitForSelector('dialog[open] [role="tabpanel"]:not([hidden])', { visible: true });
@@ -177,7 +185,7 @@ async function checkMemberHeader(page, origin) {
     // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.
     const achievementCopies = sources.flatMap(source => source.match(/["']small-cinema["']/g) ?? []);
     assert.equal(achievementCopies.length, 1, "Member entry and profile share one achievement catalog");
-    const friendsMenu = scripts.find((_, index) => sources[index].includes("--menu-index"));
+    const friendsMenu = scripts.find((_, index) => sources[index].includes('("친구와 그룹 메뉴")'));
     assert.ok(friendsMenu, "친구 목록보다 먼저 메뉴를 준비해야 합니다.");
     assert.ok(
       !sources.some(source => source.includes("public-records-title")),
@@ -303,7 +311,17 @@ async function checkMemberTasteCards(page, origin) {
       await activate(page, next);
       await page.waitForSelector(`[role="dialog"][aria-label="${label}"]`, { visible: true });
       assert.deepEqual(await buttonPosition(), initial, "Paging keeps the same arrow under the pointer");
+      const motion = await page.$eval('[role="dialog"] [data-slide="next"]', content => {
+        const style = getComputedStyle(content);
+        return { animated: style.animationName !== "none", opacity: style.opacity };
+      });
+      assert.deepEqual(motion, { animated: true, opacity: "1" }, "Card content slides without disappearing");
     }
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await page.keyboard.press("ArrowLeft");
+    await page.waitForSelector('[role="dialog"][aria-label="시대"] [data-slide="previous"]');
+    assert.equal(await page.$eval('[data-slide="previous"]', node => getComputedStyle(node).animationName), "none");
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
     await page.keyboard.press("Escape");
     await page.waitForSelector(first + ":focus");
     await page.keyboard.press("Escape");
@@ -382,6 +400,31 @@ async function checkMemberRecordGuide(page, origin) {
   }
 }
 
+async function checkWatchlistLoading(page, origin) {
+  const watchlist = [unseen.id];
+  const fixture = createFixture(origin, { initialWatchlist: watchlist });
+  page.on("request", fixture.intercept);
+  try {
+    await page.goto(origin + "/app#discover", { waitUntil: "domcontentloaded" });
+    const heading = await page.waitForSelector("#discover-title");
+    const [pending] = await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === "/api/archive"),
+      activate(page, '#main button[aria-pressed]::-p-text(보고 싶은 영화)'),
+    ]);
+    assert.ok(await heading.evaluate(node => node.isConnected), "Loading saved movies keeps discovery mounted");
+    const grid = 'section[aria-label="영화 목록"]';
+    await page.waitForSelector(grid + '[aria-busy="true"] [data-skeleton]');
+    await pending.respond({ contentType: "application/json", body: JSON.stringify({
+      revision: 7, archive: { catalog: [storedMovie, unseen], logs, watchlist },
+    }) });
+    await page.waitForSelector(grid + ' button[aria-label="인터스텔라 기록 열기"]');
+    assert.ok(await heading.evaluate(node => node.isConnected), "The response only replaces the grid");
+  } finally {
+    await page.goto("about:blank");
+    page.off("request", fixture.intercept);
+  }
+}
+
 export async function checkMemberMovie(browser, base, viewport) {
   const { origin, hostname } = new URL(base);
   assert.ok(["localhost", "127.0.0.1"].includes(hostname), "Use the local test app");
@@ -402,6 +445,7 @@ export async function checkMemberMovie(browser, base, viewport) {
       }));
     }, { origin, token, user });
     await checkMemberTasteCards(page, origin);
+    await checkWatchlistLoading(page, origin);
     const entryScripts = await checkMemberHeader(page, origin);
     await checkMemberRecordGuide(page, origin);
     const fixture = createFixture(origin, { deferFirstDetail: true });

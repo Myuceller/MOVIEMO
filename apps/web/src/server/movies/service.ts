@@ -71,10 +71,11 @@ export async function getMovies({
   };
 }
 
-export async function getMovie(id: number, language: Locale = "ko"): Promise<MovieDetail> {
+export async function getMovie(id: number, language: Locale = "ko", signal?: AbortSignal): Promise<MovieDetail> {
   const movie = await tmdbRequest(`movie/${id}`, movieDetailSchema, {
     params: { append_to_response: "credits" },
     language,
+    signal,
     revalidate: 3_600,
   });
   return mapMovieDetail(movie, language);

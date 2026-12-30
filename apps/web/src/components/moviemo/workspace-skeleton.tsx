@@ -13,7 +13,7 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { RecommendationSessionSkeleton } from "./recommendation-heading";
 import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { loadFriendsTab, loadPublicCommunity, loadWorkspaceModule } from "./workspace-tab-modules";
-import { readView, subscribeView, navigateWorkspace, type View } from "./workspace-navigation";
+import { readView, navigateWorkspace, type View } from "./workspace-navigation";
 
 // 첫 HTML에는 주소 해시를 확인하기 전에도 표시할 수 있는 화면만 포함한다.
 const DiscoveryPlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.DiscoveryPlaceholder));
@@ -39,7 +39,7 @@ export function FriendsWorkspaceSkeleton() {
 export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { isMember?: boolean }) {
   // A fragment is not included in the server request. Leave navigation neutral
   // until the browser can select the correct tab.
-  const view = useSyncExternalStore<View | null>(subscribeView, readView, () => null);
+  const view = useSyncExternalStore<View | null>(subscribeToLocation, readView, () => null);
   const shell = useRef<HTMLDivElement>(null);
 
   // The interactive header replaces this one when the workspace module arrives.
@@ -88,7 +88,7 @@ export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { i
   );
 });
 
-function PendingMain({ children }: { children: ReactNode }) {
+export function PendingMain({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
     <main id="main" className={app.main} aria-busy="true">
@@ -108,27 +108,10 @@ function InitialView({ view, isMember }: { view: View; isMember?: boolean }) {
   if (location && readListLocation(location.hash)) return <DiscoveryPlaceholder />;
   if (view === "friends") {
     const hasSession = isMember ?? (location && document.querySelector("script[data-saved-session]"));
-    return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton />;
+    return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton groupHash="#friends/groups" />;
   }
-  return <PendingView view={view} location={location} />;
-}
-
-interface PendingViewProps {
-  view: View;
-  month?: string;
-  collectionView?: string;
-}
-
-export function WorkspaceSkeleton(props: PendingViewProps) {
-  const hash = useSyncExternalStore(subscribeToLocation, () => window.location.hash, () => "");
-  if (readListLocation(hash)) return <PendingMain><DiscoveryPlaceholder /></PendingMain>;
-  return <PendingMain><PendingView {...props} /></PendingMain>;
-}
-
-function PendingView({ view, month, collectionView, location }: PendingViewProps & { location?: URL | null }) {
-  if (view === "friends") return <FriendsWorkspaceSkeleton />;
   if (view === "discover") return <DiscoveryHeroSkeleton />;
-  return <ArchivePlaceholder view={view} month={month} collectionView={collectionView} location={location} />;
+  return <ArchivePlaceholder view={view} location={location} />;
 }
 
 export const discoveryPosterAttributes = { elementtiming: "discovery-poster" } as const;

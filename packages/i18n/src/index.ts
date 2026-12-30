@@ -1,5 +1,5 @@
 import { IntlMessageFormat } from "intl-messageformat";
-import englishMessages from "./en.json";
+import { englishMessages } from "#english-messages";
 
 export type Locale = "ko" | "en";
 export type MessageValues = Record<string, string | number | Date>;
@@ -38,13 +38,13 @@ export function defineMessage<const Source extends string>(source: Source): Sour
   return source;
 }
 
-const english: Readonly<Record<string, string>> = englishMessages;
-
 function createTranslator(locale: Locale): Translator {
   const formats = new Map<string, IntlMessageFormat>();
 
   return (source, values) => {
-    const translation = locale === "en" && Object.hasOwn(english, source) ? english[source] : "";
+    const translation = locale === "en" && englishMessages && Object.hasOwn(englishMessages, source)
+      ? englishMessages[source]
+      : "";
     const message = translation || source;
     if (!values) return message;
 
@@ -61,6 +61,10 @@ function createTranslator(locale: Locale): Translator {
 
 const translators = { ko: createTranslator("ko"), en: createTranslator("en") };
 
+export function isLocaleReady(locale: Locale) {
+  return locale === "ko" || englishMessages !== undefined;
+}
+
 export function getTranslator(locale: Locale): Translator {
-  return translators[locale];
+  return isLocaleReady(locale) ? translators[locale] : translators.ko;
 }

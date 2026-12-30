@@ -31,13 +31,34 @@ export function RecordCard({ record, viewerId, onBlocked, onProfile, onMovie, pr
         ) : onProfile ? (
           <button type="button" className={styles.recordOwner} onClick={onProfile}>{owner}</button>
         ) : null}
-        <SafetyActions viewerId={viewerId} label={t("{displayName}님의 {title} 기록", { displayName: record.displayName, title: record.movie.title })}
-          target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }} onBlocked={onBlocked} />
+        {record.review.trim() ? (
+          <SafetyActions
+            viewerId={viewerId}
+            label={t("{displayName}님의 {title} 기록", { displayName: record.displayName, title: record.movie.title })}
+            target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }}
+            onBlocked={onBlocked}
+          />
+        ) : (
+          <SafetyActions
+            viewerId={viewerId}
+            label={t("{displayName} 회원", { displayName: record.displayName })}
+            target={{ targetType: "profile", targetUserId: record.userId }}
+            onBlocked={onBlocked}
+          />
+        )}
       </div>
     )}
     <div className={styles.film}>
       {movieHref ? <Link href={movieHref} prefetch={false} aria-label={t("{title} 상세 보기", { title: record.movie.title })}>{poster}</Link> : <button type="button" onClick={onMovie} aria-label={t("{title} 상세 보기", { title: record.movie.title })}>{poster}</button>}
-      <div className={styles.recordDetails}>{movieHref ? <Link href={movieHref} prefetch={false} className={styles.title}>{record.movie.title}</Link> : <button type="button" className={styles.title} onClick={onMovie}>{record.movie.title}</button>}<small>{record.movie.year ?? t("개봉일 미정")}</small><span className={styles.rating}><Star size={14} aria-hidden="true" />{record.rating === null ? t("미평가") : record.rating.toFixed(1)}</span></div>
+      <div className={styles.recordDetails}>
+        {movieHref
+          ? <Link href={movieHref} prefetch={false} className={styles.title}>{record.movie.title}</Link>
+          : <button type="button" className={styles.title} onClick={onMovie}>{record.movie.title}</button>}
+        <small>{record.movie.year ?? t("개봉일 미정")}</small>
+        {record.rating !== null && (
+          <span className={styles.rating}><Star size={14} aria-hidden="true" />{record.rating.toFixed(1)}</span>
+        )}
+      </div>
     </div>
     {record.review && (record.spoiler && !showSpoiler ? <button type="button" className={styles.spoiler} onClick={() => setShowSpoiler(true)}>{t("스포일러가 포함된 리뷰 보기")}</button> : <p className={styles.review}>{record.review}</p>)}
   </article>;

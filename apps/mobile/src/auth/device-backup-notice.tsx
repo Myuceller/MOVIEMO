@@ -1,7 +1,8 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text } from "react-native";
+import { Alert, Pressable, StyleSheet } from "react-native";
+import { Text } from "../typography";
 import { useArchive } from "../archive";
 import { hasDeviceRecords } from "../archive/device-archive";
 import { useAuth } from "./index";

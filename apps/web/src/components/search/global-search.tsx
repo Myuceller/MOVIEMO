@@ -1,6 +1,8 @@
 "use client";
 
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { defineMessage } from "@moviemo/i18n";
+import { describeSharedCounts } from "@moviemo/domain/social-taste";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -104,7 +106,13 @@ export function GlobalSearch({ userId, onMovie, onUser }: { userId: string; onMo
           onChange={event => setDraft(event.target.value)}
         />
       </form>
-      <div className={styles.tabs} role="group" aria-label={t("검색 종류")}>{categories.map(item => <button type="button" key={item.id} aria-pressed={category === item.id} onClick={() => changeCategory(item.id)}>{t(item.label)}</button>)}</div>
+      <SlidingGroup className={styles.tabs} label={t("검색 종류")} value={category}>
+        {categories.map(item => (
+          <button type="button" key={item.id} aria-pressed={category === item.id} onClick={() => changeCategory(item.id)}>
+            {t(item.label)}
+          </button>
+        ))}
+      </SlidingGroup>
       <div id={`${id}-results`} ref={results} className={styles.results} aria-busy={loading}>
         {!draft.trim() && <p className={styles.status}>{t("검색어를 입력해 주세요.")}</p>}
         {loading && <SearchResultsSkeleton category={category} />}
@@ -117,7 +125,34 @@ export function GlobalSearch({ userId, onMovie, onUser }: { userId: string; onMo
         {current?.data && <>
           {current.data.movies && <ResultGroup title={t("영화")} group={current.data.movies} all={category === "all"} onMore={() => changeCategory("movie")} retry={() => setRetry(value => value + 1)}>{(category === "all" ? current.data.movies.items.slice(0, previewCount) : current.data.movies.items).map(movie => <button type="button" className={styles.row} key={movie.id} onClick={() => { close(); onMovie(normalizeMovie(movie)); }}>{movie.poster ? <Image className={styles.poster} src={movie.poster} alt="" width={64} height={96} sizes="40px" /> : <span className={styles.placeholder}><Film size={19} /></span>}<span className={styles.text}><strong>{movie.title}</strong><small>{movie.year ?? t("개봉일 미정")}{movie.originalTitle !== movie.title ? ` · ${movie.originalTitle}` : ""}</small></span><ChevronRight size={16} className={styles.arrow} aria-hidden="true" /></button>)}</ResultGroup>}
           {current.data.people && <ResultGroup title={t("인물")} group={current.data.people} all={category === "all"} onMore={() => changeCategory("person")} retry={() => setRetry(value => value + 1)}>{(category === "all" ? current.data.people.items.slice(0, previewCount) : current.data.people.items).map(person => <button type="button" className={styles.row} key={person.id} onClick={() => { close(); setSelectedPerson(person); }}>{person.photo ? <Image className={styles.photo} src={person.photo} alt="" width={80} height={80} sizes="40px" /> : <span className={`${styles.placeholder} ${styles.photo}`}><UserRound size={20} /></span>}<span className={styles.text}><strong>{person.name}</strong><small>{person.department}{person.originalName !== person.name ? ` · ${person.originalName}` : ""}</small><small>{person.knownFor.join(" · ")}</small></span><ChevronRight size={16} className={styles.arrow} aria-hidden="true" /></button>)}</ResultGroup>}
-          {current.data.users && <ResultGroup title={t("유저")} group={current.data.users} all={category === "all"} onMore={() => changeCategory("user")} retry={() => setRetry(value => value + 1)}>{(category === "all" ? current.data.users.items.slice(0, previewCount) : current.data.users.items).map(person => <button type="button" className={styles.row} key={person.id} onClick={() => { close(); onUser(person.id); }}><UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} /><span className={styles.text}><strong>{person.displayName}</strong><small>{person.canViewCollection ? t("평가 {count}편", { count: person.ratedCount ?? 0 }) : t("비공개 컬렉션")}</small></span><ChevronRight size={16} className={styles.arrow} aria-hidden="true" /></button>)}</ResultGroup>}
+          {current.data.users && (
+            <ResultGroup
+              title={t("유저")}
+              group={current.data.users}
+              all={category === "all"}
+              onMore={() => changeCategory("user")}
+              retry={() => setRetry(value => value + 1)}
+            >
+              {(category === "all" ? current.data.users.items.slice(0, previewCount) : current.data.users.items).map(person => (
+                <button
+                  type="button"
+                  className={styles.row}
+                  key={person.id}
+                  onClick={() => {
+                    close();
+                    onUser(person.id);
+                  }}
+                >
+                  <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
+                  <span className={styles.text}>
+                    <strong>{person.displayName}</strong>
+                    <small>{person.canViewCollection ? describeSharedCounts(person, t) : t("비공개 컬렉션")}</small>
+                  </span>
+                  <ChevronRight size={16} className={styles.arrow} aria-hidden="true" />
+                </button>
+              ))}
+            </ResultGroup>
+          )}
           {category !== "all" && activeGroup && !activeGroup.error && (page > 1 || activeGroup.hasNext) && <nav className={styles.pagination} aria-label={t("검색 결과 페이지")}><button type="button" aria-label={t("이전 검색 결과")} disabled={page === 1} onClick={() => changePage(page - 1)}><ChevronLeft size={18} /></button><span>{t("{page} 페이지", { page })}</span><button type="button" aria-label={t("다음 검색 결과")} disabled={!activeGroup.hasNext} onClick={() => changePage(page + 1)}><ChevronRight size={18} /></button></nav>}
         </>}
       </div>

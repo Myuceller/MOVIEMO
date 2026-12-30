@@ -2,15 +2,50 @@ import { formatMonth } from "../language-preference";
 import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { calendarCells, seoulDate, shiftMonth } from "./model";
+import { calendarWeeks, seoulDate, shiftMonth } from "./model";
 import { accent, useUiStyles } from "./components";
 
 export const weekdaysByLocale = {
   ko: ["일", "월", "화", "수", "목", "금", "토"],
   en: ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"],
 };
+
+function CalendarRows({ month, layout, children }: {
+  month: string;
+  layout: "picker" | "diary";
+  children: (day: string) => ReactNode;
+}) {
+  const styles = useGridStyles();
+  const isDiary = layout === "diary";
+  // 포스터가 없는 주도 높이가 있어야 절대 위치로 놓인 날짜가 안드로이드에서 사라지지 않는다.
+  return calendarWeeks(month).map((week, index) => (
+    <View key={index} style={[styles.row, isDiary ? styles.diary : styles.picker]}>
+      {week.map((day, column) => (
+        <View key={day || column} style={[
+          styles.column, isDiary && styles.cell, isDiary && !day && styles.empty,
+        ]}>
+          {day ? children(day) : null}
+        </View>
+      ))}
+    </View>
+  ));
+}
+
+const useGridStyles = createThemedStyles(colors => StyleSheet.create({
+  row: { width: "100%", flexDirection: "row" },
+  picker: { aspectRatio: 7, minHeight: 40 },
+  diary: { aspectRatio: 7 * 0.7, minHeight: 56 },
+  column: { flex: 1 },
+  cell: {
+    backgroundColor: colors.card, overflow: "hidden",
+    borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.border,
+  },
+  empty: { backgroundColor: colors.subtle },
+}));
 
 export function Calendar({
   month, onMonth, selected, onDay, today = seoulDate(), minDate = "0001-01-01", maxDate = today,
@@ -32,38 +67,38 @@ export function Calendar({
   const latestMonth = month >= maxDate.slice(0, 7);
   const currentMonth = (today < minDate ? minDate : today).slice(0, 7);
   return (
-    <View style={styles.board}>
+    <View>
       <View style={uiStyles.between}>
-        <Pressable
+        <FeedbackButton
           accessibilityRole="button" accessibilityLabel={t("이전 달")} style={styles.monthControl}
           disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}
         >
           <Ionicons name="chevron-back" size={22} color={firstMonth ? colors.border : colors.text} />
-        </Pressable>
-        <Pressable accessibilityLabel={t("이번 달로 돌아가기")} accessibilityRole="button" onPress={() => onMonth(currentMonth)}>
+        </FeedbackButton>
+        <FeedbackButton accessibilityLabel={t("이번 달로 돌아가기")} accessibilityRole="button" onPress={() => onMonth(currentMonth)}>
           <Text style={uiStyles.heading}>{formatMonth(month, locale, true)}</Text>
-        </Pressable>
-        <Pressable
+        </FeedbackButton>
+        <FeedbackButton
           accessibilityRole="button" accessibilityLabel={t("다음 달")} style={styles.monthControl}
           disabled={latestMonth} onPress={() => onMonth(shiftMonth(month, 1))}
         >
           <Ionicons name="chevron-forward" size={22} color={latestMonth ? colors.border : colors.text} />
-        </Pressable>
+        </FeedbackButton>
       </View>
-      <View style={styles.grid}>
-        {weekdays.map(day => <Text key={day} style={[styles.column, styles.weekday]}>{day}</Text>)}
-        {calendarCells(month).map((day, index) => {
-          if (!day) return <View key={"gap-" + index} style={styles.column} />;
+      <View style={styles.weekdays}>
+        {weekdays.map(day => <Text key={day} style={styles.weekday}>{day}</Text>)}
+      </View>
+      <CalendarRows month={month} layout="picker">
+        {day => {
           const disabled = day < minDate || day > maxDate;
           return (
-            <Pressable
-              key={day}
+            <FeedbackButton
               accessibilityRole="button"
               accessibilityLabel={day}
               accessibilityState={{ selected: day === selected, disabled }}
               disabled={disabled}
               onPress={() => onDay(day)}
-              style={[styles.column, styles.day]}
+              style={styles.day}
             >
               <View style={[styles.tile, day === today && styles.today, selected === day && styles.selected]}>
                 <Text style={[
@@ -73,21 +108,19 @@ export function Calendar({
                   {Number(day.slice(-2))}
                 </Text>
               </View>
-            </Pressable>
+            </FeedbackButton>
           );
-        })}
-      </View>
+        }}
+      </CalendarRows>
     </View>
   );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  board: { gap: 12 },
   monthControl: { padding: 10 },
-  grid: { flexDirection: "row", flexWrap: "wrap" },
-  column: { width: "14.2857%" },
-  weekday: { textAlign: "center", fontSize: 12, color: colors.muted, paddingBottom: 8 },
-  day: { aspectRatio: 1, padding: 1.5 },
+  weekdays: { flexDirection: "row", marginTop: 12, marginBottom: 8 },
+  weekday: { flex: 1, textAlign: "center", fontSize: 12, color: colors.muted },
+  day: { flex: 1, padding: 1.5 },
   tile: {
     flex: 1, borderRadius: 8, backgroundColor: colors.subtle, alignItems: "center",
     justifyContent: "center", borderColor: "transparent", borderWidth: 1.5, overflow: "hidden",
@@ -112,8 +145,8 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
   const styles = useDiaryStyles();
   const { colors } = useAppearance();
   const today = seoulDate();
-  const firstMonth = disabled || month === "0001-01";
-  const lastMonth = disabled || month === "9999-12";
+  const firstMonth = month === "0001-01";
+  const lastMonth = month === "9999-12";
   return (
     <View>
       <View style={styles.header}>
@@ -124,18 +157,18 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
           </Text>
         </View>
         <View style={styles.controls}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("이전 달")} style={styles.arrow}
+          <FeedbackButton accessibilityRole="button" accessibilityLabel={t("이전 달")} style={styles.arrow}
             disabled={firstMonth} onPress={() => onMonth(shiftMonth(month, -1))}>
             <Ionicons name="chevron-back" size={20} color={firstMonth ? colors.border : colors.text} />
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={disabled}
+          </FeedbackButton>
+          <FeedbackButton accessibilityRole="button"
             style={styles.reset} onPress={() => onMonth(today.slice(0, 7))}>
             <Text style={styles.resetText} maxFontSizeMultiplier={1.2}>{t("이번 달")}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t("다음 달")} style={styles.arrow}
+          </FeedbackButton>
+          <FeedbackButton accessibilityRole="button" accessibilityLabel={t("다음 달")} style={styles.arrow}
             disabled={lastMonth} onPress={() => onMonth(shiftMonth(month, 1))}>
             <Ionicons name="chevron-forward" size={20} color={lastMonth ? colors.border : colors.text} />
-          </Pressable>
+          </FeedbackButton>
         </View>
       </View>
       <View style={styles.weekdays}>
@@ -146,25 +179,26 @@ export function DiaryCalendar({ month, onMonth, onDay, countForDay, posterForDay
         ))}
       </View>
       <View style={styles.grid}>
-        {calendarCells(month).map((day, index) => {
-          if (!day) return <View key={"gap-" + index} style={[styles.cell, styles.empty]} />;
-          const count = countForDay(day);
-          const poster = posterForDay(day);
-          return (
-            <Pressable key={day} accessibilityRole="button" disabled={disabled}
-              accessibilityLabel={t("{day}, {count}편 기록", { day, count })}
-              style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
-              onPress={() => onDay(day)}>
-              {poster}
-              <Text maxFontSizeMultiplier={1.15} style={[
-                styles.number, !!poster && styles.posterNumber, day === today && styles.today,
-              ]}>
-                {Number(day.slice(-2))}
-              </Text>
-              {count > 1 && <Text style={styles.badge} maxFontSizeMultiplier={1.1}>+{count - 1}</Text>}
-            </Pressable>
-          );
-        })}
+        <CalendarRows month={month} layout="diary">
+          {day => {
+            const count = countForDay(day);
+            const poster = posterForDay(day);
+            return (
+              <FeedbackButton accessibilityRole="button" disabled={disabled}
+                accessibilityLabel={t("{day}, {count}편 기록", { day, count })}
+                style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+                onPress={() => onDay(day)}>
+                {poster}
+                <Text maxFontSizeMultiplier={1.15} style={[
+                  styles.number, !!poster && styles.posterNumber, day === today && styles.today,
+                ]}>
+                  {Number(day.slice(-2))}
+                </Text>
+                {count > 1 && <Text style={styles.badge} maxFontSizeMultiplier={1.1}>+{count - 1}</Text>}
+              </FeedbackButton>
+            );
+          }}
+        </CalendarRows>
       </View>
     </View>
   );
@@ -190,13 +224,9 @@ const useDiaryStyles = createThemedStyles(colors => StyleSheet.create({
   weekdays: { flexDirection: "row", marginBottom: 5 },
   weekday: { flex: 1, color: colors.muted, textAlign: "center", paddingVertical: 7, fontSize: 13, fontWeight: "600", letterSpacing: 0.4 },
   sunday: { color: colors.accentText },
-  grid: { flexDirection: "row", flexWrap: "wrap", borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.border },
-  cell: {
-    width: "14.2857%", aspectRatio: 0.7, backgroundColor: colors.card, overflow: "hidden",
-    borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.border,
-  },
+  grid: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.border },
+  cell: { flex: 1 },
   pressed: { opacity: 0.65 },
-  empty: { backgroundColor: colors.subtle },
   number: {
     position: "absolute", top: 3, left: 3, width: 18, lineHeight: 18, borderRadius: 5, overflow: "hidden",
     color: colors.text, textAlign: "center", fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"],

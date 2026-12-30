@@ -6,21 +6,17 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { randomUUID } from "expo-crypto";
-import { StatusBar } from "expo-status-bar";
 import { loadMovieDetail } from "../movie-data";
-import { useGuide } from "../onboarding";
-import { ScreenHint } from "../onboarding/screen-hint";
 import { useWatchAvailability } from "../movie-detail/movie-watch-availability";
 import { personalTiers, themes } from "@moviemo/domain";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
@@ -79,7 +75,7 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
     return (
       <View style={[styles.field, styles.flex]}>
         <Text style={uiStyles.subheading}>{label}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={label + " " + value}
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={label + " " + value}
           accessibilityState={{ expanded }} style={[uiStyles.input, uiStyles.between, styles.selector]}
           onPress={() => {
             if (key === "date") setMonth((watchedOn || today).slice(0, 7));
@@ -87,7 +83,7 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
           }}>
           <Text style={[styles.date, styles.flex]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
           <Ionicons name={icon} color={expanded ? colors.accentText : colors.text} size={18} />
-        </Pressable>
+        </FeedbackButton>
       </View>
     );
   }
@@ -134,11 +130,11 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
 
   return (
     <View style={styles.field}>
-      <Pressable style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
+      <FeedbackButton style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}>
         <Text style={uiStyles.subheading}>{t("장면을 더 자세히")}</Text>
         <Text style={uiStyles.muted}>{t("선택 사항")} {expanded ? "⌃" : "⌄"}</Text>
-      </Pressable>
+      </FeedbackButton>
       {expanded && <Text style={uiStyles.muted}>{t("음악, 화면, 이야기, 연출을 따로 평가해요.")}</Text>}
       {expanded && themes.map(({ key, label }) => {
         const score = draft.themes[key];
@@ -167,18 +163,15 @@ interface EditorProps extends RecordDialogProps {
   entry?: ArchiveLog;
   selectEntry: (entry: ArchiveLog | undefined) => void;
   setDirty: (dirty: boolean) => void;
-  onDismissRecordHint?: () => void;
 }
 
 function RecordEditor({
   origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children,
-  onDismissRecordHint,
 }: EditorProps) {
   const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
-  const { colors, isDark } = useAppearance();
-  const [ratingSelectionFinished, setRatingSelectionFinished] = useState(false);
+  const { colors } = useAppearance();
   // 새로고침이나 저장 재시도에도 새 기록의 ID와 편집을 시작한 시점의 원본은 바뀌지 않는다.
   const [original, setOriginal] = useState(entry);
   const [initial, setInitial] = useState(() => entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
@@ -195,8 +188,6 @@ function RecordEditor({
   const validDate = validViewingDate(draft.watchedOn, seoulDate());
   const savedEntry = original ?? history[0];
   const hasRating = savedEntry?.rating != null;
-  const selectedRating = draft.rating;
-  const showSaveHint = !!onDismissRecordHint && ratingSelectionFinished && selectedRating !== null;
 
   useEffect(() => {
     if (error || hasConflict || conflicts || deleted) scroll.current?.scrollToEnd({ animated: true });
@@ -239,16 +230,7 @@ function RecordEditor({
     setDirty(!isSameLog(current, merged));
   }
 
-  function finishRatingSelection() {
-    if (hasConflict || !validDate) {
-      onDismissRecordHint?.();
-      return;
-    }
-    setRatingSelectionFinished(true);
-  }
-
   function handleSubmit() {
-    onDismissRecordHint?.();
     if (hasConflict) {
       reconcile();
       return;
@@ -267,7 +249,6 @@ function RecordEditor({
   const submitButton = (
     <Action
       label={submitLabel()}
-      secondary={showSaveHint && !isDark}
       disabled={saving || loading || (!hasConflict && !validDate)}
       onPress={handleSubmit}
     />
@@ -276,8 +257,6 @@ function RecordEditor({
   return (
     <>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-        accessibilityElementsHidden={!!onDismissRecordHint}
-        importantForAccessibility={onDismissRecordHint ? "no-hide-descendants" : "auto"}
         contentContainerStyle={uiStyles.content}>
         <View pointerEvents={saving ? "none" : "auto"} style={styles.form}>
           {children}
@@ -339,7 +318,7 @@ function RecordEditor({
             <View style={styles.field}>
               <Text style={uiStyles.subheading}>{t("이 영화와의 기록 · {count}회", { count: history.length })}</Text>
               {history.map(log => (
-                <Pressable
+                <FeedbackButton
                   key={log.id}
                   accessibilityRole="button"
                   accessibilityState={{ selected: log.id === original?.id }}
@@ -351,7 +330,7 @@ function RecordEditor({
                     <Text style={styles.date}>{log.rating == null ? t("미평가") : "★ " + log.rating.toFixed(1)}</Text>
                   </View>
                   {!!log.review && <Text style={uiStyles.muted} numberOfLines={1}>{log.spoiler ? t("스포일러 포함") : log.review}</Text>}
-                </Pressable>
+                </FeedbackButton>
               ))}
               {original && <Action secondary label={t("＋ 재관람 기록 추가")} onPress={() => selectEntry(undefined)} />}
             </View>
@@ -368,24 +347,7 @@ function RecordEditor({
           )}
         </View>
       </ScrollView>
-      {showSaveHint ? (
-        <ScreenHint name="save" rating={selectedRating} onClose={onDismissRecordHint}>
-          {submitButton}
-        </ScreenHint>
-      ) : (
-        <View style={styles.footer} accessibilityElementsHidden={!!onDismissRecordHint}
-          importantForAccessibility={onDismissRecordHint ? "no-hide-descendants" : "auto"}>
-          {submitButton}
-        </View>
-      )}
-      {onDismissRecordHint && !showSaveHint && (
-        <ScreenHint name="rating" onClose={onDismissRecordHint}>
-          <View style={styles.hintRating}>
-            <Rating highlighted label={t("나의 별점")} value={draft.rating} onChange={changeRating}
-              onSelectEnd={finishRatingSelection} />
-          </View>
-        </ScreenHint>
-      )}
+      <View style={styles.footer}>{submitButton}</View>
     </>
   );
 }
@@ -397,12 +359,9 @@ export function RecordDialog(props: RecordDialogProps) {
   const { colors } = useAppearance();
   const { origin, movie, snapshot, store, onClose, onDetails } = props;
   const { archive, revision, saving } = snapshot;
-  const { pendingHints, dismissHint } = useGuide();
   const offers = useWatchAvailability(origin, movie.source === "tmdb" ? movie.id : undefined);
   const [details, setDetails] = useState<MovieDetail | null>(null);
   const [dirty, setDirty] = useState(false);
-  // iOS는 표시 직전의 상태 표시줄 색을 모달에 복사하므로 열린 뒤 안내 색을 적용한다.
-  const [isPresented, setPresented] = useState(Platform.OS !== "ios");
   const [editor, setEditor] = useState({
     id: props.entryId,
     rewatch: props.initialDate !== undefined,
@@ -418,12 +377,6 @@ export function RecordDialog(props: RecordDialogProps) {
   const entry = editor.id ? history.find(log => log.id === editor.id) : latest;
   const viewed = editor.rewatch || editor.editing || dirty ? undefined : entry;
   const displayMovie = details ?? movie;
-  const isNewRecord = editor.rewatch || (!entry && !editor.editing && !editor.id);
-  const showRecordHint = pendingHints.rating && revision !== null && isNewRecord && !snapshot.error && !saving;
-
-  function closeRecordHint() {
-    dismissHint("rating");
-  }
 
   useEffect(() => {
     if (movie.source !== "tmdb" || ("director" in movie && (!("detailLoaded" in movie) || movie.detailLoaded))) return;
@@ -500,8 +453,7 @@ export function RecordDialog(props: RecordDialogProps) {
     if (!viewed) {
       return (
         <RecordEditor key={editor.version} {...props} movie={displayMovie} history={history}
-          entry={editor.rewatch ? undefined : entry} selectEntry={selectEntry} setDirty={setDirty}
-          onDismissRecordHint={showRecordHint ? closeRecordHint : undefined}>
+          entry={editor.rewatch ? undefined : entry} selectEntry={selectEntry} setDirty={setDirty}>
           {film}
         </RecordEditor>
       );
@@ -528,20 +480,17 @@ export function RecordDialog(props: RecordDialogProps) {
   }
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onShow={() => setPresented(true)}
-      onRequestClose={showRecordHint ? closeRecordHint : () => confirmDiscard(onClose)}>
-      {isPresented && showRecordHint && <StatusBar style="light" />}
-      <SafeAreaView style={[uiStyles.page, showRecordHint && styles.dimInsets]}>
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => confirmDiscard(onClose)}>
+      <SafeAreaView style={uiStyles.page}>
         <KeyboardAvoidingView style={uiStyles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View style={[uiStyles.between, styles.header]} accessibilityElementsHidden={showRecordHint}
-            importantForAccessibility={showRecordHint ? "no-hide-descendants" : "auto"}>
+          <View style={[uiStyles.between, styles.header]}>
             <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? t("나의 기록") : movie.title}</Text>
-            <Pressable
+            <FeedbackButton
               disabled={saving} accessibilityRole="button" accessibilityLabel={t("기록 창 닫기")}
               onPress={() => confirmDiscard(onClose)} hitSlop={12}
             >
               <Ionicons name="close" size={28} color={colors.text} />
-            </Pressable>
+            </FeedbackButton>
           </View>
           {renderContent()}
         </KeyboardAvoidingView>
@@ -551,8 +500,6 @@ export function RecordDialog(props: RecordDialogProps) {
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  dimInsets: { backgroundColor: "#202023" },
-  hintRating: { paddingHorizontal: 13, paddingVertical: 6 },
   header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border },
   form: { gap: 20 },
   footer: { paddingVertical: 10, paddingHorizontal: 18, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.card },

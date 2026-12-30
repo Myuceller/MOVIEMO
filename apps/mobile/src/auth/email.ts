@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import type { Account } from "./account";
 import type { Agreements } from "./membership";
 import { authFailure } from "./config";
-import { readCallbackCode } from "../social-login";
+import { createMobileAuthRedirect, readCallbackCode } from "../social-login";
 
 export type EmailClient = ReturnType<Account["createCandidate"]>;
 export interface EmailChallenge {
@@ -25,7 +25,7 @@ function requireLinkedEmail(challenge: EmailChallenge, member: Session) {
 export async function requestGuestEmailLink(challenge: EmailChallenge, origin: string) {
   const { client, email, guestId, state } = challenge;
   if (!guestId || challenge.purpose !== "signup") throw authFailure("account_changed");
-  const emailRedirectTo = origin + "/auth/callback#app_state=" + state;
+  const emailRedirectTo = createMobileAuthRedirect(origin, state).href;
   // 게스트는 새 사용자를 생성하지 않는다. 이메일을 인증한 뒤에만 비밀번호를 설정할 수 있다.
   const { data, error } = await client.updateUser({ email }, { emailRedirectTo });
   if (error) throw error;
@@ -104,7 +104,7 @@ export async function resendEmailChallenge(
   availableAtMs: number,
 ) {
   if (Date.now() < availableAtMs) return;
-  const redirectTo = origin + "/auth/callback#app_state=" + state;
+  const redirectTo = createMobileAuthRedirect(origin, state).href;
   const { client, email, purpose } = challenge;
   const result = purpose === "signup"
     ? await client.resend({

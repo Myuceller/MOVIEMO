@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import type { ReactNode } from "react";
@@ -73,7 +74,7 @@ export function AchievementIntro({
           placeholder={t("칭호, 장르, 달성 조건 검색")}
         />
       </label>
-      <div className={styles.filters} role="group" aria-label={t("도전과제 분류")}>
+      <SlidingGroup className={styles.filters} label={t("도전과제 분류")} value={filter}>
         {filters.map(value => (
           <button
             type="button"
@@ -85,7 +86,7 @@ export function AchievementIntro({
             {t(value)}
           </button>
         ))}
-      </div>
+      </SlidingGroup>
       <p className={styles.notice} role="status">{notice}</p>
       <p className={styles.results}>
         {t("{total}개 도전과제 · {shown}개 표시", {

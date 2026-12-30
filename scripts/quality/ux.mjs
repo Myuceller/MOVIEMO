@@ -8,7 +8,8 @@ import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout, checkCollectionEntry } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry, checkTabCodeLoading, checkTastePreview } from '../../apps/web/tests/discovery-entry.browser.mjs';
-import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
+import { checkLanguageLoading } from '../../apps/web/tests/language-loading.browser.mjs';
+import { checkListDiscovery, checkListLoginResume, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
 import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
@@ -348,7 +349,7 @@ async function checkMovieLoginAndFocus(page, device) {
   await waitForDialogTransition(page, 'dialog[open]');
   const loginButton = 'dialog[open] ::-p-aria([name="로그인하고 기록하기"][role="button"])';
   await activate(page, loginButton, device);
-  await page.waitForFunction(() => document.activeElement.closest('dialog')?.querySelector('h2')?.textContent === '로그인하고 기록을 남겨보세요');
+  await page.waitForFunction(() => document.activeElement.closest('dialog')?.querySelector('h2')?.textContent === '로그인하고 별점 남기기');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 1);
   assert.equal(await page.$eval('dialog[open] h2', el => el.textContent), movieTitle);
@@ -372,6 +373,7 @@ try {
   for (const device of devices) {
     const context = await browser.createBrowserContext();
     for (const [name, check] of [
+      ['Load English translations only for English visits and language switches', page => checkLanguageLoading(page, base)],
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['Request only the new search when leaving page two', page => checkMovieSearchRequests(page, base)],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
@@ -415,6 +417,8 @@ try {
       await checkMemberMovie(browser, base, viewport);
       console.log('PASS', device, 'Member movie details, watchlist updates and viewing history without a full archive read');
       await checkListDiscovery(browser, base, viewport);
+      await checkListLoginResume(browser, base, viewport);
+      console.log('PASS', device, 'Cancel login, then save the selected list once across login and reload');
       await checkMemberListDiscovery(browser, base, viewport);
       await checkWithdrawnList(browser, base, viewport);
       console.log('PASS', device, 'List browsing, viewing progress, bookmarks and withdrawn publications');

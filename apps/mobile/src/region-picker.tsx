@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "./typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { setClientRegion, useI18n } from "@moviemo/i18n/client";
 import { getRegionName, getRegionOptions } from "@moviemo/i18n/region";

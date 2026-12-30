@@ -140,6 +140,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }
 
   function openLogin() {
+    if (loading) return;
     setLoginVisible(true);
   }
 

@@ -110,7 +110,7 @@ npm run dev
 
 ### 모바일
 
-앱은 React Native와 Expo로 화면을 그리고 React Navigation으로 이동합니다. Next.js가 제공하는 JSON API에서 영화·관람 기록·소셜 데이터를 가져옵니다. 웹의 소개 페이지나 `/app`을 불러오지 않습니다. Google·카카오 인증에는 시스템 인증 브라우저와 서버의 `/auth/callback`이 필요합니다.
+앱은 React Native와 Expo로 화면을 그리고 React Navigation으로 이동합니다. Next.js가 제공하는 JSON API에서 영화·관람 기록·소셜 데이터를 가져옵니다. 웹의 소개 페이지나 `/app`을 불러오지 않습니다. Google은 기기의 계정 선택 또는 시스템 인증 창을 사용하고 카카오는 설치된 카카오톡으로 연결합니다. [앱 로그인 설정](docs/mobile-release.md#google카카오-앱-로그인)을 먼저 확인하세요.
 
 > **이전 앱을 사용했다면** 업데이트 전에 기존 앱에서 게스트 기록을 계정에 연동하고, 같은 계정으로 웹에서 기록을 확인하세요. 새 앱은 구버전 WebView의 저장소를 읽지 않습니다. 회원은 업데이트 후 같은 계정으로 한 번 다시 로그인하면 서버에 저장한 기록을 볼 수 있습니다. 연동하지 않은 게스트는 기존 세션을 잃으면 기록을 복구하기 어렵습니다.
 
@@ -127,7 +127,7 @@ npx expo run:ios --device
 npx expo run:android --device
 ```
 
-이 버전은 기기 테마에 맞춰 동작하도록 `expo-system-ui`를 추가했습니다. 기존 앱으로 확인할 때도 네이티브 빌드를 한 번 갱신하세요. 이후 JavaScript만 바꿀 때는 루트에서 `npm run dev:mobile`로 Metro를 시작하고 설치한 앱을 엽니다. 환경변수를 바꾸면 Metro를 다시 시작하고 앱을 다시 로드합니다. [Expo Go](https://docs.expo.dev/guides/authentication/)에서는 앱 전용 주소로 돌아오는 소셜 로그인을 확인할 수 없습니다.
+Google·카카오 SDK를 처음 추가하거나 앱 ID를 바꾸면 네이티브 프로젝트를 갱신한 뒤 앱을 다시 빌드하세요. 이후 JavaScript만 바꿀 때는 루트에서 `npm run dev:mobile`로 Metro를 시작하고 설치한 앱을 엽니다. 환경변수를 바꾸면 Metro를 다시 시작하고 앱을 다시 로드합니다. [Expo Go](https://docs.expo.dev/guides/authentication/)에서는 앱 전용 주소로 돌아오는 소셜 로그인을 확인할 수 없습니다.
 
 개발 빌드에서 주소를 생략하면 Metro 호스트의 3000번 포트를 사용합니다. 서명용 빌드에는 HTTPS 서버 주소를 명시합니다. [모바일 출시 절차](docs/mobile-release.md)에서 preview·production 환경을 확인하세요. 로그인에는 HTTPS가 필요하며 개발 빌드에서만 `http://localhost`와 `http://127.0.0.1`도 허용합니다. 컴퓨터의 사설 IP나 `10.0.2.2`를 HTTP로 지정하면 공개 영화 탐색과 기기 저장을 확인할 수 있습니다. 서버 주소별로 기기 기록이 분리되므로 백업까지 검사할 때는 처음부터 같은 HTTPS 주소를 사용하세요.
 
@@ -147,7 +147,7 @@ npx expo run:android --device
 
 #### 모바일 계정 연결과 기록 백업
 
-1. [Supabase 설정](docs/supabase.md)에 따라 Google·카카오를 설정하고, Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다. iPhone에서 [Apple 로그인](docs/mobile-release.md#iphone에서-apple-로그인-테스트)을 사용하려면 네이티브 빌드 전에 별도로 활성화합니다. [앱 게스트 설정](docs/supabase.md#앱-게스트-활성화)에 따라 DB와 API를 먼저 준비합니다.
+1. [Supabase 설정](docs/supabase.md)과 [Google·카카오 앱 로그인](docs/mobile-release.md#google카카오-앱-로그인)을 확인하고, 브라우저 로그인용으로 Supabase의 Redirect URLs에 `https://호스트/auth/callback`을 허용합니다. iPhone에서 [Apple 로그인](docs/mobile-release.md#iphone에서-apple-로그인-테스트)을 사용하려면 네이티브 빌드 전에 별도로 활성화합니다. [앱 게스트 설정](docs/supabase.md#앱-게스트-활성화)에 따라 DB와 API를 먼저 준비합니다.
 2. 기본적으로 앱은 `GET /api/auth/mobile-config`에서 Supabase 프로젝트 주소와 공개 키를 읽습니다. 호스트를 고정하려면 `EXPO_PUBLIC_SUPABASE_URL`을 설정합니다. 여기에 `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`도 지정하면 설정 조회를 건너뜁니다. 웹과 같은 프로젝트의 공개 키만 사용합니다. `EXPO_PUBLIC_*` 값은 앱에 포함되므로 DB 주소와 서버 비밀 키를 넣지 마세요.
 3. iPhone과 Android에서 새 게스트로 테스트 영화를 찜하고 별점과 감상을 남깁니다. 강제 종료 후 다시 열어 관람일지에 같은 기록이 남고 찜에서 빠졌는지 확인합니다. 게스트 기록은 서버에 저장되지만, 기기에서 세션을 잃으면 다시 열 수 없습니다. 앱 삭제나 기기 변경 전에 계정을 연결합니다.
 4. 친구 탭에서 내 닉네임을 확인하고 친구를 맺은 뒤 그룹을 만듭니다. **계정 연결**에서 새로 가입하면 ID가 그대로 유지됩니다. **기존 계정 연결**에서는 로그인한 계정과 공개 범위 안내를 확인하고 **합치고 로그인**을 누릅니다. 친구·그룹과 재관람은 보존하고 중복된 찜은 한 번만 표시합니다.
@@ -159,7 +159,7 @@ npx expo run:android --device
 
 #### Android 에뮬레이터에서 로컬 소셜 로그인 확인
 
-앱과 시스템 인증 브라우저가 같은 로컬 서버에 접속해야 합니다. `http://10.0.2.2:3000`은 화면 확인에 쓸 수 있지만 개발 빌드의 로그인은 HTTP 주소 중 `localhost`와 `127.0.0.1`만 허용합니다.
+브라우저 로그인을 확인할 때는 앱과 시스템 인증 브라우저가 같은 로컬 서버에 접속해야 합니다. `http://10.0.2.2:3000`은 화면 확인에 쓸 수 있지만 개발 빌드의 로그인은 HTTP 주소 중 `localhost`와 `127.0.0.1`만 허용합니다.
 
 1. 로컬 웹 서버를 3000번 포트에서 실행하고 개발용 Supabase의 Redirect URLs에 `http://localhost:3000/auth/callback`이 등록되어 있는지 확인합니다.
 2. 에뮬레이터가 켜진 상태에서 `adb reverse tcp:3000 tcp:3000`을 실행합니다. 기기가 여러 대면 `adb -s 에뮬레이터ID reverse tcp:3000 tcp:3000`으로 대상을 지정합니다.

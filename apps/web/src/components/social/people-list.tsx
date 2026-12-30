@@ -1,10 +1,12 @@
 "use client";
 
 import { useI18n } from "@moviemo/i18n/client";
+import { describeSharedCounts } from "@moviemo/domain/social-taste";
 import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { PeopleSkeletons } from "./people-skeletons";
 import { useSocialResource } from "@/hooks/use-social-resource";
+import { getActionScrollBehavior } from "@/lib/scroll-behavior";
 import type { SocialList, SocialTab } from "@moviemo/types";
 import { FriendshipActions } from "./friendship-actions";
 import { Pagination } from "./social-cards";
@@ -35,7 +37,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
   function changePage(nextPage: number) {
     setPage(nextPage);
     listTop.current?.focus({ preventScroll: true });
-    listTop.current?.scrollIntoView({ block: "start" });
+    listTop.current?.scrollIntoView({ block: "start", behavior: getActionScrollBehavior() });
   }
 
   return <div ref={listTop} className={styles.results} tabIndex={-1}>
@@ -48,7 +50,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
             <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
             <span>
               <strong>{person.displayName}</strong>
-              <small>{person.canViewCollection ? t("평가 {movies}편 · 리뷰 {reviews}개", { movies: person.ratedCount ?? 0, reviews: person.reviewCount ?? 0 }) : t("비공개 컬렉션")}</small>
+              <small>{person.canViewCollection ? describeSharedCounts(person, t) : t("비공개 컬렉션")}</small>
             </span>
           </button>
           <FriendshipActions userId={userId} person={person} />

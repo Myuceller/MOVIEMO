@@ -1,6 +1,8 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "./typography";
+import { FeedbackButton } from "./press-feedback";
 import type { RecommendationCategory } from "@moviemo/domain/movie-recommendation";
 import { createThemedStyles } from "./appearance";
 import { useArchive } from "./archive";
@@ -32,15 +34,20 @@ export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
         <View style={styles.empty}>
           <Text style={styles.title}>{t("오늘은 이 영화\n어때요?")}</Text>
           <Text style={styles.lead}>{t("본 영화를 기록하면 취향에 맞춰 골라드려요.")}</Text>
-          <Pressable accessibilityRole="button" onPress={onSearch} style={styles.record}>
+          <FeedbackButton accessibilityRole="button" onPress={onSearch} style={styles.record}>
             <Text style={styles.label}>{t("첫 영화 기록하기")}</Text>
-          </Pressable>
+          </FeedbackButton>
         </View>
       )}
       {ready && latest.length > 0 && (
-        <Recommendations key={category} category={category} latest={latest}
-          overallPage={overallPage} onNextOverall={() => setOverallPage(current => current + 1)}
-          onSelect={selectCategory} onSearch={onSearch} />
+        <Recommendations
+          category={category}
+          latest={latest}
+          overallPage={overallPage}
+          onNextOverall={() => setOverallPage(current => current + 1)}
+          onSelect={selectCategory}
+          onSearch={onSearch}
+        />
       )}
       <GuestNotice />
     </ScrollView>

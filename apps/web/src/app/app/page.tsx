@@ -1,11 +1,16 @@
+import { brandMetadata } from "@/lib/public-metadata";
 import { getServerI18n } from "@/lib/i18n-server";
 import { getSupabaseSessionStorageKey } from "@/lib/supabase/config";
 import { MoviemoApp } from "@/components/moviemo/moviemo-app";
 import styles from "@/components/moviemo/workspace-skeleton.module.css";
 
 export async function generateMetadata() {
-  const { t } = await getServerI18n();
-  return { title: t("둘러보기"), robots: { index: false, follow: true } };
+  const { locale, t } = await getServerI18n();
+  return {
+    title: t("둘러보기"),
+    robots: { index: false, follow: true },
+    ...brandMetadata(locale, "/app"),
+  };
 }
 
 // The hint selects the initial layout and code to load. Supabase resolves the actual session.

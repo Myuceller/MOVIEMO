@@ -10,6 +10,7 @@ export async function verifySignupCode(
   auth: Pick<SupabaseClient["auth"], "verifyOtp">,
   email: string,
   code: string,
+  onVerified?: (userId: string) => void,
 ): Promise<VerificationResult> {
   if (code.length !== signupCodeLength || !/^\d+$/.test(code)) {
     return { verified: false, message: "메일에 있는 숫자 6자리를 입력해 주세요." };
@@ -21,5 +22,6 @@ export async function verifySignupCode(
   }
   if (error) return { verified: false, message: authMessage(error) };
   if (!data.session) return { verified: false, message: "로그인을 완료하지 못했어요. 다시 로그인해 주세요." };
+  onVerified?.(data.session.user.id);
   return { verified: true };
 }

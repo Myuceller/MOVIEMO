@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import { GuestNotice } from "../workspace-header";
 import { createThemedStyles, useAppearance } from "../appearance";
 

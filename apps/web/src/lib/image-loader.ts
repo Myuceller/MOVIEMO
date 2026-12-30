@@ -4,7 +4,7 @@ const tmdbImage = /^https:\/\/image\.tmdb\.org\/t\/p\/(w500|w92)\/[\w-]+\.(?:jpe
 const justWatchIcon = /^https:\/\/images\.justwatch\.com\/icon\/[\w/-]+(?:\.\w+)?$/;
 const localAsset = /^\/(?:images|guide|glass-figure|_next\/static\/media)\/[\w.-]+(?:\?dpl=[\w-]+)?$/;
 
-// 웹 화면과 캔버스 내보내기 모두 같은 주소를 사용한다. 저장된 영화 정보는 w500을 유지한다.
+// 저장된 영화 정보는 w500을 유지하고 요청할 때만 크기를 고른다.
 export const thumbnailWidths = [92, 154, 185, 342];
 export const posterWidth = 500;
 

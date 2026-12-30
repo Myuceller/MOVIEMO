@@ -3,8 +3,11 @@
 import type { Translator } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
-import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List } from "lucide-react";
+import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List, Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { SlidingGroup } from "@/components/ui/sliding-group";
+import { useLoginAction } from "@/hooks/use-login-action";
+import type { LoginAction } from "@/lib/login-action";
 import { setListSaved } from "@/lib/api/list-discovery";
 import { getWatchedPercent } from "@/lib/list-pagination";
 import { SOCIAL_UPDATED } from "@/lib/api/social";
@@ -17,7 +20,7 @@ export interface BrowserProps {
   userId: string | null;
   saved: boolean;
   listId: string | null;
-  onLogin: () => void;
+  onLogin: (action: LoginAction) => void;
   onOpen: (movie: ArchiveMovie) => void;
   watchedRatings: ReadonlyMap<string, number | null>;
   watchlist: {
@@ -54,6 +57,21 @@ export function ListPosterThumbnail({ poster }: { poster: string }) {
   return <Image src={source} alt="" width={64} height={96} loading="lazy" onError={() => setFailedPoster(poster)} />;
 }
 
+export function ListMovieRating({ rating, showLabel = false }: {
+  rating: number;
+  showLabel?: boolean;
+}) {
+  const { t } = useI18n();
+  const label = t("내 별점");
+  return (
+    <span className={styles.rating} title={label}>
+      <Star size={14} fill="currentColor" aria-hidden="true" />
+      <span className={showLabel ? undefined : "sr-only"}>{label}</span>
+      {rating.toFixed(1)}
+    </span>
+  );
+}
+
 export interface ListLayoutProps {
   showPosters: boolean;
   onShowPosters: (show: boolean) => void;
@@ -62,7 +80,7 @@ export interface ListLayoutProps {
 export function ListLayoutToggle({ showPosters, onShowPosters }: ListLayoutProps) {
   const { t } = useI18n();
   return (
-    <div className={styles.layoutToggle} role="group" aria-label={t("리스트 보기 방식")}>
+    <SlidingGroup className={styles.layoutToggle} label={t("리스트 보기 방식")} value={showPosters ? "posters" : "list"}>
       <button type="button" aria-label={t("목록 보기")} title={t("목록 보기")} aria-pressed={!showPosters}
         onClick={() => onShowPosters(false)}>
         <List size={18} aria-hidden="true" />
@@ -71,7 +89,7 @@ export function ListLayoutToggle({ showPosters, onShowPosters }: ListLayoutProps
         onClick={() => onShowPosters(true)}>
         <LayoutGrid size={17} aria-hidden="true" />
       </button>
-    </div>
+    </SlidingGroup>
   );
 }
 
@@ -81,22 +99,26 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   watchedRatings?: BrowserProps["watchedRatings"],
 ) {
   const { t } = useI18n();
-  const [response, setResponse] = useState<{ data: T; ratings: typeof watchedRatings } | null>(null);
-  const [error, setError] = useState("");
+  const [response, setResponse] = useState<{ data: T; ratings: typeof watchedRatings; source: typeof load } | null>(null);
+  const [failure, setFailure] = useState<{ source: typeof load; message: string } | null>(null);
   const [revision, setRevision] = useState(0);
-  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  const refresh = useCallback(() => {
+    setFailure(null);
+    setRevision(value => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     load(controller.signal, { refresh: revision > 0 }).then(value => {
       if (controller.signal.aborted) return;
-      setResponse({ data: value, ratings: watchedRatings });
-      setError("");
+      setResponse({ data: value, ratings: watchedRatings, source: load });
+      setFailure(null);
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      setResponse(null);
-      setError(error instanceof Error ? error.message : t("리스트를 불러오지 못했어요."));
+      // 공개 시상식은 다른 부문으로 이동하거나 재시도할 수 있도록 메뉴를 유지한다.
+      setResponse(previous => previous && "award" in previous.data && previous.data.award ? previous : null);
+      setFailure({ source: load, message: error instanceof Error ? error.message : t("리스트를 불러오지 못했어요.") });
     });
     return () => controller.abort();
   }, [enabled, load, revision, watchedRatings, t]);
@@ -130,36 +152,52 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   }, [enabled, refresh]);
   return {
     result: response?.data ?? null,
+    isPreviousRequest: response?.source !== load,
     ratingsChanged: response?.ratings !== watchedRatings,
     refresh,
-    error,
+    error: failure?.source === load ? failure.message : "",
   };
 }
 
-export function SaveListButton({ list, userId, onLogin }: AccountProps & { list: DiscoveryList }) {
+export function SaveListButton({ list, userId, onLogin, disabled }: AccountProps & { list: DiscoveryList; disabled?: boolean }) {
   const { locale, t } = useI18n();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{ listId: string; message: string } | null>(null);
   const label = list.saved ? t("리스트 저장 해제") : t("리스트 저장");
-  async function toggleSave() {
-    if (!userId) return onLogin();
-    if (pending) return;
+
+  function toggleSave() {
+    if (!userId) {
+      onLogin({ kind: "save-list", listId: list.id, title: getListTitle(list, t) });
+      return;
+    }
+    void changeSaved(!list.saved);
+  }
+
+  async function changeSaved(saved: boolean) {
+    if (!userId || pending || disabled) return;
     setPending(true);
-    setError("");
+    setFailure(null);
     try {
-      await setListSaved(userId, list.id, !list.saved);
+      await setListSaved(userId, list.id, saved);
       window.dispatchEvent(new Event(bookmarkEvent));
     } catch (error) {
-      setError(error instanceof Error ? error.message : t("저장 상태를 변경하지 못했어요."));
+      setFailure({
+        listId: list.id,
+        message: error instanceof Error ? error.message : t("저장 상태를 변경하지 못했어요."),
+      });
     } finally {
       setPending(false);
     }
   }
 
+  useLoginAction(disabled ? null : userId, "save-list", action => {
+    if (action.listId === list.id && !list.saved) void changeSaved(true);
+  });
+
   return (
     <div className={styles.save}>
       <button type="button" onClick={toggleSave} aria-label={label}
-        aria-pressed={list.saved} disabled={pending} title={label}>
+        aria-pressed={list.saved} disabled={pending || disabled} title={label}>
         <Bookmark size={18} fill={list.saved ? "currentColor" : "none"} aria-hidden="true" />
         {list.saved && t("저장됨")}
         {!list.saved && locale === "en" && t("리스트 저장")}
@@ -167,7 +205,7 @@ export function SaveListButton({ list, userId, onLogin }: AccountProps & { list:
           <span><span className={styles.savePrefix}>{t("리스트")} </span>{t("저장")}</span>
         )}
       </button>
-      {error && <span role="alert">{error}</span>}
+      {failure?.listId === list.id && <span role="alert">{failure.message}</span>}
     </div>
   );
 }
@@ -175,14 +213,14 @@ export function SaveListButton({ list, userId, onLogin }: AccountProps & { list:
 interface ListProgressProps {
   watched: number | null;
   total: number;
-  onLogin?: () => void;
+  onLogin?: (action: LoginAction) => void;
 }
 
 export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
   const { t } = useI18n();
   if (watched === null && onLogin) {
     return (
-      <button type="button" className={styles.loginProgress} onClick={onLogin}>
+      <button type="button" className={styles.loginProgress} onClick={() => onLogin({ kind: "progress" })}>
         <ChartPie size={18} aria-hidden="true" />
         {t("로그인하고 관람률 보기")}<ChevronRight size={17} aria-hidden="true" />
       </button>

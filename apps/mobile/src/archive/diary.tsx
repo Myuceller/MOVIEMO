@@ -5,11 +5,11 @@ import { createThemedStyles, useAppearance } from "../appearance";
 import { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
-  Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import { useAuth } from "../auth";
 import { createArchiveStorage } from "../session-crypto";
 import { ListImagePreview } from "../list-image-preview";
@@ -18,7 +18,8 @@ import { ArchiveHeading } from "./archive-heading";
 import { DiaryDay, type DiarySelection } from "./diary-day";
 import { DiaryCalendar } from "./calendar";
 import { calendarCoverScope, createCalendarCoverStore, dayCover, type CalendarCovers } from "./calendar-covers";
-import { ArchiveRow, LoadNotice, Poster, useUiStyles } from "./components";
+import { ArchiveRow, LoadNotice, useUiStyles } from "./components";
+import { ArchivePoster } from "./archive-poster";
 import { indexLogs, seoulDate } from "./model";
 
 const coverStore = createCalendarCoverStore(createArchiveStorage);
@@ -101,7 +102,7 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
     const rating = coverByDay.get(day)?.rating;
     return (
       <>
-        <Poster
+        <ArchivePoster
           style={styles.dayPoster}
           origin={origin}
           movie={movie}
@@ -126,11 +127,11 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
           <>
             <ArchiveHeading label="02 / DAYS IN FILM" title={t("달력에 남은")} emphasis={t("장면들.")}
               description={t("본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.")}>
-              <Pressable accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
+              <FeedbackButton accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
                 onPress={() => setSelection({ day: seoulDate(), pickingMovie: true })}>
                 <Ionicons name="add" size={18} color={colors.onAction} />
                 <Text style={styles.addText}>{t("관람 기록")}</Text>
-              </Pressable>
+              </FeedbackButton>
             </ArchiveHeading>
             <View style={styles.paper}>
               <DiaryCalendar month={month} onMonth={changeMonth}
@@ -142,23 +143,23 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
             {coverError && <Text accessibilityRole="alert" style={uiStyles.muted}>{coverError}</Text>}
             {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
             {ready && covers && monthly.length > 0 && (
-              <Pressable accessibilityRole="button" style={styles.save} disabled={pendingCoverSaves > 0}
+              <FeedbackButton accessibilityRole="button" style={styles.save} disabled={pendingCoverSaves > 0}
                 accessibilityHint={profileName ? t("{name}의 관람 달력 공유하기", { name: profileName }) : t("나의 관람 달력 공유하기")}
                 onPress={() => setPreview(true)}>
                 <Ionicons name="download-outline" size={18} color={colors.text} />
                 <Text style={styles.saveText}>
                   {pendingCoverSaves > 0 ? t("준비 중…") : t("{month} 달력 이미지로 저장", { month: monthName })}
                 </Text>
-              </Pressable>
+              </FeedbackButton>
             )}
             <Text style={styles.helper}>
               {t("날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.")}</Text>
             {ready && monthly.length > 0 && (
-              <Pressable style={styles.monthly} accessibilityRole="button" accessibilityState={{ expanded: showMonthly }}
+              <FeedbackButton style={styles.monthly} accessibilityRole="button" accessibilityState={{ expanded: showMonthly }}
                 onPress={() => setShowMonthly(!showMonthly)}>
                 <Text style={styles.saveText}>{t("{month} 관람 기록 {count}회", { month: monthName, count: monthly.length })}</Text>
                 <Ionicons name={showMonthly ? "chevron-up" : "chevron-down"} size={18} color={colors.text} />
-              </Pressable>
+              </FeedbackButton>
             )}
           </>
         )}

@@ -17,15 +17,24 @@ export function buildMovieMetadata(movie: MovieDetail, locale: Locale = "ko") {
   const t = getTranslator(locale);
   const year = movie.year ? ` (${movie.year})` : "";
   const synopsis = getSynopsis(movie);
-  const description = synopsis?.slice(0, 160) ||
+  const characters = Array.from(synopsis?.replace(/\s+/g, " ") ?? "");
+  const summary = characters.length > 160 ? characters.slice(0, 159).join("").trimEnd() + "…" : characters.join("");
+  const description = summary ||
     t("영화 ‘{title}’의 작품 정보를 확인하고 나만의 별점과 감상을 기록해 보세요.", { title: movie.title });
 
+  const path = `/movies/${movie.id}`;
+  const language = locale === "en" ? "?language=en" : "";
   return publicPageMetadata({
     locale,
     title: t("{title}{year} — 영화 정보와 감상 기록", { title: movie.title, year }),
     description,
-    path: `/movies/${movie.id}`,
-    image: movie.poster ? { url: movie.poster, alt: t("{title} 포스터", { title: movie.title }) } : undefined,
+    shareTitle: `${movie.title}${year}`,
+    path,
+    card: "films",
+    image: movie.poster ? {
+      url: `${siteUrl}${path}/share${language}`,
+      alt: t("{title} 포스터와 무비모 영화 기록", { title: movie.title }),
+    } : undefined,
   });
 }
 

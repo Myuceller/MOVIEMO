@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { expo } from "../app.json";
 import { openSocialLogin, startLoginAttempt } from "../src/social-login";
 
-const origin = "https://scenelog.example";
-const project = "https://scenelog-test.supabase.co";
+const origin = "https://moviemo.example";
+const project = "https://moviemo-test.supabase.co";
 const state = "0123456789abcdef0123456789abcdef";
 const code = "88b2ba79-5e32-4365-a484-be52a96a1b76";
 const appCallback = `${expo.scheme}://auth/callback`;
@@ -12,7 +12,7 @@ const appCallback = `${expo.scheme}://auth/callback`;
 function authorizationUrl(provider = "google") {
   const login = new URL("/auth/v1/authorize", project);
   login.searchParams.set("provider", provider);
-  login.searchParams.set("redirect_to", `${origin}/auth/callback#app_state=${state}`);
+  login.searchParams.set("redirect_to", `${origin}/auth/callback#moviemo_state=${state}`);
   login.searchParams.set("code_challenge", "a".repeat(43));
   login.searchParams.set("code_challenge_method", "s256");
   if (provider === "kakao") login.searchParams.set("scope", "profile_nickname,profile_image");
@@ -143,7 +143,7 @@ test("서버, 제공자, 복귀 주소나 PKCE가 다르면 시스템 브라우�
     valid.replace(project, project + ".example"),
     valid.replace(project, "https://login.example@" + new URL(project).hostname),
     valid.replace("authorize", "logout"),
-    valid.replace("scenelog.example", "other.example"),
+    valid.replace("moviemo.example", "other.example"),
     valid.replace(state, state.toUpperCase()),
     valid.replace("s256", "plain"),
     valid.replace("a".repeat(43), ""),
@@ -162,6 +162,7 @@ test("다른 앱이나 요청의 응답, 중복된 코드, 토큰, 오류로는 
   const request = { state, url: authorizationUrl().href };
   const success = `${appCallback}?state=${state}&code=${code}`;
   for (const url of [
+    success.replace(appCallback, "com.myuceller.scenelog://auth/callback"),
     success.replace(appCallback, "other://auth/callback"),
     success.replace("/callback", "/callback2"),
     success.replace(state, state.toUpperCase()),

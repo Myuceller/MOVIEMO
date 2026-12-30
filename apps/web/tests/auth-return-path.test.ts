@@ -39,6 +39,7 @@ test("작업 화면 헤더에서 로그인하면 현재 메뉴와 컬렉션 탭�
   const cases = [
     { hash: "#diary", collectionView: "tier", expected: "/app#diary" },
     { hash: "#friends", collectionView: "lists", expected: "/app#friends" },
+    { hash: "#friends/user/member-1", collectionView: "lists", expected: "/app#friends/user/member-1" },
     { hash: groupHash, collectionView: "vhs", expected: `/app${groupHash}` },
     { hash: "#print", collectionView: "vhs", expected: "/app#print" },
     { hash: "#collection", collectionView: "vhs", expected: "/app#collection" },
@@ -63,13 +64,13 @@ test("헤더 로그인 복귀 주소는 잘못된 탭·그룹이나 임의의 �
 });
 
 test("앱의 읽기 화면만 복귀 주소로 받아들이고 외부 주소·인증 페이지·우회 경로는 거부한다", () => {
-  for (const accepted of ["/settings", "/movies/157336", "/films?query=SF", "/community"]) {
+  for (const accepted of ["/settings", "/movies/157336", "/films?query=SF", "/community", "/people/guest_1", "/app?compose=1#discover"]) {
     assert.equal(safeAuthReturnPath(accepted), accepted);
   }
   for (const invalid of ["https://example.org/", "//example.org", "/\\example.org", "/app/../outside",
     "/%2Fexample.org", "/login?next=/app", "/auth/callback", "/lists/not-a-uuid", "/tier-lists/not-a-uuid",
     `${tierListPath}/../../outside`, `${tierListPath}\\@example.org`, `//example.org${tierListPath}`,
-    "/movies/00", "/ap\np"]) {
+    "/people/../other", "/people/", "/movies/00", "/ap\np"]) {
     assert.equal(safeAuthReturnPath(invalid), "/app");
     assert.equal(authCallbackUrl(new URL("/login?" + new URLSearchParams({ next: invalid }), origin)), origin + "/auth/callback");
   }

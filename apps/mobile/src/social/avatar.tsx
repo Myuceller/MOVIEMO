@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { memo, useState, type ComponentProps } from "react";
-import { Animated, Image, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { findAchievement, type AchievementDefinition } from "@moviemo/domain";
 import { useAppearance } from "../appearance";

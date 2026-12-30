@@ -1,7 +1,8 @@
 import { defineMessage } from "@moviemo/i18n";
 import { CalendarDays, ChartPie, Compass, LibraryBig, Users } from "lucide-react";
-import { isFriendsLocation } from "@/lib/group-navigation";
+import { isFriendsLocation, navigateToHash, subscribeToLocation } from "@/lib/group-navigation";
 import { readListLocation } from "@/lib/list-navigation";
+import { getActionScrollBehavior } from "@/lib/scroll-behavior";
 
 export const workspaceViews = [
   { id: "discover", label: defineMessage("발견"), short: defineMessage("발견"), icon: Compass },
@@ -13,13 +14,26 @@ export const workspaceViews = [
 
 export type View = (typeof workspaceViews)[number]["id"] | "print";
 
-export function subscribeView(listener: () => void) {
-  window.addEventListener("hashchange", listener);
-  return () => window.removeEventListener("hashchange", listener);
+const subviewChange = "moviemo:subview-change";
+
+export function subscribeWorkspaceUrl(listener: () => void) {
+  const unsubscribe = subscribeToLocation(listener);
+  window.addEventListener(subviewChange, listener);
+  return () => {
+    unsubscribe();
+    window.removeEventListener(subviewChange, listener);
+  };
 }
 
-export function readView(): View {
-  const hash = window.location.hash;
+// replaceState는 뒤로가기와 달리 주소 변경 이벤트를 발생시키지 않는다.
+export function replaceWorkspaceUrl(nextUrl: URL) {
+  if (nextUrl.href === window.location.href) return;
+  const hashChanged = nextUrl.hash !== window.location.hash;
+  window.history.replaceState(window.history.state, "", nextUrl);
+  window.dispatchEvent(hashChanged ? new HashChangeEvent("hashchange") : new Event(subviewChange));
+}
+
+export function readView(hash = window.location.hash): View {
   if (readListLocation(hash)?.saved) return "collection";
   if (isFriendsLocation(hash)) return "friends";
   if (hash === "#print") return "print";
@@ -27,9 +41,8 @@ export function readView(): View {
 }
 
 export function navigateWorkspace(view: View) {
-  const isChangingView = readView() !== view;
   const destination = `#${view}`;
-  if (window.location.hash !== destination) window.location.hash = destination;
-  // Only a tap on the active tab should follow the page's smooth scroll setting.
-  window.scrollTo({ top: 0, behavior: isChangingView ? "instant" : "auto" });
+  const isReselected = window.location.hash === destination || (!window.location.hash && view === "discover");
+  navigateToHash(destination);
+  window.scrollTo({ top: 0, behavior: isReselected ? getActionScrollBehavior() : "instant" });
 }

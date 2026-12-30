@@ -135,9 +135,8 @@
 .logoutButton:hover:not(:disabled) { background:light-dark(#ffe7e3,#4c2d29); }
 .logoutButton:disabled { opacity:.5; cursor:wait; }
 
-.profileTabs { display:flex; gap:4px; padding:4px; background:light-dark(#f0f0ed,#28282b); border-radius:12px; margin:0 0 24px; }
-.profileTabs button { flex:1; padding:11px; border:0; border-radius:9px; color:light-dark(#85857e,#b4b4aa); background:transparent; font-weight:650; font-size:14px; }
-.profileTabs button[aria-selected=true] { color:var(--ink); background:light-dark(#fff,#393940); box-shadow:0 1px 4px #0000000a; }
+.profileTabs { width:100%; margin:0 0 24px; --segment-padding:6px; }
+.profileTabs button { flex:1; }
 .profileTitle { display:inline-flex; padding:5px 10px; background:light-dark(#f7f0e4,#392f25); color:light-dark(#9a754b,#e2bd8f); border-radius:999px; font-size:12px; margin-top:6px; }
 
 /* LOGIN PAGE · poster wall above, the whole form fits one screen */
@@ -150,6 +149,10 @@
 .collageColumn:nth-child(even) { margin-top: -38px; }
 .collageColumn:nth-child(3) { margin-top: -14px; }
 .collageColumn > * { display: block; width: 112px; height: 168px; object-fit: cover; border-radius: 4px; background: light-dark(#e4e4ea,#2d2d34); }
+@media (prefers-reduced-motion: no-preference) {
+  .collageColumn > img:not(:first-child) { animation: posterIn .6s var(--ease); }
+}
+@keyframes posterIn { from { opacity: .65; transform: translateY(6px); } }
 /* 3행은 가장 높은 열에서도 318px부터 시작해 모바일 콜라주(최대 300px) 밖이다. */
 @media (width < 900px) {
   .collageColumn > :nth-child(n + 3) { display: none; }

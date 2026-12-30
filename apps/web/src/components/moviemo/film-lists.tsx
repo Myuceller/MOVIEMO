@@ -1,4 +1,7 @@
 "use client";
+
+import { SlidingGroup } from "@/components/ui/sliding-group";
+import { useLoginAction } from "@/hooks/use-login-action";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { BackIcon } from "@/components/ui/back-icon";
@@ -139,6 +142,10 @@ export function FilmLists({
   function refreshOverview() {
     setRefresh(value => value + 1);
   }
+  useLoginAction(userId, "new-list", () => {
+    if (!listEditorState) startNewList();
+  });
+
   function startNewList() {
     setListEditorState({ kind: "new" });
     setNotice(null);
@@ -586,7 +593,7 @@ function FilmListEditor({
             </label>
             <div className={styles.visibilityField}>
               <span className={styles.fieldLabel}>{t("공개 범위")}</span>
-              <div className={styles.visibilityOptions} role="group" aria-label={t("공개 범위")}>
+              <SlidingGroup className={styles.visibilityOptions} label={t("공개 범위")} value={draft.visibility}>
                 {Object.entries(listVisibilityLabels).map(([value, label]) => (
                   <button
                     type="button"
@@ -602,7 +609,7 @@ function FilmListEditor({
                     {t(label)}
                   </button>
                 ))}
-              </div>
+              </SlidingGroup>
               {isChangingToPrivate && (
                 <p className={styles.muted} role="status">
                   {t("저장하면 모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요.")}
@@ -900,7 +907,7 @@ export function FilmListMoviePicker({
       aria-label={standalone ? t("티어표에 영화 추가") : t("리스트에 영화 추가")}
     >
       <div className={styles.pickerHeader}>
-        <div className={styles.sourceTabs} role="group" aria-label={t("영화 찾기")}>
+        <SlidingGroup className={styles.sourceTabs} label={t("영화 찾기")} value={source}>
           <button
             type="button"
             aria-pressed={source === "watched"}
@@ -915,7 +922,7 @@ export function FilmListMoviePicker({
           >
             {t("전체 검색")}
           </button>
-        </div>
+        </SlidingGroup>
         <div className={styles.searchField}>
           <Search size={17} aria-hidden="true" />
           <input
@@ -946,7 +953,7 @@ export function FilmListMoviePicker({
         </div>
       </div>
       {source === "watched" && (
-        <div className={styles.sortBar} role="group" aria-label={t("내가 본 영화 정렬")}>
+        <SlidingGroup className={styles.sortBar} label={t("내가 본 영화 정렬")} value={sort}>
           <button
             type="button"
             aria-pressed={sort.startsWith("watched")}
@@ -985,7 +992,7 @@ export function FilmListMoviePicker({
           >
             {t("최근 기록순")}
           </button>
-        </div>
+        </SlidingGroup>
       )}
       {standalone && (
         <div className={styles.candidateFilterArea}>

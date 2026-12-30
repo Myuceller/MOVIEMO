@@ -1,10 +1,12 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Alert, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text } from "./typography";
 import type { ArchiveMovie, TierListContent } from "@moviemo/types";
 import { createThemedStyles } from "./appearance";
-import { Action, Chip, Poster } from "./archive/components";
+import { Action, Chip } from "./archive/components";
+import { ArchivePoster } from "./archive/archive-poster";
 import { summarizeCalendar, type CalendarImage } from "./archive/calendar-image";
 import { CalendarImageView } from "./archive/calendar-image-view";
 import { shareImage } from "./share-image";
@@ -17,10 +19,6 @@ type PreviewProps = {
 
 const shapes = { white: defineMessage("흰색 4:5"), black: defineMessage("검정 4:5"), story: defineMessage("스토리 9:16") };
 const rankColors = ["#f5c5b9", "#f7d6b2", "#f6e5b4", "#cce6d3", "#c9dfea", "#ded6ef", "#e5dce0"];
-
-function posterKey(movie: ArchiveMovie, slot = "tier") {
-  return [slot, movie.id, movie.poster].join(":");
-}
 
 function tierContent(tier: TierListContent, width: number, height: number) {
   const rows = tier.ranks.map(rank => ({
@@ -47,8 +45,9 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
   const window = useWindowDimensions();
   const [shape, setShape] = useState<keyof typeof shapes>("white");
   const [sharing, setSharing] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [posterResults, setPosterResults] = useState(() => new Map<string, "image" | "title">());
   const image = useRef<ComponentRef<typeof View>>(null);
-  const loaded = useRef(new Set<string>());
   const width = Math.min(window.width - 56, 380);
   const height = width * (shape === "story" ? 16 / 9 : 5 / 4);
   const month = useMemo(() => calendar && summarizeCalendar(calendar), [calendar]);
@@ -58,21 +57,49 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
   const backgroundColor = shape === "black" ? "#121212" : "#fff";
   const story = shape === "story";
 
+  function posterKey(movie: ArchiveMovie, slot = "tier") {
+    return [attempt, slot, movie.id, movie.poster].join(":");
+  }
+
+  const posters = new Map<string, string>();
+  if (board) {
+    for (const row of board.rows) {
+      for (const movie of row.movies) posters.set(posterKey(movie), movie.title);
+    }
+  }
+  if (month) {
+    for (const cell of month.weeks.flat()) {
+      if (cell?.movie) posters.set(posterKey(cell.movie, String(cell.day)), cell.movie.title);
+    }
+    if (story && month.top) {
+      for (const movie of month.top.movies) posters.set(posterKey(movie, "best"), movie.title);
+    }
+  }
+  let waitingForPosters = false;
+  const missingTitles = new Set<string>();
+  for (const [key, title] of posters) {
+    const content = posterResults.get(key);
+    if (!content) waitingForPosters = true;
+    if (content === "title") missingTitles.add(title);
+  }
+
+  function retryPosters() {
+    setAttempt(previous => previous + 1);
+    setPosterResults(new Map());
+  }
+
+  function changeShape(nextShape: keyof typeof shapes) {
+    if (sharing || shape === nextShape) return;
+    setShape(nextShape);
+    // 스토리로 전환하면 같은 영화도 날짜와 최고작 두 위치에서 각각 준비되어야 한다.
+    if (month?.top && (story || nextShape === "story")) retryPosters();
+  }
+
   async function saveImage() {
-    const posters = board ? board.rows.flatMap(row => row.movies.map(movie => posterKey(movie))) : [];
-    if (month) {
-      for (const cell of month.weeks.flat()) {
-        if (cell?.movie) posters.push(posterKey(cell.movie, String(cell.day)));
-      }
-      if (story && month.top) posters.push(...month.top.movies.map(movie => posterKey(movie, "best")));
-    }
-    if (posters.some(key => !loaded.current.has(key))) {
-      Alert.alert(t("포스터를 불러오고 있어요."), t("이미지가 표시되면 다시 시도해 주세요."));
-      return;
-    }
+    if (sharing || waitingForPosters) return;
     setSharing(true);
     try {
-      await shareImage(image);
+      await shareImage(image, { useRenderInContext: true });
     } catch {
       Alert.alert(t("이미지를 공유하지 못했어요."), t("잠시 후 다시 시도해 주세요."));
     } finally {
@@ -82,9 +109,26 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
 
   function poster(movie: ArchiveMovie, posterWidth: number, posterHeight: number, slot?: string) {
     const key = posterKey(movie, slot);
-    return <Poster key={key} movie={movie} origin={origin} onReady={() => loaded.current.add(key)}
-      style={{ width: posterWidth, height: posterHeight, aspectRatio: undefined, borderRadius: 0 }} />;
+    function markReady(content: "image" | "title") {
+      setPosterResults(previous => {
+        if (previous.get(key) === content) return previous;
+        return new Map(previous).set(key, content);
+      });
+    }
+    return (
+      <ArchivePoster
+        key={key}
+        movie={movie}
+        origin={origin}
+        style={{ width: posterWidth, height: posterHeight, aspectRatio: undefined, borderRadius: 0 }}
+        onReady={markReady}
+      />
+    );
   }
+
+  let saveLabel = t("이미지 저장 · 공유");
+  if (waitingForPosters) saveLabel = t("포스터를 불러오고 있어요.");
+  if (sharing) saveLabel = t("준비 중…");
 
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -95,11 +139,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
         </View>
         <View style={styles.choices}>
           {(Object.keys(shapes) as (keyof typeof shapes)[]).map(key => (
-            <Chip key={key} label={t(shapes[key])} selected={shape === key} onPress={() => {
-              if (sharing || shape === key) return;
-              if (key === "story") month?.top?.movies.forEach(movie => loaded.current.delete(posterKey(movie, "best")));
-              setShape(key);
-            }} />
+            <Chip key={key} label={t(shapes[key])} selected={shape === key} onPress={() => changeShape(key)} />
           ))}
         </View>
         <View ref={image} collapsable={false}
@@ -133,7 +173,15 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
           </View>
         </View>
         {tier && <Text style={styles.note}>{t("미분류 영화는 공유 이미지에 포함되지 않아요.")}</Text>}
-        <Action label={sharing ? t("준비 중…") : t("이미지 저장 · 공유")} disabled={sharing} onPress={() => void saveImage()} />
+        {!waitingForPosters && missingTitles.size > 0 && (
+          <>
+            <Text accessibilityLiveRegion="polite" style={styles.note}>
+              {t("{titles} 포스터를 불러오지 못해 제목으로 표시해요.", { titles: Array.from(missingTitles).join(", ") })}
+            </Text>
+            <Action secondary label={t("다시 시도")} disabled={sharing} onPress={retryPosters} />
+          </>
+        )}
+        <Action label={saveLabel} disabled={sharing || waitingForPosters} onPress={() => void saveImage()} />
       </ScrollView>
     </Modal>
   );

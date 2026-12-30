@@ -3,19 +3,23 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, useWindowDimensions,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, View,
 } from "react-native";
+import { Text, TextInput } from "../typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createSignupCooldown, getResendSeconds, normalizeSignupCode, signupCodeLength } from "@moviemo/domain/signup-code";
 import { createThemedStyles, useAppearance } from "../appearance";
+import { createMobileAuthRedirect } from "../social-login";
 import { LanguagePicker } from "../language";
 import { LoginPosters } from "./login-posters";
 import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import type { Account, SocialProvider } from "./account";
 import { AppleSignInButton, nativeApple } from "./apple-native";
 import { signInWithApple } from "./apple-sign-in";
+import { nativeSocial } from "./social-native";
+import { signInWithSocialProvider } from "./social-sign-in";
 import { PendingAccount, ServiceInfo, SignupAgreements } from "./account-settings";
 import { emptyAgreements, hasAllAgreements, prepareMembership, saveAgreements, type Agreements } from "./membership";
 import { authorize, createAuthState } from "./browser";
@@ -429,12 +433,29 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
     });
   }
 
+  function confirmBrowserLogin(provider: SocialProvider) {
+    const reason = provider === "kakao"
+      ? t("이 기기에서 카카오톡으로 로그인할 수 없어요.")
+      : t("이 기기에서 Google 계정 선택창을 열 수 없어요.");
+    return new Promise<boolean>(resolve => {
+      Alert.alert(reason, t("브라우저에서 로그인을 계속할까요?"), [
+        { text: t("취소"), style: "cancel", onPress: () => resolve(false) },
+        { text: t("브라우저로 계속"), onPress: () => resolve(true) },
+      ]);
+    });
+  }
+
   function social(provider: SocialProvider) {
     void run(async signal => {
       const signup = isLink && guestId ? { guestId, agreements, signal } : undefined;
-      const member = await account.signInWithProvider(
-        provider, createAuthState(), request => authorize(account, request, signal), signup,
-      );
+      const member = await signInWithSocialProvider({
+        account, provider, client: nativeSocial, signal, signup,
+        confirmBrowserLogin,
+        openBrowser: () => account.signInWithProvider(
+          provider, createAuthState(), request => authorize(account, request, signal), signup,
+        ),
+      });
+      if (!member || signal.aborted) return;
       if (signup) onClose();
       else await finish(member, signal);
     });
@@ -481,7 +502,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
         return;
       }
       const client = account.createCandidate();
-      const redirectTo = account.origin + "/auth/callback#app_state=" + state;
+      const redirectTo = createMobileAuthRedirect(account.origin, state).href;
       const challenge = { client, email: address, state };
       if (screen.type === "recover") {
         const { error } = await client.resetPasswordForEmail(address, { redirectTo });

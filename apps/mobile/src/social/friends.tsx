@@ -4,13 +4,12 @@ import { useAppearance } from "../appearance";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useArchive } from "../archive";
-import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
 import { useLayoutEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "../typography";
 import { findAchievement } from "@moviemo/domain";
-import { getProfileTasteFacts } from "@moviemo/domain/social-taste";
+import { describeSharedCounts, getProfileTasteFacts } from "@moviemo/domain/social-taste";
 import type {
   FriendshipAction, OwnProfile, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialSummary, SocialTab,
 } from "@moviemo/types";
@@ -31,7 +30,7 @@ const actionLabels: Record<FriendshipAction, string> = {
 function describeCollection(person: SocialProfile) {
   const t = getTranslator(getClientLocale());
   if (person.canViewCollection) {
-    return t("평가 {rated}편 · 감상 {reviews}개", { rated: person.ratedCount ?? 0, reviews: person.reviewCount ?? 0 });
+    return describeSharedCounts(person, t);
   }
   return person.collectionVisibility === "friends" ? t("친구에게만 공개된 컬렉션이에요.") : t("비공개 컬렉션이에요.");
 }
@@ -93,16 +92,20 @@ function FriendCard({ person, onChange, onProfile }: {
         </View>
         {onProfile && <Text style={styles.title}>›</Text>}
       </Pressable>
-      {isProfileDetail && person.canViewCollection ? (
+      {isProfileDetail && person.canViewCollection && (person.ratedCount != null || person.reviewCount != null) ? (
         <View style={[styles.card, styles.row]}>
-          <View style={[styles.grow, { alignItems: "center" }]}>
-            <Text style={styles.caption}>{t("평가한 영화")}</Text>
-            <Text style={styles.title}>{t("{count}편", { count: person.ratedCount ?? 0 })}</Text>
-          </View>
-          <View style={[styles.grow, { alignItems: "center" }]}>
-            <Text style={styles.caption}>{t("작성한 리뷰")}</Text>
-            <Text style={styles.title}>{t("{count}개", { count: person.reviewCount ?? 0 })}</Text>
-          </View>
+          {person.ratedCount != null && (
+            <View style={[styles.grow, { alignItems: "center" }]}>
+              <Text style={styles.caption}>{t("평가한 영화")}</Text>
+              <Text style={styles.title}>{t("{count}편", { count: person.ratedCount })}</Text>
+            </View>
+          )}
+          {person.reviewCount != null && (
+            <View style={[styles.grow, { alignItems: "center" }]}>
+              <Text style={styles.caption}>{t("작성한 리뷰")}</Text>
+              <Text style={styles.title}>{t("{count}개", { count: person.reviewCount })}</Text>
+            </View>
+          )}
         </View>
       ) : (
         <Text style={[styles.caption, isProfileDetail && { textAlign: "center" }]}>
@@ -205,7 +208,9 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
                     <Pressable
                       key={record.id}
                       accessibilityRole="button"
-                      accessibilityLabel={record.movie.title + " " + (record.rating === null ? t("미평가") : t("{rating}점", { rating: record.rating.toFixed(1) }))}
+                      accessibilityLabel={record.rating == null
+                        ? record.movie.title
+                        : record.movie.title + " " + t("{rating}점", { rating: record.rating.toFixed(1) })}
                       onPress={() => onMovie(record.movie.id)}
                     >
                       <RecordPoster record={record} />
@@ -267,9 +272,6 @@ type CommunityProps =
 function PublicHeading({ profileName, onSettings }: { profileName?: string; onSettings?: () => void }) {
   const { t } = useI18n();
   const styles = useSocialStyles();
-  const { userId } = useAccount();
-  const { saving } = useArchive();
-  const { openLogin } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const [showLink, setShowLink] = useState(false);
   return (
@@ -289,10 +291,9 @@ function PublicHeading({ profileName, onSettings }: { profileName?: string; onSe
           <Pressable
             style={[styles.grow, { minHeight: 44, justifyContent: "center" }]}
             accessibilityRole="button"
-            disabled={!userId && saving}
-            onPress={userId ? () => navigation.push("Movies", { query: "", page: 1 }) : openLogin}
+            onPress={() => navigation.push("Movies", { query: "", page: 1 })}
           >
-            <Text style={[styles.label, { fontSize: 13 }]}>{userId ? t("기록 남기기 ↗") : t("로그인하고 기록 남기기 ↗")}</Text>
+            <Text style={[styles.label, { fontSize: 13 }]}>{t("기록 남기기 ↗")}</Text>
           </Pressable>
           {!profileName && (
             <IconButton icon="link-outline" label={t("리스트 · 티어표 공유 링크")} onPress={() => setShowLink(!showLink)} />
@@ -326,6 +327,7 @@ export function Community(props: CommunityProps) {
         path={publicQuery(query, profileId, cursors.at(-1))}
         placeholder={<ReviewPlaceholders />}
         refreshWhileVisible
+        revalidateAccess
       >
         {({ profiles, records, nextCursor, page }) => (
           <>
@@ -342,7 +344,7 @@ export function Community(props: CommunityProps) {
                   >
                     <Text style={styles.title} numberOfLines={1}>{profile.displayName}</Text>
                     <Text style={styles.caption}>
-                      {t("평가 {rated}편 · 감상 {reviews}개", { rated: profile.ratedCount, reviews: profile.reviewCount })}
+                      {describeSharedCounts(profile, t)}
                     </Text>
                   </Pressable>
                 ))}
