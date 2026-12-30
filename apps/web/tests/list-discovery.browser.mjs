@@ -608,6 +608,11 @@ function createMemberFixture(origin) {
           ...list, id: "cannes", kind: "award", title: "칸 황금종려상", itemCount: 1,
           items: [{ ...items[0], awardYear: 2019, competitionKey: "2019" }],
         });
+      case "/api/archive/log":
+        return json({
+          revision: 1,
+          archive: { catalog: [watched], logs: logs.filter(log => log.movieId === watched.id), watchlist: [] },
+        });
       case "/api/archive":
         return json({ archive: { logs, catalog: [watched, nominee], watchlist: [] }, revision: 1 });
       case "/api/archive/discovery":
@@ -701,6 +706,23 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     assert.ok(competitors.some(row => /더 휘슬러스.*내 별점\s*0\.0/.test(row)));
     assert.equal(competitors.filter(row => row.includes("내 별점")).length, 2);
     await checkWidth(page, "dialog[open]");
+
+    const competition = await page.$("dialog[open]");
+    const winner = "dialog[open] li:first-child button";
+    await activate(page, winner);
+    await page.waitForSelector('dialog[data-history-key="moviemoMovie"][open]');
+    await page.goBack();
+    await page.waitForSelector('dialog[data-history-key="moviemoMovie"]', { hidden: true });
+    assert.ok(await competition.evaluate(dialog => dialog.isConnected && dialog.open),
+      "Back keeps the competition list open under the movie");
+    assert.ok(await page.$eval(winner, button => document.activeElement === button));
+    await page.goBack();
+    await page.waitForSelector("dialog[open]", { hidden: true });
+    assert.equal(new URL(page.url()).hash, "#lists/cannes");
+    assert.ok(await page.$eval(parasiteTile + ' button[aria-haspopup="dialog"]', button => document.activeElement === button));
+    await page.goForward();
+    await page.waitForSelector(winner);
+    assert.match(await page.$eval(winner, button => button.textContent), /기생충.*수상/);
   });
 }
 

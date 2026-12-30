@@ -26,6 +26,8 @@
 }
 * { box-sizing:border-box; }
 html { scroll-behavior:smooth; }
+/* 탭 기록을 복원할 때 맨 위에서 이전 위치까지 다시 스크롤하지 않는다. */
+html:has([data-main-nav]) { scroll-behavior:auto; }
 body { margin:0; color:var(--foreground); background:var(--background); font-family:"Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; -webkit-font-smoothing:antialiased; }
 button,input,select,textarea { font:inherit; }
 button,a,input,select { -webkit-tap-highlight-color:transparent; }

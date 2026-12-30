@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { UserAvatar } from "@/components/profile/user-avatar";
 import { PeopleSkeletons } from "./people-skeletons";
 import { useSocialResource } from "@/hooks/use-social-resource";
+import { getActionScrollBehavior } from "@/lib/scroll-behavior";
 import type { SocialList, SocialTab } from "@moviemo/types";
 import { FriendshipActions } from "./friendship-actions";
 import { Pagination } from "./social-cards";
@@ -35,7 +36,7 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
   function changePage(nextPage: number) {
     setPage(nextPage);
     listTop.current?.focus({ preventScroll: true });
-    listTop.current?.scrollIntoView({ block: "start" });
+    listTop.current?.scrollIntoView({ block: "start", behavior: getActionScrollBehavior() });
   }
 
   return <div ref={listTop} className={styles.results} tabIndex={-1}>

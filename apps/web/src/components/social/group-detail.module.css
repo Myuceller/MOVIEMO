@@ -28,7 +28,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .page[data-entering] { animation:showSection .2s ease-out; }
 }
-@keyframes showSection { from { opacity:.25; } }
+@keyframes showSection { from { transform:translateY(6px); } }
 .actionPlaceholder { flex:none; height:42px; width:74px; border-radius:99px; background:var(--soft); }
 
 .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin-bottom:8px; color:light-dark(#77777e,#aaaab3); font-size:15px; }

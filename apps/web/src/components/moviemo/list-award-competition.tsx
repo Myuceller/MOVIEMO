@@ -131,14 +131,17 @@ export function AwardCompetitionButton({
 }: CompetitionProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const competitionId = `${listId}:${competitionKey}`;
+  useEffect(() => {
+    function restoreCompetition(event: PopStateEvent) {
+      if (event.state?.moviemoCompetition === competitionId && !event.state.moviemoMovie) setOpen(true);
+    }
+    window.addEventListener("popstate", restoreCompetition);
+    return () => window.removeEventListener("popstate", restoreCompetition);
+  }, [competitionId]);
   const label = competitionLabel === "경쟁작" ? t("경쟁작") : t("후보작");
   const edition = winner.awardEdition ? t(" 제{edition}회", { edition: winner.awardEdition }) : "";
   const title = t("{year}년{edition} {listTitle} {label}", { year: winner.awardYear ?? "—", edition, listTitle, label });
-
-  function handleMovieOpen(movie: DiscoveryListItem["movie"]) {
-    setOpen(false);
-    onOpen(movie);
-  }
 
   return (
     <>
@@ -147,13 +150,13 @@ export function AwardCompetitionButton({
         {winner.awardEdition && t("{edition}회 ", { edition: winner.awardEdition })}{label}<ChevronRight size={14} aria-hidden="true" />
       </button>
       {open && (
-        <Modal title={title} onClose={() => setOpen(false)} wide>
+        <Modal title={title} historyKey="moviemoCompetition" historyValue={competitionId} onClose={() => setOpen(false)} wide>
           <CompetitionList
             listId={listId}
             competitionKey={competitionKey}
             winner={winner}
             watchedRatings={watchedRatings}
-            onOpen={handleMovieOpen}
+            onOpen={onOpen}
           />
         </Modal>
       )}

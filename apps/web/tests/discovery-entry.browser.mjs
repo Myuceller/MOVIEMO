@@ -52,9 +52,35 @@ export async function checkTabCodeLoading(page, base) {
     await page.locator('nav a[href="#collection"]').click();
     await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });
     assert.equal(await countScriptsContaining(collectionHistoryId), 1, "Returning to collection reuses its code");
+    await checkBackMotion(page);
   } finally {
     page.off("response", collectScript);
   }
+}
+
+async function checkBackMotion(page) {
+  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+  const transition = await page.evaluateHandle(() => {
+    const result = {};
+    function recordMotion(event) {
+      if (location.hash !== "#friends" || !event.target.matches("main > [data-dir]")) return;
+      const animation = event.target.getAnimations().find(item => item.animationName === event.animationName);
+      if (!animation) return;
+      result.frames = animation.effect.getKeyframes();
+      result.scrollBehavior = getComputedStyle(document.documentElement).scrollBehavior;
+      document.removeEventListener("animationstart", recordMotion);
+    }
+    document.addEventListener("animationstart", recordMotion);
+    return result;
+  });
+  await page.goBack();
+  await page.waitForSelector("#public-records-title");
+  await page.waitForFunction(result => result.frames, {}, transition);
+  const { frames, scrollBehavior } = await transition.jsonValue();
+  assert.ok(frames.some(frame => frame.transform && frame.transform !== "none"), "Back still slides the incoming tab");
+  assert.ok(frames.every(frame => Number(frame.opacity ?? 1) === 1), "Back never hides the whole tab");
+  assert.equal(scrollBehavior, "auto", "Browser history restores the scroll position immediately");
+  await transition.dispose();
 }
 
 // Collect entrance frames before tapping so the check also works on slow CI runners.

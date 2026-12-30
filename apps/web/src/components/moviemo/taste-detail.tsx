@@ -16,7 +16,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 type LoadRemainingFilms = (signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
 
-/** The detail keeps its controls in place while the card content fades between pages. */
+/** 카드 내용만 이동하고 바깥 프레임과 화살표는 같은 자리를 유지한다. */
 export function TasteDetail({ cards, insights, revision, index, origin, archiveError, onRetry, onChange, onClose, onOpenMovie, onLoadRemainingFilms }: {
   cards: FigureCard[];
   origin?: DOMRect;
@@ -36,6 +36,7 @@ export function TasteDetail({ cards, insights, revision, index, origin, archiveE
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [slide, setSlide] = useState<"next" | "previous">();
   const count = (insights ?? cards).length;
   const active = insights?.[index];
   const preview = cards[index];
@@ -85,7 +86,9 @@ export function TasteDetail({ cards, insights, revision, index, origin, archiveE
     onOpenMovie(movieId);
   }
 
-  const step = useCallback((direction: number) => {
+  const step = useCallback((direction: -1 | 1) => {
+    if (closing.current || count < 2) return;
+    setSlide(direction === 1 ? "next" : "previous");
     onChange((index + direction + count) % count);
   }, [index, count, onChange]);
 
@@ -127,7 +130,7 @@ export function TasteDetail({ cards, insights, revision, index, origin, archiveE
           const dy = touch.clientY - start.y;
           if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
         }}>
-        <div key={index} className={styles.page}>
+        <div key={index} className={styles.page} data-slide={slide}>
           {insights && active ? (
             <InsightCard key={`${revision ?? "archive"}:${active.id}`} insight={active} insights={insights}
               onLoadRemainingFilms={loadRemainingFilms} onOpenMovie={openMovieRecord} />

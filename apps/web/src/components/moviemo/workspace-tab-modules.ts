@@ -44,7 +44,7 @@ export interface EntryTab {
   PublicCommunity?: typeof import("@/components/public/public-community").PublicCommunity;
   PrintRoom?: typeof import("./print-room").PrintRoom;
   VhsArchive?: typeof import("./collection-views").VhsArchive;
-  ListBrowser?: typeof import("./list-discovery").ListBrowser;
+  ListDiscovery?: typeof import("./list-discovery").ListDiscovery;
 }
 
 export async function loadWorkspace() {

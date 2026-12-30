@@ -47,6 +47,7 @@ export function PrecisionRating({
   const isUnrated = disabled || (unselected && dragRating === null);
   const displayedRating = isUnrated ? 0 : dragRating ?? value;
   const starRating = disabled ? 0 : hoverRating ?? displayedRating;
+  const hoveredStar = disabled || hoverRating === null ? null : Math.max(1, Math.ceil(hoverRating));
 
   function adjustRating(nextRating: number) {
     if (!Number.isFinite(nextRating)) return;
@@ -146,7 +147,7 @@ export function PrecisionRating({
       onKeyDown={handleKeyDown}
     >
       {[1, 2, 3, 4, 5].map(star => (
-        <span className={styles.star} key={star}>
+        <span className={styles.star} key={star} data-hovered={star === hoveredStar || undefined}>
           <Star className={styles.outline} fill="currentColor" strokeWidth={0} />
           <span style={{ clipPath: `inset(0 ${100 - Math.max(0, Math.min(1, starRating - star + 1)) * 100}% 0 0)` }}>
             <Star fill="currentColor" strokeWidth={0} />

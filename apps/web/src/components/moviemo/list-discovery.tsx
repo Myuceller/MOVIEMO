@@ -72,6 +72,14 @@ interface DirectoryAccess {
   directoryRef: RefObject<ListDirectorySnapshot | null>;
 }
 
+type PreviewProps = DirectoryAccess & Pick<BrowserProps, "userId" | "watchedRatings">;
+
+// 미리보기와 전체 목록이 같은 지연 로더를 사용해 첫 전체보기에도 받은 모듈을 바로 쓴다.
+export function ListDiscovery(props: PreviewProps | (BrowserProps & DirectoryAccess)) {
+  if ("listId" in props) return <ListBrowser {...props} />;
+  return <ListPreview {...props} />;
+}
+
 // 비회원이 무비모 선정작만 본 직후에 한해 재사용한다. 회원 게시물이 있으면 공개 범위를 재확인한다.
 function recentGuestDirectory(snapshot: ListDirectorySnapshot | null, userId: string | null) {
   if (userId || !snapshot || snapshot.userId || snapshot.overview.membersUnavailable) return null;
@@ -79,9 +87,9 @@ function recentGuestDirectory(snapshot: ListDirectorySnapshot | null, userId: st
   return snapshot.overview;
 }
 
-export function ListPreview({
+function ListPreview({
   userId, watchedRatings, directoryRef,
-}: DirectoryAccess & Pick<BrowserProps, "userId" | "watchedRatings">) {
+}: PreviewProps) {
   const { t } = useI18n();
   const section = useRef<HTMLElement>(null);
   const [approaching, setApproaching] = useState(false);
@@ -281,7 +289,7 @@ function ListDirectory({
   );
 }
 
-export function ListBrowser(props: BrowserProps & DirectoryAccess) {
+function ListBrowser(props: BrowserProps & DirectoryAccess) {
   const { t } = useI18n();
   const { saved, listId } = props;
   const [search, setSearch] = useState("");
