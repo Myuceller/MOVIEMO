@@ -54,6 +54,7 @@ import { buildMonthSummary } from "@/lib/month-summary";
 import { CatalogMode, CatalogFeedback, CatalogPagination, type LibraryMode } from "./catalog-controls";
 import { DiscoveryPageFrame } from "./discovery-page-frame";
 import styles from "./moviemo.module.css";
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 
 // 탭별 로딩 화면과 본문이 같은 달력과 목록 레이아웃을 공유한다.
@@ -155,9 +156,12 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const listLocation = readListLocation(locationHash);
   const listDirectory = useRef<ListDirectorySnapshot | null>(null);
   const isOnDiscoveryHome = view === "discover" && !listLocation;
+  // 목록과 상세를 오갈 때만 위로 이동한다. 같은 시상식의 부문 전환은 위치를 유지한다.
+  const isListDetail = !!listLocation?.listId;
+  const isListBrowser = !!listLocation;
   useLayoutEffect(() => {
-    if (readListLocation(locationHash)) window.scrollTo({ top: 0, behavior: "instant" });
-  }, [locationHash]);
+    if (isListBrowser) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [isListBrowser, isListDetail, view]);
   const [recordFilter, setRecordFilter] = useState<RecordFilter>("all");
   // Moving to a menu further right slides the page in from the right, and the other way round. Derived while rendering, so no ref is read.
   const [pane, setPane] = useState<{ view: View; dir?: "forward" | "back" }>({ view });
@@ -710,13 +714,13 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
           </div>
           {libraryMode === "sample" && <CatalogMode mode={libraryMode} onChange={changeLibrary} />}
           <div className={styles.filterBar}>
-            <div className={styles.chips}>
+            <SlidingGroup className={styles.movieFilters} label={t("영화 필터")} value={filter}>
               {discoveryFilters.map(({ id, label }) => (
-                <button key={id} aria-pressed={filter === id} className={filter === id ? styles.selectedChip : ""} onClick={() => changeDiscoveryFilter(id)}>
+                <button key={id} aria-pressed={filter === id} onClick={() => changeDiscoveryFilter(id)}>
                   {t(label)}{id !== "all" && <i>{id === "watched" ? watchedRatings.size : watchlistIds.size}</i>}
                 </button>
               ))}
-            </div>
+            </SlidingGroup>
             {filter === "all" && libraryMode === "tmdb" && !query.trim() && !apiQuery && <span className={styles.catalogOrdering}>{t("{country} 공개작 · TMDB 인기순", { country: getRegionName(region, locale) })}</span>}
           </div>
           <DiscoveryPageFrame
@@ -798,10 +802,10 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
         onChange={changeCollectionView}
       >
         {activeCollectionView === "lists" && <>
-          <div className={listStyles.collectionTabs}>
+          <SlidingGroup className={listStyles.collectionTabs} label={t("내 리스트")} value={listLocation?.saved ? "saved" : "created"}>
             <button aria-pressed={!listLocation?.saved} onClick={() => changeCollectionView("lists")}>{t("내가 만든 리스트")}</button>
             <a href="#saved-lists" aria-current={listLocation?.saved ? "page" : undefined}>{t("저장한 리스트")}</a>
-          </div>
+          </SlidingGroup>
           {listBrowser ?? (user
             ? <FilmLists key={state.userId} userId={state.userId} watchedMovies={watchedMoviesForLists} watchedLogs={myLogs} onOpen={openMovie} />
             : <div className={listStyles.empty}><button onClick={requireLogin}>{t("로그인하고 내 리스트 만들기")}</button> · <a href="#lists">{t("영화 리스트 둘러보기")}</a></div>)}

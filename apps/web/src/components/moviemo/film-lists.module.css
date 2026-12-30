@@ -1,7 +1,7 @@
 .root { color:var(--ink,light-dark(#171717, #f0f0f2)); }
-.root button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:9px 14px; border:1px solid light-dark(#e2e2e6, #3a3a41); border-radius:12px; background:var(--surface); color:inherit; font:inherit; font-size:14px; cursor:pointer; }
+.root button:not(:where([data-sliding-group] > button)) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:9px 14px; border:1px solid light-dark(#e2e2e6, #3a3a41); border-radius:12px; background:var(--surface); color:inherit; font:inherit; font-size:14px; cursor:pointer; }
 .root button:disabled { cursor:default; opacity:.45; }
-.root button[aria-pressed=true] { border-color:var(--accent,light-dark(#ff5030, #c66f59)); background:light-dark(#fff0eb, #432922); }
+.root button[aria-pressed=true]:not(:where([data-sliding-group] > button)) { border-color:var(--accent,light-dark(#ff5030, #c66f59)); background:light-dark(#fff0eb, #432922); }
 .root button:focus-visible,.root input:focus-visible,.root select:focus-visible,.root textarea:focus-visible { outline:2px solid var(--accent,light-dark(#ff5030, #c66f59)); outline-offset:3px; }
 .root .primary { background:light-dark(#191919, #f0f0f2); color:var(--on-ink); border-color:light-dark(#191919, #f0f0f2); font-weight:700; }
 .heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:18px 0 10px; }
@@ -81,25 +81,19 @@
 /* Quiet, horizontal controls for list editing. */
 .root input::placeholder,.root textarea::placeholder { color:light-dark(#a9a9b2, #9696a1); opacity:1; font-weight:400; }
 .root input,.root textarea { background:light-dark(#f7f7f9, #28282d); border-color:light-dark(#ededf1, #3a3a41); font-weight:400; }
-.root button[aria-pressed=true] { background:light-dark(#f3f3f6, #28282d); border-color:transparent; color:light-dark(#33333b, #f0f0f2); }
+.root button[aria-pressed=true]:not(:where([data-sliding-group] > button)) { background:light-dark(#f3f3f6, #28282d); border-color:transparent; color:light-dark(#33333b, #f0f0f2); }
 .root button:focus-visible,.root input:focus-visible,.root textarea:focus-visible { outline:2px solid light-dark(#a8a8b5, #777785); outline-offset:2px; }
 .fieldLabel { display:block; font-weight:700; margin-bottom:10px; }
 .visibilityField { margin:22px 0; }
-.visibilityOptions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; background:light-dark(#f7f7f9, #28282d); padding:4px; border-radius:12px; }
-.root .visibilityOptions>button { border:0; background:transparent; color:light-dark(#85858f, #b5b5bf); font-weight:500; padding:9px 6px; border-radius:9px; }
-.root .visibilityOptions>button[aria-pressed=true] { background:light-dark(#fff, #41414a); color:light-dark(#33333b, #f0f0f2); box-shadow:0 1px 4px #00000008; }
+.root .visibilityOptions { display:grid; width:100%; grid-template-columns:repeat(3,minmax(0,1fr)); --segment-padding:4px; }
 .addHeading { margin:0; padding:20px 0; font-size:inherit; font-weight:700; }
 .addHeading small { margin-left:6px; font-weight:400; color:light-dark(#a0a0aa, #9696a1); }
 .pickerHeader { display:flex; align-items:center; gap:16px; margin-bottom:16px; }
-.sourceTabs { display:flex; flex:none; gap:4px; }
-.root .sourceTabs>button { border:0; border-radius:9px; background:transparent; color:light-dark(#94949e, #b5b5bf); font-weight:600; padding:8px 12px; }
-.root .sourceTabs>button[aria-pressed=true] { background:light-dark(#f2f2f5, #28282d); color:light-dark(#35353d, #f0f0f2); }
+.root .sourceTabs { flex:none; --segment-padding:12px; }
 .searchField { display:flex; align-items:center; flex:1; min-width:0; gap:8px; border-radius:10px; padding:0 12px; background:light-dark(#f7f7f9, #28282d); color:light-dark(#a4a4ae, #9696a1); }
 .root .searchField input { background:transparent; border:0; margin:0; padding:12px 0; min-width:0; border-radius:0; }
 .searchField svg { flex:none; }
-.sortBar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; width:100%; padding:4px; border-radius:10px; background:light-dark(#f8f8fa, #202024); }
-.root .sortBar>button { min-width:0; min-height:40px; border:0; border-radius:7px; padding:8px 4px; background:transparent; color:light-dark(#90909b, #b5b5bf); font-size:13px; white-space:nowrap; gap:3px; }
-.root .sortBar>button[aria-pressed=true] { color:light-dark(#3f3f48, #c8c8d0); background:light-dark(#ededf2, #28282d); font-weight:600; }
+.root .sortBar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; --segment-padding:3px; --segment-gap:3px; --segment-size:13px; }
 .sortBar svg { flex:none; }
 .candidateFilterArea { margin-top:12px; }
 .candidateFilters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
@@ -121,7 +115,7 @@
 .result[aria-pressed=true] .checkMark { background:light-dark(#cc401c, #ff7454); border-color:light-dark(#cc401c, #c66f59); color:light-dark(#fff, #161616); }
 @media(max-width:600px) {
   .pickerHeader { flex-wrap:wrap; gap:10px; }
-  .sourceTabs { width:100%; }
+  .root .sourceTabs { width:100%; }
   .root .sourceTabs>button { flex:1; }
   .searchField { flex-basis:100%; }
 }
@@ -167,9 +161,8 @@
 /* Tier-board picker: group discovery controls and results into one quiet surface. */
 .root.tierPicker { min-width:0; margin:0; padding:16px; border:1px solid light-dark(#e8e8ed, #3a3a41); border-radius:16px; background:var(--surface); }
 .tierPicker .pickerHeader { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:0; }
-.tierPicker .sourceTabs { width:100%; padding:4px; gap:2px; border-radius:11px; background:light-dark(#f5f5f7, #28282d); }
-.root.tierPicker .sourceTabs>button { flex:1; min-width:0; min-height:38px; padding:7px 10px; border-radius:8px; color:light-dark(#777780, #b5b5bf); font-size:13px; }
-.root.tierPicker .sourceTabs>button[aria-pressed=true] { color:light-dark(#26262c, #f0f0f2); background:var(--surface); box-shadow:0 1px 4px #0000000d; }
+.root.tierPicker .sourceTabs { width:100%; --segment-size:13px; }
+.root.tierPicker .sourceTabs>button { flex:1; }
 .tierPicker .searchField { width:100%; min-height:44px; border:1px solid transparent; background:light-dark(#f7f7f9, #28282d); transition:border-color .15s, background .15s; }
 .tierPicker .searchField:focus-within { border-color:light-dark(#a8a8b5, #777785); background:var(--surface); }
 .root.tierPicker .searchField input { font-size:14px; padding:10px 0; outline:none; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useState, type FormEvent } from "react";
@@ -75,13 +76,13 @@ export function GroupPollForm({ isSaving, errorMessage, onCreate, onClose }: {
           onChange={(event) => setTitle(event.target.value)} />
       </label>
       <span className={styles.label}>{t("마감")}</span>
-      <div className={`${styles.chips} ${pollStyles.deadlines}`} role="group" aria-label={t("투표 마감")}>
+      <SlidingGroup className={pollStyles.deadlines} label={t("투표 마감")} value={deadlineChoice}>
         {deadlineChoices.map((choice) =>
           <button type="button" key={choice.id} aria-pressed={deadlineChoice === choice.id}
             onClick={() => setDeadlineChoice(choice.id)}>
             {t(choice.label)}
           </button>)}
-      </div>
+      </SlidingGroup>
       <div className={styles.when}>
         {deadlineChoice === "date" && <input type="date" aria-label={t("마감 날짜")} value={dateValue}
           min={formatDateInput(new Date())} onChange={(event) => setDateValue(event.target.value)} />}

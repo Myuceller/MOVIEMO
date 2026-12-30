@@ -49,7 +49,15 @@
 .search input { width:100%; min-width:0; border:none; background:none; font-size:var(--fs-12); outline:0; }
 .search:focus-within { border-color:var(--foreground); }
 .search>button { border:0; background:none; font-size:var(--fs-18); padding:0; }
-.filterBar { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+.filterBar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:24px; }
+.movieFilters button { flex:auto; }
+.movieFilters i { font-size:.87em; font-weight:550; font-style:normal; font-variant-numeric:tabular-nums; }
+@media(max-width:600px) {
+  .filterBar .movieFilters { width:100%; --segment-padding:5px; --segment-size:13px; --segment-gap:4px; }
+}
+@media(max-width:360px) {
+  .filterBar .movieFilters { --segment-size:12px; --segment-padding:2px; --segment-gap:2px; }
+}
 .filterBar>span { font-size:var(--fs-9); letter-spacing:.8px; display:flex; align-items:center; gap:8px; color:var(--muted); }
 .filterBar>.catalogOrdering { font-size:12px; letter-spacing:0; color:light-dark(#707079, #b5b5bf); }
 @media(max-width:600px) { .filterBar:has(.catalogOrdering) { flex-wrap:wrap; }.filterBar>.catalogOrdering { display:block; flex-basis:100%; margin-top:6px; } }

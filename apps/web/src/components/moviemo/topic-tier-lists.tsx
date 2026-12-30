@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -653,10 +654,10 @@ export function TopicTierLists({
           <p>{t("포스터를 누르면 선택한 등급에 바로 담겨요.")}</p>
         </div>
       </div>
-      <div className={styles.rankPicker} role="group" aria-label={t("영화를 담을 등급")}>
+      <SlidingGroup className={styles.rankPicker} label={t("영화를 담을 등급")} value={selectedRankId}>
         <button type="button" aria-pressed={selectedRankId === null} onClick={() => setSelectedRankId(null)}>{t("미분류")}</button>
         {draftList.ranks.map(rank => <button type="button" key={rank.id} aria-pressed={selectedRankId === rank.id} onClick={() => setSelectedRankId(rank.id)}>{rank.name || t("이름 없는 등급")}</button>)}
-      </div>
+      </SlidingGroup>
       <FilmListMoviePicker
         standalone
         watchedMovies={watchedMovies}

@@ -314,7 +314,7 @@ function ListBrowser(props: BrowserProps & DirectoryAccess) {
         </a>
       )}
       {listId
-        ? <ListDetail key={listId} {...props} {...layout} listId={listId} />
+        ? <ListDetail {...props} {...layout} listId={listId} />
         : <ListDirectory {...props} {...layout} search={search} onSearch={changeSearch} pages={pages} onPageChange={changePage} />}
     </section>
   );

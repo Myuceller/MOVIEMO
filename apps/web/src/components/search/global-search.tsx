@@ -1,5 +1,6 @@
 "use client";
 
+import { SlidingGroup } from "@/components/ui/sliding-group";
 import { defineMessage } from "@moviemo/i18n";
 import { describeSharedCounts } from "@moviemo/domain/social-taste";
 import { useI18n } from "@moviemo/i18n/client";
@@ -105,7 +106,13 @@ export function GlobalSearch({ userId, onMovie, onUser }: { userId: string; onMo
           onChange={event => setDraft(event.target.value)}
         />
       </form>
-      <div className={styles.tabs} role="group" aria-label={t("검색 종류")}>{categories.map(item => <button type="button" key={item.id} aria-pressed={category === item.id} onClick={() => changeCategory(item.id)}>{t(item.label)}</button>)}</div>
+      <SlidingGroup className={styles.tabs} label={t("검색 종류")} value={category}>
+        {categories.map(item => (
+          <button type="button" key={item.id} aria-pressed={category === item.id} onClick={() => changeCategory(item.id)}>
+            {t(item.label)}
+          </button>
+        ))}
+      </SlidingGroup>
       <div id={`${id}-results`} ref={results} className={styles.results} aria-busy={loading}>
         {!draft.trim() && <p className={styles.status}>{t("검색어를 입력해 주세요.")}</p>}
         {loading && <SearchResultsSkeleton category={category} />}

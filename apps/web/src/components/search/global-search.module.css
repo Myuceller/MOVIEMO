@@ -19,9 +19,8 @@
 .form input::placeholder { color:light-dark(#96969f,#b0b0ba); }
 .form input::-webkit-search-cancel-button { display:none; }
 .panel { position:absolute; top:54px; right:0; width:min(460px,calc(100vw - 100px)); max-height:calc(100dvh - 90px); display:flex; flex-direction:column; border:1px solid light-dark(#e7e7ec,#37373e); border-radius:22px; background:var(--surface); color:var(--ink); box-shadow:0 18px 60px #0000001f; overflow:hidden; }
-.tabs { display:flex; flex:none; gap:4px; padding:12px; border-bottom:1px solid light-dark(#f0f0f3,#34343b); }
-.tabs button { flex:1; min-height:38px; padding:8px; border:0; border-radius:999px; background:none; color:light-dark(#777780,#aaaab3); font:inherit; font-size:13px; cursor:pointer; }
-.tabs button[aria-pressed=true] { background:var(--ink); color:var(--on-ink); }
+.tabs { align-self:stretch; width:auto; flex:none; margin:10px 12px; --segment-padding:4px; --segment-size:13px; }
+.tabs button { flex:1; }
 .results { max-height:min(65svh,620px); overflow-y:auto; overscroll-behavior:contain; padding:4px 12px 12px; }
 .group + .group { border-top:1px solid light-dark(#eeeef2,#34343b); margin-top:10px; }
 .groupHeading { display:flex; align-items:center; justify-content:space-between; padding:14px 6px 8px; }
