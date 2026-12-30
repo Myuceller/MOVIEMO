@@ -36,9 +36,7 @@ export function ListBrowser({ browseLists, onOpen, children }: BrowserProps) {
   };
   function renderSection() {
     if (listSectionNeedsAccount(viewer, section)) {
-      const notice = viewer.userId
-        ? t("계정을 연결하면 리스트를 만들고 친구와 공유할 수 있어요. 관람 기록과 찜은 지금도 남길 수 있어요.")
-        : t("계정을 연결하면 리스트를 만들고 저장하거나 내 취향에 맞는 추천을 받을 수 있어요.");
+      const notice = t("계정을 연결하면 리스트를 만들고 저장하거나 내 취향에 맞는 추천을 받을 수 있어요.");
       return (
         <View style={styles.center}>
           <Text style={styles.note}>{notice}</Text>

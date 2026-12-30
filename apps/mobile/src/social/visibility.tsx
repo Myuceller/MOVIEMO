@@ -54,7 +54,7 @@ export function VisibilityFields({ profile, draft, saving, onChange }: Visibilit
   const styles = useSocialStyles();
   const labels = useVisibilityLabels();
   const { colors } = useAppearance();
-  const { isMember } = useAccount();
+  const { userId } = useAccount();
   const canChooseFields = supportsFieldSharing(profile);
   const fields = [
     { key: "shareRatings", label: t("별점 공개") },
@@ -93,7 +93,7 @@ export function VisibilityFields({ profile, draft, saving, onChange }: Visibilit
       <Text style={styles.note} accessibilityLiveRegion="polite">
         {t(descriptions[draft.collectionVisibility])}
       </Text>
-      {isMember && (
+      {userId && (
         <Text style={styles.caption}>{t("영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.")}</Text>
       )}
     </>

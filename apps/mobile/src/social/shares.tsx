@@ -300,9 +300,9 @@ const addLabels = {
 export function GroupShares(props: ShareProps) {
   const { t, locale } = useI18n();
   const styles = useSocialStyles();
-  const { userId, onMovie, isMember } = useAccount();
+  const { userId, onMovie } = useAccount();
   const { category, detail, saving, onSubmit } = props;
-  const canAddShare = category !== "lists" || isMember;
+  const canAddShare = Boolean(userId);
   const [adding, setAdding] = useState(false);
   const shares = detail.shares.filter(share =>
     category === "lists" ? share.listId !== null : share.movieCategory === category

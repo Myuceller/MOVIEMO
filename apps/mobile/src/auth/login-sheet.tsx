@@ -683,7 +683,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
                 </Text>
                 <Text style={styles.hint}>
                   {screen.source === "guest"
-                    ? t("게스트의 관람 기록과 찜, 친구와 그룹 활동을 기존 계정에 합쳐요. 합친 뒤에는 되돌릴 수 없어요.")
+                    ? t("게스트의 영화 기록과 찜, 친구·그룹, 리스트·티어표, 북마크와 칭호를 합쳐요. 리스트와 티어표의 공개 범위는 유지돼요. 두 계정 모두 사진이 있다면 설정에서 연결 전 사진을 다시 선택할 수 있어요. 합친 뒤에는 되돌릴 수 없어요.")
                     : t("{summary}을 기존 기록에 더해요. 별점과 감상은 이 계정의 공개 설정에 따라 친구나 다른 사람에게 보일 수 있어요.", { summary: screen.summary })}
                 </Text>
                 {screen.source === "guest" && (
@@ -692,7 +692,9 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
                   </Text>
                 )}
                 <Text style={styles.hint}>
-                  {t("컬렉션이 비공개여도 기존 계정의 기본 티어표를 공유하고 있다면 새로 합친 영화와 등급이 그 표에 자동으로 추가될 수 있어요.")}
+                  {screen.source === "guest"
+                    ? t("기존 계정이 공유 중인 기본 티어표에는 게스트 평가를 자동으로 추가하지 않아요.")
+                    : t("컬렉션이 비공개여도 기존 계정의 기본 티어표를 공유하고 있다면 새로 합친 영화와 등급이 그 표에 자동으로 추가될 수 있어요.")}
                 </Text>
                 <Button disabled={busy} onPress={merge}>
                   {screen.source === "guest" ? t("합치고 로그인") : t("기록 합치고 백업하기")}

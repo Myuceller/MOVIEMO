@@ -1,4 +1,4 @@
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { createListRepository } from "@/server/film-lists/repository";
 import { filmListIdSchema, filmListPosterPageSchema } from "@/server/film-lists/schema";
 import { ApiError, errorResponse } from "@/server/http/errors";
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const listId = filmListIdSchema.safeParse((await context.params).id);
     if (!listId.success) throw new ApiError(404, "LIST_NOT_FOUND", "리스트를 찾을 수 없어요.");
 

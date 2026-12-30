@@ -45,7 +45,13 @@ async function installSession(auth: InstanceType<typeof AuthClient>, tokens: Tok
   return data.session;
 }
 
-export function createAccount(origin: string, config: PublicConfig, storage: Storage, request = fetch) {
+export function createAccount(
+  origin: string,
+  config: PublicConfig,
+  storage: Storage,
+  request = fetch,
+  onMergeAccepted?: (sourceId: string, targetId: string) => Promise<void>,
+) {
   const storageKey = "sb-" + new URL(config.url).hostname.split(".")[0] + "-auth-token";
   const options = {
     url: config.url + "/auth/v1",
@@ -74,6 +80,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     storage,
     storageKey,
     requireStorage: storage.requireAvailable,
+    onMergeAccepted,
     request: (_, init) => request(origin + "/api/archive/merge", init),
     restoreTarget: tokens => installSession(createCandidate(), tokens),
   });
@@ -110,10 +117,16 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     return completeGuestSignup(pending, member, pending.method, signal);
   }
 
-  async function openSession(deviceArchive: Pick<LocalArchive, "read">) {
+  async function openSession(
+    deviceArchive: Pick<LocalArchive, "read">,
+    hasDeviceTierDraft?: () => Promise<boolean>,
+  ) {
     // 복원할 계정이 없을 때만 검사한다. 기기에 남은 기록은 백업을 승인하기 전까지 그대로 연다.
     const restored = await guests.open({
-      createAnonymous: async () => !hasDeviceRecords(await deviceArchive.read()),
+      createAnonymous: async () => {
+        if (hasDeviceRecords(await deviceArchive.read())) return false;
+        return !(await hasDeviceTierDraft?.());
+      },
     });
     const stored = await storage.getItem(pendingSignupKey);
     if (!stored) return restored;

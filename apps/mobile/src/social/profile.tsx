@@ -91,7 +91,7 @@ export function ProfileSummary({ profile, showAchievements, onCollection }: Prof
   const { t } = useI18n();
   const visibilityLabels = useVisibilityLabels();
   const styles = useSocialStyles();
-  const { origin, isMember } = useAccount();
+  const { origin, userId } = useAccount();
   const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
 
   async function shareProfile() {
@@ -102,7 +102,7 @@ export function ProfileSummary({ profile, showAchievements, onCollection }: Prof
     }
   }
 
-  if (showAchievements && isMember) {
+  if (showAchievements && userId) {
     return (
       <TitleGallery
         userId={profile.id}
@@ -132,14 +132,14 @@ export function ProfileSummary({ profile, showAchievements, onCollection }: Prof
           <Action label={t("공개 프로필 링크 공유")} onPress={shareProfile} />
         )}
       </View>
-      {isMember && <ProfileLists />}
+      {userId && <ProfileLists />}
     </>
   );
 }
 
 export function ProfileEditor({ profile }: { profile: OwnProfile }) {
   const { t } = useI18n();
-  const { isMember } = useAccount();
+  const { userId } = useAccount();
   const styles = useSocialStyles();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
@@ -174,6 +174,13 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
     }
   }
 
+  async function applySavedPhoto(sourceId: string) {
+    const updated = await save<OwnProfile>("/api/profile/avatar", "PATCH", { sourceId });
+    if (!updated) return;
+    setAvatarUrl(updated.avatarUrl);
+    refresh();
+  }
+
   async function removeAvatar() {
     const updated = await save<OwnProfile>("/api/profile/avatar", "DELETE");
     if (updated) {
@@ -198,7 +205,7 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
           <Text style={styles.title}>{displayName || savedProfile.displayName}</Text>
         </View>
       </View>
-      {isMember && (
+      {userId && (
         <View style={styles.wrap}>
           <Action label={t("사진 변경")} disabled={saving} onPress={changeAvatar} />
           {!!avatarUrl && (
@@ -210,6 +217,13 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
           )}
         </View>
       )}
+      {profile.savedAvatars?.map(photo => (
+        <View key={photo.sourceId} style={styles.row}>
+          <Avatar name={displayName} uri={photo.url} size={48} />
+          <Action disabled={saving} label={t("연결 전 사진 사용")}
+            onPress={() => confirmAction(t("연결 전 사진 사용"), t("현재 사진을 이 사진으로 교체할까요?"), () => applySavedPhoto(photo.sourceId))} />
+        </View>
+      ))}
       <Text style={styles.caption}>{t("공개 닉네임")}</Text>
       <TextInput
         style={styles.field}

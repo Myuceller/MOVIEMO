@@ -49,12 +49,10 @@ export type BrowserSection = ListSection | "all" | "mine";
 
 interface ListViewer {
   userId: string | null;
-  isMember: boolean;
 }
 
 export function listSectionNeedsAccount(viewer: ListViewer, section: BrowserSection) {
-  if (section === "recommended") return !viewer.userId;
-  return !viewer.isMember && (section === "mine" || section === "saved");
+  return !viewer.userId && (section === "recommended" || section === "mine" || section === "saved");
 }
 
 export function getListProgress(viewer: ListViewer, list: DiscoveryList) {

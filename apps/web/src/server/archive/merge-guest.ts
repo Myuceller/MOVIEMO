@@ -4,6 +4,23 @@ import type { DatabaseClient } from "@/server/db/pool";
 // 보관함 두 개를 잠근 상태에서 호출한다. 영화와 찜은 한 번, 재관람은 각각 남긴다.
 export async function mergeGuestArchive(client: DatabaseClient, sourceId: string, targetId: string) {
   const accounts = [sourceId, targetId];
+  // 공유 중인 기본표에 병합 전의 게스트 평가가 자동으로 추가되지 않게 한다.
+  // 사용자가 직접 표를 편집해 넣을 수 있고, 비공개 기본표의 자동 동기화는 그대로 둔다.
+  await client.query(
+    `WITH incoming AS (
+       SELECT DISTINCT movie_id FROM moviemo.viewing_logs
+       WHERE user_id = $1 AND (rating_tenths IS NOT NULL OR tier IS NOT NULL)
+     )
+     UPDATE moviemo.tier_lists board
+     SET seen_movie_ids = board.seen_movie_ids || (
+       SELECT jsonb_agg(movie_id) FROM incoming
+       WHERE NOT (board.seen_movie_ids ? movie_id)
+     )
+     WHERE owner_id = $2 AND is_default AND visibility <> 'private'
+       AND EXISTS (SELECT 1 FROM incoming WHERE NOT (board.seen_movie_ids ? movie_id))`,
+    accounts,
+  );
+
   await client.query(
     `INSERT INTO moviemo.archive_movies (user_id, movie_id, position, metadata)
      SELECT $2, movie_id,

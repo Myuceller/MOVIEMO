@@ -51,8 +51,8 @@ async function main() {
     console.log(shouldDelete ? "DB에서 정리한 대상" : "DB 정리 미리보기", JSON.stringify(databaseSummary));
     try {
       const avatarCount = shouldDelete
-        ? await deleteAccountAvatars(deletedUserId)
-        : await previewAccountAvatars(deletedUserId);
+        ? await deleteAccountAvatars(deletedUserId, pool)
+        : await previewAccountAvatars(deletedUserId, pool);
       console.log(shouldDelete ? "정리한 프로필 사진 수" : "정리할 프로필 사진 수", avatarCount);
     } catch {
       const stage = shouldDelete ? "DB 정리 완료. 프로필 사진 정리 미완료." : "프로필 사진 미리보기 실패.";

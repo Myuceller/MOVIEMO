@@ -70,21 +70,28 @@ export async function prepareMembership(
 }
 
 export const withdrawalPhrase = defineMessage("회원 탈퇴");
+export const guestDeletionPhrase = defineMessage("게스트 삭제");
 
 export async function withdrawMember(
   origin: string, member: MemberCredentials, confirmation: string, requestUnlinkCode?: () => Promise<string | null>,
 ) {
-  requireMember(member);
+  const guestDeletion = member.user.is_anonymous === true;
+  if (!member.user.id || !member.access_token || (guestDeletion && requestUnlinkCode)) {
+    throw authFailure("account_changed");
+  }
+  const phrase = guestDeletion ? guestDeletionPhrase : withdrawalPhrase;
   // 입력한 언어의 문구를 먼저 검증하고, 서버에는 기존 확인 값을 보낸다.
-  const expectedPhrase = getTranslator(getClientLocale())(withdrawalPhrase);
+  const expectedPhrase = getTranslator(getClientLocale())(phrase);
   if (!expectedPhrase || confirmation !== expectedPhrase) throw authFailure("CONFIRMATION_REQUIRED");
   const appleAuthorizationCode = await requestUnlinkCode?.();
   if (appleAuthorizationCode === null) return "cancelled";
   const result = await requestJson<{ status: string } | undefined>(origin, "/api/account", member.access_token, {
     method: "DELETE",
+    guestDeletion,
+    expectedJsonStatus: 202,
     body: {
       expectedUserId: member.user.id,
-      confirmation: withdrawalPhrase,
+      confirmation: phrase,
       appleAuthorizationCode,
       appleBundleId: appleAuthorizationCode ? MOBILE_APP_ID : undefined,
     },

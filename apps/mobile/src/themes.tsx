@@ -9,7 +9,7 @@ import { useArchive } from "./archive";
 import { LoadNotice, SkeletonBlock } from "./archive/components";
 import { RecommendationPlaceholder, Recommendations } from "./recommendations";
 import { useTaste } from "./use-taste";
-import { GuestNotice } from "./workspace-header";
+import { DeviceStorageNotice } from "./workspace-header";
 
 export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
   const { t } = useI18n();
@@ -49,7 +49,7 @@ export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
           onSearch={onSearch}
         />
       )}
-      <GuestNotice />
+      <DeviceStorageNotice />
     </ScrollView>
   );
 }

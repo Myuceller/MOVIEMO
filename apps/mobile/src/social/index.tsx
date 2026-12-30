@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { Text } from "../typography";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
-import { GuestNotice } from "../workspace-header";
+import { DeviceStorageNotice } from "../workspace-header";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
@@ -42,14 +42,18 @@ function ConnectAccount() {
   const { openLogin } = useAuth();
   const { userId } = useAccount();
   const { saving } = useArchive();
+  if (userId) {
+    return (
+      <View style={styles.row}>
+        <Text style={[styles.caption, styles.grow]}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>
+        <Action label={t("계정 연결")} disabled={saving} onPress={openLogin} />
+      </View>
+    );
+  }
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{userId ? t("게스트 계정") : t("기기에 저장한 기록")}</Text>
-      <Text style={styles.note}>
-        {userId
-          ? t("새로 가입하면 지금 쓰는 프로필을 유지해요. 기존 계정으로 로그인하면 기록과 친구, 그룹을 그 계정에 합칠 수 있어요.")
-          : t("계정을 연결하면 기기 기록을 백업하고 친구와 그룹 투표를 할 수 있어요.")}
-      </Text>
+      <Text style={styles.title}>{t("기기에 저장한 기록")}</Text>
+      <Text style={styles.note}>{t("계정을 연결하면 기기 기록을 백업하고 친구와 그룹 투표를 할 수 있어요.")}</Text>
       <Action label={t("계정 연결")} primary disabled={saving} onPress={openLogin} />
     </View>
   );
@@ -76,7 +80,7 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   const styles = useSocialStyles();
   const { userId, isMember } = useAccount();
   const { revision } = useSocialRefresh();
-  const [tab, setTab] = useState<"profile" | "achievements">(isMember && showAchievements ? "achievements" : "profile");
+  const [tab, setTab] = useState<"profile" | "achievements">(userId && showAchievements ? "achievements" : "profile");
   const shortcuts = (
     <View style={styles.wrap}>
       <Action label={t("내 컬렉션")} onPress={() => onCollection()} />
@@ -93,15 +97,13 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   }
   return (
     <Page>
-      {isMember && (
-        <SectionTabs
-          labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
-          selected={tab}
-          onSelect={setTab}
-        />
-      )}
+      <SectionTabs
+        labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
+        selected={tab}
+        onSelect={setTab}
+      />
       {tab === "profile" && shortcuts}
-      {!isMember && <ConnectAccount />}
+      {!isMember && tab === "profile" && <ConnectAccount />}
       <Resource<OwnProfile>
         key={revision}
         path="/api/profile"
@@ -169,7 +171,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
-  const { userId, isMember } = useAccount();
+  const { userId } = useAccount();
   const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
   const { revision, refresh } = useSocialRefresh();
   const community = !userId || tab === "public";
@@ -184,7 +186,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
       <Page floatingMenu={initialTab !== "public"} onRefresh={refresh}>
         {!userId && initialTab !== "public" && (
           <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 14 }}>
-            <GuestNotice />
+            <DeviceStorageNotice />
           </View>
         )}
         <Community revision={revision} onProfile={openProfile} onSettings={onSettings} />
@@ -204,12 +206,6 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
         selected={tab}
         onSelect={setTab}
       />
-      {tab === "friends" && !isMember && profile?.id === userId && (
-        <View style={styles.row}>
-          <Text style={[styles.label, styles.grow]}>{t("내 닉네임 · {name}", { name: profile.displayName })}</Text>
-          <Action label={t("닉네임 변경")} onPress={onSettings ?? (() => navigation.push("Settings"))} />
-        </View>
-      )}
       {tab === "groups" && (
         <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
           {summary => summary.incomingRequests > 0 && (

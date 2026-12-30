@@ -90,7 +90,7 @@ test("게스트와 회원의 미리보기·둘러보기에는 서버 관람률�
   assert.equal(getListProgress(socialViewer(null), list), null);
 });
 
-test("서버 게스트는 추천을 바로 볼 수 있고 내 리스트와 저장됨은 연결한 회원만 이용한다", () => {
+test("서버 게스트와 회원은 추천·내 리스트·저장됨을 열고 기기 전용은 계정 연결 안내를 받는다", () => {
   const device = socialViewer(null);
   const guest = socialViewer({ user: { id: "guest", is_anonymous: true }, access_token: "guest-token" });
   const member = socialViewer({ user: { id: "member" }, access_token: "member-token" });
@@ -100,7 +100,7 @@ test("서버 게스트는 추천을 바로 볼 수 있고 내 리스트와 저�
   assert.equal(listSectionNeedsAccount(member, "recommended"), false);
   for (const section of ["mine", "saved"] as const) {
     assert.equal(listSectionNeedsAccount(device, section), true);
-    assert.equal(listSectionNeedsAccount(guest, section), true);
+    assert.equal(listSectionNeedsAccount(guest, section), false);
     assert.equal(listSectionNeedsAccount(member, section), false);
   }
 });

@@ -26,7 +26,9 @@ function StoryBest({ month, width, ink, poster }: CalendarImageProps) {
   const posters = top.movies.map(movie => poster(movie, size, size * 1.5, "best"));
   const heading = { color: ink, fontSize: width * 0.034 };
   return (
-    <View style={{ borderTopWidth: 1, borderColor: ink, paddingTop: width * 0.025 }}>
+    <View>
+      {/* iOS에서 위쪽 테두리를 PNG로 캡처하면 선 아래에 회색 띠가 남아 단색 뷰로 그린다. */}
+      <View style={{ height: 1, backgroundColor: ink, marginBottom: width * 0.025 }} />
       {top.count === 1 ? (
         <View style={styles.posters}>
           {posters}

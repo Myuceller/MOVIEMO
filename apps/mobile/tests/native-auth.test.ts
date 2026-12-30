@@ -725,3 +725,10 @@ test("인증번호를 다시 받을 때 대기 시간과 주소를 지키고 새
   assert.equal(body.email, email);
   assert.equal("agreements" in body, false);
 });
+
+test("기기 전용 티어표 초안만 있어도 새 게스트를 만들거나 다른 계정에 자동 연결하지 않는다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  assert.equal(await account.openSession(emptyDevice, async () => true), null);
+  assert.equal(scenario.signups, 0);
+});

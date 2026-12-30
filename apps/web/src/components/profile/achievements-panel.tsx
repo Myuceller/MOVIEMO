@@ -166,7 +166,7 @@ export function AchievementsPanel({
         .includes(search.trim().toLocaleLowerCase(locale)),
   );
   const ownership = (count: number) =>
-    t("회원의 {percentage}가 보유하고 있어요.", { percentage: formatOwnershipPercent(count, data.population.totalMembers) });
+    t("전체 프로필의 {percentage}가 보유하고 있어요.", { percentage: formatOwnershipPercent(count, data.population.totalMembers) });
   return (
     <section className={styles.panel} aria-label={t("나의 도전과제")}>
       <AchievementIntro
@@ -269,7 +269,7 @@ export function AchievementsPanel({
         {t("같은 영화는 한 편으로 집계해요. 캘린더와 재관람은 서로 다른 관람일로 계산하며, 미래 관람일은 제외해요. 월별 도전과제는 관람일을 기준으로 세며, 연속 관람은 가장 길게 이어진 개월 수로 계산해요. 도전과제를 열면 저장된 기록으로 달성을 확인하고, 획득한 칭호는 기록을 수정해도 유지돼요.")}
       </p>
       <p className={styles.populationNote}>
-        {t("보유율은 프로필이 생성된 전체 회원 중 칭호를 획득한 회원의 비율이에요. 장착 여부와는 무관하며, 도전과제를 아직 확인하지 않은 회원의 미확정 달성은 포함하지 않아요. 집계:")}{" "}
+        {t("게스트를 포함한 전체 프로필 중 획득이 확인된 비율이에요. 장착 여부와는 무관해요. 마지막 집계")}{" "}
         {new Date(data.population.calculatedAt).toLocaleString(locale, { timeZone: "Asia/Seoul" })}{" "}
         {t("(한국 시간)")}
       </p>
