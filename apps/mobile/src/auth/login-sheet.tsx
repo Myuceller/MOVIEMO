@@ -11,6 +11,7 @@ import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createSignupCooldown, getResendSeconds, normalizeSignupCode, signupCodeLength } from "@moviemo/domain/signup-code";
 import { createThemedStyles, useAppearance } from "../appearance";
+import { createMobileAuthRedirect } from "../social-login";
 import { LanguagePicker } from "../language";
 import { LoginPosters } from "./login-posters";
 import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
@@ -482,7 +483,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
         return;
       }
       const client = account.createCandidate();
-      const redirectTo = account.origin + "/auth/callback#app_state=" + state;
+      const redirectTo = createMobileAuthRedirect(account.origin, state).href;
       const challenge = { client, email: address, state };
       if (screen.type === "recover") {
         const { error } = await client.resetPasswordForEmail(address, { redirectTo });

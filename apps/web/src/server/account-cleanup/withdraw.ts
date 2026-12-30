@@ -1,4 +1,5 @@
 import "server-only";
+import { MOBILE_APP_ID } from "@moviemo/types";
 import { z } from "zod";
 import { verifySession } from "@/server/auth/authenticate";
 import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
@@ -14,6 +15,7 @@ import { deleteAccountAvatars, previewAccountAvatars } from "./storage";
 const confirmationSchema = z.strictObject({
   expectedUserId: z.uuid(),
   confirmation: z.literal("회원 탈퇴"),
+  appleBundleId: z.literal(MOBILE_APP_ID).optional(),
   appleAuthorizationCode: z.string().max(4096).regex(/^\S+$/).optional(),
 });
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
@@ -66,7 +68,7 @@ export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabas
       try {
         // 웹과 구버전 앱은 새 Apple 인증 코드를 발급할 수 없어 기존 탈퇴 절차를 유지한다.
         if (confirmation.data.appleAuthorizationCode) {
-          await unlinkAppleAccount(user, confirmation.data.appleAuthorizationCode);
+          await unlinkAppleAccount(user, confirmation.data.appleAuthorizationCode, confirmation.data.appleBundleId);
         }
         await unlinkKakaoAccount(user);
       } catch (error) {
