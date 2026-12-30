@@ -33,11 +33,15 @@ export function reflectSavedMovie(overview: ArchiveOverview, archive: PersonalAr
   const movie = archive.catalog.find(item => item.id === recordedMovieId);
   const latest = archive.logs.filter(entry => entry.movieId === recordedMovieId)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-  if (!movie || !latest) return updated;
   const ratings = new Map(overview.watchedRatings);
-  ratings.set(recordedMovieId, latest.rating);
   const firstPage = new Map(overview.firstWatchedMovies.map(item => [item.id, item]));
-  firstPage.set(recordedMovieId, movie);
+  if (latest && movie) {
+    ratings.set(recordedMovieId, latest.rating);
+    firstPage.set(recordedMovieId, movie);
+  } else {
+    ratings.delete(recordedMovieId);
+    firstPage.delete(recordedMovieId);
+  }
   return {
     ...updated,
     watchedRatings: [...ratings],

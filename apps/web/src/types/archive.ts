@@ -4,6 +4,8 @@ export type {
   ArchiveResponse,
   ArchiveWrite,
   PersonalArchive,
+  RecordDelete,
+  RecordDeleteResponse,
   RecordResponse,
   RecordWrite,
   WatchlistResponse,

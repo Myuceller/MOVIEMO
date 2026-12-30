@@ -1,10 +1,13 @@
 import { defineMessage } from "@moviemo/i18n";
+import { matchesRecordDeletion } from "@moviemo/domain/personal-archive";
 import type {
   ArchiveLog as FilmLog,
   ArchiveMovie,
   ArchiveResponse,
   Movie,
   PersonalArchive,
+  RecordDelete,
+  RecordDeleteResponse,
   RecordResponse,
   WatchlistResponse,
 } from "@moviemo/types";
@@ -13,7 +16,7 @@ import { reflectSavedMovie, validArchive, validOverview, type ArchiveOverview } 
 
 type ArchiveRequest = <T>(path: string, token: string, options: {
   signal: AbortSignal;
-  method?: "PUT";
+  method?: "PUT" | "DELETE";
   body?: unknown;
 }) => Promise<T>;
 
@@ -27,8 +30,10 @@ type ArchiveBackend =
   | { kind: "cloud"; token: string };
 
 type RecordChange = Omit<RecordResponse, "revision">;
+type RecordRemoval = Omit<RecordDelete, "revision">;
 type ArchiveChange =
   | RecordChange
+  | RecordRemoval
   | { saved: true; movie: ArchiveMovie }
   | { saved: false; movieId: string };
 
@@ -55,6 +60,13 @@ function applyRecord(archive: PersonalArchive, { movie, log }: RecordChange): Pe
   };
 }
 
+function applyRecordDeletion(archive: PersonalArchive, { logId, movieId }: RecordRemoval): PersonalArchive {
+  const logs = archive.logs.filter(log => log.id !== logId || log.movieId !== movieId);
+  const keepMovie = archive.watchlist.includes(movieId) || logs.some(log => log.movieId === movieId);
+  const catalog = keepMovie ? archive.catalog : archive.catalog.filter(movie => movie.id !== movieId);
+  return { ...archive, logs, catalog };
+}
+
 function applyWatchlist(
   archive: PersonalArchive,
   result: Omit<WatchlistResponse, "revision">,
@@ -69,6 +81,7 @@ function applyWatchlist(
 }
 
 function applyDeviceChange(archive: PersonalArchive, change: ArchiveChange): PersonalArchive {
+  if ("logId" in change) return applyRecordDeletion(archive, change);
   if ("log" in change) {
     const log = { ...change.log, createdAt: new Date(change.log.createdAt).toISOString() };
     return applyRecord(archive, { movie: change.movie, log });
@@ -254,6 +267,14 @@ export function createArchiveStore(
       return { archive, revision };
     }
 
+    if ("logId" in change) {
+      const body = { ...change, revision: previous.revision };
+      const result = await request<RecordDeleteResponse>("/api/archive/log", target.token, {
+        signal, method: "DELETE", body,
+      });
+      if (!matchesRecordDeletion(body, result)) throw new Error("Unexpected record deletion");
+      return { archive: applyRecordDeletion(previous.archive, change), revision };
+    }
     const path = "log" in change ? "/api/archive/log" : "/api/archive/watchlist";
     const response = await request<RecordResponse | WatchlistResponse>(path, target.token, {
       signal,
@@ -279,17 +300,21 @@ export function createArchiveStore(
     try {
       const saved = await persistChange(target, { archive, revision }, change, controller.signal);
       if (controller.signal.aborted) return false;
-      const overview = state.overview && reflectSavedMovie(
-        state.overview, saved.archive, "log" in change ? change.log.movieId : undefined,
-      );
+      let recordedMovieId: string | undefined;
+      if ("log" in change) recordedMovieId = change.log.movieId;
+      if ("logId" in change) recordedMovieId = change.movieId;
+      const overview = state.overview && reflectSavedMovie(state.overview, saved.archive, recordedMovieId);
       update({ ...saved, overview });
       return true;
     } catch (error) {
       if (controller.signal.aborted) return false;
       // 네트워크가 끊겨도 서버는 저장했을 수 있다. 실패를 성공으로 간주하거나 자동 재전송하지 않는다.
+      const fallback = "logId" in change
+        ? defineMessage("삭제 결과를 확인할 수 없어요. 최신 기록을 불러와 확인해 주세요.")
+        : defineMessage("저장 결과를 확인할 수 없어요. 최신 기록을 불러와 확인해 주세요.");
       const message = target.kind === "device"
         ? deviceFailureMessage(error, defineMessage("기기에 저장하지 못했어요. 저장 공간과 잠금 상태를 확인해 주세요."))
-        : cloudFailureMessage(error, defineMessage("저장 결과를 확인할 수 없어요. 최신 기록을 불러와 확인해 주세요."));
+        : cloudFailureMessage(error, fallback);
       update({ error: message });
       return false;
     } finally {
@@ -320,6 +345,17 @@ export function createArchiveStore(
       movie: toArchiveMovie(movie, state.archive.catalog),
       log: { ...log, review: log.review.trim() },
     });
+  }
+
+  async function deleteRecord(original: FilmLog) {
+    if (!backend || state.loading || pendingWrite) return false;
+    if (state.overview && state.historyMovieId !== original.movieId) return false;
+    const current = state.archive.logs.find(log => log.id === original.id);
+    if (!isSameLog(original, current)) {
+      update({ error: defineMessage("저장된 내용이 바뀌었어요. 최신 기록을 확인한 뒤 다시 편집해 주세요.") });
+      return false;
+    }
+    return write({ logId: original.id, movieId: original.movieId });
   }
 
   function saveWatchlist(movie: Movie, saved: boolean) {
@@ -355,6 +391,7 @@ export function createArchiveStore(
     selectMovie,
     clearSelection,
     saveRecord,
+    deleteRecord,
     saveWatchlist,
   };
 }

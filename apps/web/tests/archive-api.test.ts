@@ -6,8 +6,8 @@ import { applyMigrations, loadMigrations } from "../src/server/db/migrate";
 import type { DatabasePool } from "../src/server/db/pool";
 import { AuthApiError, type User } from "@supabase/supabase-js";
 import { createAuthenticator } from "../src/server/auth/authenticate";
-import { createArchiveHandlers, createMovieArchiveHandler, createRecordHandler } from "../src/server/archive/handlers";
-import { GET as getMovieArchive } from "../src/app/api/archive/log/route";
+import { createArchiveHandlers, createMovieArchiveHandler, createRecordDeleteHandler, createRecordHandler } from "../src/server/archive/handlers";
+import { DELETE as deleteMovieLog, GET as getMovieArchive } from "../src/app/api/archive/log/route";
 import { createWatchedPageHandler, createWatchedPageReader } from "../src/server/archive/watched-page";
 import { createArchiveRepository } from "../src/server/archive/repository";
 import { MAX_ARCHIVE_BYTES, MAX_RECORD_BYTES, writeSchema } from "../src/server/archive/schema";
@@ -18,7 +18,7 @@ import { GET as getTopFilms } from "../src/app/api/archive/discovery/top-films/r
 import { buildTasteInsights } from "../src/lib/taste-insights";
 import { ServerTiming } from "../src/server/http/server-timing";
 import { emptyArchive, type ArchiveWrite, type RecordWrite } from "../src/types/archive";
-import { applyRecord, fromPersonalArchive, toPersonalArchive } from "../src/lib/personal-archive";
+import { applyRecord, applyRecordDeletion, fromPersonalArchive, toPersonalArchive } from "../src/lib/personal-archive";
 import { normalizeMovie } from "../src/lib/archive-movies";
 import { createSeedState } from "../src/lib/scene-model";
 import { movies } from "../src/data/movies";
@@ -38,6 +38,13 @@ function request(data: unknown = body()) {
 function recordBody(revision = 0): RecordWrite {
   const data = body();
   return { movie: data.archive.catalog[0], log: data.archive.logs[0], revision };
+}
+function deleteRequest(data: unknown) {
+  return new Request("http://localhost/api/archive/log", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
 }
 // PGlite executes real PostgreSQL SQL in memory. It is single-connection;
 // the adapter serializes clients and does not simulate multi-connection row locking.
@@ -119,6 +126,66 @@ test("기록의 사용자 ID는 토큰에서만 가져오며 다른 사용자의
   const response = await handlers.GET(new Request("http://localhost/api/archive"));
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
   assert.deepEqual((await response.json()).archive, body().archive);
+});
+
+test("회차 삭제는 인증과 기록 ID를 요구하고 본문의 소유자 지정은 거부한다", async () => {
+  const target = { movieId: movies[0].id, logId: "log-1", revision: 1 };
+  assert.equal((await deleteMovieLog(deleteRequest(target))).status, 401);
+  const remove = createRecordDeleteHandler({
+    authenticate: async () => ({ id: "viewer" }),
+    repository: { deleteLog: async () => assert.fail("잘못된 요청은 삭제하지 않는다") },
+  });
+  for (const invalid of [
+    { ...target, logId: undefined }, { ...target, movieId: "" },
+    { ...target, revision: -1 }, { ...target, userId: "other" },
+  ]) {
+    assert.equal((await remove(deleteRequest(invalid))).status, 400);
+  }
+});
+
+test("같은 날 본 두 회차 중 선택한 기록만 지우고 마지막 회차까지 삭제하면 본 영화에서 빠진다", async t => {
+  const { db } = await memoryDb(t);
+  const repository = createArchiveRepository(() => db);
+  const remove = createRecordDeleteHandler({ authenticate: async () => ({ id: "viewer" }), repository });
+  const first = recordBody();
+  const second = { ...first.log, id: "log-2", rating: 4.5, review: "두 번째 감상", createdAt: "2026-11-07T10:00:00.000Z" };
+  await repository.writeLog("viewer", first);
+  await repository.writeLog("viewer", { ...first, log: second, revision: 1 });
+  await repository.writeLog("other", first);
+  const before = await repository.read("viewer");
+  const other = await repository.read("other");
+  const target = { logId: first.log.id, movieId: first.movie.id, revision: 2 };
+  for (const invalid of [
+    { ...target, movieId: "wrong" }, { ...target, logId: "missing" }, { ...target, revision: 1 },
+  ]) {
+    assert.equal((await remove(deleteRequest(invalid))).status, 409);
+    assert.deepEqual(await repository.read("viewer"), before);
+  }
+  const response = await remove(deleteRequest(target));
+  assert.equal(response.status, 200);
+  const removed = await response.json();
+  assert.deepEqual(removed, { ...target, revision: 3, removedMovie: false });
+  const state = applyRecordDeletion(fromPersonalArchive("viewer", before.archive), removed);
+  const remaining = await repository.read("viewer");
+  assert.deepEqual(remaining.archive.logs, [second]);
+  assert.deepEqual(toPersonalArchive(state), remaining.archive);
+  assert.equal((await remove(deleteRequest(target))).status, 409);
+  const last = await repository.deleteLog("viewer", { ...target, logId: second.id, revision: 3 });
+  assert.equal(last.removedMovie, true);
+  assert.deepEqual(applyRecordDeletion(state, last).catalog, []);
+  assert.deepEqual(await repository.read("viewer"), { revision: 4, archive: emptyArchive() });
+  assert.deepEqual(await repository.read("other"), other);
+});
+
+test("마지막 관람을 지워도 보고 싶은 영화에 담은 작품은 보존한다", async t => {
+  const { db } = await memoryDb(t);
+  const repository = createArchiveRepository(() => db);
+  const { archive } = await repository.write("viewer", body());
+  const result = await repository.deleteLog("viewer", {
+    logId: archive.logs[0].id, movieId: archive.catalog[0].id, revision: 1,
+  });
+  assert.equal(result.removedMovie, false);
+  assert.deepEqual((await repository.read("viewer")).archive, { ...archive, logs: [] });
 });
 
 test("새 계정은 예시 기록 없이 빈 아카이브로 시작", async (t) => {
