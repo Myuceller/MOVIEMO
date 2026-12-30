@@ -6,40 +6,55 @@ import { useEffect, useState } from "react";
 import { fetchAwardCompetition } from "@/lib/api/list-discovery";
 import { normalizeMovie } from "@/lib/archive-movies";
 import type { AwardCompetition, CompetitionMovie, DiscoveryListItem } from "@/types/list-discovery";
-import { ListPosterThumbnail, LoadError, type BrowserProps } from "./list-discovery-shared";
+import {
+  ListMovieRating, ListPosterThumbnail, LoadError, type BrowserProps,
+} from "./list-discovery-shared";
 import { Modal } from "./ui";
 import styles from "./list-discovery.module.css";
 
-interface CompetitionProps {
+interface CompetitionProps extends Pick<BrowserProps, "watchedRatings" | "onOpen"> {
   label?: "후보작" | "경쟁작";
   listTitle: string;
   listId: string;
   competitionKey: string;
   winner: DiscoveryListItem;
-  onOpen: BrowserProps["onOpen"];
 }
 
 function getPoster(entry: CompetitionMovie) {
   return entry.posterPath ? "https://image.tmdb.org/t/p/w500" + entry.posterPath : "/images/poster-placeholder.svg";
 }
 
-function CompetitionRow({ entry, onSelect }: {
+function CompetitionRow({ entry, watchedRatings, onSelect }: {
   entry: CompetitionMovie;
+  watchedRatings: BrowserProps["watchedRatings"];
   onSelect: (entry: CompetitionMovie) => void;
 }) {
   const { t } = useI18n();
+  const rating = entry.movieId ? watchedRatings.get(entry.movieId) : null;
   const content = (
     <>
       <ListPosterThumbnail poster={getPoster(entry)} />
       {entry.title}
-      {entry.won && <span><Trophy size={14} aria-hidden="true" />{t("수상")}</span>}
+      {(entry.won || rating != null) && (
+        <span className={styles.competitionStatus}>
+          {entry.won && (
+            <span className={styles.competitionWinner}>
+              <Trophy size={14} aria-hidden="true" />
+              {t("수상")}
+            </span>
+          )}
+          {rating != null && <ListMovieRating rating={rating} />}
+        </span>
+      )}
     </>
   );
   if (!entry.movieId) return <div className={styles.unlinkedMovie}>{content}</div>;
   return <button type="button" onClick={() => onSelect(entry)}>{content}</button>;
 }
 
-function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<CompetitionProps, "listTitle">) {
+function CompetitionList({
+  listId, competitionKey, winner, watchedRatings, onOpen,
+}: Omit<CompetitionProps, "listTitle" | "label">) {
   const { t } = useI18n();
   const [competition, setCompetition] = useState<AwardCompetition | null>(null);
   const [failed, setFailed] = useState(false);
@@ -96,8 +111,14 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
       <ul className={styles.competitors}>
         {competition.items.map((entry, index) => (
           <li key={entry.movieId ?? entry.title + index}>
-            <CompetitionRow entry={entry} onSelect={openMovie} />
-            {entry.secondPart && <CompetitionRow entry={entry.secondPart} onSelect={openMovie} />}
+            <CompetitionRow entry={entry} watchedRatings={watchedRatings} onSelect={openMovie} />
+            {entry.secondPart && (
+              <CompetitionRow
+                entry={entry.secondPart}
+                watchedRatings={watchedRatings}
+                onSelect={openMovie}
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -106,7 +127,7 @@ function CompetitionList({ listId, competitionKey, winner, onOpen }: Omit<Compet
 }
 
 export function AwardCompetitionButton({
-  listTitle, listId, competitionKey, winner, onOpen, label: competitionLabel,
+  listTitle, listId, competitionKey, winner, watchedRatings, onOpen, label: competitionLabel,
 }: CompetitionProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -127,7 +148,13 @@ export function AwardCompetitionButton({
       </button>
       {open && (
         <Modal title={title} onClose={() => setOpen(false)} wide>
-          <CompetitionList listId={listId} competitionKey={competitionKey} winner={winner} onOpen={handleMovieOpen} />
+          <CompetitionList
+            listId={listId}
+            competitionKey={competitionKey}
+            winner={winner}
+            watchedRatings={watchedRatings}
+            onOpen={handleMovieOpen}
+          />
         </Modal>
       )}
     </>
