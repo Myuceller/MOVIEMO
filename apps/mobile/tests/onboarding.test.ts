@@ -1,93 +1,77 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getTranslator } from "@moviemo/i18n";
-import { guideSteps, markGuideSeen, nextGuideIndex, shouldShowGuide } from "../src/onboarding/guide";
-import { getScreenHint, markHintSeen, readPendingHints, isFullCollection } from "../src/onboarding/hints";
+import { guideSteps, initialGuideState, markGuideSeen, nextGuideIndex, openGuideFrom } from "../src/onboarding/guide";
+import { guideLayout } from "../src/onboarding/guide-layout";
 
-test("첫 기록 안내는 언어를 바꿔도 선택한 별점과 게스트 안내 단계를 유지한다", () => {
-  const ko = getTranslator("ko");
-  const en = getTranslator("en");
-  const saveStep = { name: "save", rating: 4.2 } as const;
-  assert.match(getScreenHint(saveStep, ko).description, /4\.2점/);
-  assert.match(getScreenHint(saveStep, en).description, /4\.2/);
-  for (const step of [{ name: "collection" }, { name: "rating" }, saveStep] as const) {
-    const hint = getScreenHint(step, en);
-    for (const text of Object.values(hint)) {
-      assert.match(text, /[A-Za-z]/);
-      assert.doesNotMatch(text, /[가-힣]/);
+function deviceMarkers(...files: string[]) {
+  const seen = new Set(files);
+  return (filename: string) => ({
+    exists: seen.has(filename),
+    create() {
+      assert.ok(!seen.has(filename), "기존 완료 표시는 덮어쓰지 않는다");
+      seen.add(filename);
+    },
+  });
+}
+
+test("새 기기에서만 홈 진입 시 안내를 열고, 완료와 건너뛰기 후에는 설정에서 다시 연다", () => {
+  for (const action of ["next", "skip"] as const) {
+    const openMarker = deviceMarkers();
+    assert.equal(openGuideFrom(initialGuideState(openMarker), "home"), "open");
+    assert.equal(nextGuideIndex(action === "next" ? 3 : 1, action), null);
+    markGuideSeen(openMarker);
+    const afterRestart = initialGuideState(openMarker);
+    assert.equal(openGuideFrom(afterRestart, "home"), "closed");
+    assert.equal(openGuideFrom(afterRestart, "manual"), "open");
+    markGuideSeen(openMarker);
+    assert.equal(initialGuideState(openMarker), "closed");
+  }
+});
+
+test("기존 안내 중 하나라도 본 기기에서는 설정으로만 다시 열 수 있다", () => {
+  for (const file of ["moviemo-guide-seen", "moviemo-hint-collection-seen", "moviemo-hint-rating-seen"]) {
+    const state = initialGuideState(deviceMarkers(file));
+    assert.equal(openGuideFrom(state, "home"), "closed");
+    assert.equal(openGuideFrom(state, "manual"), "open");
+  }
+});
+
+test("첫 기록은 한 번에 한 단계만 넘어가고 마지막에서 종료한다", () => {
+  const english = getTranslator("en");
+  assert.deepEqual(guideSteps.map(step => step.id), ["collection", "poster", "rating", "save"]);
+  for (const [index, step] of guideSteps.entries()) {
+    assert.equal(nextGuideIndex(index, "next"), index === 3 ? null : index + 1);
+    assert.equal(nextGuideIndex(index, "back"), index === 0 ? null : index - 1);
+    assert.equal(nextGuideIndex(index, "skip"), null);
+    assert.doesNotMatch(english(step.title) + english(step.description), /[가-힣]/);
+  }
+  assert.match(english(guideSteps[3].description), /won’t be saved/);
+});
+
+test("세로·가로·태블릿의 안전 영역에서 안내와 강조 영역이 겹치지 않는다", () => {
+  for (const [width, height] of [[294, 520], [367, 759], [388, 818], [520, 304], [520, 1024]]) {
+    for (const step of guideSteps) {
+      const { target, tip, tabSpace } = guideLayout(step.id, width, height);
+      assert.ok(target.width <= width && target.top >= 0 && target.top + target.height <= height);
+      assert.ok(tip.maxHeight >= 155);
+      if (tip.top !== undefined) {
+        assert.ok(tip.top > target.top + target.height);
+        assert.ok(tip.top + tip.maxHeight <= height - tabSpace);
+      } else {
+        assert.ok(height - tip.bottom! < target.top);
+        assert.ok(tip.bottom! + tip.maxHeight <= height);
+      }
     }
   }
-  const accountGuide = guideSteps.find(step => step.id === "backup");
-  assert.ok(accountGuide);
-  assert.match(ko(accountGuide.description), /게스트/);
-  assert.match(en(accountGuide.description), /guest/i);
 });
 
-test("예전 홈 안내를 봤어도 컬렉션과 별점 안내를 방문 순서대로 각각 한 번만 보여 준다", () => {
-  for (const first of ["collection", "rating"] as const) {
-    const seen = new Set(["moviemo-guide-seen"]);
-    const openMarker = (filename: string) => ({
-      exists: seen.has(filename),
-      create() {
-        assert.equal(seen.has(filename), false);
-        seen.add(filename);
-      },
-    });
-    assert.deepEqual(readPendingHints(openMarker), { collection: true, rating: true });
-    markHintSeen(first, openMarker);
-    markHintSeen(first, openMarker);
-    const second = first === "collection" ? "rating" : "collection";
-    assert.deepEqual(readPendingHints(openMarker), { [first]: false, [second]: true });
-    markHintSeen(second, openMarker);
-    assert.deepEqual(readPendingHints(openMarker), { collection: false, rating: false });
-  }
-});
-
-test("첫 홈과 작성한 리뷰는 건너뛰고 컬렉션 전체 보기에만 추가 안내를 띄운다", () => {
-  assert.equal(isFullCollection(undefined), false);
-  assert.equal(isFullCollection({ tab: "discover" }), false);
-  assert.equal(isFullCollection({ tab: "collection", collectionFilter: "reviews" }), false);
-  assert.equal(isFullCollection({ tab: "collection" }), true);
-  assert.equal(isFullCollection({ tab: "collection", collectionFilter: "all" }), true);
-});
-
-test("사용법을 건너뛰거나 끝까지 닫을 때 완료 파일은 한 번만 만든다", () => {
-  for (const action of ["skip", "next"] as const) {
-    let createCount = 0;
-    const marker = {
-      exists: false,
-      create() {
-        createCount += 1;
-        this.exists = true;
-      },
-    };
-    const openMarker = () => marker;
-    assert.equal(shouldShowGuide(openMarker), true);
-    const index = action === "skip" ? 0 : guideSteps.length - 1;
-    assert.equal(nextGuideIndex(index, action), null);
-    markGuideSeen(openMarker);
-    assert.equal(shouldShowGuide(openMarker), false);
-    // 도움말을 직접 다시 열었다가 닫아도 이미 있는 파일을 덮어쓰지 않는다.
-    markGuideSeen(openMarker);
-    assert.equal(shouldShowGuide(openMarker), false);
-    assert.equal(createCount, 1);
-  }
-});
-
-test("다음과 이전을 오갈 수 있고, 첫 장에서 기기 뒤로 가기를 누르면 닫힌다", () => {
-  assert.equal(nextGuideIndex(0, "next"), 1);
-  assert.equal(nextGuideIndex(1, "next"), 2);
-  assert.equal(nextGuideIndex(2, "back"), 1);
-  assert.equal(nextGuideIndex(1, "back"), 0);
-  assert.equal(nextGuideIndex(0, "back"), null);
-  assert.equal(nextGuideIndex(1, "skip"), null);
-});
-
-test("저장소를 열거나 완료 표시를 만들 수 없어도 앱 진입과 안내 닫기를 막지 않는다", () => {
+test("저장소를 읽거나 완료 표시를 만들지 못해도 앱과 수동 안내를 쓸 수 있다", () => {
   const locked = () => { throw new Error("잠김"); };
-  assert.equal(shouldShowGuide(locked), false);
+  assert.equal(initialGuideState(locked), "closed");
+  assert.equal(openGuideFrom(initialGuideState(locked), "manual"), "open");
   assert.doesNotThrow(() => markGuideSeen(locked));
   const full = () => ({ exists: false, create() { throw new Error("공간 부족"); } });
-  assert.equal(shouldShowGuide(full), true);
+  assert.equal(initialGuideState(full), "pending");
   assert.doesNotThrow(() => markGuideSeen(full));
 });

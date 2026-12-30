@@ -8,12 +8,10 @@ import { accent } from "./components";
 import { startRatingGesture } from "./rating-gesture";
 import { parseRatingInput, ratingCaption, roundRating } from "./rating-value";
 
-export function Rating({ label, value, onChange, onSelectEnd, highlighted, inline, disabled, onAdjustingChange }: {
+export function Rating({ label, value, onChange, inline, disabled, onAdjustingChange }: {
   label: string;
   value: number | null;
   onChange: (rating: number) => void;
-  onSelectEnd?: () => void;
-  highlighted?: boolean;
   inline?: boolean;
   disabled?: boolean;
   onAdjustingChange?: (isAdjusting: boolean) => void;
@@ -22,9 +20,6 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted, inlin
   const styles = useStyles();
   const { colors } = useAppearance();
   const [width, setWidth] = useState(0);
-  const textColor = highlighted ? "#171616" : colors.text;
-  const emptyStarColor = highlighted ? "#9b8c77" : colors.border;
-  const stepStyle = [styles.step, highlighted && styles.highlightedStep];
   const gesture = useRef<ReturnType<typeof startRatingGesture> | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
   const [numberDraft, setNumberDraft] = useState<string | null>(null);
@@ -37,7 +32,6 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted, inlin
     input.current?.blur();
     setNumberDraft(null);
     onChange(roundRating(next));
-    onSelectEnd?.();
   }
 
   function step(delta: number) {
@@ -73,9 +67,9 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted, inlin
     <View style={styles.row}>
       <Pressable
         accessibilityLabel={t("{label} 0.1점 낮추기", { label })} accessibilityRole="button"
-        style={stepStyle} disabled={disabled} onPress={() => step(-0.1)}
+        style={styles.step} disabled={disabled} onPress={() => step(-0.1)}
       >
-        <Ionicons name="remove" size={19} color={textColor} />
+        <Ionicons name="remove" size={19} color={colors.text} />
       </Pressable>
       <View
         accessible
@@ -106,7 +100,7 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted, inlin
           return (
             <View pointerEvents="none" key={index} style={styles.star}>
               <View>
-                <Ionicons name="star" size={size} color={emptyStarColor} />
+                <Ionicons name="star" size={size} color={colors.border} />
                 <View style={[styles.fill, { width: size * fill }]}>
                   <Ionicons name="star" size={size} color={accent} style={{ width: size }} />
                 </View>
@@ -117,34 +111,30 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted, inlin
       </View>
       <Pressable
         accessibilityLabel={t("{label} 0.1점 높이기", { label })} accessibilityRole="button"
-        style={stepStyle} disabled={disabled} onPress={() => step(0.1)}
+        style={styles.step} disabled={disabled} onPress={() => step(0.1)}
       >
-        <Ionicons name="add" size={19} color={textColor} />
+        <Ionicons name="add" size={19} color={colors.text} />
       </Pressable>
-      {highlighted ? (
-        <Text style={styles.highlightedValue}>{displayed === null ? "―" : rating.toFixed(1)}</Text>
-      ) : (
-          <TextInput
-            ref={input}
-            accessibilityLabel={t("{label} 숫자 입력", { label })}
-            accessibilityHint={t("0점부터 5점까지 소수 첫째 자리로 입력하세요.")}
-            keyboardType="decimal-pad"
-            selectTextOnFocus
-            editable={!disabled}
-            maxLength={3}
-            maxFontSizeMultiplier={1.25}
-            style={styles.value}
-            placeholder="―"
-            placeholderTextColor={colors.muted}
-            value={preview?.toFixed(1) ?? numberDraft ?? value?.toFixed(1) ?? ""}
-            onChangeText={typeRating}
-            onBlur={() => setNumberDraft(null)}
-          />
-      )}
+      <TextInput
+        ref={input}
+        accessibilityLabel={t("{label} 숫자 입력", { label })}
+        accessibilityHint={t("0점부터 5점까지 소수 첫째 자리로 입력하세요.")}
+        keyboardType="decimal-pad"
+        selectTextOnFocus
+        editable={!disabled}
+        maxLength={3}
+        maxFontSizeMultiplier={1.25}
+        style={styles.value}
+        placeholder="―"
+        placeholderTextColor={colors.muted}
+        value={preview?.toFixed(1) ?? numberDraft ?? value?.toFixed(1) ?? ""}
+        onChangeText={typeRating}
+        onBlur={() => setNumberDraft(null)}
+      />
     </View>
   );
 
-  if (inline || highlighted) return control;
+  if (inline) return control;
   return (
     <View>
       {control}
@@ -162,11 +152,9 @@ export function Rating({ label, value, onChange, onSelectEnd, highlighted, inlin
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 5 },
   step: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.subtle, alignItems: "center", justifyContent: "center" },
-  highlightedStep: { backgroundColor: "#ece5d9" },
   stars: { flex: 1, height: 48, flexDirection: "row", alignItems: "center" },
   star: { flex: 1, alignItems: "center" },
   fill: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
-  highlightedValue: { color: "#171616", textAlign: "right", fontSize: 19, fontWeight: "800", minWidth: 38 },
   value: { textAlign: "center", color: colors.text, fontSize: 18, fontWeight: "800", width: 54, minHeight: 42,
     backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12,
     padding: 0, fontVariant: ["tabular-nums"] },

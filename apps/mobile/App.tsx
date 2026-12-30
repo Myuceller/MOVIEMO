@@ -24,8 +24,7 @@ import { MemberDraftProvider } from "./src/member-draft-provider";
 import { SettingsScreen } from "./src/settings";
 import { AppearanceProvider, useAppearance } from "./src/appearance";
 import { LanguageProvider } from "./src/language";
-import { GuideProvider, useGuide } from "./src/onboarding";
-import { isFullCollection } from "./src/onboarding/hints";
+import { GuideProvider } from "./src/onboarding";
 
 const Stack = createNativeStackNavigator<AppRoutes>();
 type AccountScreenProps =
@@ -97,7 +96,6 @@ function NativeApp({ origin, pendingTierRef }: {
   const { t } = useI18n();
   const { colors, isDark } = useAppearance();
   const navigation = useNavigationContainerRef<AppRoutes>();
-  const { pendingHints } = useGuide();
   const { session, openLogin, loginVisible, loading } = useAuth();
 
   // 계정 연결 시 ArchiveProvider가 이전 계정의 화면을 초기화한다.
@@ -137,10 +135,7 @@ function NativeApp({ origin, pendingTierRef }: {
           headerBackButtonDisplayMode: "minimal",
           contentStyle: { backgroundColor: colors.background },
         }}>
-          <Stack.Screen name="Home" component={MainTabs} options={({ route }) => {
-            const showHint = pendingHints.collection && isFullCollection(route.params);
-            return { headerShown: false, statusBarStyle: isDark || showHint ? "light" : "dark" };
-          }} />
+          <Stack.Screen name="Home" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="Taste" component={TasteDialog} options={{
             headerShown: false, presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" },
           }} />

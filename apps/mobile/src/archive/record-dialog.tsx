@@ -16,10 +16,7 @@ import { FeedbackButton } from "../press-feedback";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { randomUUID } from "expo-crypto";
-import { StatusBar } from "expo-status-bar";
 import { loadMovieDetail } from "../movie-data";
-import { useGuide } from "../onboarding";
-import { ScreenHint } from "../onboarding/screen-hint";
 import { useWatchAvailability } from "../movie-detail/movie-watch-availability";
 import { personalTiers, themes } from "@moviemo/domain";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
@@ -166,18 +163,15 @@ interface EditorProps extends RecordDialogProps {
   entry?: ArchiveLog;
   selectEntry: (entry: ArchiveLog | undefined) => void;
   setDirty: (dirty: boolean) => void;
-  onDismissRecordHint?: () => void;
 }
 
 function RecordEditor({
   origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children,
-  onDismissRecordHint,
 }: EditorProps) {
   const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
-  const { colors, isDark } = useAppearance();
-  const [ratingSelectionFinished, setRatingSelectionFinished] = useState(false);
+  const { colors } = useAppearance();
   // 새로고침이나 저장 재시도에도 새 기록의 ID와 편집을 시작한 시점의 원본은 바뀌지 않는다.
   const [original, setOriginal] = useState(entry);
   const [initial, setInitial] = useState(() => entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
@@ -194,8 +188,6 @@ function RecordEditor({
   const validDate = validViewingDate(draft.watchedOn, seoulDate());
   const savedEntry = original ?? history[0];
   const hasRating = savedEntry?.rating != null;
-  const selectedRating = draft.rating;
-  const showSaveHint = !!onDismissRecordHint && ratingSelectionFinished && selectedRating !== null;
 
   useEffect(() => {
     if (error || hasConflict || conflicts || deleted) scroll.current?.scrollToEnd({ animated: true });
@@ -238,16 +230,7 @@ function RecordEditor({
     setDirty(!isSameLog(current, merged));
   }
 
-  function finishRatingSelection() {
-    if (hasConflict || !validDate) {
-      onDismissRecordHint?.();
-      return;
-    }
-    setRatingSelectionFinished(true);
-  }
-
   function handleSubmit() {
-    onDismissRecordHint?.();
     if (hasConflict) {
       reconcile();
       return;
@@ -266,7 +249,6 @@ function RecordEditor({
   const submitButton = (
     <Action
       label={submitLabel()}
-      secondary={showSaveHint && !isDark}
       disabled={saving || loading || (!hasConflict && !validDate)}
       onPress={handleSubmit}
     />
@@ -275,8 +257,6 @@ function RecordEditor({
   return (
     <>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-        accessibilityElementsHidden={!!onDismissRecordHint}
-        importantForAccessibility={onDismissRecordHint ? "no-hide-descendants" : "auto"}
         contentContainerStyle={uiStyles.content}>
         <View pointerEvents={saving ? "none" : "auto"} style={styles.form}>
           {children}
@@ -367,24 +347,7 @@ function RecordEditor({
           )}
         </View>
       </ScrollView>
-      {showSaveHint ? (
-        <ScreenHint name="save" rating={selectedRating} onClose={onDismissRecordHint}>
-          {submitButton}
-        </ScreenHint>
-      ) : (
-        <View style={styles.footer} accessibilityElementsHidden={!!onDismissRecordHint}
-          importantForAccessibility={onDismissRecordHint ? "no-hide-descendants" : "auto"}>
-          {submitButton}
-        </View>
-      )}
-      {onDismissRecordHint && !showSaveHint && (
-        <ScreenHint name="rating" onClose={onDismissRecordHint}>
-          <View style={styles.hintRating}>
-            <Rating highlighted label={t("나의 별점")} value={draft.rating} onChange={changeRating}
-              onSelectEnd={finishRatingSelection} />
-          </View>
-        </ScreenHint>
-      )}
+      <View style={styles.footer}>{submitButton}</View>
     </>
   );
 }
@@ -396,12 +359,9 @@ export function RecordDialog(props: RecordDialogProps) {
   const { colors } = useAppearance();
   const { origin, movie, snapshot, store, onClose, onDetails } = props;
   const { archive, revision, saving } = snapshot;
-  const { pendingHints, dismissHint } = useGuide();
   const offers = useWatchAvailability(origin, movie.source === "tmdb" ? movie.id : undefined);
   const [details, setDetails] = useState<MovieDetail | null>(null);
   const [dirty, setDirty] = useState(false);
-  // iOS는 표시 직전의 상태 표시줄 색을 모달에 복사하므로 열린 뒤 안내 색을 적용한다.
-  const [isPresented, setPresented] = useState(Platform.OS !== "ios");
   const [editor, setEditor] = useState({
     id: props.entryId,
     rewatch: props.initialDate !== undefined,
@@ -417,12 +377,6 @@ export function RecordDialog(props: RecordDialogProps) {
   const entry = editor.id ? history.find(log => log.id === editor.id) : latest;
   const viewed = editor.rewatch || editor.editing || dirty ? undefined : entry;
   const displayMovie = details ?? movie;
-  const isNewRecord = editor.rewatch || (!entry && !editor.editing && !editor.id);
-  const showRecordHint = pendingHints.rating && revision !== null && isNewRecord && !snapshot.error && !saving;
-
-  function closeRecordHint() {
-    dismissHint("rating");
-  }
 
   useEffect(() => {
     if (movie.source !== "tmdb" || ("director" in movie && (!("detailLoaded" in movie) || movie.detailLoaded))) return;
@@ -499,8 +453,7 @@ export function RecordDialog(props: RecordDialogProps) {
     if (!viewed) {
       return (
         <RecordEditor key={editor.version} {...props} movie={displayMovie} history={history}
-          entry={editor.rewatch ? undefined : entry} selectEntry={selectEntry} setDirty={setDirty}
-          onDismissRecordHint={showRecordHint ? closeRecordHint : undefined}>
+          entry={editor.rewatch ? undefined : entry} selectEntry={selectEntry} setDirty={setDirty}>
           {film}
         </RecordEditor>
       );
@@ -527,13 +480,10 @@ export function RecordDialog(props: RecordDialogProps) {
   }
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onShow={() => setPresented(true)}
-      onRequestClose={showRecordHint ? closeRecordHint : () => confirmDiscard(onClose)}>
-      {isPresented && showRecordHint && <StatusBar style="light" />}
-      <SafeAreaView style={[uiStyles.page, showRecordHint && styles.dimInsets]}>
+    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => confirmDiscard(onClose)}>
+      <SafeAreaView style={uiStyles.page}>
         <KeyboardAvoidingView style={uiStyles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View style={[uiStyles.between, styles.header]} accessibilityElementsHidden={showRecordHint}
-            importantForAccessibility={showRecordHint ? "no-hide-descendants" : "auto"}>
+          <View style={[uiStyles.between, styles.header]}>
             <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? t("나의 기록") : movie.title}</Text>
             <FeedbackButton
               disabled={saving} accessibilityRole="button" accessibilityLabel={t("기록 창 닫기")}
@@ -550,8 +500,6 @@ export function RecordDialog(props: RecordDialogProps) {
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  dimInsets: { backgroundColor: "#202023" },
-  hintRating: { paddingHorizontal: 13, paddingVertical: 6 },
   header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border },
   form: { gap: 20 },
   footer: { paddingVertical: 10, paddingHorizontal: 18, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.card },

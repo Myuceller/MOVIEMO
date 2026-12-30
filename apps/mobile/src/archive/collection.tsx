@@ -1,17 +1,14 @@
 import { useI18n } from "@moviemo/i18n/client";
-import { useIsFocused } from "@react-navigation/native";
 import Feather from "@expo/vector-icons/Feather";
 import { useMemo, useRef, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
-import { useGuide } from "../onboarding";
-import { ScreenHint } from "../onboarding/screen-hint";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { ArchiveEmpty, ArchiveHeading } from "./archive-heading";
 import { CollectionControls, CollectionTabs, type CollectionFilters } from "./collection-controls";
 import { collectionPage, countRecordedMovies, type CollectionPageRow } from "./collection-page";
 import { CollectionRecord, CollectionRowsPlaceholder } from "./collection-record";
-import { Empty, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
+import { AddMovieButton, Empty, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
 import { useArchive } from "./context";
 import { collectionRows, matchesQuery } from "./model";
 
@@ -52,20 +49,6 @@ function CollectionPagination({ page, onChange }: {
   );
 }
 
-function AddMovieButton({ highlighted, onPress }: { highlighted?: boolean; onPress: () => void }) {
-  const { t } = useI18n();
-  const { colors } = useAppearance();
-  const styles = useStyles();
-  const color = highlighted ? "#141414" : colors.onAction;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t("영화 추가하기")} onPress={onPress}
-      style={({ pressed }) => [styles.add, !highlighted && styles.primary, pressed && styles.pressed]}>
-      <Feather name="plus" size={21} color={color} />
-      <Text style={[styles.addLabel, { color }]}>{t("영화 추가하기")}</Text>
-    </Pressable>
-  );
-}
-
 export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenTiers, filter = "all", onShowAll }: {
   profileName?: string;
   filter?: "all" | "reviews";
@@ -77,11 +60,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
   const { t } = useI18n();
   const uiStyles = useUiStyles();
   const styles = useStyles();
-  const { archive, error, ready, loading, refresh, dialogVisible } = useArchive();
-  const { pendingHints, dismissHint, isGuideVisible } = useGuide();
-  const focused = useIsFocused();
-  const showHint = focused && !!onAddMovie && pendingHints.collection && !isGuideVisible && !dialogVisible;
-
+  const { archive, error, ready, loading, refresh } = useArchive();
   const [filters, setFilters] = useState<CollectionFilters>({
     order: "watched", repeatOnly: false, query: "", pageSize: 10,
   });
@@ -98,15 +77,6 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
     return matchesQuery(row.movie, row.entries, query, t);
   }), [rows, query, repeatOnly, t]);
   const page = useMemo(() => collectionPage(visible, order, pageNumber, pageSize), [visible, order, pageNumber, pageSize]);
-
-  function closeHint() {
-    dismissHint("collection");
-  }
-
-  function startAddingMovie() {
-    closeHint();
-    onAddMovie?.();
-  }
 
   function changeFilters(next: CollectionFilters) {
     setFilters(next);
@@ -133,7 +103,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
     return <Empty>{query.trim() ? t("제목이나 감상에 일치하는 기록이 없어요.") : t("아직 다시 본 영화가 없어요.")}</Empty>;
   }
 
-  const collectionList = (
+  return (
     <FlatList
       ref={list}
       style={uiStyles.page}
@@ -152,7 +122,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
               ? t("좋아하는 만큼, 나만의 순서로. {count}편의 취향이 모였어요.", { count: totalMovies })
               : t("좋아하는 만큼, 나만의 순서로. …편의 취향이 모였어요.")}>
             {onAddMovie && (
-              <View style={showHint && styles.hidden}>
+              <View style={styles.addWrapper}>
                 <AddMovieButton onPress={onAddMovie} />
               </View>
             )}
@@ -204,26 +174,10 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
       )}
     />
   );
-
-  if (!showHint) return collectionList;
-  return (
-    <>
-      {collectionList}
-      <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeHint}>
-        <ScreenHint name="collection" onClose={closeHint}>
-          <AddMovieButton highlighted onPress={startAddingMovie} />
-        </ScreenHint>
-      </Modal>
-    </>
-  );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  add: { minHeight: 56, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
-  primary: { marginTop: 18, borderRadius: 30, backgroundColor: colors.action },
-  addLabel: { fontSize: 18, fontWeight: "700" },
-  hidden: { opacity: 0 },
-  pressed: { opacity: 0.7 },
+  addWrapper: { marginTop: 18 },
   content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 17, paddingBottom: 108 },
   resultCount: { paddingHorizontal: 2, paddingTop: 24, marginBottom: 4, fontSize: 14, lineHeight: 23, color: colors.muted },
   rule: { marginTop: 14, borderTopColor: colors.text, borderTopWidth: 2 },
