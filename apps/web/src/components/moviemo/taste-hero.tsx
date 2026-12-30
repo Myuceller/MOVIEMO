@@ -21,10 +21,20 @@ import { TasteRecommendationsSkeleton } from "./taste-recommendations-layout";
 import type { WatchlistControls } from "./recommendation-items";
 import styles from "./taste-hero.module.css";
 
-// Suspense가 재렌더링할 때는 요청을 재사용하고 화면을 다시 열면 실패한 요청도 다시 시도한다.
+// 계정 데이터 없이 계산 모듈만 공유한다. 재방문 시 완료된 Promise를 읽어 로딩 화면을 건너뛴다.
+let heroModule: Promise<typeof import("@/lib/discovery-hero")> | undefined;
+
 function createHeroLoader() {
-  let pending: Promise<typeof import("@/lib/discovery-hero")> | undefined;
-  return () => pending ??= import("@/lib/discovery-hero");
+  let pending: typeof heroModule;
+  return () => {
+    if (pending) return pending;
+    if (!heroModule) {
+      heroModule = import("@/lib/discovery-hero");
+      heroModule.catch(() => { heroModule = undefined; });
+    }
+    pending = heroModule;
+    return pending;
+  };
 }
 
 const loadTasteDetail = () => import("./taste-detail");

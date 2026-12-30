@@ -8,6 +8,7 @@ import { useCallback, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import type { ArchiveMovie } from "@/lib/archive-movies";
 import { formatKoreanInteger } from "@/lib/korean-format";
+import { getActionScrollBehavior } from "@/lib/scroll-behavior";
 import type { AccountId, FilmLog } from "@/lib/scene-model";
 import { viewingArchive, type RecordFilter, type ViewingArchiveSort } from "@/lib/collection-insights";
 import { Popover } from "./tool-strip";
@@ -51,7 +52,7 @@ export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRe
     setPage(Math.max(1, Math.min(next, totalPages)));
     setExpanded(null);
     resultsRef.current?.focus({ preventScroll: true });
-    resultsRef.current?.scrollIntoView({ block: "start" });
+    resultsRef.current?.scrollIntoView({ block: "start", behavior: getActionScrollBehavior() });
   }
 
   // Date sorts are grouped by month under a heading; rating and count sorts stay one flat list.

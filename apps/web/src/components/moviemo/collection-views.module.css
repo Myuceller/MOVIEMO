@@ -28,6 +28,10 @@
 .review { margin:0; font-size:var(--fs-14); line-height:1.55; color:light-dark(#55555d, #c8c8d0); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; word-break:keep-all; }
 
 .history { position:relative; z-index:1; margin-top:12px; border-top:1px solid light-dark(#e1e1e6, #3a3a41); }
+@media (prefers-reduced-motion:no-preference) {
+  .history { animation:unspool .25s var(--ease); }
+}
+@keyframes unspool { from { transform:translateY(-7px); } }
 .historyRow { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:0 12px; border-bottom:1px solid light-dark(#eeeef1, #3a3a41); font-size:var(--fs-13); }
 .historyRow time { grid-area:1 / 1; padding:10px 0; color:light-dark(#6d6d78, #b5b5bf); font-variant-numeric:tabular-nums; }
 .historyRow>span { grid-area:1 / 2; color:var(--accent); font-weight:700; white-space:nowrap; }

@@ -2,7 +2,7 @@
 
 import { useI18n } from "@moviemo/i18n/client";
 import { createPortal } from "react-dom";
-import { createContext, useContext, useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import styles from "./moviemo.module.css";
 
@@ -17,7 +17,7 @@ export function ModalFooter({ children }: { children: ReactNode }) {
   return target ? createPortal(children, target) : null;
 }
 
-type DialogHistoryKey = "moviemoMovie" | "moviemoLogin";
+type DialogHistoryKey = "moviemoMovie" | "moviemoLogin" | "moviemoCompetition";
 
 export function clearMovieLinkFromWorkspace() {
   const workspaceUrl = new URL(window.location.href);
@@ -28,23 +28,28 @@ export function clearMovieLinkFromWorkspace() {
 }
 
 // A login prompt can sit on top of a movie, which can itself sit on a shared group list.
-function useDialogHistory(key: DialogHistoryKey | undefined, close: () => boolean) {
+function useDialogHistory(key: DialogHistoryKey | undefined, value: string | true, close: () => boolean, restore: () => void) {
   const closeFromBack = useEffectEvent(close);
+  const restoreFromForward = useEffectEvent(restore);
   useEffect(() => {
     if (!key) return;
     const { history, location } = window;
     const hash = location.hash;
     const path = location.pathname;
     const dialogUrl = location.href;
-    const pushDialog = () => history.pushState({ ...history.state, [key]: true }, "", dialogUrl);
-    if (!history.state?.[key]) {
+    const pushDialog = () => history.pushState({ ...history.state, [key]: value, moviemoDialog: key }, "", dialogUrl);
+    if (history.state?.[key] !== value) {
       // Keep the movie URL on the dialog for sign-in and leave a clean page behind it.
       if (key === "moviemoMovie") clearMovieLinkFromWorkspace();
       pushDialog();
     }
 
     const onPopState = (event: PopStateEvent) => {
-      if (location.pathname !== path || location.hash !== hash || event.state?.[key]) return;
+      if (location.pathname !== path || location.hash !== hash) return;
+      if (event.state?.[key] === value) {
+        restoreFromForward();
+        return;
+      }
       // A draft or a save in progress can veto the same close action as Escape.
       if (!closeFromBack()) pushDialog();
     };
@@ -53,11 +58,13 @@ function useDialogHistory(key: DialogHistoryKey | undefined, close: () => boolea
       window.removeEventListener("popstate", onPopState);
       // Rewatching replaces the dialog in the same render and keeps its history entry.
       queueMicrotask(() => {
-        if (location.pathname !== path || location.hash !== hash || !history.state?.[key]) return;
+        if (location.pathname !== path || location.hash !== hash || history.state?.[key] !== value) return;
+        // 아래쪽 명단이 갱신되더라도 위에서 작성 중인 영화 기록의 방문 이력은 유지한다.
+        if (history.state.moviemoDialog && history.state.moviemoDialog !== key) return;
         if (!document.querySelector(`dialog[data-history-key="${key}"]`)) history.back();
       });
     };
-  }, [key]);
+  }, [key, value]);
 }
 
 type ModalProps = {
@@ -68,18 +75,19 @@ type ModalProps = {
   beforeClose?: () => boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
   historyKey?: DialogHistoryKey;
+  historyValue?: string;
   /** Scroll the body independently and reserve a slot for ModalFooter. */
   scrollRef?: RefObject<HTMLDivElement | null>;
 };
 
-export function Modal({ title, children, onClose, wide = false, beforeClose, initialFocusRef, historyKey, scrollRef }: ModalProps) {
+export function Modal({ title, children, onClose, wide = false, beforeClose, initialFocusRef, historyKey, historyValue, scrollRef }: ModalProps) {
   const { t } = useI18n();
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const timer = useRef<number | null>(null);
   const [closing, setClosing] = useState(false);
-  useEffect(() => {
+  const finishClose = useEffectEvent(onClose);
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     const trigger = document.activeElement;
@@ -88,7 +96,6 @@ export function Modal({ title, children, onClose, wide = false, beforeClose, ini
     initialFocus?.focus({ preventScroll: true });
     return () => {
       dialog.close();
-      if (timer.current !== null) window.clearTimeout(timer.current);
       // React can detach the dialog before this cleanup. Only restore focus
       // when it has not already moved to another open dialog or control.
       if (trigger instanceof HTMLElement && trigger.isConnected && document.activeElement === document.body) {
@@ -96,16 +103,25 @@ export function Modal({ title, children, onClose, wide = false, beforeClose, ini
       }
     };
   }, [initialFocusRef]);
-  // Play the slide-down before the parent unmounts the dialog.
+  // 열리는 중에 닫으면 되돌아가는 시간이 짧아진다. 실제 전환이 끝날 때까지만 기다린다.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!closing || !dialog) return;
+    let cancelled = false;
+    const transitions = dialog.getAnimations();
+    void Promise.allSettled(transitions.map(transition => transition.finished)).then(() => {
+      if (!cancelled) finishClose();
+    });
+    return () => { cancelled = true; };
+  }, [closing]);
+
   const close = useCallback(() => {
-    if (timer.current !== null) return true;
+    if (closing) return true;
     if (beforeClose?.() === false) return false;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setClosing(true);
-    timer.current = window.setTimeout(onClose, still ? 0 : 220);
     return true;
-  }, [onClose, beforeClose]);
-  useDialogHistory(historyKey, close);
+  }, [closing, beforeClose]);
+  useDialogHistory(historyKey, historyValue ?? true, close, () => setClosing(false));
   const content = <>
     <div className={styles.grabber} aria-hidden="true" />
     <div className={styles.dialogHead}>

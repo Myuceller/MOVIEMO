@@ -29,13 +29,12 @@ body:has(.spotlight) { overflow-x: clip; }
 .tabLine { position: absolute; bottom: -1px; left: 0; width: 20%; height: 3px; background: var(--foreground); transform: translateX(calc(var(--tab-index) * 100%)); transition: transform .38s var(--ease); }
 .tabContent { overflow-x: clip; }
 .tabPane > section:first-child > .sectionHeading { margin-top: 0; }
-.tabPane[data-dir] { animation: tabIn .38s var(--ease) backwards; }
-.tabPane[data-dir="forward"] { --tab-from: 24px; }
-.tabPane[data-dir="back"] { --tab-from: -24px; }
-/* Films that arrive after the tab has opened fade in instead of popping up. */
-.tabPane .rowItem { animation: rowIn .35s var(--ease) backwards; }
-@keyframes tabIn { from { opacity: 0; transform: translateX(var(--tab-from)); } }
-@keyframes rowIn { from { opacity: 0; } }
+.tabPane[data-dir] { animation: tabIn .24s var(--ease); }
+.tabPane[data-dir="forward"] { --tab-from: 12px; }
+.tabPane[data-dir="back"] { --tab-from: -12px; }
+.tabPane .rowItem { animation: rowIn .2s var(--ease); }
+@keyframes tabIn { from { transform: translateX(var(--tab-from)); } }
+@keyframes rowIn { from { opacity: .8; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) {
   .topStack > *, .tabLine { transition: none; }
   .tabPane[data-dir], .tabPane .rowItem { animation: none; }

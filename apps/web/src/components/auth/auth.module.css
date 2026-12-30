@@ -150,6 +150,10 @@
 .collageColumn:nth-child(even) { margin-top: -38px; }
 .collageColumn:nth-child(3) { margin-top: -14px; }
 .collageColumn > * { display: block; width: 112px; height: 168px; object-fit: cover; border-radius: 4px; background: light-dark(#e4e4ea,#2d2d34); }
+@media (prefers-reduced-motion: no-preference) {
+  .collageColumn > img:not(:first-child) { animation: posterIn .6s var(--ease); }
+}
+@keyframes posterIn { from { opacity: .65; transform: translateY(6px); } }
 /* 3행은 가장 높은 열에서도 318px부터 시작해 모바일 콜라주(최대 300px) 밖이다. */
 @media (width < 900px) {
   .collageColumn > :nth-child(n + 3) { display: none; }
