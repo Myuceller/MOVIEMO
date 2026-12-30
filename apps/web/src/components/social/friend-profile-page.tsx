@@ -145,10 +145,16 @@ function Collection({ userId, profile, collection, onMovie, onBlocked }: {
   const [isListOpen, setIsListOpen] = useState(false);
   const { records } = collection;
   return <>
-    <dl className={styles.stats}>
-      <div><dd>{t("{count}편", { count: profile.ratedCount ?? 0 })}</dd><dt>{t("평가한 영화")}</dt></div>
-      <div><dd>{t("{count}개", { count: profile.reviewCount ?? 0 })}</dd><dt>{t("작성한 리뷰")}</dt></div>
-    </dl>
+    {(profile.ratedCount != null || profile.reviewCount != null) && (
+      <dl className={styles.stats}>
+        {profile.ratedCount != null && (
+          <div><dd>{t("{count}편", { count: profile.ratedCount })}</dd><dt>{t("평가한 영화")}</dt></div>
+        )}
+        {profile.reviewCount != null && (
+          <div><dd>{t("{count}개", { count: profile.reviewCount })}</dd><dt>{t("작성한 리뷰")}</dt></div>
+        )}
+      </dl>
+    )}
     <TasteFacts collection={collection} />
     <section aria-label={t("기록")}>
       <div className={styles.sectionHead}>
@@ -181,7 +187,9 @@ function RecentPosters({ records, onMovie }: { records: SocialRecord[]; onMovie:
     {records.slice(0, RECENT_POSTER_COUNT).map(record => <button
       type="button"
       key={record.id}
-      aria-label={`${record.movie.title} ${record.rating === null ? t("미평가") : t("{rating}점", { rating: record.rating.toFixed(1) })}`}
+      aria-label={record.rating === null
+        ? record.movie.title
+        : t("{title} · {rating}점", { title: record.movie.title, rating: record.rating.toFixed(1) })}
       onClick={() => onMovie(record.movie)}
     >
       <Image src={record.movie.poster} alt="" width={192} height={288} sizes="96px" />
@@ -224,12 +232,21 @@ function RecordRow({ viewerId, record, onMovie, onBlocked }: { viewerId: string;
       <Image src={record.movie.poster} alt="" width={112} height={168} sizes="56px" />
       <span>
         <strong>{record.movie.title}</strong>
-        <small>{record.movie.year ?? t("개봉일 미정")} · <b>{record.rating === null ? t("미평가") : `★ ${record.rating.toFixed(1)}`}</b></small>
+        <small>
+          {record.movie.year ?? t("개봉일 미정")}
+          {record.rating !== null && <> · <b>★ {record.rating.toFixed(1)}</b></>}
+        </small>
       </span>
     </button>
     {hasHiddenReview && <button type="button" className={styles.spoiler} onClick={() => setIsSpoilerShown(true)}>{t("스포일러가 포함된 리뷰 보기")}</button>}
     {record.review !== "" && !hasHiddenReview && <p className={styles.review}>{record.review}</p>}
-    <SafetyActions viewerId={viewerId} label={t("{displayName}님의 {title} 기록", { displayName: record.displayName, title: record.movie.title })}
-      target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }} onBlocked={onBlocked} />
+    {record.review.trim() && (
+      <SafetyActions
+        viewerId={viewerId}
+        label={t("{displayName}님의 {title} 기록", { displayName: record.displayName, title: record.movie.title })}
+        target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }}
+        onBlocked={onBlocked}
+      />
+    )}
   </article>;
 }

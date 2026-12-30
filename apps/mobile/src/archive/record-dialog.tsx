@@ -6,14 +6,13 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Text, TextInput } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { randomUUID } from "expo-crypto";
@@ -79,7 +78,7 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
     return (
       <View style={[styles.field, styles.flex]}>
         <Text style={uiStyles.subheading}>{label}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={label + " " + value}
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={label + " " + value}
           accessibilityState={{ expanded }} style={[uiStyles.input, uiStyles.between, styles.selector]}
           onPress={() => {
             if (key === "date") setMonth((watchedOn || today).slice(0, 7));
@@ -87,7 +86,7 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
           }}>
           <Text style={[styles.date, styles.flex]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
           <Ionicons name={icon} color={expanded ? colors.accentText : colors.text} size={18} />
-        </Pressable>
+        </FeedbackButton>
       </View>
     );
   }
@@ -134,11 +133,11 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
 
   return (
     <View style={styles.field}>
-      <Pressable style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
+      <FeedbackButton style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}>
         <Text style={uiStyles.subheading}>{t("장면을 더 자세히")}</Text>
         <Text style={uiStyles.muted}>{t("선택 사항")} {expanded ? "⌃" : "⌄"}</Text>
-      </Pressable>
+      </FeedbackButton>
       {expanded && <Text style={uiStyles.muted}>{t("음악, 화면, 이야기, 연출을 따로 평가해요.")}</Text>}
       {expanded && themes.map(({ key, label }) => {
         const score = draft.themes[key];
@@ -339,7 +338,7 @@ function RecordEditor({
             <View style={styles.field}>
               <Text style={uiStyles.subheading}>{t("이 영화와의 기록 · {count}회", { count: history.length })}</Text>
               {history.map(log => (
-                <Pressable
+                <FeedbackButton
                   key={log.id}
                   accessibilityRole="button"
                   accessibilityState={{ selected: log.id === original?.id }}
@@ -351,7 +350,7 @@ function RecordEditor({
                     <Text style={styles.date}>{log.rating == null ? t("미평가") : "★ " + log.rating.toFixed(1)}</Text>
                   </View>
                   {!!log.review && <Text style={uiStyles.muted} numberOfLines={1}>{log.spoiler ? t("스포일러 포함") : log.review}</Text>}
-                </Pressable>
+                </FeedbackButton>
               ))}
               {original && <Action secondary label={t("＋ 재관람 기록 추가")} onPress={() => selectEntry(undefined)} />}
             </View>
@@ -536,12 +535,12 @@ export function RecordDialog(props: RecordDialogProps) {
           <View style={[uiStyles.between, styles.header]} accessibilityElementsHidden={showRecordHint}
             importantForAccessibility={showRecordHint ? "no-hide-descendants" : "auto"}>
             <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? t("나의 기록") : movie.title}</Text>
-            <Pressable
+            <FeedbackButton
               disabled={saving} accessibilityRole="button" accessibilityLabel={t("기록 창 닫기")}
               onPress={() => confirmDiscard(onClose)} hitSlop={12}
             >
               <Ionicons name="close" size={28} color={colors.text} />
-            </Pressable>
+            </FeedbackButton>
           </View>
           {renderContent()}
         </KeyboardAvoidingView>

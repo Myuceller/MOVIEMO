@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./typography";
 import { File, Paths } from "expo-file-system";
 import { readRegionPreference } from "./region-preference";
 import { setClientLocale, setClientRegion, useI18n } from "@moviemo/i18n/client";

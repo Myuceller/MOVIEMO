@@ -3,6 +3,7 @@ import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
 import { ApiError } from "@/server/http/errors";
 import { decodePublicFeedCursor, encodePublicFeedCursor, type PublicQuery } from "./public-feed-cursor";
 import { readPublicProfiles } from "./public-profile-stats";
+import { sharedRecordFieldsSql } from "./collection-visibility";
 import { avatarUrl } from "@/server/supabase/storage";
 import { findAchievement } from "@/lib/achievements";
 import type { PublicSocial } from "@/types/public-social";
@@ -43,7 +44,7 @@ export function createPublicReader(getPool: () => DatabasePool = getDatabasePool
         // between these reads. Never include friends-only or private records.
         const { rows } = await client.query<RecordRow>(`SELECT l.id, l.user_id AS "userId", p.display_name AS "displayName",
           p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", m.metadata AS movie,
-          l.rating_tenths / 10.0 AS rating, l.review, l.spoiler,
+          ${sharedRecordFieldsSql("public")},
           to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt"
           FROM moviemo.viewing_logs l JOIN moviemo.profiles p ON p.user_id = l.user_id
           JOIN moviemo.archive_movies m ON m.user_id = l.user_id AND m.movie_id = l.movie_id

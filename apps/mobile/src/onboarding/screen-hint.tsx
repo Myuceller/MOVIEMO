@@ -2,7 +2,8 @@ import { type ReactNode } from "react";
 import Feather from "@expo/vector-icons/Feather";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "../typography";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useI18n } from "@moviemo/i18n/client";
 import { getScreenHint, type ScreenHintStep } from "./hints";
@@ -60,7 +61,7 @@ export function ScreenHint(props: ScreenHintProps) {
             <View style={styles.title}>
               <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} adjustsFontSizeToFit numberOfLines={1}
                 style={[styles.titleText, { fontSize: titleSize }, noteStyle]}>
-                {hint.title} <Text style={styles.accent}>{hint.accent}</Text>
+                {hint.title} <Text style={[styles.accent, noteStyle]}>{hint.accent}</Text>
               </Text>
               <Image accessible={false} source={underline} resizeMode="stretch" style={[styles.underline, isSaveStep && styles.saveUnderline]} />
             </View>

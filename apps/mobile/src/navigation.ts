@@ -1,11 +1,13 @@
+import type { TasteCardBounds } from "./taste-deck-layout";
 import type { BoardDraft } from "./list-model";
 
 export type AppRoutes = {
   Home: {
     tab: "discover" | "diary" | "collection" | "themes" | "friends" | "print";
+    tabDirection?: number;
     collectionFilter?: "all" | "reviews";
   } | undefined;
-  Taste: { insightId?: string };
+  Taste: { insightId?: string; card?: TasteCardBounds };
   Settings: undefined;
   Movies: { query: string; page: number; moviesOnly?: boolean };
   Movie: { id: string };

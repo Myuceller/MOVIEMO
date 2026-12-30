@@ -1,12 +1,14 @@
 "use client";
 
+import { withExpectedSharing } from "@moviemo/domain";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Globe2, Info, LockKeyhole, UsersRound } from "lucide-react";
 import { requestSocial } from "@/lib/api/social";
 import { notifyProfileUpdated } from "@/lib/api/profile";
-import { buildProfileChanges } from "@/lib/profile-settings";
+import { SharedRecordFields } from "@/components/social/shared-record-fields";
+import { buildProfileChanges, type ProfileSettings } from "@/lib/profile-settings";
 import { validateNickname } from "@/lib/profile-name";
 import type { CollectionVisibility, OwnProfile } from "@moviemo/types";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
@@ -21,8 +23,8 @@ const visibilityOptions = [
 
 const visibilityDescriptions: Record<CollectionVisibility, string> = {
   private: defineMessage("내 별점과 리뷰는 나만 볼 수 있어요."),
-  friends: defineMessage("친구만 내 별점과 리뷰를 볼 수 있어요."),
-  public: defineMessage("비회원도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요."),
+  friends: defineMessage("수락한 친구에게 영화 제목과 관람 사실이 공개돼요."),
+  public: defineMessage("로그인하지 않은 사람도 영화 제목과 관람 사실을 볼 수 있어요."),
 };
 const listVisibilityNote = defineMessage("영화 리스트와 티어표는 각각 공개 범위를 설정해요.");
 
@@ -45,7 +47,7 @@ export function SocialSettings({ profile, loading, ...formProps }: SocialSetting
   return <ProfileForm key={profile?.id} profile={profile} {...formProps} />;
 }
 
-type ProfileChanges = Partial<Pick<OwnProfile, "displayName" | "collectionVisibility">>;
+type ProfileChanges = Partial<ProfileSettings>;
 
 function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProps & { profile?: OwnProfile }) {
   const { t } = useI18n();
@@ -55,9 +57,12 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
   const pending = useRef<AbortController | null>(null);
   const name = draft.displayName ?? profile?.displayName ?? "";
   const visibility = draft.collectionVisibility ?? profile?.collectionVisibility;
+  const shareRatings = draft.shareRatings ?? profile?.shareRatings;
+  const shareReviews = draft.shareReviews ?? profile?.shareReviews;
+  const supportsSharing = profile?.shareRatings !== undefined && profile.shareReviews !== undefined;
   const nicknameError = !profile || name === profile.displayName ? undefined : validateNickname(name);
   const changes = profile && visibility
-    ? buildProfileChanges(profile, { displayName: name, collectionVisibility: visibility })
+    ? buildProfileChanges(profile, { displayName: name, collectionVisibility: visibility, shareRatings, shareReviews })
     : null;
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -70,6 +75,8 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
       collectionVisibility: changes.collectionVisibility === profile.collectionVisibility
         ? undefined
         : changes.collectionVisibility,
+      shareRatings: changes.shareRatings === profile.shareRatings ? undefined : changes.shareRatings,
+      shareReviews: changes.shareReviews === profile.shareReviews ? undefined : changes.shareReviews,
     });
     setError("");
     setSaved(false);
@@ -85,7 +92,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
     setSaved(false);
     try {
       const updated = await requestSocial<OwnProfile>(
-        profile.id, "", { method: "PATCH", body: changes }, controller.signal,
+        profile.id, "", { method: "PATCH", body: withExpectedSharing(profile, changes) }, controller.signal,
       );
       if (controller.signal.aborted) return;
       notifyProfileUpdated(updated);
@@ -133,6 +140,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
                 type="radio"
                 name="collectionVisibility"
                 value={value}
+                disabled={!supportsSharing && value !== "private"}
                 checked={visibility === value}
                 onChange={() => editProfile({ ...draft, collectionVisibility: value })}
               />
@@ -142,6 +150,15 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
             </label>
           ))}
         </div>
+        {profile && !supportsSharing && (
+          <p className={styles.help}>{t("서버에서 별점과 리뷰를 따로 설정할 수 없어요. 지금은 나만 보기로만 변경할 수 있어요.")}</p>
+        )}
+        <SharedRecordFields
+          enabled={supportsSharing && visibility !== "private"}
+          shareRatings={shareRatings}
+          shareReviews={shareReviews}
+          onChange={changes => editProfile({ ...draft, ...changes })}
+        />
         <div className={styles.explanation} id="visibility-help">
           <Info size={15} aria-hidden="true" />
           <div className={styles.visibilityDescription}>

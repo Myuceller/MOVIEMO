@@ -3131,5 +3131,17 @@
   "＋ 친구 초대": "＋ Invite friends",
   "＋ 티어 추가": "＋ Add tier",
   "＋ 평가 남기기": "＋ Add rating",
-  "＋ 후보 추가": "＋ Nominate a movie"
+  "＋ 후보 추가": "＋ Nominate a movie",
+  "수락한 친구에게 영화 제목과 관람 사실이 공개돼요.": "Friends you’ve accepted can see which movies you watched.",
+  "로그인하지 않은 사람도 영화 제목과 관람 사실을 볼 수 있어요.": "Anyone can see which movies you watched, even without signing in.",
+  "서버에서 별점과 리뷰를 따로 설정할 수 없어요. 지금은 나만 보기로만 변경할 수 있어요.": "This server doesn’t support separate settings for ratings and reviews yet. For now, you can only switch to Only me.",
+  "별점 공개": "Share ratings",
+  "리뷰 공개": "Share reviews",
+  "{titles} 포스터를 불러오지 못해 제목으로 표시해요.": "Couldn’t load posters for {titles}. Showing titles instead.",
+  "별점과 리뷰 공개": "Ratings and reviews shared",
+  "별점만 공개": "Ratings only",
+  "리뷰만 공개": "Reviews only",
+  "관람 사실만 공개": "Watched movies only",
+  "리뷰 {count}개": "{count} reviews",
+  "다른 기기에서 공개 설정이 바뀌었어요. 다시 불러온 뒤 확인해 주세요.": "Your sharing settings changed on another device. Reload and review them before saving."
 }

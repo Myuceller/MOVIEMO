@@ -1,6 +1,8 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, AppState, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Text } from "./typography";
+import { FeedbackButton } from "./press-feedback";
 import { useFocusEffect } from "@react-navigation/native";
 import Feather from "@expo/vector-icons/Feather";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
@@ -12,6 +14,7 @@ import { useGuide } from "./onboarding";
 import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 import { Avatar } from "./social/ui";
+import { getWorkspaceAccountAction } from "./workspace-account";
 
 interface AccountSummary {
   userId: string;
@@ -21,7 +24,7 @@ interface AccountSummary {
 }
 
 export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
-  const { session } = useAuth();
+  const { session, loading } = useAuth();
   const { revision } = useSocialRefresh();
   const [account, setAccount] = useState<AccountSummary>();
   const { userId, token } = socialViewer(session);
@@ -68,7 +71,13 @@ export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
   }, [origin, token, userId, revision, friendsVisible]));
 
   const current = userId && account?.userId === userId && account.revision === revision ? account : undefined;
-  return { hasSession: !!session, profile: current?.profile, notifications: current?.notifications ?? 0 };
+  const action = getWorkspaceAccountAction({ loading, session });
+  return {
+    action,
+    hasSession: action === "profile",
+    profile: current?.profile,
+    notifications: current?.notifications ?? 0,
+  };
 }
 
 export function GuestNotice() {
@@ -99,13 +108,13 @@ export function Brand({ onPress }: { onPress: () => void }) {
   const styles = useStyles();
   const compact = width <= 400;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t("무비모 홈")} style={styles.brand} onPress={onPress}>
+    <FeedbackButton accessibilityRole="button" accessibilityLabel={t("무비모 홈")} style={styles.brand} onPress={onPress}>
       <View style={[styles.mark, compact && styles.smallMark]}>
         <View style={styles.dots}><View style={styles.dot} /><View style={styles.dot} /></View>
         <View style={styles.dots}><View style={styles.dot} /><View style={styles.dot} /></View>
       </View>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.wordmark, compact && styles.smallTitle]}>{t("무비모")}</Text>
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -127,28 +136,38 @@ export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, 
   const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const compact = width <= 400;
-  const { profile, hasSession } = account;
+  const { action, profile, hasSession } = account;
   return (
     <View style={[styles.header, compact && styles.compact, spotlight && styles.spotlight]}>
       <Brand onPress={onHome} />
-      <Pressable accessibilityRole="button" accessibilityLabel={t("프린트룸")} accessibilityState={{ selected: printing }}
+      <FeedbackButton accessibilityRole="button" accessibilityLabel={t("프린트룸")} accessibilityState={{ selected: printing }}
         style={[styles.circle, spotlight && styles.outline, printing && styles.active]} onPress={onPrint}>
         <Feather name="printer" size={17} color={printing ? colors.onAction : colors.text} />
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={hasSession ? t("영화, 인물, 유저 검색") : t("영화 검색")}
+      </FeedbackButton>
+      <FeedbackButton accessibilityRole="button" accessibilityLabel={hasSession ? t("영화, 인물, 유저 검색") : t("영화 검색")}
         style={[styles.circle, spotlight && styles.outline]} onPress={onSearch}>
         <Feather name="search" size={19} color={colors.text} />
-      </Pressable>
-      {hasSession ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onProfile}>
+      </FeedbackButton>
+      {action === "loading" && (
+        <ActivityIndicator
+          accessibilityLabel={t("불러오는 중")}
+          style={styles.avatar}
+          color={colors.muted}
+        />
+      )}
+      {action === "profile" && (
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onProfile}>
           <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? t("나의 계정")}
             size={38} titleId={profile?.equippedTitle} />
-        </Pressable>
-      ) : (
-        <Pressable accessibilityRole="button" disabled={saving} onPress={openLogin}
+        </FeedbackButton>
+      )}
+      {action === "connect" && (
+        <FeedbackButton accessibilityRole="button" disabled={saving} onPress={openLogin}
           style={[styles.login, compact && styles.smallLogin, saving && styles.busy]}>
-          <Text style={styles.loginText} maxFontSizeMultiplier={1.25}>{t("로그인")}</Text>
-        </Pressable>
+          <Text style={styles.loginText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.25}>
+            {t("계정 연결")}
+          </Text>
+        </FeedbackButton>
       )}
     </View>
   );
@@ -173,7 +192,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   avatar: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   active: { backgroundColor: colors.action },
   login: { minHeight: 44, borderRadius: 26, paddingHorizontal: 22, backgroundColor: colors.action, justifyContent: "center" },
-  smallLogin: { paddingHorizontal: 16 },
+  smallLogin: { paddingHorizontal: 12, maxWidth: 108 },
   loginText: { fontWeight: "700", fontSize: 15, letterSpacing: -0.2, color: colors.onAction },
   busy: { opacity: 0.5 },
   notice: { paddingVertical: 16, paddingHorizontal: 24, backgroundColor: colors.notice },

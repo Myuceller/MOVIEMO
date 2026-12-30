@@ -3,7 +3,8 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useAppearance } from "../appearance";
 import { useCallback, useEffect, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
-import { BackHandler, Image, Pressable, Text, TextInput, View } from "react-native";
+import { BackHandler, Image, Pressable, View } from "react-native";
+import { Text, TextInput } from "../typography";
 import { fromByteArray } from "base64-js";
 import { findAchievement } from "@moviemo/domain";
 import type {

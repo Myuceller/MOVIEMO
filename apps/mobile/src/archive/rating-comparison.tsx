@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { memo, useEffect, useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import type { PersonalArchive } from "@moviemo/types";
 import { createThemedStyles } from "../appearance";
 import { useAuth } from "../auth";

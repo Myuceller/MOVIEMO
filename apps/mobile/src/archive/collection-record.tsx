@@ -1,7 +1,8 @@
 import { formatMonth } from "../language-preference";
 import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import { createThemedStyles, useAppearance } from "../appearance";
 import type { CollectionPageRow } from "./collection-page";
 import { Poster, SkeletonBlock } from "./components";

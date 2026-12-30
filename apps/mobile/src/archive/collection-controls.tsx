@@ -1,7 +1,9 @@
 import { useI18n } from "@moviemo/i18n/client";
 import Feather from "@expo/vector-icons/Feather";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { Text, TextInput } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { sortLabels, type SortOrder } from "./model";
 
@@ -28,13 +30,13 @@ export function CollectionTabs({ onOpenLists, onOpenTiers }: CollectionNavigatio
         {tabs.map(tab => {
           const selected = !tab.onPress;
           return (
-            <Pressable key={tab.label} accessibilityRole="tab" accessibilityState={{ selected }}
+            <FeedbackButton key={tab.label} accessibilityRole="tab" accessibilityState={{ selected }}
               onPress={tab.onPress} style={[styles.tab, selected && styles.currentTab]}>
               {showIcons && <Feather name={tab.icon} size={14} color={selected ? colors.text : colors.muted} />}
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, selected && styles.currentText]}>
                 {tab.label}
               </Text>
-            </Pressable>
+            </FeedbackButton>
           );
         })}
       </View>
@@ -53,10 +55,10 @@ function MenuOption({ label, selected, onSelect }: { label: string; selected: bo
   const { colors } = useAppearance();
   const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} style={styles.option} onPress={onSelect}>
+    <FeedbackButton accessibilityRole="button" accessibilityState={{ selected }} style={styles.option} onPress={onSelect}>
       <Text style={[styles.optionText, selected && styles.selectedOption]}>{label}</Text>
       {selected && <Feather name="check" size={16} color={colors.accentText} />}
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -84,32 +86,32 @@ export function CollectionControls({ filters, repeatCount, onChange }: {
           placeholderTextColor={colors.muted} style={styles.input} returnKeyType="search"
           onChangeText={text => update({ query: text })} onFocus={() => setMenu(null)} />
         {!!query && (
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={() => update({ query: "" })}>
+          <FeedbackButton accessibilityRole="button" hitSlop={6} onPress={() => update({ query: "" })}>
             <Text style={styles.clear}>{t("지우기")}</Text>
-          </Pressable>
+          </FeedbackButton>
         )}
       </View>
       <View style={styles.strip}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("정렬 {order}", { order: t(sortLabels[order]) })}
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("정렬 {order}", { order: t(sortLabels[order]) })}
           accessibilityState={{ expanded: menu === "sort" }}
           style={[styles.dropdown, styles.sort, menu === "sort" && styles.active]}
           onPress={() => setMenu(menu === "sort" ? null : "sort")}>
           <Text style={styles.controlText} numberOfLines={1} adjustsFontSizeToFit>{t(sortLabels[order])}</Text>
           <Feather name={menu === "sort" ? "chevron-up" : "chevron-down"} size={17} color={colors.muted} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: repeatOnly }}
+        </FeedbackButton>
+        <FeedbackButton accessibilityRole="button" accessibilityState={{ selected: repeatOnly }}
           style={[styles.repeat, repeatOnly && styles.active]} onPress={() => update({ repeatOnly: !repeatOnly })}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.controlText, !repeatOnly && styles.inactive]}>
             {t("다시 본 영화 {count}", { count: repeatCount })}
           </Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("한 페이지에 {count}편씩 보기", { count: pageSize })}
+        </FeedbackButton>
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("한 페이지에 {count}편씩 보기", { count: pageSize })}
           accessibilityState={{ expanded: menu === "size" }}
           style={[styles.dropdown, menu === "size" && styles.active]}
           onPress={() => setMenu(menu === "size" ? null : "size")}>
           <Text style={styles.controlText} numberOfLines={1} adjustsFontSizeToFit>{t("{count}편씩", { count: pageSize })}</Text>
           <Feather name={menu === "size" ? "chevron-up" : "chevron-down"} size={17} color={colors.muted} />
-        </Pressable>
+        </FeedbackButton>
       </View>
       {menu && (
         <View style={styles.panel}>

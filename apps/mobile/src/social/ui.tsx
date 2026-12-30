@@ -7,9 +7,11 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppRoutes } from "../navigation";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
-  RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform,
+  RefreshControl, ScrollView, StyleSheet, View,
 } from "react-native";
+import { Text, TextInput } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import type { Movie } from "@moviemo/types";
 export { Avatar } from "./avatar";
 
@@ -97,7 +99,7 @@ interface ButtonProps {
 export function Action({ label, onPress, selected, primary, disabled, quiet }: ButtonProps) {
   const styles = useSocialStyles();
   return (
-    <Pressable
+    <FeedbackButton
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
@@ -108,7 +110,7 @@ export function Action({ label, onPress, selected, primary, disabled, quiet }: B
       ]}
     >
       <Text style={[styles.buttonLabel, quiet && styles.caption, (selected || primary) && styles.light]}>{label}</Text>
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -120,10 +122,10 @@ export function IconButton({ icon, label, onPress }: {
   const styles = useSocialStyles();
   const { colors } = useAppearance();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    <FeedbackButton accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [styles.circleButton, pressed && styles.dim]}>
       <Ionicons name={icon} size={20} color={colors.text} />
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -142,7 +144,7 @@ export function SectionTabs<T extends string>({ labels, selected, onSelect, noti
   return (
     <View accessibilityRole="tablist" style={styles.tabs}>
       {tabs.map(tab => (
-        <Pressable
+        <FeedbackButton
           key={tab}
           accessibilityRole="tab"
           accessibilityLabel={notification?.tab === tab ? labels[tab] + ", " + notification.label : labels[tab]}
@@ -153,7 +155,7 @@ export function SectionTabs<T extends string>({ labels, selected, onSelect, noti
           <Text style={[styles.tabLabel, tabs.length > 2 && { fontSize: 16 }, selected === tab && styles.currentTabLabel]}>
             {labels[tab]}{notification?.tab === tab && <Text style={styles.accent}> •</Text>}
           </Text>
-        </Pressable>
+        </FeedbackButton>
       ))}
     </View>
   );
@@ -198,9 +200,9 @@ export function SearchField({ placeholder, initialQuery = "", onSearch }: {
         onSubmitEditing={submit}
         clearButtonMode="while-editing"
       />
-      <Pressable accessibilityRole="button" onPress={submit} hitSlop={10}>
+      <FeedbackButton accessibilityRole="button" onPress={submit} hitSlop={10}>
         <Text style={styles.label}>{t("검색")}</Text>
-      </Pressable>
+      </FeedbackButton>
     </View>
   );
 }
@@ -230,7 +232,7 @@ export function MovieRow({ movie, onPress, detail }: {
   const { t } = useI18n();
   const styles = useSocialStyles();
   return (
-    <Pressable accessibilityRole="button" style={styles.row} onPress={() => onPress(movie.id)}>
+    <FeedbackButton accessibilityRole="button" style={styles.row} onPress={() => onPress(movie.id)}>
       {movie.poster?.startsWith("https://") && (
         <Image style={styles.poster} source={{ uri: movie.poster }} />
       )}
@@ -239,7 +241,7 @@ export function MovieRow({ movie, onPress, detail }: {
         <Text style={styles.caption}>{[movie.year, ...movie.genres.map(genre => t(genre))].filter(Boolean).join(" · ")}</Text>
         {!!detail && <Text style={styles.accent}>{detail}</Text>}
       </View>
-    </Pressable>
+    </FeedbackButton>
   );
 }
 

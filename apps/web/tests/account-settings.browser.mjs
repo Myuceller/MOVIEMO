@@ -30,7 +30,7 @@ const safetySection = '[aria-labelledby="safety-heading"]';
 function createSettingsFixture() {
   const profile = {
     id: user.id, displayName: "주말 관객", avatarUrl: null,
-    equippedTitle: "first-seat", collectionVisibility: "friends",
+    equippedTitle: "first-seat", collectionVisibility: "friends", shareRatings: true, shareReviews: true,
   };
   const patches = [];
   const unblocks = [];
@@ -96,7 +96,13 @@ function createSettingsFixture() {
         if (changes.displayName === duplicateName) {
           return json({ error: { code: "NICKNAME_TAKEN", message: duplicateMessage } }, 409);
         }
-        Object.assign(profile, changes);
+        const { expectedSharing, ...fields } = changes;
+        if (expectedSharing) {
+          for (const [field, value] of Object.entries(expectedSharing)) {
+            assert.equal(profile[field], value);
+          }
+        }
+        Object.assign(profile, fields);
         return json(profile);
       }
       case "GET /api/reports":
@@ -157,10 +163,31 @@ async function checkProfileChanges(page, fixture) {
   assert.deepEqual(fixture.patches, [{ displayName: savedName }]);
   assert.ok(await page.$(`${visibilityInput}[value="private"]:checked`));
 
+  const reviews = 'input[name="shareReviews"]';
+  const ratings = 'input[name="shareRatings"]';
+  assert.ok(await page.$(reviews + ":disabled:not(:checked)"));
   await page.click(`label:has(${visibilityInput}[value="friends"])`);
+  await page.click(reviews);
+  assert.equal(fixture.patches.length, 1, "공개할 항목 선택 중에는 저장하지 않는다.");
   await submitProfile(page);
   await waitForSavedProfile(page);
-  assert.deepEqual(fixture.patches[1], { collectionVisibility: "friends" });
+  const ratingsOnly = {
+    collectionVisibility: "friends", shareReviews: false,
+    expectedSharing: { collectionVisibility: "private", shareRatings: true, shareReviews: true },
+  };
+  assert.deepEqual(fixture.patches[1], ratingsOnly);
+  assert.ok(await page.$(ratings + ":checked"));
+  assert.ok(await page.$(reviews + ":not(:checked)"));
+
+  await page.click(ratings);
+  await page.click(reviews);
+  await submitProfile(page);
+  await waitForSavedProfile(page);
+  const reviewsOnly = {
+    shareRatings: false, shareReviews: true,
+    expectedSharing: { collectionVisibility: "friends", shareRatings: true, shareReviews: false },
+  };
+  assert.deepEqual(fixture.patches[2], reviewsOnly);
 
   await editNickname(page, duplicateName);
   await submitProfile(page);
@@ -174,7 +201,7 @@ async function checkProfileChanges(page, fixture) {
   await page.waitForFunction((selector, expected) => document.querySelector(selector).value === expected, {}, nameInput, savedName);
   assert.ok(await page.$(`${visibilityInput}[value="friends"]:checked`));
   assert.deepEqual(fixture.patches, [
-    { displayName: savedName }, { collectionVisibility: "friends" }, { displayName: duplicateName },
+    { displayName: savedName }, ratingsOnly, reviewsOnly, { displayName: duplicateName },
   ]);
 }
 
@@ -366,7 +393,7 @@ async function checkAccountSettings(page, width) {
   await checkPasswordReset(page, fixture);
   await checkAppearance(page);
   await checkWidth(page, width);
-  assert.equal(fixture.patches.length, 3, "취소와 화면 설정 변경은 프로필을 저장하지 않는다.");
+  assert.equal(fixture.patches.length, 4, "취소와 화면 설정 변경은 프로필을 저장하지 않는다.");
   await checkAccountNavigation(page);
   assert.deepEqual(fixture.unexpectedRequests, []);
   assert.deepEqual(errors, []);

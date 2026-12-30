@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
-import { Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
+import { Text } from "../typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { SocialRecord } from "@moviemo/types";
 import { useAppearance } from "../appearance";
@@ -44,10 +45,12 @@ export function Review({ record, onProfile }: {
         <View style={styles.grow}>
           <Text style={[styles.title, { fontSize: 17 }]}>{record.movie.title}</Text>
           <Text style={styles.caption}>{record.movie.year ?? t("개봉일 미정")}</Text>
-          <View style={[styles.row, { gap: 4 }]}>
-            <Ionicons name="star" color={colors.accent} size={14} />
-            <Text style={styles.label}>{record.rating === null ? t("미평가") : record.rating.toFixed(1)}</Text>
-          </View>
+          {record.rating != null && (
+            <View style={[styles.row, { gap: 4 }]}>
+              <Ionicons name="star" color={colors.accent} size={14} />
+              <Text style={styles.label}>{record.rating.toFixed(1)}</Text>
+            </View>
+          )}
         </View>
       </Pressable>
       {!!record.review && (
@@ -57,7 +60,9 @@ export function Review({ record, onProfile }: {
       )}
       <SafetyActions
         name={record.displayName}
-        target={{ targetType: "review", targetUserId: record.userId, targetId: record.id }}
+        target={record.review
+          ? { targetType: "review", targetUserId: record.userId, targetId: record.id }
+          : { targetType: "profile", targetUserId: record.userId }}
       />
     </View>
   );

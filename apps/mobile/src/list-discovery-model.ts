@@ -1,7 +1,7 @@
 import { getTranslator, type Translator } from "@moviemo/i18n";
 import type { ArchiveLog, DiscoveryList, DiscoveryListItem, DiscoveryOverview, FilmList, TierList } from "@moviemo/types";
 import { requestJson } from "./native-api";
-import { listPreview } from "./discovery-model";
+import { listPreview, watchedPercent } from "./discovery-model";
 
 export const discoveryPath = "/api/list-discovery";
 
@@ -45,6 +45,26 @@ export function setListExposure(
 }
 
 export type ListSection = "award" | "director" | "members" | "saved" | "recommended";
+export type BrowserSection = ListSection | "all" | "mine";
+
+interface ListViewer {
+  userId: string | null;
+  isMember: boolean;
+}
+
+export function listSectionNeedsAccount(viewer: ListViewer, section: BrowserSection) {
+  if (section === "recommended") return !viewer.userId;
+  return !viewer.isMember && (section === "mine" || section === "saved");
+}
+
+export function getListProgress(viewer: ListViewer, list: DiscoveryList) {
+  // 기기 기록은 서버로 보내지 않으므로 목록의 0편을 실제 관람 수로 표시하지 않는다.
+  if (!viewer.userId) return null;
+  return {
+    watchedCount: list.watchedCount,
+    percentage: watchedPercent(list.watchedCount, list.itemCount),
+  };
+}
 
 export function listsForSection(overview: DiscoveryOverview, section: ListSection) {
   if (section === "award" || section === "director") {

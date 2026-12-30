@@ -58,7 +58,7 @@ function archiveWithLogs(logs: ViewingLog[]): PersonalArchive {
 test("평가 편수는 영화별 최근 별점으로, 리뷰 수는 재관람을 포함한 감상 각각으로 계산한다", async t => {
   const { archive, readFeed } = await createStatsDatabase(t);
   const userId = "rewatcher";
-  await saveSocialProfile(userId, "재관람 관객", "public");
+  await saveSocialProfile(userId, { displayName: "재관람 관객", collectionVisibility: "public" });
   async function checkCounts(ratedCount: number, reviewCount: number) {
     const { profiles } = await readFeed({ q: "", profile: userId });
     assert.deepEqual(profiles, [{ id: userId, displayName: "재관람 관객", ratedCount, reviewCount }]);
@@ -102,17 +102,17 @@ test("닉네임과 공개 설정을 반영하고 탈퇴 후 같은 ID로 재가�
   await archive.write(userId, { revision: 0, archive: archiveWithLogs([viewingLog("old", 5, "첫 계정 감상")]) });
   assert.deepEqual((await readFeed({ q: "" })).profiles, []);
   await assert.rejects(publicProfile(), notFound);
-  await saveSocialProfile(userId, "OldName", "public");
+  await saveSocialProfile(userId, { displayName: "OldName", collectionVisibility: "public" });
   assert.deepEqual((await readFeed({ q: "oldname" })).profiles, [
     { id: userId, displayName: "OldName", ratedCount: 1, reviewCount: 1 },
   ]);
-  await saveSocialProfile(userId, "NewName", "friends");
+  await saveSocialProfile(userId, { displayName: "NewName", collectionVisibility: "friends" });
   await assert.rejects(publicProfile(), notFound);
   const friendsOnly = await readFeed({ q: "NewName" });
   assert.deepEqual(friendsOnly.profiles, []);
   assert.deepEqual(friendsOnly.records, []);
 
-  await saveSocialProfile(userId, "NewName", "public");
+  await saveSocialProfile(userId, { displayName: "NewName", collectionVisibility: "public" });
   assert.deepEqual((await readFeed({ q: "oldname" })).profiles, []);
   assert.deepEqual((await publicProfile()).profiles, [
     { id: userId, displayName: "NewName", ratedCount: 1, reviewCount: 1 },
@@ -125,11 +125,11 @@ test("닉네임과 공개 설정을 반영하고 탈퇴 후 같은 ID로 재가�
   assert.equal((await readFeed({ q: "NewName" })).profiles[0].ratedCount, 1);
   await deleteAccountData(pool, userId);
   await assert.rejects(publicProfile(), notFound);
-  await saveSocialProfile(userId, "NewName", "private");
+  await saveSocialProfile(userId, { displayName: "NewName", collectionVisibility: "private" });
   await archive.write(userId, { revision: 0, archive: archiveWithLogs([viewingLog("new", null, "")]) });
   await setOwnerTimestamp("2026-12-01T00:00:00.123457Z");
   await assert.rejects(publicProfile(), notFound);
-  await saveSocialProfile(userId, "NewName", "public");
+  await saveSocialProfile(userId, { displayName: "NewName", collectionVisibility: "public" });
   const rejoined = await publicProfile();
   assert.deepEqual(rejoined.profiles, [
     { id: userId, displayName: "NewName", ratedCount: 0, reviewCount: 0 },
@@ -141,7 +141,7 @@ test("닉네임과 공개 설정을 반영하고 탈퇴 후 같은 ID로 재가�
 test("다음 쪽에서도 공개 프로필 열 명의 최신 통계를 제공하고 나머지 공개 회원의 기록도 표시한다", async t => {
   const { archive, readFeed } = await createStatsDatabase(t);
   const userIds = Array.from({ length: 12 }, (_, index) => "member-" + String(index).padStart(2, "0"));
-  for (const userId of userIds) await saveSocialProfile(userId, userId, "public");
+  for (const userId of userIds) await saveSocialProfile(userId, { displayName: userId, collectionVisibility: "public" });
   const userId = userIds[0];
   const logs = Array.from({ length: 11 }, (_, index) => ({
     ...viewingLog("log-" + index, index === 10 ? 5 : null, index === 0 ? "첫 감상" : ""),
@@ -178,7 +178,7 @@ test("DB 풀이 바뀌면 회원 ID와 아카이브 버전이 같아도 각 DB�
     await t.test(fixture.label, async subtest => {
       const { database, pool, archive } = await createStatsDatabase(subtest);
       activePool = pool;
-      await saveSocialProfile(userId, "관객", "public");
+      await saveSocialProfile(userId, { displayName: "관객", collectionVisibility: "public" });
       await archive.write(userId, { revision: 0, archive: archiveWithLogs([fixture.log]) });
       await database.query("UPDATE moviemo.archive_owners SET updated_at = '2026-12-01T00:00:00.123456Z' WHERE user_id = $1", [userId]);
       const { profiles } = await readFeed({ q: "", profile: userId });

@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ArchiveLog, Movie } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "../appearance";

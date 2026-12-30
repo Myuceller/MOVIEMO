@@ -13,10 +13,22 @@ const querySchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
   profile: id.optional(),
 }).strict();
-const profileSchema = z.strictObject({
+const sharingSchema = z.strictObject({
+  collectionVisibility: z.enum(["private", "friends", "public"]),
+  shareRatings: z.boolean(),
+  shareReviews: z.boolean(),
+});
+const profileSchema = sharingSchema.partial().extend({
   displayName: z.string().trim().min(1).max(30).refine(value => !validateNickname(value)).optional(),
-  collectionVisibility: z.enum(["private", "friends", "public"]).optional(),
-}).refine(changes => changes.displayName !== undefined || changes.collectionVisibility !== undefined);
+  expectedSharing: sharingSchema.optional(),
+}).refine(changes => {
+  // 구버전은 닉네임과 공개 대상만 보낸다. 항목별 설정으로 공개를 넓힐 때는 확인한 원본도 받는다.
+  const changesFields = changes.shareRatings !== undefined || changes.shareReviews !== undefined;
+  if (!changesFields) return changes.displayName !== undefined || changes.collectionVisibility !== undefined;
+  const canExpandSharing = changes.shareRatings || changes.shareReviews
+    || changes.collectionVisibility === "friends" || changes.collectionVisibility === "public";
+  return !canExpandSharing || changes.expectedSharing !== undefined;
+});
 const friendshipSchema = z.object({ userId: id, action: z.enum(["request", "accept", "decline", "cancel", "remove"]) }).strict();
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 
@@ -56,11 +68,11 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const user = await authenticateMemberOrGuest(request);
-    const { displayName, collectionVisibility } = await readBody(request, profileSchema);
-    if (displayName !== undefined) {
-      requireShareableText(displayName);
+    const changes = await readBody(request, profileSchema);
+    if (changes.displayName !== undefined) {
+      requireShareableText(changes.displayName);
     }
-    const profile = await saveSocialProfile(user, displayName, collectionVisibility);
+    const profile = await saveSocialProfile(user, changes);
     return Response.json(profile, { headers });
   } catch (error) {
     return errorResponse(error);

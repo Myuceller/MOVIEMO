@@ -23,6 +23,7 @@ async function inspectReport(client: DatabaseClient, id: string) {
      JOIN moviemo.profiles p ON p.user_id = r.target_user_id
      LEFT JOIN moviemo.viewing_logs v ON r.target_type = 'review'
        AND v.user_id = r.target_user_id AND v.id = r.target_id AND p.collection_visibility <> 'private'
+       AND p.share_reviews
      LEFT JOIN moviemo.group_shares s ON s.id = CASE WHEN r.target_type = 'group_post' THEN r.target_id::uuid END
        AND s.author_id = r.target_user_id
      LEFT JOIN moviemo.film_lists l ON l.id = s.list_id AND l.owner_id = s.author_id AND ${CAN_SHARE_LIST_WITH_GROUP_SQL}

@@ -1,7 +1,9 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useState, type ComponentProps } from "react";
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -40,12 +42,12 @@ function Row({ icon, label, onPress, disabled, destructive }: RowProps) {
   const { colors } = useAppearance();
   const color = destructive ? colors.error : colors.text;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+    <FeedbackButton accessibilityRole="button" onPress={onPress} disabled={disabled}
       style={({ pressed }) => [styles.row, (pressed || disabled) && styles.dim]}>
       <Ionicons name={icon} color={color} size={21} />
       <Text style={[styles.label, { color }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -102,10 +104,10 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
           <Text style={styles.heading}>{t("화면 모드")}</Text>
           <View style={styles.modes} accessibilityRole="radiogroup">
             {appearanceModes.map(option => (
-              <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: mode === option }}
+              <FeedbackButton key={option} accessibilityRole="radio" accessibilityState={{ checked: mode === option }}
                 style={[styles.mode, mode === option && styles.active]} onPress={() => setMode(option)}>
                 <Text style={[styles.modeText, mode === option && styles.selected]}>{t(modeNames[option])}</Text>
-              </Pressable>
+              </FeedbackButton>
             ))}
           </View>
           <Text style={styles.heading}>{t("계정과 기록")}</Text>

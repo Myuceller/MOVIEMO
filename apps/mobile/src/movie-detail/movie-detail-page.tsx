@@ -5,10 +5,10 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Text } from "../typography";
 import { loadMovieDetail } from "../movie-data";
 import type { MovieDetail } from "@moviemo/types";
 import { useArchive } from "../archive/context";

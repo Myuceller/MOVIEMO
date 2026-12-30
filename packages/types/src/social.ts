@@ -5,6 +5,9 @@ export interface OwnProfile {
   id: string;
   displayName: string;
   collectionVisibility: CollectionVisibility;
+  /** 항목별 공개 설정을 지원하는 서버가 본인 프로필에 반환한다. */
+  shareRatings?: boolean;
+  shareReviews?: boolean;
   avatarUrl: string | null;
   equippedTitle: string;
 }

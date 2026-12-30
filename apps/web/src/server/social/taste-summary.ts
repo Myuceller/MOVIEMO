@@ -1,5 +1,6 @@
 import type { DatabaseClient } from "@/server/db/pool";
 import type { SocialTasteSummary } from "@moviemo/types";
+import { CAN_VIEW_COLLECTION_SQL, CAN_VIEW_RATINGS_SQL } from "./collection-visibility";
 
 const FAVOURITE_GENRE_COUNT = 2;
 
@@ -20,12 +21,17 @@ export async function readTasteSummary(
   client: DatabaseClient,
   viewerId: string,
   profileId: string,
-): Promise<SocialTasteSummary> {
+): Promise<SocialTasteSummary | null> {
   const { rows: [row] } = await client.query<TasteRow>(`
-    WITH latest AS (
-      SELECT DISTINCT ON (movie_id) movie_id, rating_tenths, created_at
-      FROM moviemo.viewing_logs WHERE user_id = $2
-      ORDER BY movie_id, created_at DESC, position DESC
+    WITH visible_profile AS (
+      SELECT p.user_id, ${CAN_VIEW_RATINGS_SQL} AS show_ratings
+      FROM moviemo.profiles p WHERE p.user_id = $2
+        AND ${CAN_VIEW_COLLECTION_SQL} AND NOT moviemo.members_blocked($1, p.user_id)
+    ), latest AS (
+      SELECT DISTINCT ON (l.movie_id) l.movie_id,
+             CASE WHEN p.show_ratings THEN l.rating_tenths END AS rating_tenths, l.created_at
+      FROM moviemo.viewing_logs l JOIN visible_profile p ON p.user_id = l.user_id
+      ORDER BY l.movie_id, l.created_at DESC, l.position DESC
     ), genre_counts AS (
       SELECT genre, count(*) AS films FROM latest
         JOIN moviemo.archive_movies m ON m.user_id = $2 AND m.movie_id = latest.movie_id,
@@ -44,7 +50,7 @@ export async function readTasteSummary(
         JOIN moviemo.viewing_logs theirs ON theirs.movie_id = own.movie_id AND theirs.user_id = $2
         WHERE own.user_id = $1
       ) END AS "sharedCount"
-    FROM (SELECT 1) one
+    FROM visible_profile
     LEFT JOIN LATERAL (
       SELECT m.metadata->>'title' AS title, (latest.rating_tenths / 10.0)::text AS rating
       FROM latest JOIN moviemo.archive_movies m ON m.user_id = $2 AND m.movie_id = latest.movie_id
@@ -52,6 +58,7 @@ export async function readTasteSummary(
       ORDER BY latest.rating_tenths DESC, latest.created_at DESC LIMIT 1
     ) top ON TRUE`, [viewerId, profileId, FAVOURITE_GENRE_COUNT]);
 
+  if (!row) return null;
   return {
     favouriteGenres: row.genres ?? [],
     averageRating: row.averageRating === null ? null : Number(row.averageRating),

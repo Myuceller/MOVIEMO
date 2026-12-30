@@ -138,6 +138,9 @@ test("신고 접수와 제재를 가짜 인증 서버와 격리된 DB로 검증�
       UPDATE moviemo.group_members SET status = 'member';
     `);
     assert.equal((await report({ ...review, targetUserId: "other" })).status, 404);
+    await db.exec("UPDATE moviemo.profiles SET share_reviews = false WHERE user_id = 'author'");
+    assert.equal((await report(review)).status, 404);
+    await db.exec("UPDATE moviemo.profiles SET share_reviews = true WHERE user_id = 'author'");
     const created = await report(review);
     assert.equal(created.status, 201);
     const { id } = await created.json();
@@ -154,6 +157,9 @@ test("신고 접수와 제재를 가짜 인증 서버와 격리된 DB로 검증�
     await assert.rejects(runModerationCommand(pool, undefined, ["pending"]));
     await assert.rejects(moderate("dismiss", id));
     assert.match(JSON.stringify(await moderate("inspect", id)), /영화 감상/);
+    await db.exec("UPDATE moviemo.profiles SET share_reviews = false WHERE user_id = 'author'");
+    assert.doesNotMatch(JSON.stringify(await moderate("inspect", id)), /영화 감상/);
+    await db.exec("UPDATE moviemo.profiles SET share_reviews = true WHERE user_id = 'author'");
     await moderate("dismiss", id, "--apply");
     await assert.rejects(moderate("restrict", id, "--apply"));
     const closed = await db.query("SELECT status, details FROM moviemo.member_reports WHERE id = $1", [id]);

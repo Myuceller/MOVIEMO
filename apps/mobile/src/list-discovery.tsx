@@ -1,6 +1,8 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, FlatList, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { Alert, FlatList, ScrollView, View, useWindowDimensions } from "react-native";
+import { Text } from "./typography";
+import { FeedbackButton } from "./press-feedback";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type {
   AwardCompetition, DiscoveryList, DiscoveryListDetail, DiscoveryListItem, FilmList,
@@ -166,10 +168,10 @@ interface ListDetailProps extends DetailProps {
 
 function ListDetail({ list, onCategory, options, onChange }: ListDetailProps) {
   const styles = useSocialStyles();
-  const { isMember } = useAccount();
+  const { userId } = useAccount();
   const { archive } = useArchive();
   const { t } = useI18n();
-  const items = isMember ? list.items : withDeviceViewings(list.items, archive.logs);
+  const items = userId ? list.items : withDeviceViewings(list.items, archive.logs);
   const { watched, decades, matchingCount, pageItems, page, totalPages } = discoveryMoviePage(items, options);
   const posters = options.layout === "poster";
   const pagination = totalPages > 1 ? (
@@ -255,11 +257,11 @@ function PageControls({ page, total, onSelect }: { page: number; total: number; 
       <ScrollView horizontal contentContainerStyle={styles.row} showsHorizontalScrollIndicator={false}
         contentOffset={{ x: Math.max(0, page - 2) * (buttonWidth + styles.row.gap), y: 0 }}>
         {Array.from({ length: total }, (_, index) => (
-          <Pressable key={index} accessibilityLabel={t("{page}쪽", { page: index + 1 })} accessibilityRole="button"
+          <FeedbackButton key={index} accessibilityLabel={t("{page}쪽", { page: index + 1 })} accessibilityRole="button"
             accessibilityState={{ selected: page === index + 1 }} onPress={() => onSelect(index + 1)}
             style={[styles.button, { width: buttonWidth, paddingHorizontal: 4 }, page === index + 1 && styles.active]}>
             <Text style={[styles.buttonLabel, page === index + 1 && styles.light]}>{index + 1}</Text>
-          </Pressable>
+          </FeedbackButton>
         ))}
       </ScrollView>
       <Action label={t("다음")} disabled={page === total} onPress={() => onSelect(page + 1)} />
@@ -284,11 +286,11 @@ function DiscoveryMovie({ item, list, poster }: { item: DiscoveryListItem; list:
   return (
     <View style={[styles.card, poster && { flex: 1, maxWidth: "49%", padding: 10 }]}>
       {poster ? (
-        <Pressable style={styles.stack} accessibilityRole="button" onPress={() => onMovie(item.movie.id)}>
+        <FeedbackButton style={styles.stack} accessibilityRole="button" onPress={() => onMovie(item.movie.id)}>
           <Poster movie={item.movie} origin={origin} style={{ width: "100%" }} />
           <Text style={styles.label}>{item.movie.title}</Text>
           {!!detail && <Text style={styles.caption}>{detail}</Text>}
-        </Pressable>
+        </FeedbackButton>
       ) : <MovieRow movie={item.movie} onPress={onMovie} detail={detail} />}
       {!!item.note && <Text style={styles.note}>{item.note}</Text>}
       <View style={styles.wrap}>

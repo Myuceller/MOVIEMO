@@ -1,7 +1,8 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Image, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Image, Modal, Pressable, View } from "react-native";
+import { Text, TextInput } from "../typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";

@@ -2,11 +2,13 @@ import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
 import { useRef, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { MoviePicker } from "../catalog";
 import { ArchiveEmpty } from "./archive-heading";
-import { Poster } from "./components";
+import { ArchivePoster } from "./archive-poster";
 import { useArchive } from "./context";
 import { seoulDate } from "./model";
 
@@ -52,15 +54,15 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
   return (
     <Modal visible={visible} transparent animationType="fade" onDismiss={Platform.OS === "ios" ? finishDismissal : undefined} onRequestClose={() => dismiss()}>
       <View style={styles.backdrop}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("닫기")} style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("닫기")} style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">
               {selection.pickingMovie ? t("영화 선택") : t("{date}의 장면", { date: dateLabel })}
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("닫기")} style={styles.close} onPress={() => dismiss()}>
+            <FeedbackButton accessibilityRole="button" accessibilityLabel={t("닫기")} style={styles.close} onPress={() => dismiss()}>
               <Ionicons name="close" size={22} color={colors.text} />
-            </Pressable>
+            </FeedbackButton>
           </View>
           <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {selection.pickingMovie ? (
@@ -76,9 +78,9 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
                   const isCover = coverId === log.id;
                   return (
                     <View key={log.id} style={styles.row}>
-                      <Pressable style={styles.record} accessibilityRole="button"
+                      <FeedbackButton style={styles.record} accessibilityRole="button"
                         onPress={() => dismiss(() => openMovie(movie, log))}>
-                        <Poster movie={movie} origin={origin} style={styles.poster} />
+                        <ArchivePoster movie={movie} origin={origin} style={styles.poster} />
                         <View style={styles.details}>
                           <Text style={styles.movie}>{movie.title}</Text>
                           <Text style={styles.rating}>★ {log.rating?.toFixed(1) ?? t("미평가")}</Text>
@@ -86,23 +88,23 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
                             {log.spoiler && log.review ? t("스포일러가 포함된 감상") : log.review || t("아직 남긴 리뷰가 없어요.")}
                           </Text>
                         </View>
-                      </Pressable>
+                      </FeedbackButton>
                       {entries.length > 1 && onCover && (
-                        <Pressable accessibilityRole="radio" accessibilityState={{ checked: isCover }}
+                        <FeedbackButton accessibilityRole="radio" accessibilityState={{ checked: isCover }}
                           accessibilityLabel={t("{title} 대표 포스터로 설정", { title: movie.title })} hitSlop={6}
                           style={[styles.cover, isCover && styles.selected]}
                           onPress={() => onCover(day, log.id)}>
                           <Text style={[styles.choice, isCover && styles.chosen]}>{isCover ? t("표시중") : t("표시")}</Text>
-                        </Pressable>
+                        </FeedbackButton>
                       )}
                     </View>
                   );
                 })}
-                <Pressable accessibilityRole="button" disabled={future} accessibilityState={{ disabled: future }}
+                <FeedbackButton accessibilityRole="button" disabled={future} accessibilityState={{ disabled: future }}
                   style={[styles.add, future && styles.disabled]} onPress={() => onChange({ day, pickingMovie: true })}>
                   <Ionicons name="add" size={18} color={colors.onAction} />
                   <Text style={styles.actionText}>{future ? t("관람 후에 기록할 수 있어요") : t("이 날짜에 영화 기록")}</Text>
-                </Pressable>
+                </FeedbackButton>
               </>
             )}
           </ScrollView>

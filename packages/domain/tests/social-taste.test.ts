@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getProfileTasteFacts } from "../src/social-taste";
+import { describeSharedCounts, getProfileTasteFacts } from "../src/social-taste";
+
+test("공개 프로필의 호환용 0건과 친구 목록의 숨김 표시는 같은 문구를 쓴다", () => {
+  const ratingsOnly = { ratedCount: 0, reviewCount: 0, shareReviews: false };
+  assert.equal(describeSharedCounts(ratingsOnly), "평가 0편");
+  assert.equal(describeSharedCounts({ ratedCount: 0, reviewCount: null }), "평가 0편");
+  assert.equal(describeSharedCounts({ ratedCount: 0, shareRatings: false, reviewCount: 1 }), "리뷰 1개");
+  assert.equal(describeSharedCounts({ ...ratingsOnly, shareRatings: false }), "관람 사실만 공개");
+});
 
 const profile = { canViewCollection: true };
 const taste = {
