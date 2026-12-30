@@ -1,3 +1,4 @@
+import { MOBILE_APP_ID } from "@moviemo/types";
 import { defineMessage, getTranslator } from "@moviemo/i18n";
 import { getClientLocale } from "@moviemo/i18n/store";
 import { signupDocuments } from "@moviemo/domain/signup-documents";
@@ -81,7 +82,12 @@ export async function withdrawMember(
   if (appleAuthorizationCode === null) return "cancelled";
   const result = await requestJson<{ status: string } | undefined>(origin, "/api/account", member.access_token, {
     method: "DELETE",
-    body: { expectedUserId: member.user.id, confirmation: withdrawalPhrase, appleAuthorizationCode },
+    body: {
+      expectedUserId: member.user.id,
+      confirmation: withdrawalPhrase,
+      appleAuthorizationCode,
+      appleBundleId: appleAuthorizationCode ? MOBILE_APP_ID : undefined,
+    },
   });
   if (result === undefined) return "deleted";
   if (result?.status === "cleanup_pending") return "cleanup_pending";

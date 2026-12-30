@@ -1,3 +1,4 @@
+import { MOBILE_AUTH_CALLBACK, MOBILE_AUTH_STATE_PARAM } from "@moviemo/types";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { needsSignupConsent, type SignupConsent } from "@/lib/signup-policy";
 import { takeSocialSignupConsent } from "./signup-intent";
@@ -18,11 +19,13 @@ const expiredLinkCodes = new Set(["otp_expired", "flow_state_expired"]);
 
 // PKCE 인증 코드는 요청을 시작한 앱에서만 교환한다. 임의의 복귀 주소나 토큰은 전달하지 않는다.
 function mobileLoginReturn(url: URL, fragment: URLSearchParams): AuthReturnResult {
-  const state = fragment.get("app_state");
+  // 구버전은 app_state만 보낸다. 요청에서 주소를 받지 않고 각 앱의 고정 스킴만 사용한다.
+  const isLegacyApp = fragment.has("app_state");
+  const state = fragment.get(isLegacyApp ? "app_state" : MOBILE_AUTH_STATE_PARAM);
   if (url.pathname !== "/auth/callback" || fragment.size !== 1 || !state || !/^[a-f0-9]{32}$/.test(state)) {
     return { status: "failed", message: invalidLinkMessage, retryHref: "/login" };
   }
-  const callback = new URL("com.myuceller.scenelog://auth/callback");
+  const callback = new URL(isLegacyApp ? "com.myuceller.scenelog://auth/callback" : MOBILE_AUTH_CALLBACK);
   callback.searchParams.set("state", state);
   const code = url.searchParams.get("code");
   if (url.searchParams.size === 1 && code && /^[A-Za-z0-9_-]{16,256}$/.test(code)) {
@@ -39,7 +42,9 @@ export async function completeAuthReturn(
   exchangeCode: ExchangeCode,
 ): Promise<AuthReturnResult> {
   const fragment = new URLSearchParams(url.hash.slice(1));
-  if (!resetPassword && fragment.has("app_state")) return mobileLoginReturn(url, fragment);
+  if (!resetPassword && (fragment.has(MOBILE_AUTH_STATE_PARAM) || fragment.has("app_state"))) {
+    return mobileLoginReturn(url, fragment);
+  }
   const destination = safeAuthReturnPath(resetPassword ? null : fragment.get("next"));
   const retryHref = loginHref(destination);
   const consent = resetPassword ? undefined : takeSocialSignupConsent(fragment.get("signup"));

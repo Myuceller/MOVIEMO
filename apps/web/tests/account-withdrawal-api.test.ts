@@ -170,7 +170,7 @@ test("Apple 연결 계정도 인증 코드를 보내지 않는 기존 앱에서�
 test("탈퇴할 회원과 Apple 계정이 일치하고 연결이 해제된 후에만 인증과 기록을 삭제한다", async t => {
   const apple = await createAppleServer();
   const { db, pool, withdraw, state, actions, owners } = await setupWithdrawal(t, apple);
-  const body = { ...confirmation, appleAuthorizationCode };
+  const body = { ...confirmation, appleAuthorizationCode, appleBundleId: "com.myuceller.moviemo" };
 
   async function expectFailure(code: string, expectedActions: string[]) {
     const response = await withdraw(withdrawalRequest(body));
@@ -182,6 +182,9 @@ test("탈퇴할 회원과 Apple 계정이 일치하고 연결이 해제된 후�
     assert.equal((await owners()).length, 2);
   }
 
+  const unknownClient = await withdraw(withdrawalRequest({ ...body, appleBundleId: "other-app" }));
+  assert.equal(unknownClient.status, 400);
+  assert.deepEqual(actions, []);
   body.appleAuthorizationCode = " ";
   await expectFailure("APPLE_AUTHORIZATION_INVALID", []);
   body.appleAuthorizationCode = appleAuthorizationCode;
@@ -220,6 +223,15 @@ test("탈퇴할 회원과 Apple 계정이 일치하고 연결이 해제된 후�
   Object.assign(apple.state, validClaims);
   apple.state.revokeStatus = 503;
   await expectFailure("APPLE_UNLINK_FAILED", ["/auth/token", "/auth/revoke"]);
+  // 구버전 요청은 번들 ID가 없다. 구버전용 토큰까지 검증하되 해제 실패 시 원본을 보존한다.
+  apple.state.clientId = "com.myuceller.scenelog";
+  apple.state.audience = apple.state.clientId;
+  const legacyResponse = await withdraw(withdrawalRequest({ ...confirmation, appleAuthorizationCode }));
+  assert.equal(legacyResponse.status, 503);
+  assert.deepEqual(actions.splice(0), ["/auth/token", "/auth/revoke"]);
+  assert.equal((await owners()).length, 2);
+
+  Object.assign(apple.state, validClaims);
   apple.state.revokeStatus = 200;
   assert.equal((await withdraw(withdrawalRequest(body))).status, 204);
   assert.deepEqual(actions, ["/auth/token", "/auth/revoke", "delete-auth", "delete-avatar"]);

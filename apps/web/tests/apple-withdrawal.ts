@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify, SignJWT } from "jose";
 
 const issuer = "https://appleid.apple.com";
-const clientId = "com.myuceller.scenelog";
+const clientId = "com.myuceller.moviemo";
 export const appleSubject = "test-apple-user";
 export const appleAuthorizationCode = "one-time-code";
 
@@ -11,6 +11,7 @@ export async function createAppleServer() {
   const appleKey = await generateKeyPair("RS256");
   const state = {
     subject: appleSubject,
+    clientId,
     audience: clientId,
     issuer,
     expiresIn: "5m",
@@ -35,11 +36,11 @@ export async function createAppleServer() {
     assert.equal(request.redirect, "error");
     assert.equal(request.cache, "no-store");
     const form = new URLSearchParams(await request.text());
-    assert.equal(form.get("client_id"), clientId);
+    assert.equal(form.get("client_id"), state.clientId);
     const { payload, protectedHeader } = await jwtVerify(form.get("client_secret") ?? "", clientKey.publicKey, {
       algorithms: ["ES256"],
       audience: issuer,
-      subject: clientId,
+      subject: state.clientId,
       issuer: environment.APPLE_TEAM_ID,
     });
     assert.equal(protectedHeader.kid, environment.APPLE_KEY_ID);

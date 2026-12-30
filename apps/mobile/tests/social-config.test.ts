@@ -36,10 +36,17 @@ for (const enabled of [true, false]) {
     const { ios, android } = config._internal.modResults;
     const urls: { CFBundleURLSchemes: string[] }[] = ios.infoPlist.CFBundleURLTypes;
     const schemes = urls.flatMap(url => url.CFBundleURLSchemes);
-    assert.ok(schemes.includes("com.myuceller.scenelog"));
+    assert.ok(schemes.includes("com.myuceller.moviemo"));
+    assert.ok(!schemes.includes("com.myuceller.scenelog"));
     assert.equal(schemes.includes("com.googleusercontent.apps.123-ios"), enabled);
     assert.equal(schemes.includes("kakao" + kakaoAppKey), enabled);
     const activities = android.manifest.manifest.application[0].activity;
+    const mainActivity = activities.find((activity: { $: Record<string, string> }) =>
+      activity.$["android:name"] === ".MainActivity");
+    const filters: { data?: { $: Record<string, string> }[] }[] = mainActivity["intent-filter"];
+    const androidSchemes = filters.flatMap(filter => filter.data?.map(data => data.$["android:scheme"]) ?? []);
+    assert.ok(androidSchemes.includes("com.myuceller.moviemo"));
+    assert.ok(!androidSchemes.includes("com.myuceller.scenelog"));
     const callback = activities.find((activity: { $: Record<string, string> }) =>
       activity.$["android:name"] === "com.kakao.sdk.auth.AuthCodeHandlerActivity");
     assert.equal(Boolean(callback), enabled);

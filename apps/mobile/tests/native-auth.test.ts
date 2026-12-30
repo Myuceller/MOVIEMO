@@ -425,7 +425,7 @@ for (const provider of ["google", "kakao"] as const) {
     const query = scenario.challenges[0].searchParams;
     assert.equal(query.get("scope"), provider === "kakao" ? "profile_nickname,profile_image" : null);
     assert.equal(query.get("provider"), provider);
-    assert.equal(query.get("redirect_to"), origin + "/auth/callback#app_state=" + state);
+    assert.equal(query.get("redirect_to"), origin + "/auth/callback#moviemo_state=" + state);
     assert.equal(scenario.exchanges[0].auth_code, code);
     const digest = createHash("sha256").update(scenario.exchanges[0].code_verifier).digest("base64url");
     assert.equal(query.get("code_challenge"), digest);
@@ -719,7 +719,7 @@ test("인증번호를 다시 받을 때 대기 시간과 주소를 지키고 새
   assert.deepEqual(resent?.agreements, agreements);
   assert.equal(scenario.resends.length, 1);
   const request = scenario.resends[0];
-  assert.equal(new URL(request.url).searchParams.get("redirect_to"), origin + "/auth/callback#app_state=" + nextState);
+  assert.equal(new URL(request.url).searchParams.get("redirect_to"), origin + "/auth/callback#moviemo_state=" + nextState);
   const body = await request.json();
   assert.equal(body.type, "signup");
   assert.equal(body.email, email);
