@@ -423,6 +423,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     await activate(page, 'button[aria-label="2026년 칸 황금종려상 경쟁작 보기"]');
     await page.waitForSelector("dialog[open] li");
     assert.equal(await page.$$eval("dialog[open] li", movies => movies.length), 22);
+    assert.doesNotMatch(await page.$eval("dialog[open] ul", list => list.textContent), /내 별점/);
     await activate(page, 'dialog[open] button[aria-label="닫기"]');
     await page.waitForSelector("dialog[open]", { hidden: true });
     await page.waitForSelector(moviePages, { visible: true });
@@ -528,6 +529,7 @@ function createMemberFixture(origin) {
   };
   const watched = { ...movieDefaults, id: "496243", title: "기생충", year: 2019 };
   const unseen = { ...movieDefaults, id: "696506", title: "미키 17", year: 2025 };
+  const nominee = { ...movieDefaults, id: "504582", title: "더 휘슬러스", year: 2019 };
   const list = {
     id: listId, title: "봉준호 감독의 영화들", kind: "director", description: "",
     ownerName: "무비모", itemCount: 2, watchedCount: 1, likedCount: 1, saved: false,
@@ -549,6 +551,7 @@ function createMemberFixture(origin) {
     id: `log-${day}`, movieId: watched.id, rating: 4.5, watchedOn: `2026-04-0${day}`,
     createdAt: `2026-04-0${day}T12:00:00Z`, review: "", spoiler: false, themes: {},
   }));
+  logs.push({ ...logs[0], id: "log-nominee", movieId: nominee.id, rating: 0 });
   const writes = [];
   const directoryStatuses = [];
   function intercept(request) {
@@ -568,6 +571,11 @@ function createMemberFixture(origin) {
     if (url.origin !== origin) return reject();
     if (!url.pathname.startsWith("/api/")) {
       if (method !== "GET" || authorization) return reject();
+      return request.continue();
+    }
+    // 경쟁작은 비회원과 같은 공개 명단을 받고 내 별점은 관람 기록에서 읽는다.
+    if (url.pathname === "/api/list-discovery/cannes/competitions/2019") {
+      if (authorization || method !== "GET") return reject();
       return request.continue();
     }
     // 회원 API와 로그인 요청은 로컬 서버에도 전송하지 않는다.
@@ -595,10 +603,18 @@ function createMemberFixture(origin) {
       }
       case `/api/list-discovery/${listId}`:
         return json({ ...list, items });
+      case "/api/list-discovery/cannes":
+        return json({
+          ...list, id: "cannes", kind: "award", title: "칸 황금종려상", itemCount: 1,
+          items: [{ ...items[0], awardYear: 2019, competitionKey: "2019" }],
+        });
       case "/api/archive":
-        return json({ archive: { logs, catalog: [watched], watchlist: [] }, revision: 1 });
+        return json({ archive: { logs, catalog: [watched, nominee], watchlist: [] }, revision: 1 });
       case "/api/archive/discovery":
-        return json({ watchedRatings: [[watched.id, 4.5]], watchlistIds: [], revision: 1, reviewCount: 0, firstWatchedMovies: [watched] });
+        return json({
+          watchedRatings: [[watched.id, 4.5], [nominee.id, 0]], watchlistIds: [],
+          revision: 1, reviewCount: 0, firstWatchedMovies: [watched, nominee],
+        });
       case "/api/profile":
         return json({ id: user.id, displayName: "테스트 관객", avatarUrl: null, collectionVisibility: "private" });
       case "/api/social":
@@ -676,6 +692,15 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     assert.deepEqual(fixture.writes, [true, false].map(saved => ({
       method: "PUT", path: `/api/list-discovery/${listId}/saved`, body: { saved },
     })), "Saving a list leaves the movie watchlist and logs unchanged");
+
+    await page.goto(origin + "/app#lists/cannes", { waitUntil: "domcontentloaded" });
+    await activate(page, parasiteTile + ' button[aria-haspopup="dialog"]');
+    await page.waitForSelector("dialog[open] li button", { visible: true });
+    const competitors = await page.$$eval("dialog[open] li", rows => rows.map(row => row.textContent));
+    assert.match(competitors[0], /기생충.*수상.*내 별점\s*4\.5/);
+    assert.ok(competitors.some(row => /더 휘슬러스.*내 별점\s*0\.0/.test(row)));
+    assert.equal(competitors.filter(row => row.includes("내 별점")).length, 2);
+    await checkWidth(page, "dialog[open]");
   });
 }
 

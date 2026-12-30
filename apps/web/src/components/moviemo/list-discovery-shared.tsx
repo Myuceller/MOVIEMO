@@ -3,7 +3,7 @@
 import type { Translator } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
-import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List } from "lucide-react";
+import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List, Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { setListSaved } from "@/lib/api/list-discovery";
 import { getWatchedPercent } from "@/lib/list-pagination";
@@ -52,6 +52,21 @@ export function ListPosterThumbnail({ poster }: { poster: string }) {
   const thumbnail = poster.replace("https://image.tmdb.org/t/p/w500/", "https://image.tmdb.org/t/p/w92/");
   const source = failedPoster === poster ? "/images/poster-placeholder.svg" : thumbnail;
   return <Image src={source} alt="" width={64} height={96} loading="lazy" onError={() => setFailedPoster(poster)} />;
+}
+
+export function ListMovieRating({ rating, showLabel = false }: {
+  rating: number;
+  showLabel?: boolean;
+}) {
+  const { t } = useI18n();
+  const label = t("내 별점");
+  return (
+    <span className={styles.rating} title={label}>
+      <Star size={14} fill="currentColor" aria-hidden="true" />
+      <span className={showLabel ? undefined : "sr-only"}>{label}</span>
+      {rating.toFixed(1)}
+    </span>
+  );
 }
 
 export interface ListLayoutProps {

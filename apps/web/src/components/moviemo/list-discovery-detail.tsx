@@ -3,7 +3,7 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
-import { Bookmark, Check, Star } from "lucide-react";
+import { Bookmark, Check } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { SafetyActions } from "@/components/social/safety-actions";
 import { fetchDiscoveryList } from "@/lib/api/list-discovery";
@@ -13,7 +13,8 @@ import { AwardCategories, UnlinkedWinners } from "./list-award-categories";
 import { AwardCompetitionButton } from "./list-award-competition";
 import { ListPages } from "./list-pages";
 import {
-  AwardName, getListTitle, ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, SaveListButton, useListResource,
+  AwardName, getListTitle, ListLayoutToggle, ListMovieRating, ListPosterThumbnail, ListProgress,
+  LoadError, SaveListButton, useListResource,
   type BrowserProps, type ListLayoutProps,
 } from "./list-discovery-shared";
 import styles from "./list-discovery.module.css";
@@ -26,7 +27,7 @@ const filters = [
 type Filter = typeof filters[number]["id"];
 type DetailProps = BrowserProps & ListLayoutProps & { listId: string };
 
-interface MovieTileProps extends Pick<BrowserProps, "watchlist" | "onOpen"> {
+interface MovieTileProps extends Pick<BrowserProps, "watchlist" | "watchedRatings" | "onOpen"> {
   item: DiscoveryListItem;
   isCurated: boolean;
   showPosters: boolean;
@@ -36,7 +37,7 @@ interface MovieTileProps extends Pick<BrowserProps, "watchlist" | "onOpen"> {
 }
 
 function MovieTile({
-  item, isCurated, watchlist, onOpen, showPosters, listTitle, listId, competitionLabel,
+  item, isCurated, watchlist, watchedRatings, onOpen, showPosters, listTitle, listId, competitionLabel,
 }: MovieTileProps) {
   const { locale, t } = useI18n();
   const { movie, watched, rating, note, awardYear } = item;
@@ -79,15 +80,12 @@ function MovieTile({
           listId={listId}
           label={competitionLabel}
           competitionKey={item.competitionKey}
+          watchedRatings={watchedRatings}
           onOpen={onOpen}
         />
       )}
       {awardYear && !item.competitionKey && <span className={styles.winnerOnly}>{t("수상작만 확인")}</span>}
-      {rating !== null && (
-        <span className={styles.rating}>
-          <Star size={14} fill="currentColor" /><span className={showPosters ? undefined : "sr-only"}>{t("내 별점")}</span>{rating.toFixed(1)}
-        </span>
-      )}
+      {rating !== null && <ListMovieRating rating={rating} showLabel={showPosters} />}
       {!showPosters && watched && rating === null && (
         <span className={styles.seen}><Check size={18} /><span className="sr-only">{t("관람")}</span></span>
       )}
@@ -221,6 +219,7 @@ export function ListDetail({
                 listId={list.id}
                 competitionLabel={award?.competitionLabel}
                 watchlist={watchlist}
+                watchedRatings={watchedRatings}
                 showPosters={showPosters}
                 onOpen={onOpen}
               />

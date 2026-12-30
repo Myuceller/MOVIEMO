@@ -422,7 +422,7 @@
 .detail dialog [data-modal-title] { word-break:keep-all; text-wrap:balance; }
 .winnerOnly { color:var(--muted); font-size:13px; }
 .competitionButton:hover,.row .movie:hover strong { text-decoration:underline; text-underline-offset:3px; }
-.competitionInfo,.competitionInfo a,.competitors span { display:flex; align-items:center; gap:5px; }
+.competitionInfo,.competitionInfo a,.competitionWinner { display:flex; align-items:center; gap:5px; }
 .competitionInfo { justify-content:space-between; color:var(--muted); font-size:15px; margin-bottom:6px; }
 .competitionInfo a { min-height:44px; }
 .competitors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; margin:0; padding:0; list-style:none; }
@@ -436,7 +436,9 @@
 .loadingCompetitor { height:60px; margin:8px 0; border-radius:6px; background:var(--soft); }
 .competitors button:hover { background:var(--soft); }
 .unlinkedMovie { color:var(--muted); }
-.competitors span { flex-shrink:0; margin-left:auto; color:var(--accent); font-weight:650; font-size:13px; }
+.competitionStatus { display:grid; justify-items:end; gap:4px; flex:none; margin-left:auto; }
+.competitionWinner { color:var(--accent); font-weight:650; font-size:13px; }
+.competitionStatus .rating { margin:0; font-variant-numeric:tabular-nums; }
 .year { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; font-size:13px; }
 .year span { border-left:1px solid var(--border); padding-left:9px; }
 .rating { margin-top:6px; display:flex; gap:5px; align-items:center; font-size:13px; font-weight:650; }
