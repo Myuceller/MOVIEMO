@@ -2,7 +2,8 @@ import type { Locale, Translator } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useAppearance } from "../appearance";
 import { useState } from "react";
-import { FlatList, Image, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Image, Pressable, View } from "react-native";
+import { Text, TextInput } from "../typography";
 import {
   describePollDue, findLeadingCandidates, findPollWinner, formatPollDeadline, isPastPoll,
   sortPollsByDeadline,

@@ -5,7 +5,8 @@ import {
   type ReactNode,
 } from "react";
 import { useIsFocused } from "@react-navigation/native";
-import { Alert, AppState, Text, View } from "react-native";
+import { Alert, AppState, View } from "react-native";
+import { Text } from "../typography";
 import { ApiError, requestJson } from "../native-api";
 import { getMemberToken, type SocialScreenProps } from "./model";
 import { Action, Loading, useSocialStyles } from "./ui";

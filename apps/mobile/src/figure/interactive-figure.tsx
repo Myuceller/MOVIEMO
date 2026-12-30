@@ -24,10 +24,24 @@ export const InteractiveFigure = memo(function InteractiveFigure({ width, height
   const [motion] = useState(createFigureMotion);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const retriedFrame = useRef(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
   const showFrame = useCallback(() => setReady(true), []);
-  const handleFailure = useCallback(() => setFailed(true), []);
+  const handleFailure = useCallback(() => {
+    setReady(false);
+    setFailed(true);
+  }, []);
+
+  // 안드로이드에서 카드 복귀 중 GL 표면을 잃으면 정지 이미지를 유지하며 한 번만 다시 준비한다.
+  useEffect(() => {
+    if (!active || !failed || !renderer || retriedFrame.current) return;
+    const retry = setTimeout(() => {
+      retriedFrame.current = true;
+      setFailed(false);
+    }, 180);
+    return () => clearTimeout(retry);
+  }, [active, failed, renderer]);
 
   // 첫 화면은 정적 이미지로 열고, 가이드가 닫혀 실제로 보일 때만 GL과 메시를 준비한다.
   useEffect(() => {

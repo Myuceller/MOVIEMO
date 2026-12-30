@@ -1,7 +1,9 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { formatMonth } from "./language-preference";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import { FeedbackButton } from "./press-feedback";
+import { Text } from "./typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MIN_RATED } from "@moviemo/domain/taste-insights";
 import { createThemedStyles, useAppearance } from "./appearance";
@@ -11,10 +13,8 @@ import { seoulDate } from "./archive/model";
 import { buildHeroData } from "./hero-data";
 import { InteractiveFigure } from "./figure/interactive-figure";
 import { TasteDeck } from "./taste-deck";
-import { tasteDeckLayout } from "./taste-deck-layout";
+import { discoveryStageHeight, tasteDeckLayout, type TasteCardBounds } from "./taste-deck-layout";
 import type { useTaste } from "./use-taste";
-
-const navigationSpace = 94;
 
 interface HeroProps {
   availableHeight: number;
@@ -24,7 +24,7 @@ interface HeroProps {
   onDrag: (dragging: boolean) => void;
   onSearch: () => void;
   onDiary: () => void;
-  onTaste: (insightId?: string) => void;
+  onTaste: (insightId?: string, card?: TasteCardBounds) => void;
   onFigureLayout: (bottom: number) => void;
 }
 
@@ -58,7 +58,7 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
   const [thought, setThought] = useState<"waiting" | "showing" | "done">("waiting");
   const [bubbleHeight, setBubbleHeight] = useState(0);
   const [stageTop, setStageTop] = useState(126);
-  const stageHeight = Math.min(520, Math.max(332, availableHeight - stageTop - navigationSpace));
+  const stageHeight = discoveryStageHeight(availableHeight, stageTop);
   const deckHeight = Math.max(stageHeight, tasteDeckLayout(width).minHeight);
   const showingRecommendation = canRecommend && thought === "showing";
   const placement = width >= 590
@@ -114,20 +114,21 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
           onFigureLayout(layout.y + layout.height);
         }}>
         {availableHeight > 0 && (
-          <View style={deckOpen && styles.hiddenFigure} accessibilityElementsHidden={deckOpen}>
+          // 카드가 열리고 닫힐 때도 GLView의 네이티브 부모가 바뀌지 않도록 유지한다.
+          <View collapsable={false} style={deckOpen && styles.hiddenFigure} accessibilityElementsHidden={deckOpen}>
             <InteractiveFigure key={width + "/" + stageHeight} width={width} height={stageHeight}
               active={active && !deckOpen} onDrag={onDrag} onHeadTap={openDeck} />
           </View>
         )}
         {!deckOpen && (showingRecommendation || seenBubble !== bubble.text) && (
-          <Pressable style={[styles.bubble, placement]} onPress={showingRecommendation ? openRecommendations : openDeck}
+          <FeedbackButton style={[styles.bubble, placement]} onPress={showingRecommendation ? openRecommendations : openDeck}
             accessibilityRole="button" onLayout={event => setBubbleHeight(event.nativeEvent.layout.height)}>
             <View style={width >= 590 ? styles.sideTail : styles.tail} />
             <Text style={[styles.bubbleText, { color: isDark ? "#e6e7ff" : "#0d0f2e" }]}>
               {showingRecommendation ? t("오늘은 뭐 보지…?") : bubble.text}
             </Text>
             <Text style={styles.bubbleAction}>{showingRecommendation ? t("눌러서 추천받기") : bubble.action}</Text>
-          </Pressable>
+          </FeedbackButton>
         )}
         {deckOpen && (
           <>
@@ -139,7 +140,7 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
               resizeMode={width > deckHeight ? "contain" : "cover"}
               style={{ width, height: deckHeight, opacity: 0.9 }}
             />
-            <TasteDeck width={width} hero={hero} onClose={closeDeck} onSearch={recordMovie}
+            <TasteDeck height={deckHeight} width={width} hero={hero} onClose={closeDeck} onSearch={recordMovie}
               onOpenInsight={onTaste} onDrag={onDrag} />
           </>
         )}
@@ -149,15 +150,15 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
           {hasCards && <Text style={styles.hintText}>{t("카드를 누르면 자세히 볼 수 있어요")}</Text>}
         </View>
       ) : (
-        <Pressable accessibilityRole="button" onPress={openDeck} style={styles.hint}>
+        <FeedbackButton accessibilityRole="button" onPress={openDeck} style={styles.hint}>
           <Text style={[styles.hintText, styles.underline]}>{t("머리를 콕 눌러도 돼요. 안 아파요")}</Text>
-        </Pressable>
+        </FeedbackButton>
       )}
-      <Pressable style={styles.primary} onPress={recordMovie} accessibilityRole="button">
+      <FeedbackButton style={styles.primary} onPress={recordMovie} accessibilityRole="button">
         <Ionicons name="add" size={23} color={colors.onAction} />
         <Text style={styles.primaryText}>{t("영화 기록하기")}</Text>
-      </Pressable>
-      <Pressable style={styles.month} onPress={onDiary} accessibilityRole="button">
+      </FeedbackButton>
+      <FeedbackButton style={styles.month} onPress={onDiary} accessibilityRole="button">
         <Text style={styles.monthTitle}>
           {t("{month}의 장면", { month: formatMonth(month, locale) })}{"  "}
           <Text style={styles.monthCount}>{t("{count}회", { count: monthlyCount })}</Text>
@@ -168,7 +169,7 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
           </View>
         )}
         <Ionicons name="arrow-forward" size={17} color={colors.secondary} />
-      </Pressable>
+      </FeedbackButton>
     </View>
   );
 }
@@ -177,7 +178,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   hero: { paddingTop: 20, paddingBottom: 28 },
   eyebrow: { color: colors.muted, fontWeight: "600", fontSize: 17, marginBottom: 4 },
   headline: { fontSize: 27, lineHeight: 34, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 14 },
-  accent: { color: colors.accent },
+  accent: { color: colors.accent, fontWeight: "800" },
   stage: { borderRadius: 32, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#ebe8fb" },
   hiddenFigure: { position: "absolute", opacity: 0 },
   bubble: {

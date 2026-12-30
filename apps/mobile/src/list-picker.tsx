@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "./typography";
 import { TMDB_MOVIE_GENRES } from "@moviemo/domain";
 import type { Movie, TierListRank } from "@moviemo/types";
 import { createThemedStyles } from "./appearance";

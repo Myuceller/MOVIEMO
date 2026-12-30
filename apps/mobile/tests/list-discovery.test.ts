@@ -4,7 +4,8 @@ import { getTranslator } from "@moviemo/i18n";
 import type { ArchiveLog, DiscoveryList, DiscoveryListItem, FilmList } from "@moviemo/types";
 import {
   canManageExposure, competitionPath, directoryGroups, discoveryListTitle, discoveryMoviePage, discoveryPath, fetchListExposure,
-  fetchListPreview, filterByViewing, listPath, listsForSection, setListExposure, withDeviceViewings, type ListViewOptions,
+  fetchListPreview, filterByViewing, getListProgress, listPath, listSectionNeedsAccount, listsForSection,
+  setListExposure, withDeviceViewings, type ListViewOptions,
 } from "../src/list-discovery-model";
 import { requestJson } from "../src/native-api";
 import { getMemberToken, socialViewer } from "../src/social/model";
@@ -70,6 +71,38 @@ test("발견은 미리보기만 한 번 요청하고 전체 응답을 주는 구
   assert.deepEqual(await fetchListPreview(origin, "account", signal), [featured]);
   const previewPath = origin + "/api/list-discovery?view=preview";
   assert.deepEqual(requests, [previewPath, previewPath]);
+});
+
+test("게스트와 회원의 미리보기·둘러보기에는 서버 관람률을 표시하고 기기 모드에서는 숨긴다", async context => {
+  const featured = { ...preview("films", "director"), watchedCount: 2, itemCount: 3 };
+  context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+    assert.equal(new Headers(options.headers).get("Authorization"), "Bearer guest-token");
+    assert.equal(options.body, undefined);
+    return Response.json({ lists: [featured] });
+  });
+  const guest = socialViewer({ user: { id: "guest", is_anonymous: true }, access_token: "guest-token" });
+  const [list] = await fetchListPreview("https://example.test", guest.token, new AbortController().signal);
+  const member = socialViewer({ user: { id: "member" }, access_token: "member-token" });
+  const expected = { watchedCount: 2, percentage: 67 };
+  assert.deepEqual(getListProgress(guest, list), expected);
+  assert.deepEqual(getListProgress(member, list), expected);
+  assert.deepEqual(getListProgress(guest, { ...list, watchedCount: 0 }), { watchedCount: 0, percentage: 0 });
+  assert.equal(getListProgress(socialViewer(null), list), null);
+});
+
+test("서버 게스트는 추천을 바로 볼 수 있고 내 리스트와 저장됨은 연결한 회원만 이용한다", () => {
+  const device = socialViewer(null);
+  const guest = socialViewer({ user: { id: "guest", is_anonymous: true }, access_token: "guest-token" });
+  const member = socialViewer({ user: { id: "member" }, access_token: "member-token" });
+  assert.equal(listSectionNeedsAccount(device, "all"), false);
+  assert.equal(listSectionNeedsAccount(device, "recommended"), true);
+  assert.equal(listSectionNeedsAccount(guest, "recommended"), false);
+  assert.equal(listSectionNeedsAccount(member, "recommended"), false);
+  for (const section of ["mine", "saved"] as const) {
+    assert.equal(listSectionNeedsAccount(device, section), true);
+    assert.equal(listSectionNeedsAccount(guest, section), true);
+    assert.equal(listSectionNeedsAccount(member, section), false);
+  }
 });
 
 test("수상작과 감독을 나누고, 저장한 개별 부문과 회원 리스트는 서버 순서대로 유지한다", () => {
@@ -175,7 +208,7 @@ test("수상 연대로 좁혀도 전체 관람 수와 원래 순서를 유지하
   assert.equal(items[0].movie.id, "0");
 });
 
-test("공개 리스트에는 차단 확인용 게스트 토큰만 보내고 방문자나 수상 후보 조회에는 보내지 않는다", async context => {
+test("공개 리스트에는 관람·차단 확인용 게스트 토큰을 보내고 방문자나 수상 후보 조회에는 보내지 않는다", async context => {
   const requests: { url: string; options: RequestInit }[] = [];
   context.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     requests.push({ url, options });

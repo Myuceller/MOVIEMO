@@ -1,9 +1,10 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
-  Animated, AppState, Keyboard, Pressable, ScrollView, StyleSheet, Text, View,
+  Animated, AppState, Keyboard, Pressable, ScrollView, StyleSheet, View,
   type GestureResponderEvent, type LayoutRectangle, type NativeScrollEvent, type NativeSyntheticEvent,
 } from "react-native";
+import { Text } from "./typography";
 import type { TierListRank } from "@moviemo/types";
 import { createThemedStyles } from "./appearance";
 import { Poster } from "./archive/components";

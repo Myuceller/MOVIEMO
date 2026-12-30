@@ -5,11 +5,10 @@ import {
   Keyboard,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Text, TextInput } from "./typography";
 import { useAuth } from "./auth";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { socialViewer } from "./social/model";

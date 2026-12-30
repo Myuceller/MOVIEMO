@@ -2,9 +2,10 @@ import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentRef } from "react";
 import {
-  AccessibilityInfo, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  AccessibilityInfo, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View,
   useWindowDimensions,
 } from "react-native";
+import { Text, TextInput } from "./typography";
 import { themes } from "@moviemo/domain";
 import { useArchive } from "./archive";
 import Feather from "@expo/vector-icons/Feather";

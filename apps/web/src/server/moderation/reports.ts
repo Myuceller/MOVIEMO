@@ -6,7 +6,7 @@ import { getDatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { inTransaction } from "@/server/db/transaction";
 import { CAN_SHARE_LIST_WITH_GROUP_SQL } from "@/server/film-lists/visibility";
 import { ApiError } from "@/server/http/errors";
-import { CAN_VIEW_COLLECTION_SQL } from "@/server/social/repository";
+import { CAN_VIEW_COLLECTION_SQL } from "@/server/social/collection-visibility";
 
 const identifier = z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/);
 const reportFields = {
@@ -27,7 +27,7 @@ async function requireVisibleTarget(client: DatabaseClient, reporterId: string, 
     profile: `SELECT 1 FROM moviemo.profiles p
       WHERE p.user_id = $2 AND NOT moviemo.members_blocked($1, p.user_id)`,
     review: `SELECT 1 FROM moviemo.viewing_logs v JOIN moviemo.profiles p ON p.user_id = v.user_id
-      WHERE p.user_id = $2 AND v.id = $3 AND ${CAN_VIEW_COLLECTION_SQL}
+      WHERE p.user_id = $2 AND v.id = $3 AND p.share_reviews AND ${CAN_VIEW_COLLECTION_SQL}
         AND NOT moviemo.members_blocked($1, p.user_id)`,
     group_post: `SELECT 1 FROM moviemo.group_shares s
       JOIN moviemo.group_members m ON m.group_id = s.group_id

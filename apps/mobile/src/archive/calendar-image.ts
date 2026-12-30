@@ -1,5 +1,5 @@
 import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
-import { calendarCells } from "./model";
+import { calendarWeeks } from "./model";
 
 export interface CalendarImage {
   month: string;
@@ -34,7 +34,7 @@ export function summarizeCalendar({ month, logs, coverByDay, catalog }: Calendar
   const topIds = new Set(topLogs.map(log => log.movieId));
   const topMovies = Array.from(topIds).slice(0, maxTopPosters).flatMap(id => catalog.get(id) ?? []);
 
-  const days = calendarCells(month).map(date => {
+  function summarizeDay(date: string) {
     if (!date) return null;
     const cover = coverByDay.get(date);
     return {
@@ -43,8 +43,8 @@ export function summarizeCalendar({ month, logs, coverByDay, catalog }: Calendar
       rating: cover?.rating ?? null,
       extraCount: Math.max(0, (dayCounts.get(date) ?? 0) - 1),
     };
-  });
-  const weeks = Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
+  }
+  const weeks = calendarWeeks(month).map(week => week.map(summarizeDay));
   const [year, number] = month.split("-").map(Number);
   return {
     year, number, weeks, count: movieIds.size,

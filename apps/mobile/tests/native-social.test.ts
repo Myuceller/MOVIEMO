@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getTranslator } from "@moviemo/i18n";
+import { describeSharedCounts } from "@moviemo/domain/social-taste";
 import { getClientLocale, setClientLocale } from "@moviemo/i18n/store";
 import { searchMembersAndMovies } from "../src/member-search-api";
 import type { ArchiveMovie } from "@moviemo/types";
 import { ApiError, requestJson } from "../src/native-api";
 import { isBlockedMemberProfile, reportDate } from "../src/social/safety-model";
 import {
-  achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner,
+  achievementCatalogVersion, achievements, avatarOrnament, findLeadingCandidates, findPollWinner, withExpectedSharing,
 } from "@moviemo/domain";
 import {
-  availablePollSuggestions, describePollVotes, friendshipActions, getProfileChanges, hasWatcherListChanged,
-  orderedCandidates, pollDate, pollDeadline, publicQuery,
+  availablePollSuggestions, describePollVotes, describeSharedFields,
+  friendshipActions, getProfileChanges, getVisibilityDraft, hasWatcherListChanged,
+  orderedCandidates, pollDate, pollDeadline, publicQuery, supportsFieldSharing,
   readSharedCollection, sharedListQuery, socialQuery, socialViewer, toggleSelection, watcherPermissions,
 } from "../src/social/model";
 
@@ -19,11 +21,120 @@ test("닉네임만 저장하면 다른 기기에서 바꾼 나만 보기 설정�
   const saved = { displayName: "처음", collectionVisibility: "public" } as const;
   const changes = getProfileChanges(saved, { ...saved, displayName: "  영화친구  " });
   assert.deepEqual(changes, { displayName: "영화친구" });
-  const updated = { displayName: "영화친구", collectionVisibility: "private" } as const;
+  const updated = {
+    displayName: "영화친구", collectionVisibility: "private", shareRatings: true, shareReviews: true,
+  } as const;
   assert.equal(getProfileChanges(updated, updated), null);
   assert.deepEqual(getProfileChanges(updated, { ...updated, collectionVisibility: "friends" }), {
     collectionVisibility: "friends",
   });
+});
+
+test("나만 보기에서 친구에게 별점만 공개할 때 리뷰 숨김을 같은 요청으로 저장한다", async context => {
+  const saved = {
+    displayName: "관객", collectionVisibility: "private", shareRatings: true, shareReviews: true,
+  } as const;
+  const draft = { ...saved, collectionVisibility: "friends", shareReviews: false } as const;
+  const requests: RequestInit[] = [];
+  context.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    assert.equal(url, "https://example.test/api/social");
+    requests.push(options);
+    return Response.json(draft);
+  });
+  const changes = getProfileChanges(saved, draft);
+  assert.ok(changes);
+  await requestJson("https://example.test", "/api/social", "guest", {
+    method: "PATCH", body: withExpectedSharing(saved, changes),
+  });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, "PATCH");
+  assert.equal(new Headers(requests[0].headers).get("Authorization"), "Bearer guest");
+  assert.deepEqual(JSON.parse(String(requests[0].body)), {
+    collectionVisibility: "friends",
+    shareReviews: false,
+    expectedSharing: { collectionVisibility: "private", shareRatings: true, shareReviews: true },
+  });
+  assert.equal(describeSharedFields(draft), "별점만 공개");
+});
+
+test("별점·리뷰만 변경해도 편집 전에 본 실제 공개 상태를 보내고 닉네임·구서버 요청은 유지한다", () => {
+  const original = { collectionVisibility: "friends", shareRatings: false, shareReviews: true } as const;
+  const saved = { ...original, shareRatings: false, displayName: "관객" };
+  assert.deepEqual(withExpectedSharing(saved, { displayName: "새 이름" }), { displayName: "새 이름" });
+  assert.deepEqual(withExpectedSharing(saved, { shareRatings: true }), {
+    shareRatings: true, expectedSharing: original,
+  });
+  const changes = { displayName: "친구", shareReviews: false };
+  const body = withExpectedSharing(saved, changes);
+  saved.shareRatings = true;
+  assert.deepEqual(body, { displayName: "친구", shareReviews: false, expectedSharing: original });
+  assert.deepEqual(changes, { displayName: "친구", shareReviews: false });
+  const legacy = { collectionVisibility: "public", shareReviews: false } as const;
+  assert.deepEqual(withExpectedSharing(legacy, { collectionVisibility: "private" }), {
+    collectionVisibility: "private",
+  });
+});
+
+test("다른 기기에서 공개 범위를 바꾼 경우 409를 성공으로 처리하거나 자동 재전송하지 않는다", async context => {
+  const saved = { collectionVisibility: "friends", shareRatings: false, shareReviews: false } as const;
+  const request = context.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+    assert.deepEqual(JSON.parse(String(options.body)), { shareRatings: true, expectedSharing: saved });
+    return Response.json({ error: { code: "SHARING_CHANGED" } }, { status: 409 });
+  });
+  await assert.rejects(requestJson("https://example.test", "/api/social", "guest", {
+    method: "PATCH", body: withExpectedSharing(saved, { shareRatings: true }),
+  }), { status: 409, code: "SHARING_CHANGED" });
+  assert.equal(request.mock.callCount(), 1);
+});
+
+test("리뷰만 공개하거나 관람 사실만 공개할 때 바뀐 항목만 보내고 기존 숨김은 유지한다", () => {
+  const saved = {
+    displayName: "관객", collectionVisibility: "friends", shareRatings: true, shareReviews: true,
+  } as const;
+  const reviewsOnly = { ...saved, shareRatings: false };
+  const neither = { ...reviewsOnly, shareReviews: false };
+  assert.equal(supportsFieldSharing(saved), true);
+  assert.deepEqual(getProfileChanges(saved, reviewsOnly), { shareRatings: false });
+  assert.deepEqual(getProfileChanges(reviewsOnly, neither), { shareReviews: false });
+  assert.deepEqual(getProfileChanges(neither, reviewsOnly), { shareReviews: true });
+  assert.deepEqual(getProfileChanges(reviewsOnly, { ...reviewsOnly, collectionVisibility: "public" }), {
+    collectionVisibility: "public", shareRatings: false,
+  });
+  assert.deepEqual(getProfileChanges(reviewsOnly, { ...saved, collectionVisibility: "private" }), {
+    collectionVisibility: "private",
+  });
+  assert.deepEqual(getProfileChanges(neither, { ...neither, displayName: "새 이름" }), { displayName: "새 이름" });
+  assert.deepEqual(getVisibilityDraft(neither), {
+    collectionVisibility: "friends", shareRatings: false, shareReviews: false,
+  });
+  assert.equal(describeSharedFields(saved), "별점과 리뷰 공개");
+  assert.equal(describeSharedFields(reviewsOnly), "리뷰만 공개");
+  assert.equal(describeSharedFields(neither), "관람 사실만 공개");
+  assert.equal(getProfileChanges(neither, neither), null);
+});
+
+test("구서버가 개별 설정을 보내지 않으면 공개를 확대하지 않고 이름 변경과 나만 보기는 허용한다", () => {
+  const legacy = { displayName: "관객", collectionVisibility: "private" } as const;
+  assert.equal(supportsFieldSharing(legacy), false);
+  assert.equal(supportsFieldSharing({ ...legacy, shareReviews: true }), false);
+  assert.deepEqual(getVisibilityDraft(legacy), {
+    collectionVisibility: "private", shareRatings: true, shareReviews: true,
+  });
+  assert.equal(getProfileChanges(legacy, { ...legacy, collectionVisibility: "friends" }), null);
+  assert.equal(getProfileChanges(legacy, { ...legacy, collectionVisibility: "public", shareReviews: false }), null);
+  assert.deepEqual(getProfileChanges(legacy, { ...legacy, displayName: "새 이름" }), { displayName: "새 이름" });
+  assert.deepEqual(getProfileChanges({ ...legacy, collectionVisibility: "public" }, legacy), {
+    collectionVisibility: "private",
+  });
+});
+
+test("타인의 공개 프로필과 검색에서 숨겨진 항목은 생략하고 실제 0개는 구별한다", () => {
+  assert.equal(describeSharedCounts({ ratedCount: 0, reviewCount: null }), "평가 0편");
+  assert.equal(describeSharedCounts({ ratedCount: null, reviewCount: 0 }), "리뷰 0개");
+  assert.equal(describeSharedCounts({ ratedCount: null, reviewCount: null }), "관람 사실만 공개");
+  assert.equal(describeSharedCounts({ ratedCount: 2, reviewCount: 1 }), "평가 2편 · 감상 1개");
+  assert.equal(describeSharedCounts({ ratedCount: 0, reviewCount: 1, shareRatings: false }), "리뷰 1개");
+  assert.equal(describeSharedCounts({ ratedCount: 2, reviewCount: 0, shareReviews: false }), "평가 2편");
 });
 
 test("이름과 공개 범위 변경은 함께 저장하며 빈 이름이나 앞뒤 공백만 바꿨을 때는 저장하지 않는다", () => {

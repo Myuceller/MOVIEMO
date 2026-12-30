@@ -175,6 +175,16 @@ async function mergeGroups(client: DatabaseClient, accounts: MergeAccounts) {
 }
 
 async function mergeProfileCollections(client: DatabaseClient, accounts: MergeAccounts) {
+  // 기존 계정의 공개 범위를 유지하되, 어느 한쪽에서 숨긴 항목은 병합으로 공개되지 않게 한다.
+  await client.query(
+    `UPDATE moviemo.profiles member
+     SET share_ratings = member.share_ratings AND guest.share_ratings,
+         share_reviews = member.share_reviews AND guest.share_reviews,
+         updated_at = now()
+     FROM moviemo.profiles guest WHERE guest.user_id = $1 AND member.user_id = $2`,
+    accounts,
+  );
+
   // 공개 기본 티어표가 기존 계정의 평가까지 자동 공개하지 않도록 일반 목록으로 보관한다.
   await client.query(
     `WITH lists AS (

@@ -1,7 +1,10 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Animated, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Text } from "./typography";
+import { FeedbackButton } from "./press-feedback";
+import { useEntrance, useTabOffset } from "./taste-motion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { josa } from "@moviemo/domain/korean";
 import type { Movie } from "@moviemo/types";
@@ -72,6 +75,94 @@ export function RecommendationPlaceholder({ featured = false }: { featured?: boo
   );
 }
 
+function CategoryPanel({ children, fromX, durationMs, style }: {
+  children: ReactNode;
+  fromX: number;
+  durationMs: number;
+  style: ViewStyle;
+}) {
+  const progress = useEntrance(durationMs);
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [fromX, 0] });
+  return (
+    <Animated.View style={[style, { transform: [{ translateX }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function RecommendationSpotlight({ category, direction, children }: {
+  category: RecommendationCategory;
+  direction: number;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  // 제목이나 추천 이유가 길어져도 다른 탭을 누를 때마다 탭 줄이 오르내리지 않게 한다.
+  const [minHeight, setMinHeight] = useState(408);
+  return (
+    <View
+      style={[styles.spotlight, { minHeight }]}
+      onLayout={event => {
+        const height = event.nativeEvent.layout.height;
+        setMinHeight(previous => Math.max(previous, height));
+      }}
+    >
+      <CategoryPanel key={category} fromX={direction * 24} durationMs={380} style={styles.spotlightBody}>
+        {children}
+      </CategoryPanel>
+    </View>
+  );
+}
+
+function RecommendationRow({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  const progress = useEntrance(200);
+  const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [4, 0] });
+  return (
+    <Animated.View style={[styles.line, { opacity, transform: [{ translateY }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function CategoryTabs({ tabs, selectedIndex, onSelect }: {
+  tabs: { key: RecommendationCategory; label: string }[];
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+}) {
+  const { t } = useI18n();
+  const styles = useStyles();
+  const [tabWidth, setTabWidth] = useState(0);
+  const translateX = useTabOffset(selectedIndex, tabWidth);
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={t("추천 항목")}
+      style={styles.tabs}
+      onLayout={event => setTabWidth(event.nativeEvent.layout.width / tabs.length)}
+    >
+      {tabs.map((tab, index) => (
+        <FeedbackButton
+          key={tab.key}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: index === selectedIndex }}
+          onPress={() => onSelect(index)}
+          style={styles.tab}
+        >
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, index === selectedIndex && styles.active]}>
+            {t(tab.label)}
+          </Text>
+        </FeedbackButton>
+      ))}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.tabLine, { width: tabWidth, transform: [{ translateX }] }]}
+      />
+    </View>
+  );
+}
+
 type RecommendationsProps = { latest: FilmLog[] } & ({
   category: RecommendationCategory;
   overallPage: number;
@@ -97,6 +188,7 @@ export function Recommendations({
   const { origin, archive, openMovie, toggleWatchlist, saving } = useArchive();
   const [localPage, setLocalPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [direction, setDirection] = useState(0);
   const history = useMemo(() => buildRecommendationHistory(archive.catalog, latest), [archive.catalog, latest]);
   const seeds = useMemo(() => history.getSeeds(category), [history, category]);
   const ranking = useMemo(() => {
@@ -130,30 +222,43 @@ export function Recommendations({
 
   function film(movie: Movie, reason: string, featured = false) {
     const saved = archive.watchlist.includes(movie.id);
-    return (
-      <View key={movie.id} style={[styles.line, featured && styles.feature]}>
-        <Pressable accessibilityRole="button" style={styles.film} onPress={() => openMovie(movie)}>
+    const content = (
+      <>
+        <FeedbackButton accessibilityRole="button" style={styles.film} onPress={() => openMovie(movie)}>
           <Poster movie={movie} origin={origin} style={featured && styles.poster} />
           <View style={styles.flex}>
             <Text style={styles.movie}>{movie.title}</Text>
             <Text style={styles.body}>{reason}</Text>
           </View>
-        </Pressable>
-        <Pressable accessibilityRole="button" disabled={saving} accessibilityState={{ selected: saved }}
+        </FeedbackButton>
+        <FeedbackButton accessibilityRole="button" disabled={saving} accessibilityState={{ selected: saved }}
           accessibilityLabel={saved ? t("{title} 찜 해제", { title: movie.title }) : t("{title} 찜하기", { title: movie.title })} style={styles.save}
           onPress={() => void toggleWatchlist(movie)}>
           <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={23} color={saved ? colors.accent : colors.text} />
-        </Pressable>
-      </View>
+        </FeedbackButton>
+      </>
     );
+    if (featured || onSeeAll) {
+      return <View key={movie.id} style={[styles.line, featured && styles.feature]}>{content}</View>;
+    }
+    return <RecommendationRow key={movie.id}>{content}</RecommendationRow>;
   }
 
   const tabs = [{ key: "overall" as const, label: t("전체") }, ...history.categories];
+  const selectedIndex = tabs.findIndex(tab => tab.key === category);
   const hero = overall ? shown[0] : undefined;
   const rows = overall ? shown.slice(1) : shown;
   function nextPage() {
     if (overall && onNextOverall) onNextOverall();
     else setLocalPage(value => value + 1);
+  }
+
+  function selectTab(index: number) {
+    if (index === selectedIndex || !onSelect) return;
+    setDirection(index > selectedIndex ? 1 : -1);
+    setLocalPage(0);
+    setExpanded(false);
+    onSelect(tabs[index].key);
   }
 
   function recommendationRow(match: typeof shown[number]) {
@@ -191,7 +296,7 @@ export function Recommendations({
 
   return (
     <>
-      <View style={styles.spotlight}>
+      <RecommendationSpotlight category={category} direction={direction}>
         {theme ? (
           <>
             <Text style={styles.title}>
@@ -214,16 +319,16 @@ export function Recommendations({
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ratings}>
               {ranking.map(({ movie, score }) => (
-                <Pressable key={movie.id} accessibilityRole="button" onPress={() => openMovie(movie)}
+                <FeedbackButton key={movie.id} accessibilityRole="button" onPress={() => openMovie(movie)}
                   accessibilityLabel={t("{title} {label} {score}점", { title: movie.title, label: t(theme.label), score: score.toFixed(1) })} style={styles.rating}>
                   <Poster movie={movie} origin={origin} style={styles.smallPoster} />
                   <Text style={styles.stat}>★ {score.toFixed(1)}</Text>
-                </Pressable>
+                </FeedbackButton>
               ))}
-              <Pressable style={styles.add} accessibilityRole="button" onPress={onSearch}>
+              <FeedbackButton style={styles.add} accessibilityRole="button" onPress={onSearch}>
                 <Ionicons name="add" color={colors.muted} size={24} />
                 <Text style={styles.body}>{t("평가하기")}</Text>
-              </Pressable>
+              </FeedbackButton>
             </ScrollView>
           </>
         ) : (
@@ -241,20 +346,12 @@ export function Recommendations({
             {!!seeds.length && !credits.result && <RecommendationPlaceholder featured />}
           </>
         )}
-      </View>
-      <View accessibilityRole="tablist" style={styles.tabs}>
-        {tabs.map(item => (
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: item.key === category }} key={item.key}
-            onPress={() => onSelect(item.key)} style={[styles.tab, category === item.key && styles.active]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, category === item.key && styles.stat]}>
-              {t(item.label)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.content}>
+      </RecommendationSpotlight>
+      <CategoryTabs tabs={tabs} selectedIndex={selectedIndex} onSelect={selectTab} />
+      <CategoryPanel key={category} fromX={direction * 12} durationMs={240} style={styles.content}>
         {credits.result?.failed && <Chip label={t("가져오지 못한 추천 다시 시도")} onPress={credits.retry} />}
-        {theme && !credits.result && <RecommendationPlaceholder />}
+        {theme && !seeds.length && <Text style={styles.body}>{t("아직 고를 영화가 없어요.")}</Text>}
+        {theme && !!seeds.length && !credits.result && <RecommendationPlaceholder />}
         {!!seeds.length && credits.result && !credits.result.failed && !matches.length && (
           <Text style={styles.body}>{t("새로 고를 영화를 찾지 못했어요.")}</Text>
         )}
@@ -284,29 +381,30 @@ export function Recommendations({
           <>
             <Text style={styles.heading}>{t("{category} 점수 순 · {count}편", { category: t(theme.label), count: theme.count })}</Text>
             {ranking.slice(0, expanded ? undefined : 5).map(({ movie, log, score }, index) => (
-              <Pressable key={movie.id} style={styles.line} onPress={() => openMovie(movie, log)} accessibilityRole="button">
+              <FeedbackButton key={movie.id} style={styles.line} onPress={() => openMovie(movie, log)} accessibilityRole="button">
                 <Text style={styles.body}>{t("{rank}위", { rank: index + 1 })}</Text>
                 <Poster movie={movie} origin={origin} />
                 <Text style={[styles.movie, styles.flex]}>{movie.title}</Text>
                 <Text style={styles.movie}>★ {score.toFixed(1)}</Text>
-              </Pressable>
+              </FeedbackButton>
             ))}
             {ranking.length > 5 && <Chip label={expanded ? t("접기") : t("전체 {count}편 보기", { count: ranking.length })} onPress={() => setExpanded(value => !value)} />}
           </>
         )}
         {theme && <Chip label={t("{category} 평가하기", { category: t(theme.label) })} onPress={onSearch} />}
-      </View>
+      </CategoryPanel>
     </>
   );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   spotlight: {
-    paddingHorizontal: 17, paddingVertical: 30, gap: 14, minHeight: 370, alignItems: "flex-start",
+    overflow: "hidden",
     backgroundImage: `linear-gradient(180deg, ${colors.card} 45%, ${colors.background} 90%)`,
   },
+  spotlightBody: { paddingHorizontal: 17, paddingVertical: 30, gap: 14, alignItems: "flex-start" },
   title: { color: colors.text, fontSize: 32, lineHeight: 40, letterSpacing: -1.4, fontWeight: "800" },
-  highlight: { color: colors.accent },
+  highlight: { color: colors.accent, fontWeight: "800" },
   stat: { fontSize: 16, fontWeight: "700", color: colors.text },
   lead: { color: colors.secondary, fontSize: 16, lineHeight: 24 },
   ratings: { gap: 12 },
@@ -317,9 +415,10 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
     width: 78, height: 117, alignItems: "center", justifyContent: "center",
   },
   tabs: { flexDirection: "row", marginHorizontal: 17, borderBottomWidth: 1, borderColor: colors.border },
-  tab: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderColor: "transparent" },
-  active: { borderColor: colors.text },
-  tabText: { color: colors.muted, fontWeight: "600", fontSize: 15 },
+  tab: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center" },
+  tabLine: { position: "absolute", bottom: -1, left: 0, height: 3, backgroundColor: colors.text },
+  active: { color: colors.text },
+  tabText: { color: colors.muted, fontWeight: "700", fontSize: 16 },
   content: { gap: 16, paddingHorizontal: 17, paddingVertical: 24 },
   line: { flexDirection: "row", alignItems: "center", gap: 10 },
   headingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },

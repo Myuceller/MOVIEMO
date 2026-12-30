@@ -11,7 +11,28 @@ export interface SocialScreenProps {
   onOpenTier: (id: string) => void;
 }
 
-type ProfileSettings = Pick<OwnProfile, "displayName" | "collectionVisibility">;
+type SharingSettings = Pick<OwnProfile, "collectionVisibility" | "shareRatings" | "shareReviews">;
+type ProfileSettings = SharingSettings & Pick<OwnProfile, "displayName">;
+export type VisibilityDraft = Required<SharingSettings>;
+
+export function supportsFieldSharing(profile: SharingSettings) {
+  return typeof profile.shareRatings === "boolean" && typeof profile.shareReviews === "boolean";
+}
+
+export function getVisibilityDraft(profile: SharingSettings): VisibilityDraft {
+  return {
+    collectionVisibility: profile.collectionVisibility,
+    shareRatings: profile.shareRatings ?? true,
+    shareReviews: profile.shareReviews ?? true,
+  };
+}
+
+export function describeSharedFields(draft: VisibilityDraft, t = getTranslator("ko")) {
+  if (draft.shareRatings && draft.shareReviews) return t("별점과 리뷰 공개");
+  if (draft.shareRatings) return t("별점만 공개");
+  if (draft.shareReviews) return t("리뷰만 공개");
+  return t("관람 사실만 공개");
+}
 
 // 다른 기기에서 바꾼 공개 범위나 닉네임을 이전 값으로 덮어쓰지 않는다.
 export function getProfileChanges(saved: ProfileSettings, draft: ProfileSettings) {
@@ -24,6 +45,19 @@ export function getProfileChanges(saved: ProfileSettings, draft: ProfileSettings
   }
   if (draft.collectionVisibility !== saved.collectionVisibility) {
     changes.collectionVisibility = draft.collectionVisibility;
+  }
+  // 구버전 서버에서는 공개 대상만 변경해 두 항목이 함께 노출되는 일을 막는다.
+  if (!supportsFieldSharing(saved)) {
+    if (changes.collectionVisibility && changes.collectionVisibility !== "private") return null;
+  } else if (draft.collectionVisibility !== "private") {
+    // 공개 대상이 달라질 때는 숨긴 항목도 함께 보내 다른 곳에서 변경된 값으로 공개되지 않게 한다.
+    for (const field of ["shareRatings", "shareReviews"] as const) {
+      const enabled = draft[field];
+      if (enabled === undefined) continue;
+      if (enabled !== saved[field] || (changes.collectionVisibility && !enabled)) {
+        changes[field] = enabled;
+      }
+    }
   }
   return Object.keys(changes).length ? changes : null;
 }

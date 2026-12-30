@@ -11,6 +11,7 @@ import { checkStoredAccount } from "../src/auth/recovery";
 import { requestAppleUnlinkCode, signInWithApple, type AppleSignInClient } from "../src/auth/apple-sign-in";
 import { loadPublicConfig } from "../src/auth/config";
 import { openSocialLogin, type LoginRequest } from "../src/social-login";
+import { getWorkspaceAccountAction } from "../src/workspace-account";
 
 const origin = "https://app.example";
 const config = { url: "https://movie.supabase.co", key: "sb_publishable_fixture" };
@@ -193,6 +194,20 @@ test("첫 실행에서는 게스트를 한 번만 만들고 다시 열 때는 �
   assert.equal(disabled.signups, 1);
 });
 
+test("인증 준비 중에는 계정 연결을 유도하지 않고, 게스트와 회원은 모두 프로필로 이동한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const openingSession = account.openSession(emptyDevice);
+  assert.equal(getWorkspaceAccountAction({ loading: true, session: null }), "loading");
+  const guest = await openingSession;
+  assert.equal(getWorkspaceAccountAction({ loading: true, session: guest }), "loading");
+  assert.equal(getWorkspaceAccountAction({ loading: false, session: guest }), "profile");
+
+  const member = await account.signInWithProvider("google", state, scenario.consent);
+  assert.equal(getWorkspaceAccountAction({ loading: false, session: member }), "profile");
+  assert.equal(getWorkspaceAccountAction({ loading: false, session: null }), "connect");
+});
+
 test("기기 보관함을 읽지 못한 경우 게스트 계정을 새로 만들지 않는다", async () => {
   const scenario = fixture();
   await assert.rejects(scenario.start().openSession({
@@ -322,9 +337,10 @@ for (const provider of ["google", "kakao"] as const) {
   });
 }
 
-test("기기 기록이 있을 때 익명 가입이 열려도 빈 보관함을 만들지 않고 기존 계정은 복원한다", async () => {
+test("기기 기록이 있으면 자동 가입하지 않고 백업을 미룬 회원은 원본 업로드 없이 복원한다", async context => {
   const scenario = fixture();
   const account = scenario.start();
+  const upload = context.mock.method(globalThis, "fetch", async () => assert.fail("기기 기록 업로드"));
   const device = {
     async read() {
       return { archive: { watchlist: ["saved-movie"], logs: [], catalog: [] }, revision: 1 };
@@ -336,6 +352,8 @@ test("기기 기록이 있을 때 익명 가입이 열려도 빈 보관함을 �
   const restored = await scenario.start().openSession(device);
   assert.equal(restored?.user.id, "member");
   assert.equal(scenario.signups, 0);
+  assert.equal(scenario.merges.length, 0);
+  assert.equal(upload.mock.callCount(), 0);
 });
 
 test("카카오 계정은 승인하기 전까지 기기의 게스트로 남고, 승인 후 통신 오류는 재실행하면 복구한다", async () => {

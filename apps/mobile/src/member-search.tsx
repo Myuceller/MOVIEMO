@@ -1,7 +1,9 @@
 import { defineMessage } from "@moviemo/i18n";
+import { describeSharedCounts } from "@moviemo/domain/social-taste";
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "./typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Movie } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
@@ -169,8 +171,9 @@ export function MemberSearch({
           <Avatar size={40} name={user.displayName} uri={user.avatarUrl} titleId={user.equippedTitle} animate={false} />
           <View style={styles.flex}>
             <Text style={styles.name}>{user.displayName}</Text>
-            <Text style={styles.body}>{user.canViewCollection && user.ratedCount !== null
-              ? t("평가 {count}편", { count: user.ratedCount }) : t("비공개 컬렉션")}</Text>
+            <Text style={styles.body}>
+              {user.canViewCollection ? describeSharedCounts(user, t) : t("비공개 컬렉션")}
+            </Text>
           </View>
         </Pressable>
       ))}

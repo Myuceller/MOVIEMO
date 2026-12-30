@@ -11,9 +11,9 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { Text } from "../typography";
 import { SkeletonBlock } from "../archive/components";
 import {
   WATCHMODE_ATTRIBUTION_URL,

@@ -1,6 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
-import { Alert, type LayoutChangeEvent, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, type LayoutChangeEvent, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getPrivacyDocument, getTermsDocument } from "@moviemo/domain/policies";
 import { buildSupportMailto, supportTopics } from "@moviemo/domain/support";

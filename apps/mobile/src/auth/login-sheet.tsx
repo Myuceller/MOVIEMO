@@ -3,8 +3,9 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, useWindowDimensions,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, View,
 } from "react-native";
+import { Text, TextInput } from "../typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
 import Ionicons from "@expo/vector-icons/Ionicons";

@@ -1,7 +1,8 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type GestureResponderEvent } from "react-native";
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from "react-native";
+import { Text, TextInput } from "../typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { accent } from "./components";
 import { startRatingGesture } from "./rating-gesture";

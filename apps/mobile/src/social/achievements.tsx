@@ -2,8 +2,9 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState } from "react";
 import { useIsFocused } from "@react-navigation/native";
 import {
-  Modal, Pressable, ScrollView, Text, TextInput, View,
+  Modal, Pressable, ScrollView, View,
 } from "react-native";
+import { Text, TextInput } from "../typography";
 import {
   findAchievement, formatOwnershipPercent, summarizeAchievements,
   type AchievementCollection, type AchievementProgress,

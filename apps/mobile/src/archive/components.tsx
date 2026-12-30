@@ -3,34 +3,43 @@ import { createThemedStyles, useAppearance } from "../appearance";
 import { useState, type ReactNode } from "react";
 import {
   Image,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { Text } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ArchiveLog, Movie } from "@moviemo/types";
-import { getHttpsUrl } from "../movie-detail/watch-providers";
+import { getPosterUri } from "./poster-sources";
 
 export const accent = "#ff4b21";
 
-export function Poster({ movie, origin, style, onReady }: {
+export function Poster({ movie, origin, style, onReady, onError }: {
   movie: Pick<Movie, "poster" | "title">;
   origin: string;
   style?: StyleProp<ViewStyle>;
   onReady?: () => void;
+  onError?: () => void;
 }) {
   const styles = useStyles();
   const [failedUri, setFailedUri] = useState<string>();
-  const localPoster = movie.poster && /^\/images\/[\w-]+\.(jpe?g|png|webp)$/.test(movie.poster);
-  const uri = localPoster ? origin + movie.poster : getHttpsUrl(movie.poster);
+  const uri = getPosterUri(movie.poster, origin);
   return (
     <View style={[styles.poster, style]}>
-      {uri && uri !== failedUri
-        ? <Image onError={() => setFailedUri(uri)} onLoad={onReady} source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-        : <Text onLayout={onReady} numberOfLines={3} style={styles.fallback}>{movie.title}</Text>}
+      {uri && uri !== failedUri ? (
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          fadeDuration={onReady ? 0 : undefined}
+          onLoad={onReady}
+          onError={onError ?? (() => setFailedUri(uri))}
+        />
+      ) : (
+        <Text onLayout={onReady} numberOfLines={3} style={styles.fallback}>{movie.title}</Text>
+      )}
     </View>
   );
 }
@@ -42,14 +51,14 @@ export function Chip({ label, selected, onPress }: {
 }) {
   const styles = useStyles();
   return (
-    <Pressable
+    <FeedbackButton
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.selected, pressed && styles.pressed]}
     >
       <Text style={[styles.chipText, selected && styles.white]}>{label}</Text>
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -61,7 +70,7 @@ export function Action({ label, onPress, disabled, secondary }: {
 }) {
   const styles = useStyles();
   return (
-    <Pressable
+    <FeedbackButton
       accessibilityRole="button"
       disabled={disabled}
       accessibilityState={{ disabled }}
@@ -69,7 +78,7 @@ export function Action({ label, onPress, disabled, secondary }: {
       style={({ pressed }) => [styles.action, secondary && styles.secondary, (pressed || disabled) && styles.pressed]}
     >
       <Text style={[styles.actionText, secondary && styles.dark]}>{label}</Text>
-    </Pressable>
+    </FeedbackButton>
   );
 }
 
@@ -120,7 +129,7 @@ export function ArchiveRow({ origin, movie, log, onPress, views }: {
   const uiStyles = useUiStyles();
   const { colors } = useAppearance();
   return (
-    <Pressable
+    <FeedbackButton
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -136,7 +145,7 @@ export function ArchiveRow({ origin, movie, log, onPress, views }: {
         {!!log?.review && <Text numberOfLines={2} style={styles.review}>{log.spoiler ? t("스포일러가 포함된 감상") : log.review}</Text>}
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-    </Pressable>
+    </FeedbackButton>
   );
 }
 

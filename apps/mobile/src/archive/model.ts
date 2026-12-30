@@ -69,6 +69,15 @@ export function calendarCells(month: string) {
   return [...prefix, ...days, ...suffix];
 }
 
+export function calendarWeeks(month: string) {
+  const days = calendarCells(month);
+  const weeks: string[][] = [];
+  for (let start = 0; start < days.length; start += 7) {
+    weeks.push(days.slice(start, start + 7));
+  }
+  return weeks;
+}
+
 export function isSameLog(previous: FilmLog | undefined, current: FilmLog | undefined) {
   if (!previous || !current) return previous === current;
   return previous.id === current.id

@@ -1,13 +1,16 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
-  AccessibilityInfo, Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View,
+  Animated, PanResponder, ScrollView, StyleSheet, View,
 } from "react-native";
+import { Text } from "./typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MIN_RATED } from "@moviemo/domain/taste-insights";
 import { createThemedStyles, useAppearance } from "./appearance";
 import type { HeroData } from "./hero-data";
-import { nearestTasteCard, shouldCloseTasteDeck, tasteDeckLayout } from "./taste-deck-layout";
+import { FeedbackButton, useMotionEnabled } from "./press-feedback";
+import { deckEase, UnfoldingCard, useEntrance, useTasteDismiss } from "./taste-motion";
+import { type TasteCardBounds, nearestTasteCard, shouldCloseTasteDeck, tasteDeckLayout } from "./taste-deck-layout";
 
 const glass = {
   light: {
@@ -30,62 +33,45 @@ const glass = {
   },
 };
 
-function useDeckMotion() {
-  const [entry] = useState(() => new Animated.Value(0));
-  const [reduceMotion, setReduceMotion] = useState(true);
-  useEffect(() => {
-    let pending = true;
-    const animation = Animated.timing(entry, {
-      toValue: 1, duration: 320, easing: Easing.bezier(0.333, 1, 0.667, 1), useNativeDriver: true,
-    });
-    function updatePreference(reduced: boolean) {
-      setReduceMotion(reduced);
-      if (pending && !reduced) animation.start();
-      else entry.setValue(1);
-      pending = false;
-    }
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", updatePreference);
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
-      if (pending) updatePreference(value);
-    }).catch(() => {
-      if (pending) updatePreference(true);
-    });
-    return () => {
-      pending = false;
-      subscription.remove();
-      animation.stop();
-    };
-  }, [entry]);
-  return { entry, reduceMotion };
-}
-
 interface DeckProps {
+  height: number;
   width: number;
   hero: HeroData;
   onClose: () => void;
   onSearch: () => void;
-  onOpenInsight: (insightId: string) => void;
+  onOpenInsight: (insightId: string, card?: TasteCardBounds) => void;
   onDrag: (dragging: boolean) => void;
 }
 
-export function TasteDeck({ width, hero, onClose, onSearch, onOpenInsight, onDrag }: DeckProps) {
+export function TasteDeck({ height, width, hero, onClose, onSearch, onOpenInsight, onDrag }: DeckProps) {
   const { t } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
   const palette = isDark ? glass.dark : glass.light;
-  const { entry, reduceMotion } = useDeckMotion();
-  const translateY = entry.interpolate({ inputRange: [0, 1], outputRange: [46, 0] });
+  const reduceMotion = !useMotionEnabled();
+  const background = useEntrance(140);
+  const rail = useEntrance(420, 0, deckEase);
+  const { exit, dismiss, closing } = useTasteDismiss(onClose, 160);
+  const inputRange = [0, 0.72, 1];
+  const translateY = Animated.add(
+    rail.interpolate({ inputRange, outputRange: [height * 0.32, -7, 0] }),
+    Animated.multiply(exit, 52),
+  );
+  const scale = rail.interpolate({ inputRange, outputRange: [0.88, 1.01, 1] });
+  const opacity = Animated.multiply(background, Animated.subtract(1, exit));
   return (
-    <Animated.View style={[styles.deck, { backgroundImage: palette.veil, opacity: entry }]}>
+    <Animated.View style={[styles.deck, { backgroundImage: palette.veil, opacity }]}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: palette.halo }]} />
-      <Animated.View style={[styles.deckContent, { transform: [{ translateY }] }]}>
+      <Animated.View style={[styles.deckContent, { transform: [{ translateY }, { scale }] }]}>
         {hero.cards.length ? (
           <Carousel
             key={width}
             width={width}
             cards={hero.cards}
-            onOpen={onOpenInsight}
-            onClose={onClose}
+            onOpen={(id, card) => {
+              if (!closing.current) onOpenInsight(id, card);
+            }}
+            onClose={dismiss}
             onDrag={onDrag}
             reduceMotion={reduceMotion}
           />
@@ -95,15 +81,15 @@ export function TasteDeck({ width, hero, onClose, onSearch, onOpenInsight, onDra
           </ScrollView>
         )}
       </Animated.View>
-      <Pressable
-        style={({ pressed }) => [styles.control, palette.control, styles.close, pressed && styles.pressed]}
+      <FeedbackButton
+        style={[styles.control, palette.control, styles.close]}
         accessibilityRole="button"
         accessibilityLabel={t("취향 카드 닫기")}
-        onPress={onClose}
+        onPress={dismiss}
       >
         <Ionicons name="close" color={colors.text} size={18} />
         <Text style={styles.closeLabel}>{t("닫기")}</Text>
-      </Pressable>
+      </FeedbackButton>
     </Animated.View>
   );
 }
@@ -137,17 +123,17 @@ function TastePreview({ hero: { ratedFilms, ratedCount }, onSearch }: Pick<DeckP
         </View>
       ))}
       <Text style={styles.hint}>{hint}</Text>
-      <Pressable accessibilityRole="button" onPress={onSearch} style={styles.record}>
+      <FeedbackButton accessibilityRole="button" onPress={onSearch} style={styles.record}>
         <Text style={styles.recordLabel}>{t("영화에 별점 남기기")}</Text>
         <Ionicons name="arrow-forward" color={colors.onAction} size={18} />
-      </Pressable>
+      </FeedbackButton>
     </View>
   );
 }
 
 interface CarouselProps extends Pick<DeckProps, "onClose" | "onDrag" | "width"> {
   cards: HeroData["cards"];
-  onOpen: (id: string) => void;
+  onOpen: DeckProps["onOpenInsight"];
   reduceMotion: boolean;
 }
 
@@ -170,6 +156,7 @@ function Carousel({ cards, width, onOpen, onClose, onDrag, reduceMotion }: Carou
   const { colors, isDark } = useAppearance();
   const palette = isDark ? glass.dark : glass.light;
   const scroll = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  const arrows = useEntrance(180, 120);
   const position = useRef(0);
   const [offset] = useState(() => new Animated.Value(0));
   const layout = tasteDeckLayout(width);
@@ -233,64 +220,73 @@ function Carousel({ cards, width, onOpen, onClose, onDrag, reduceMotion }: Carou
                 !reduceMotion && transforms[index],
               ]}
             >
-              <Pressable
-                style={({ pressed }) => [
-                  styles.card, { padding, borderColor: palette.rim, borderTopColor: palette.topRim, backgroundImage: palette.surface },
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={[t("{total}장 중 {position}번째", { total: cards.length, position: index + 1 }), card.label, card.title, ...card.lines].join(", ")}
-                accessibilityHint={t("자세히 보기")}
-                onPress={() => onOpen(card.id)}
-              >
-                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: palette.gleam }]} />
-                <View pointerEvents="none" style={styles.reflection} />
-                <Text style={[styles.cardLabel, { color: palette.muted }]} numberOfLines={2} maxFontSizeMultiplier={1.15}>
-                  {card.label}
-                </Text>
-                <Text
-                  style={[styles.cardTitle, {
-                    color: palette.ink, fontSize: titleSize, lineHeight: titleSize * 1.12, letterSpacing: -titleSize * 0.04,
-                  }]}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  maxFontSizeMultiplier={1.15}
+              <UnfoldingCard index={index}>
+                <FeedbackButton
+                  style={[
+                    styles.card, { padding, borderColor: palette.rim, borderTopColor: palette.topRim, backgroundImage: palette.surface },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={[t("{total}장 중 {position}번째", { total: cards.length, position: index + 1 }), card.label, card.title, ...card.lines].join(", ")}
+                  accessibilityHint={t("자세히 보기")}
+                  onPress={event => {
+                    if (reduceMotion || typeof event.currentTarget === "number") {
+                      onOpen(card.id);
+                      return;
+                    }
+                    event.currentTarget.measureInWindow((x, y, width, height) => {
+                      onOpen(card.id, { x, y, width, height });
+                    });
+                  }}
                 >
-                  {card.title}
-                </Text>
-                <View style={styles.lines}>
-                  {card.lines.map((line, lineIndex) => (
-                    <View key={lineIndex} style={styles.line}>
-                      <View style={[styles.dot, { backgroundColor: palette.accent }]} />
-                      <Text
-                        numberOfLines={1}
-                        maxFontSizeMultiplier={1.15}
-                        style={[styles.stat, lineIndex === 0 ? { color: palette.accent, fontWeight: "600" } : { color: palette.muted }]}
-                      >
-                        {line}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </Pressable>
+                  <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: palette.gleam }]} />
+                  <View pointerEvents="none" style={styles.reflection} />
+                  <Text style={[styles.cardLabel, { color: palette.muted }]} numberOfLines={2} maxFontSizeMultiplier={1.15}>
+                    {card.label}
+                  </Text>
+                  <Text
+                    style={[styles.cardTitle, {
+                      color: palette.ink, fontSize: titleSize, lineHeight: titleSize * 1.12, letterSpacing: -titleSize * 0.04,
+                    }]}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    maxFontSizeMultiplier={1.15}
+                  >
+                    {card.title}
+                  </Text>
+                  <View style={styles.lines}>
+                    {card.lines.map((line, lineIndex) => (
+                      <View key={lineIndex} style={styles.line}>
+                        <View style={[styles.dot, { backgroundColor: palette.accent }]} />
+                        <Text
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.15}
+                          style={[styles.stat, lineIndex === 0 ? { color: palette.accent, fontWeight: "600" } : { color: palette.muted }]}
+                        >
+                          {line}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </FeedbackButton>
+              </UnfoldingCard>
             </Animated.View>
           ))}
         </Animated.ScrollView>
       </View>
       {cards.length > 1 && (
-        <View style={styles.navigation}>
+        <Animated.View style={[styles.navigation, { opacity: arrows }]}>
           {[-1, 1].map(direction => (
-            <Pressable
+            <FeedbackButton
               key={direction}
               accessibilityRole="button"
               accessibilityLabel={direction < 0 ? t("이전 취향 카드") : t("다음 취향 카드")}
-              style={({ pressed }) => [styles.control, palette.control, styles.arrow, pressed && styles.pressed]}
+              style={[styles.control, palette.control, styles.arrow]}
               onPress={() => move(direction)}
             >
               <Ionicons name={direction < 0 ? "chevron-back" : "chevron-forward"} color={colors.text} size={20} />
-            </Pressable>
+            </FeedbackButton>
           ))}
-        </View>
+        </Animated.View>
       )}
     </>
   );
@@ -307,7 +303,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
     position: "absolute", top: 12, right: 12, flexDirection: "row", gap: 6, paddingHorizontal: 16,
   },
   closeLabel: { color: colors.text, fontWeight: "700", fontSize: 14 },
-  pressed: { transform: [{ scale: 0.96 }] },
   preview: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 16, paddingTop: 64 },
   sample: { width: "100%", maxWidth: 340, padding: 20, borderRadius: 24, backgroundColor: colors.card },
   label: { color: colors.text, fontWeight: "700", fontSize: 15 },

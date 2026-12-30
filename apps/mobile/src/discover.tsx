@@ -1,10 +1,12 @@
+import type { TasteCardBounds } from "./taste-deck-layout";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useRef, useState } from "react";
 import {
-  FlatList, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View,
+  FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
 } from "react-native";
+import { Text } from "./typography";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useIsFocused } from "@react-navigation/native";
 import { TMDB_MOVIE_GENRES } from "@moviemo/domain";
@@ -29,7 +31,7 @@ interface DiscoverProps {
   accountName?: string;
   onSearch: () => void;
   onThemes: () => void;
-  onTaste: (insightId?: string) => void;
+  onTaste: (insightId?: string, card?: TasteCardBounds) => void;
   onDiary: () => void;
   onBrowseLists: (discoveryId?: string) => void;
 }

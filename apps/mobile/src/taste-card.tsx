@@ -1,6 +1,9 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { FeedbackButton } from "./press-feedback";
+import { TasteResult, useEntrance } from "./taste-motion";
+import { Animated, StyleSheet, View } from "react-native";
+import { Text } from "./typography";
 import type { FilmLog } from "@moviemo/domain";
 import type { TasteInsight } from "@moviemo/domain/taste-insights";
 import { createThemedStyles } from "./appearance";
@@ -40,12 +43,12 @@ export function TasteCard({ insight, latest }: TasteCardProps) {
             <Chip label={t("많이 본 순")} selected={mode === "watched"} onPress={() => selectMode("watched")} />
           </View>
           {rank[mode].map((row, index) => (
-            <View style={styles.line} key={row.name}>
+            <TasteResult index={index} style={styles.line} key={mode + row.name}>
               <Text style={styles.label}>{t("{rank}위 {genre}", { rank: index + 1, genre: t(row.name) })}</Text>
               <Text style={styles.body}>{mode === "liked"
                 ? t("★ {score} · {count}편", { score: row.average.toFixed(1), count: row.count })
                 : t("{count}편 · ★ {score}", { score: row.average.toFixed(1), count: row.count })}</Text>
-            </View>
+            </TasteResult>
           ))}
           <Text style={styles.body}>{t(rank.criteria[mode])}</Text>
           <Text style={styles.label}>{t("1위 {genre}에 남긴 별점", { genre: t(rank[mode][0]?.name ?? "") })}</Text>
@@ -59,22 +62,24 @@ export function TasteCard({ insight, latest }: TasteCardProps) {
         </>
       )}
       <View style={styles.posters}>
-        {films.slice(0, posterCount).map(({ movie, log }) => (
-          <Pressable key={movie.id} onPress={() => openMovie(movie, log)} style={styles.film} accessibilityRole="button">
-            <Poster movie={movie} origin={origin} style={styles.poster} />
-            <Text numberOfLines={2} style={styles.label}>{movie.title}</Text>
-            <Text style={styles.body}>★ {log.rating?.toFixed(1)}</Text>
-          </Pressable>
+        {films.slice(0, posterCount).map(({ movie, log }, index) => (
+          <TasteResult key={movie.id} style={styles.film} index={index}>
+            <FeedbackButton onPress={() => openMovie(movie, log)} accessibilityRole="button">
+              <Poster movie={movie} origin={origin} style={styles.poster} />
+              <Text numberOfLines={2} style={styles.label}>{movie.title}</Text>
+              <Text style={styles.body}>★ {log.rating?.toFixed(1)}</Text>
+            </FeedbackButton>
+          </TasteResult>
         ))}
       </View>
       {remaining > 0 && (
         <Chip label={expanded ? t("접기") : t("나머지 {remaining}편 보기", { remaining })} onPress={() => setExpanded(value => !value)} />
       )}
       {expanded && films.slice(posterCount).map(({ movie, log }) => (
-        <Pressable key={movie.id} onPress={() => openMovie(movie, log)} style={styles.line} accessibilityRole="button">
+        <FeedbackButton key={movie.id} onPress={() => openMovie(movie, log)} style={styles.line} accessibilityRole="button">
           <Text style={styles.label}>{movie.title}</Text>
           <Text style={styles.body}>★ {log.rating?.toFixed(1)}</Text>
-        </Pressable>
+        </FeedbackButton>
       ))}
       {insight.stats.map(([label, value]) => <Text key={label} style={styles.body}>{label}　{value}</Text>)}
     </View>
@@ -84,11 +89,14 @@ export function TasteCard({ insight, latest }: TasteCardProps) {
 function RatingBar({ label, rating }: { label: string; rating: number }) {
   const styles = useStyles();
   const { t } = useI18n();
+  const fill = useEntrance(320);
   const percent = Math.max(0, Math.min(5, rating)) * 20;
   return (
     <View style={styles.line} accessible accessibilityLabel={t("{label} {score}점", { label: t(label), score: rating.toFixed(1) })}>
       <Text style={styles.label}>{t(label)}</Text>
-      <View style={styles.track}><View style={[styles.fill, { width: `${percent}%` }]} /></View>
+      <View style={styles.track}>
+        <Animated.View style={[styles.fill, { width: `${percent}%`, transform: [{ scaleX: fill }] }]} />
+      </View>
       <Text style={styles.body}>{rating.toFixed(1)}</Text>
     </View>
   );
@@ -105,5 +113,5 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   film: { width: "30%", gap: 4 },
   poster: { width: "100%" },
   track: { flex: 1, height: 7, backgroundColor: colors.subtle, borderRadius: 8 },
-  fill: { height: "100%", backgroundColor: colors.accent, borderRadius: 8 },
+  fill: { height: "100%", transformOrigin: "left center", backgroundColor: colors.accent, borderRadius: 8 },
 }));

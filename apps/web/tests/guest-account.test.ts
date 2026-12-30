@@ -6,7 +6,7 @@ import { GET as readArchive, PUT as saveArchive } from "../src/app/api/archive/r
 import { POST as merge } from "../src/app/api/archive/merge/route";
 import { GET as readGroups, POST as changeGroup } from "../src/app/api/groups/route";
 import { GET as readProfile } from "../src/app/api/profile/route";
-import { GET as readFriends, PUT as changeFriend } from "../src/app/api/social/route";
+import { GET as readFriends, PATCH as changeProfile, PUT as changeFriend } from "../src/app/api/social/route";
 import { movies } from "../src/data/movies";
 import { normalizeMovie } from "../src/lib/archive-movies";
 import { signupConsentKey, signupPolicy } from "../src/lib/signup-policy";
@@ -138,6 +138,79 @@ test("익명 계정은 인증 후에만 친구·그룹을 쓰며, 같은 ID로 �
   assert.deepEqual(await (await readProfile(request(upgraded))).json(), profile);
   await assertFriendAndGroup(upgraded, groupId);
   assert.deepEqual((await (await readArchive(request(upgraded))).json()).archive, snapshot("내 기록").archive);
+});
+
+test("앱 게스트도 친구에게 별점과 리뷰를 따로 숨기고, 계정 병합 후에도 숨긴 내용을 보호한다", async t => {
+  await setup(t);
+  await addFriendAndGroup(guest);
+  const viewing = snapshot("감상 내용");
+  viewing.archive.logs = [{ ...viewing.archive.logs[0], spoiler: true }];
+  assert.equal((await saveArchive(request(guest, "PUT", viewing))).status, 200);
+  const profileOf = async (viewerId: string, ownerId = guest) => {
+    const response = await readFriends(request(viewerId, "GET", undefined, "/api/social?profile=" + ownerId));
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const feed = async () => {
+    const response = await readFriends(request(friend, "GET", undefined, "/api/social?tab=feed"));
+    assert.equal(response.status, 200);
+    return (await response.json()).records;
+  };
+  const share = (changes: unknown) => changeProfile(request(guest, "PATCH", changes));
+  const original = await (await readProfile(request(guest))).json();
+  assert.equal(original.shareRatings, true);
+  assert.equal(original.shareReviews, true);
+  assert.deepEqual(await feed(), []);
+  const privateDefaults = { collectionVisibility: "private", shareRatings: true, shareReviews: true };
+  const shareOnlyReviews = await share({
+    collectionVisibility: "friends", shareRatings: false, expectedSharing: privateDefaults,
+  });
+  assert.equal(shareOnlyReviews.status, 200);
+  assert.equal((await share({ shareRatings: true, expectedSharing: privateDefaults })).status, 409);
+  const reviewsOnly = await profileOf(friend);
+  assert.equal(reviewsOnly.profile.ratedCount, null);
+  assert.equal(reviewsOnly.profile.reviewCount, 1);
+  assert.equal(reviewsOnly.records[0].rating, null);
+  assert.equal(reviewsOnly.records[0].review, "감상 내용");
+  assert.equal(reviewsOnly.taste.averageRating, null);
+  assert.equal(reviewsOnly.taste.topRated, null);
+  assert.deepEqual(await feed(), reviewsOnly.records);
+  const directory = await (await readFriends(request(friend))).json();
+  assert.equal(directory.users[0].ratedCount, null);
+  assert.equal(directory.users[0].reviewCount, 1);
+  const stranger = await profileOf(member);
+  assert.deepEqual(stranger.records, []);
+  assert.equal(stranger.taste, null);
+  assert.equal(stranger.profile.reviewCount, null);
+  const owner = await profileOf(guest);
+  assert.equal(owner.records[0].rating, 4.2);
+  assert.equal(owner.taste.averageRating, 4.2);
+  assert.equal(owner.taste.topRated.rating, 4.2);
+
+  const shareOnlyRatings = await share({
+    shareRatings: true, shareReviews: false,
+    expectedSharing: { collectionVisibility: "friends", shareRatings: false, shareReviews: true },
+  });
+  assert.equal(shareOnlyRatings.status, 200);
+  const ratingsOnly = await profileOf(friend);
+  assert.equal(ratingsOnly.profile.ratedCount, 1);
+  assert.equal(ratingsOnly.profile.reviewCount, null);
+  assert.equal(ratingsOnly.records[0].rating, 4.2);
+  assert.equal(ratingsOnly.records[0].review, "");
+  assert.equal(ratingsOnly.records[0].spoiler, false);
+  assert.deepEqual(await feed(), ratingsOnly.records);
+  assert.equal((await profileOf(guest)).records[0].review, "감상 내용");
+  assert.equal((await changeProfile(request(member, "PATCH", {
+    collectionVisibility: "friends", shareRatings: false, expectedSharing: privateDefaults,
+  }))).status, 200);
+  assert.equal((await combine()).status, 200);
+  const merged = await (await readProfile(request(member))).json();
+  assert.equal(merged.shareRatings, false);
+  assert.equal(merged.shareReviews, false);
+  const afterMerge = await profileOf(friend, member);
+  assert.equal(afterMerge.records[0].rating, null);
+  assert.equal(afterMerge.records[0].review, "");
+  assert.equal((await profileOf(member, member)).records[0].review, "감상 내용");
 });
 
 test("두 토큰과 병합 범위·가입 동의·실제 DB의 익명 상태를 검증한다", async t => {
