@@ -5,6 +5,7 @@ import { loadEnvConfig } from "@next/env";
 import { webDirectory } from "../scripts/workspace-paths";
 import { getDatabasePool } from "../src/server/db/pool";
 import { createArchiveRepository } from "../src/server/archive/repository";
+import { requireActiveGuest } from "../src/server/auth/guest-profile";
 import { ApiError } from "../src/server/http/errors";
 import { normalizeMovie } from "../src/lib/archive-movies";
 import { movies } from "../src/data/movies";
@@ -26,6 +27,26 @@ test("로컬 PostgreSQL 다중 연결 저장·충돌·롤백", async (t) => {
     },
   };
   try {
+    await t.test("첫 실행의 세 요청이 같은 게스트의 비공개 프로필 하나를 공유한다", async () => {
+      // 고유 인덱스 충돌은 INSERT가 실제로 겹칠 때만 발생하므로 새 ID로 반복한다.
+      const guestIds = Array.from({ length: 10 }, () => randomUUID());
+      try {
+        for (const guestId of guestIds) {
+          const requests = Array.from({ length: 3 }, () => requireActiveGuest(guestId));
+          const results = await Promise.allSettled(requests);
+          for (const result of results) {
+            if (result.status === "rejected") throw result.reason;
+          }
+          const { rows } = await pool.query(
+            "SELECT collection_visibility FROM moviemo.profiles WHERE user_id = $1",
+            [guestId],
+          );
+          assert.deepEqual(rows, [{ collection_visibility: "private" }]);
+        }
+      } finally {
+        await pool.query("DELETE FROM moviemo.profiles WHERE user_id = ANY($1::text[])", [guestIds]);
+      }
+    });
     await t.test("서로 다른 연결의 최초 동시 저장은 하나만 성공", async () => {
       const results = await Promise.allSettled([repository.write(uid, data), repository.write(uid, data)]);
       assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
