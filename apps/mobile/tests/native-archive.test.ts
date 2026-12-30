@@ -15,6 +15,7 @@ import {
   validViewingDate,
 } from "../src/archive/model";
 import { createArchiveStore } from "../src/archive/store";
+import { isFirstGuestRecord } from "../src/archive/record-model";
 import { averageRating, type ArchiveOverview } from "../src/archive/overview";
 
 const movie: ArchiveMovie = {
@@ -142,6 +143,46 @@ test("편집을 닫고 복귀한 경우 다른 기기의 찜 변경만 받고 �
   assert.equal(store.getSnapshot().revision, 3);
   assert.deepEqual(store.getSnapshot().archive.watchlist, ["added"]);
   assert.equal(store.getSnapshot().historyMovieId, undefined);
+});
+
+test("게스트의 첫 관람 안내는 찜과 저장 실패 뒤에도 남고, 저장한 기록을 수정하거나 다시 열면 나오지 않는다", async () => {
+  const guest = { is_anonymous: true };
+  const { store } = mockStore(
+    empty,
+    { saved: true, movieId: movie.id, movie, removedMovie: false, revision: 1 },
+    new Error("offline"),
+    { log, movie, revision: 2 },
+  );
+  assert.equal(isFirstGuestRecord(guest, store.getSnapshot()), false);
+  await store.refresh();
+  assert.equal(isFirstGuestRecord(undefined, store.getSnapshot()), false);
+  assert.equal(isFirstGuestRecord({ is_anonymous: false }, store.getSnapshot()), false);
+
+  await store.saveWatchlist(movie, true);
+  assert.equal(isFirstGuestRecord(guest, store.getSnapshot()), true);
+  assert.equal(await store.saveRecord(movie, log), false);
+  const beforeRetry = store.getSnapshot();
+  assert.equal(await store.saveRecord(movie, log), true);
+  assert.equal(isFirstGuestRecord(guest, beforeRetry), true);
+  assert.equal(isFirstGuestRecord(guest, store.getSnapshot()), false);
+
+  const reopened = mockStore(stored).store;
+  await reopened.refresh();
+  assert.equal(isFirstGuestRecord(guest, reopened.getSnapshot()), false);
+});
+
+test("발견에서 다른 영화의 별점 없는 관람도 첫 기록 안내 여부에 반영한다", async () => {
+  const guest = { is_anonymous: true };
+  for (const count of [0, 1]) {
+    const overview = summary(count, 0);
+    if (count) overview.watchedRatings = [["other", null]];
+    const { store } = mockArchive(true, [overview, empty]);
+    await store.refresh();
+    store.selectMovie(movie.id);
+    await waitForRead(store);
+    assert.equal(store.getSnapshot().archive.logs.length, 0);
+    assert.equal(isFirstGuestRecord(guest, store.getSnapshot()), count === 0);
+  }
 });
 
 test("한 편 저장 후 최신 요약을 불러오고 완료되지 않은 저장은 성공으로 처리하지 않는다", async () => {

@@ -16,6 +16,8 @@ import { archiveSessionKey } from "./model";
 import { createArchiveStore } from "./store";
 import type { ArchiveOverview } from "./overview";
 import { RecordDialog } from "./record-dialog";
+import { isFirstGuestRecord } from "./record-model";
+import { FirstRecordNotice } from "./first-record-notice";
 
 interface ArchiveContextValue {
   overview?: ArchiveOverview;
@@ -76,6 +78,19 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
   ));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selection, setSelection] = useState<EditorSelection | null>(null);
+  const [showFirstRecordNotice, setShowFirstRecordNotice] = useState(false);
+
+  function closeRecordDialog() {
+    store.clearSelection();
+    setSelection(null);
+  }
+
+  function handleRecordSaved() {
+    closeRecordDialog();
+    if (isFirstGuestRecord(session?.user, snapshot)) setShowFirstRecordNotice(true);
+  }
+
+  const hideFirstRecordNotice = useCallback(() => setShowFirstRecordNotice(false), []);
 
   useEffect(() => {
     if (!loading) store.setAccessToken(token);
@@ -140,6 +155,7 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
       dialogVisible: Boolean(selection),
     }}>
       {children}
+      {showFirstRecordNotice && <FirstRecordNotice onDismiss={hideFirstRecordNotice} />}
       {selection && (
         <RecordDialog
           key={selection.movie.id}
@@ -148,10 +164,8 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
           snapshot={snapshot.overview && snapshot.historyMovieId !== selection.movie.id
             ? { ...snapshot, revision: null } : snapshot}
           store={store}
-          onClose={() => {
-            store.clearSelection();
-            setSelection(null);
-          }}
+          onClose={closeRecordDialog}
+          onSaved={handleRecordSaved}
           onDetails={onDetails}
         />
       )}

@@ -24,7 +24,7 @@ import { DiscoveryLists } from "./discovery-lists";
 import { getCatalogReleaseLabel } from "./discovery-model";
 import { useGuide } from "./onboarding";
 import { useTaste } from "./use-taste";
-import { GuestNotice } from "./workspace-header";
+import { DeviceStorageNotice } from "./workspace-header";
 
 interface DiscoverProps {
   obscured?: boolean;
@@ -193,7 +193,7 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
       ListHeaderComponent={
         <View>
           <View style={styles.notice} onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}>
-            <GuestNotice />
+            <DeviceStorageNotice />
           </View>
           <DiscoveryHero
             availableHeight={viewportHeight - noticeHeight}
