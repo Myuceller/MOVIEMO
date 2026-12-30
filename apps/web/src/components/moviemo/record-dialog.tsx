@@ -1,17 +1,19 @@
 "use client";
 
 import { useI18n } from "@moviemo/i18n/client";
+import { getRecordDeletionDetails } from "@moviemo/domain/personal-archive";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Send } from "lucide-react";
 import { MovieWatchAvailability, WatchAvailabilitySkeleton } from "@/components/movies/movie-watch-availability";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
-import { getAcceptedFriendIds, type AccountId, type SceneState } from "@/lib/scene-store";
+import { getAcceptedFriendIds, type AccountId, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { RecordEditorSkeleton } from "./record-editor-skeleton";
 import type { RecordEditorProps } from "./record-editor";
 import { Modal } from "./ui";
 import { RecordView, RecordViewSkeleton } from "./record-view";
 import styles from "./moviemo.module.css";
+import design from "./record-design.module.css";
 
 const RecordEditor = dynamic(() => import("./record-editor").then(module => module.RecordEditor), {
   loading: () => <RecordEditorSkeleton />,
@@ -92,6 +94,7 @@ interface PendingRecordProps {
 type LeaveAction = "close" | "rewatch" | "recommend";
 
 type RecordDialogProps = RecordEditorProps & {
+  onDelete?: (entry: FilmLog) => Promise<void>;
   readOnly?: boolean;
   onLogin?: () => void;
   onClose: () => void;
@@ -107,6 +110,8 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [pendingAction, setPendingAction] = useState<LeaveAction | null>(null);
   const keepWritingButton = useRef<HTMLButtonElement>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FilmLog | null>(null);
+  const cancelDeleteButton = useRef<HTMLButtonElement>(null);
   // A saved record opens for reading first; the form only appears after choosing to edit.
   const [isEditing, setIsEditing] = useState(false);
   const [viewedId, setViewedId] = useState<string>();
@@ -137,14 +142,25 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
     );
   }
 
-  const { readOnly = false, onLogin, onClose, beforeClose, onRecommend, watchlist, ...editorProps } = props;
+  const { readOnly = false, onLogin, onClose, onDelete, beforeClose, onRecommend, watchlist, ...editorProps } = props;
   const { movie, personal } = editorProps;
   const history = editorProps.state.logs.filter(log => log.userId === editorProps.state.userId && log.movieId === movie.id);
   const entry = editorProps.entry && (history.find(log => log.id === viewedId) ?? editorProps.entry);
   const viewed = !readOnly && personal && !isEditing ? entry : undefined;
+  const deletion = deleteTarget && getRecordDeletionDetails(history, deleteTarget, t);
+
+  async function confirmDeletion() {
+    if (!onDelete || !deleteTarget || editorProps.saving) return;
+    await onDelete(deleteTarget);
+    setDeleteTarget(null);
+  }
 
   function canLeaveRecord(action: LeaveAction) {
     if (editorProps.saving) return false;
+    if (deleteTarget) {
+      setDeleteTarget(null);
+      return false;
+    }
     if (pendingAction) {
       setPendingAction(null);
       return false;
@@ -200,10 +216,36 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
           <button className={styles.blackButton} onClick={onLogin}>{t("로그인하고 기록하기")}</button>
         </div>
       ) : (
-        <RecordEditor {...editorProps} entry={entry} dirtyRef={dirtyRef} onRewatch={() => { if (canLeaveRecord("rewatch")) editorProps.onRewatch(); }} />
+        <RecordEditor {...editorProps} entry={entry} dirtyRef={dirtyRef}
+          onRequestDelete={onDelete ? setDeleteTarget : undefined}
+          onRewatch={() => { if (canLeaveRecord("rewatch")) editorProps.onRewatch(); }} />
       )}
       </>}
     </Modal>
+    {deletion && (
+      <Modal
+        title={t("이 관람 기록을 삭제할까요?")}
+        initialFocusRef={cancelDeleteButton}
+        beforeClose={() => !editorProps.saving}
+        onClose={() => setDeleteTarget(null)}
+      >
+        <div className={design.deleteSummary}>
+          <strong>{movie.title}</strong>
+          <span>{deletion.summary}</span>
+        </div>
+        <p className={design.deleteDescription}>{deletion.description} {t("삭제 후에는 복구할 수 없어요.")}</p>
+        <div className={design.confirmActions}>
+          <button type="button" ref={cancelDeleteButton} className={styles.outlineButton}
+            disabled={editorProps.saving} onClick={() => setDeleteTarget(null)}>
+            {t("취소")}
+          </button>
+          <button type="button" className={design.confirmDelete}
+            disabled={editorProps.saving} onClick={confirmDeletion}>
+            {editorProps.saving ? t("삭제 중…") : t("이 기록 삭제")}
+          </button>
+        </div>
+      </Modal>
+    )}
     {pendingAction && <Modal title={t("작성 중인 변경을 버릴까요?")} onClose={() => setPendingAction(null)} initialFocusRef={keepWritingButton}>
       <div className={styles.buttonRow}>
         <button ref={keepWritingButton} type="button" className={styles.blackButton} onClick={() => setPendingAction(null)}>{t("계속 쓰기")}</button>

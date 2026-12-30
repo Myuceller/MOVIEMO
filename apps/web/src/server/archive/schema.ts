@@ -32,6 +32,11 @@ export const archiveSchema = z.object({
 export const writeSchema = z.object({ archive: archiveSchema, revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1) }).strict();
 export const recordSchema = z.object({ movie, log, revision: writeSchema.shape.revision }).strict()
   .refine((value) => value.movie.id === value.log.movieId, { message: "영화 정보 불일치" });
+const recordDeleteSchema = z.object({
+  logId: id,
+  movieId: id,
+  revision: writeSchema.shape.revision,
+}).strict();
 const watchlistSchema = z.discriminatedUnion("saved", [
   z.object({ saved: z.literal(true), movie, revision: writeSchema.shape.revision }).strict(),
   z.object({ saved: z.literal(false), movieId: id, revision: writeSchema.shape.revision }).strict(),
@@ -42,6 +47,9 @@ export const MAX_ARCHIVE_BYTES = 4_000_000;
 export const MAX_RECORD_BYTES = 64_000;
 export function readArchiveBody(request: Request) { return readJsonBody(request, writeSchema, MAX_ARCHIVE_BYTES); }
 export function readRecordBody(request: Request) { return readJsonBody(request, recordSchema, MAX_RECORD_BYTES); }
+export function readRecordDeleteBody(request: Request) {
+  return readJsonBody(request, recordDeleteSchema, MAX_RECORD_BYTES);
+}
 export function readWatchlistBody(request: Request) { return readJsonBody(request, watchlistSchema, MAX_RECORD_BYTES); }
 export async function readJsonBody<T>(request: Request, schema: z.ZodType<T>, maxBytes: number): Promise<T> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {

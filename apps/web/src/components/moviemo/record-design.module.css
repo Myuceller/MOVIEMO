@@ -56,6 +56,47 @@
 .history>small { display:block; margin-top:8px; font-size:var(--fs-13); color:light-dark(#6d6d78, #b5b5bf); }
 .pendingSubmit { background:var(--soft); border-radius:999px; min-height:56px; }
 .submit { width:100%; min-height:56px; font-size:var(--fs-15); box-shadow:0 10px 30px #0000003d; }
+.actions,.confirmActions { display:flex; gap:12px; }
+.actions .submit { flex:1 1 0; min-width:0; padding-inline:10px; }
+.deleteRecord,.confirmDelete {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:48px;
+  border:0;
+  border-radius:999px;
+  padding:10px 18px;
+  font-size:var(--fs-14);
+  font-weight:700;
+  word-break:keep-all;
+  cursor:pointer;
+}
+.deleteRecord {
+  color:light-dark(#b62e1d, #ff9b89);
+  background:light-dark(#fff1ee, #482a29);
+}
+.deleteRecord:hover:not(:disabled) { background:light-dark(#ffe3dd, #58302e); }
+.actions svg { flex:none; }
+.deleteSummary {
+  display:grid;
+  gap:6px;
+  padding:16px 18px;
+  border-radius:16px;
+  background:light-dark(#f5f5f7, #2c2c33);
+  overflow-wrap:anywhere;
+}
+.deleteSummary strong { font-size:var(--fs-17); }
+.deleteSummary span,.deleteDescription { font-size:var(--fs-14); line-height:1.6; color:light-dark(#555560, #c4c4ce); }
+.deleteDescription { margin:18px 0 24px; word-break:keep-all; }
+.confirmActions button { flex:1; font-size:var(--fs-14); }
+.confirmDelete { background:light-dark(#bb3724, #ff9886); color:light-dark(#fff, #28100d); }
+.confirmDelete:hover:not(:disabled) { background:light-dark(#a72d1c, #ffab9c); }
+@container (max-width:360px) {
+  .actions { gap:8px; }
+  .deleteRecord { padding-inline:10px; font-size:var(--fs-13); }
+  .actions .submit { font-size:var(--fs-14); }
+}
 @media(prefers-reduced-motion:reduce) { .switchRow i,.switchRow i::after { transition:none; } }
 .themeDetails { margin-top:10px; padding-top:18px; border-top:2px solid var(--ink); }
 .themeDetails>summary { display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none; font-size:20px; font-weight:800; letter-spacing:-.6px; }
