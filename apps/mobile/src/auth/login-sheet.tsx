@@ -18,6 +18,8 @@ import { hasDeviceRecords, type LocalArchive } from "../archive/device-archive";
 import type { Account, SocialProvider } from "./account";
 import { AppleSignInButton, nativeApple } from "./apple-native";
 import { signInWithApple } from "./apple-sign-in";
+import { nativeSocial } from "./social-native";
+import { signInWithSocialProvider } from "./social-sign-in";
 import { PendingAccount, ServiceInfo, SignupAgreements } from "./account-settings";
 import { emptyAgreements, hasAllAgreements, prepareMembership, saveAgreements, type Agreements } from "./membership";
 import { authorize, createAuthState } from "./browser";
@@ -431,12 +433,29 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
     });
   }
 
+  function confirmBrowserLogin(provider: SocialProvider) {
+    const reason = provider === "kakao"
+      ? t("이 기기에서 카카오톡으로 로그인할 수 없어요.")
+      : t("이 기기에서 Google 계정 선택창을 열 수 없어요.");
+    return new Promise<boolean>(resolve => {
+      Alert.alert(reason, t("브라우저에서 로그인을 계속할까요?"), [
+        { text: t("취소"), style: "cancel", onPress: () => resolve(false) },
+        { text: t("브라우저로 계속"), onPress: () => resolve(true) },
+      ]);
+    });
+  }
+
   function social(provider: SocialProvider) {
     void run(async signal => {
       const signup = isLink && guestId ? { guestId, agreements, signal } : undefined;
-      const member = await account.signInWithProvider(
-        provider, createAuthState(), request => authorize(account, request, signal), signup,
-      );
+      const member = await signInWithSocialProvider({
+        account, provider, client: nativeSocial, signal, signup,
+        confirmBrowserLogin,
+        openBrowser: () => account.signInWithProvider(
+          provider, createAuthState(), request => authorize(account, request, signal), signup,
+        ),
+      });
+      if (!member || signal.aborted) return;
       if (signup) onClose();
       else await finish(member, signal);
     });
