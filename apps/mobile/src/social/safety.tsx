@@ -48,12 +48,16 @@ function BlockAction({ member, undo = false }: { member: BlockedMember; undo?: b
   return <Action label={label} disabled={saving} onPress={() => confirmAction(label, message, changeBlock)} />;
 }
 
-function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
+function ReportForm({ target, initialDetails, onClose }: {
+  target: ReportTarget;
+  initialDetails?: string;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const { colors } = useAppearance();
   const [reason, setReason] = useState<ReportReason>();
-  const [details, setDetails] = useState("");
+  const [details, setDetails] = useState(initialDetails ?? "");
   const { saving, save } = useMutation();
 
   async function submit() {
@@ -90,7 +94,11 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
   );
 }
 
-export function SafetyActions({ target, name }: { target: ReportTarget; name: string }) {
+export function SafetyActions({ target, name, initialDetails }: {
+  target: ReportTarget;
+  name: string;
+  initialDetails?: string;
+}) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const { userId } = useAccount();
@@ -108,7 +116,7 @@ export function SafetyActions({ target, name }: { target: ReportTarget; name: st
       />
       {expanded && (
         <>
-          <ReportForm target={target} onClose={() => setExpanded(false)} />
+          <ReportForm target={target} initialDetails={initialDetails} onClose={() => setExpanded(false)} />
           <BlockAction member={{ userId: target.targetUserId, displayName: name }} />
         </>
       )}

@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { authenticate } from "@/server/auth/authenticate";
+import { z } from "zod";
+import { readJsonBody } from "@/server/archive/schema";
+import { canRemoveAvatar, reserveGuestUpload } from "@/server/social/avatar-ownership";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { replaceAvatar } from "@/server/social/repository";
 import { AVATAR_BUCKET, getStorageAdmin } from "@/server/supabase/storage";
@@ -39,8 +42,9 @@ async function readImage(request: Request): Promise<Buffer> {
 }
 
 async function removeOld(uid: string, path: string | null) {
-  if (!path || !path.startsWith(`${uid}/`)) return;
+  if (!path) return;
   try {
+    if (!await canRemoveAvatar(uid, path)) return;
     const { error } = await getStorageAdmin().from(AVATAR_BUCKET).remove([path]);
     if (error) console.warn("Old profile image cleanup deferred.");
   } catch { console.warn("Old profile image cleanup deferred."); }
@@ -48,7 +52,8 @@ async function removeOld(uid: string, path: string | null) {
 
 export async function POST(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
+    if (user.is_anonymous) await reserveGuestUpload(user.id);
     const bytes = await readImage(request);
     const storage = getStorageAdmin().from(AVATAR_BUCKET);
     const path = `${user.id}/${randomUUID()}.webp`;
@@ -62,9 +67,19 @@ export async function POST(request: Request) {
   } catch (error) { return errorResponse(error); }
 }
 
+export async function PATCH(request: Request) {
+  try {
+    const user = await authenticateMemberOrGuest(request);
+    const selection = await readJsonBody(request, z.strictObject({ sourceId: z.uuid() }), 1024);
+    const result = await replaceAvatar(user, selection);
+    await removeOld(user.id, result.previousPath);
+    return Response.json(result.profile, { headers });
+  } catch (error) { return errorResponse(error); }
+}
+
 export async function DELETE(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const result = await replaceAvatar(user, null);
     await removeOld(user.id, result.previousPath);
     return Response.json(result.profile, { headers });

@@ -76,7 +76,7 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   const styles = useSocialStyles();
   const { userId, isMember } = useAccount();
   const { revision } = useSocialRefresh();
-  const [tab, setTab] = useState<"profile" | "achievements">(isMember && showAchievements ? "achievements" : "profile");
+  const [tab, setTab] = useState<"profile" | "achievements">(userId && showAchievements ? "achievements" : "profile");
   const shortcuts = (
     <View style={styles.wrap}>
       <Action label={t("내 컬렉션")} onPress={() => onCollection()} />
@@ -93,15 +93,13 @@ function MyProfile({ showAchievements, onSettings, onCollection }: ProfileAction
   }
   return (
     <Page>
-      {isMember && (
-        <SectionTabs
-          labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
-          selected={tab}
-          onSelect={setTab}
-        />
-      )}
+      <SectionTabs
+        labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
+        selected={tab}
+        onSelect={setTab}
+      />
       {tab === "profile" && shortcuts}
-      {!isMember && <ConnectAccount />}
+      {!isMember && tab === "profile" && <ConnectAccount />}
       <Resource<OwnProfile>
         key={revision}
         path="/api/profile"

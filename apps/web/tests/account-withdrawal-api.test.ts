@@ -49,6 +49,7 @@ async function setupWithdrawal(t: TestContext, apple?: Awaited<ReturnType<typeof
   const actions: string[] = [];
   const state = {
     appleUserId: apple ? userId : "",
+    guest: false,
     kakao: false, kakaoId: 123, authDeleted: false, retainAuth: false,
     storageAvailable: true, avatarRemoved: false, retainAvatar: false,
   };
@@ -61,6 +62,7 @@ async function setupWithdrawal(t: TestContext, apple?: Awaited<ReturnType<typeof
       return apple.respond(request);
     }
     const user = {
+      is_anonymous: state.guest,
       id: userId,
       created_at: "2026-12-24T00:00:00Z",
       app_metadata: { provider: state.kakao ? "kakao" : "email" },
@@ -263,9 +265,32 @@ test("인증 삭제가 불확실하면 앱 기록을 지우지 않고 사진 정
   assert.equal(pending[0].has_active_auth, false);
   state.retainAvatar = false;
   await deleteAccountData(pool, userId);
-  assert.equal(await deleteAccountAvatars(userId), 1);
+  assert.equal(await deleteAccountAvatars(userId, pool), 1);
   assert.equal(state.avatarRemoved, true);
   await finishAccountCleanup(pool, userId);
   assert.deepEqual(await listPendingCleanups(pool), []);
   assert.deepEqual(await owners(), [{ user_id: otherUserId }]);
+});
+
+test("게스트 삭제는 같은 익명 세션에서만 가능하고 회원 탈퇴로 바뀌지 않는다", async t => {
+  const { db, state, withdraw } = await setupWithdrawal(t);
+  function guestRequest(appleFields: { appleBundleId?: string; appleAuthorizationCode?: string } = {}) {
+    const req = withdrawalRequest({ ...confirmation, confirmation: "게스트 삭제", ...appleFields });
+    req.headers.set("X-Account-Type", "guest");
+    return req;
+  }
+  assert.equal((await withdraw(guestRequest())).status, 409);
+  state.guest = true;
+  assert.equal((await withdraw(guestRequest({ appleBundleId: "com.myuceller.moviemo" }))).status, 400);
+  assert.equal((await withdraw(guestRequest({ appleAuthorizationCode }))).status, 400);
+  assert.equal(state.authDeleted, false);
+  assert.equal((await withdraw(withdrawalRequest())).status, 401);
+  assert.equal((await withdraw(guestRequest())).status, 409);
+  await db.query("UPDATE auth.users SET is_anonymous = true WHERE id = $1", [userId]);
+  await db.query("UPDATE auth.sessions SET user_id = $1", [otherUserId]);
+  assert.equal((await withdraw(guestRequest())).status, 409);
+  assert.equal(state.authDeleted, false);
+  await db.query("UPDATE auth.sessions SET user_id = $1, created_at = now() - interval '1 day'", [userId]);
+  assert.equal((await withdraw(guestRequest())).status, 204);
+  assert.equal(state.authDeleted, true);
 });

@@ -1,4 +1,5 @@
 import "server-only";
+import { findCreatedBoard, type CreationRequest } from "@/server/film-lists/creation";
 import { randomUUID } from "node:crypto";
 import { getDatabasePool, type DatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { inTransaction } from "@/server/db/transaction";
@@ -168,22 +169,26 @@ export function createTierListRepository(getPool: () => DatabasePool = getDataba
       // The preliminary snapshot may be out of date, so sync against the newly locked row.
       return runTierListTransaction((client) => readLockedTierList(client, id, viewerId));
     },
-    create: (userId: string, content: TierListContent) => runTierListTransaction(async (client) => {
+    create: (userId: string, content: TierListContent, creation?: CreationRequest) => runTierListTransaction(async (client) => {
       await ensureProfile(client, userId);
+      const existingId = await findCreatedBoard(client, "tier-lists", userId, creation);
+      if (existingId) return readLockedTierList(client, existingId, userId);
       const id = randomUUID();
       await client.query(
-        "INSERT INTO moviemo.tier_lists(id, owner_id, title, visibility, ranks, items) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb)",
-        [id, userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items)],
+        "INSERT INTO moviemo.tier_lists(id, owner_id, title, visibility, ranks, items, creation_key, creation_hash) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)",
+        [id, userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items), creation?.key ?? null, creation?.hash ?? null],
       );
       return readLockedTierList(client, id, userId);
     }),
-    createDefault: (userId: string, content: TierListContent) => runTierListTransaction(async (client) => {
+    createDefault: (userId: string, content: TierListContent, creation?: CreationRequest) => runTierListTransaction(async (client) => {
       await ensureProfile(client, userId);
+      const existingId = await findCreatedBoard(client, "tier-lists", userId, creation);
+      if (existingId) return readLockedTierList(client, existingId, userId);
       await client.query(
-        `INSERT INTO moviemo.tier_lists(id, owner_id, is_default, title, visibility, ranks, items, seen_movie_ids)
-         VALUES ($1,$2,true,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb)
+        `INSERT INTO moviemo.tier_lists(id, owner_id, is_default, title, visibility, ranks, items, seen_movie_ids, creation_key, creation_hash)
+         VALUES ($1,$2,true,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8,$9)
          ON CONFLICT (owner_id) WHERE is_default DO NOTHING`,
-        [randomUUID(), userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items), JSON.stringify(content.items.map((item) => item.movie.id))],
+        [randomUUID(), userId, content.title, content.visibility, JSON.stringify(content.ranks), JSON.stringify(content.items), JSON.stringify(content.items.map((item) => item.movie.id)), creation?.key ?? null, creation?.hash ?? null],
       );
       const { rows: [defaultList] } = await client.query<{ id: string }>(
         "SELECT id FROM moviemo.tier_lists WHERE owner_id = $1 AND is_default", [userId],

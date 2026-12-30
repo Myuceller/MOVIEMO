@@ -16,7 +16,7 @@ import { requestAppleUnlinkCode } from "./apple-sign-in";
 import { failureCode } from "./recovery";
 import {
   checkMembership, emptyAgreements, hasAllAgreements, saveAgreements,
-  withdrawMember, withdrawalPhrase, type Agreements,
+  withdrawMember, withdrawalPhrase, guestDeletionPhrase, type Agreements,
 } from "./membership";
 
 // 웹에서 사용하는 공식 SVG를 네이티브 Image가 지원하는 PNG 형식으로 변환했다.
@@ -115,7 +115,8 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
   const styles = useSocialStyles();
   const [expanded, setExpanded] = useState(Boolean(onCancel));
   const [confirmation, setConfirmation] = useState("");
-  const phrase = t(withdrawalPhrase);
+  const guest = member.user.is_anonymous === true;
+  const phrase = guest ? t(guestDeletionPhrase) : t(withdrawalPhrase);
   const [busy, setBusy] = useState(false);
   const appleUserId = getAppleUserId(member.user);
   const appleInstructions = t("iPhone 설정 → Apple 계정 → Apple로 로그인 → 무비모에서 연결을 직접 삭제할 수 있어요.");
@@ -123,7 +124,7 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
   function confirmWithdrawal() {
     const warning = t("이 계정과 영화 기록을 영구 삭제할까요?");
     if (!appleUserId || !isAppleSignInEnabled()) {
-      confirmAction(t("회원 탈퇴"), warning, () => withdraw());
+      confirmAction(phrase, warning, () => withdraw());
       return;
     }
     Alert.alert(t("회원 탈퇴"), warning + "\n\n" + appleInstructions, [
@@ -144,11 +145,11 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
       const message = status === "cleanup_pending"
         ? t("계정을 삭제했어요. 남은 데이터는 정리 중이에요. 진행 상황은 계정 문의에서 확인할 수 있어요.")
         : t("무비모 계정을 삭제했어요. 기기에 따로 보관한 기록과 백업은 직접 관리해 주세요.");
-      Alert.alert(t("회원 탈퇴"), appleUserId && !unlinkAppleId ? message + "\n\n" + appleInstructions : message);
+      Alert.alert(phrase, appleUserId && !unlinkAppleId ? message + "\n\n" + appleInstructions : message);
     } catch (error) {
       if (failureCode(error).startsWith("apple_")) {
         Alert.alert(t("탈퇴를 중단했어요"), authMessage(error));
-      } else if (error instanceof ApiError && (error.code === "REAUTHENTICATION_REQUIRED" || error.status === 401)) {
+      } else if (!guest && error instanceof ApiError && (error.code === "REAUTHENTICATION_REQUIRED" || error.status === 401)) {
         Alert.alert(t("본인 확인이 필요해요"), t("로그아웃하고 같은 계정으로 다시 로그인한 뒤 탈퇴해 주세요."), [
           { text: t("취소"), style: "cancel" },
           { text: t("계정 연결 종료"), onPress: onExit },
@@ -166,10 +167,10 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
   if (!expanded) return <Action label={t("회원 탈퇴")} disabled={disabled} onPress={() => setExpanded(true)} />;
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{t("회원 탈퇴")}</Text>
+      <Text style={styles.title}>{phrase}</Text>
       <Text style={styles.label}>{member.user.email || member.user.id}</Text>
       <Text style={styles.note}>
-        {t("계정, 프로필 사진, 기록, 찜, 리스트와 티어표를 지우면 복구할 수 없어요. 카카오를 연결했다면 탈퇴하면서 연결을 해제해요. Google 연결은 Google 계정에서 관리해 주세요. 방장인 그룹은 다른 멤버에게 넘어가거나 닫혀요. 기기에 따로 보관한 기록과 백업은 남아요.")}</Text>
+        {guest ? t("게스트 프로필과 사진, 기록, 리스트, 티어표, 북마크와 칭호를 영구 삭제해요. 복구할 수 없어요. 기기에 따로 보관한 기록은 남아요.") : t("계정, 프로필 사진, 기록, 찜, 리스트와 티어표를 지우면 복구할 수 없어요. 카카오를 연결했다면 탈퇴하면서 연결을 해제해요. Google 연결은 Google 계정에서 관리해 주세요. 방장인 그룹은 다른 멤버에게 넘어가거나 닫혀요. 기기에 따로 보관한 기록과 백업은 남아요.")}</Text>
       {appleUserId && <Text style={styles.note}>{isAppleSignInEnabled()
         ? t("Apple 연결도 해제하려면 탈퇴할 때 같은 Apple 계정으로 한 번 더 인증해 주세요.")
         : appleInstructions}</Text>}

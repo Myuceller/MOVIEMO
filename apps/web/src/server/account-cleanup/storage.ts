@@ -1,4 +1,6 @@
 import "server-only";
+import type { DatabasePool } from "@/server/db/pool";
+import { inTransaction } from "@/server/db/transaction";
 import { z } from "zod";
 import { AVATAR_BUCKET, getStorageAdmin } from "@/server/supabase/storage";
 
@@ -36,12 +38,41 @@ async function readAccountAvatarPaths(userId: string) {
   }
 }
 
-export async function previewAccountAvatars(userId: string): Promise<number> {
-  const { paths } = await readAccountAvatarPaths(userId);
-  return paths.length;
+async function ownedFolders(userId: string, pool: DatabasePool) {
+  return inTransaction(pool, async client => {
+    const { rows } = await client.query<{ source_id: string; owner_id: string }>(
+      "SELECT source_id, owner_id FROM moviemo.merged_avatar_folders WHERE owner_id = $1 OR source_id = $1",
+      [userId],
+    );
+    // 병합된 옛 ID를 정리해도 현 소유자의 사진은 지우지 않는다.
+    if (rows.some(row => row.source_id === userId)) return [];
+    return [userId, ...rows.map(row => row.source_id)];
+  });
 }
 
-export async function deleteAccountAvatars(userId: string): Promise<number> {
+export async function previewAccountAvatars(userId: string, pool: DatabasePool): Promise<number> {
+  const ownerId = z.uuid().parse(userId).toLowerCase();
+  let count = 0;
+  for (const folder of await ownedFolders(ownerId, pool)) {
+    const { paths } = await readAccountAvatarPaths(folder);
+    count += paths.length;
+  }
+  return count;
+}
+
+export async function deleteAccountAvatars(userId: string, pool: DatabasePool): Promise<number> {
+  const ownerId = z.uuid().parse(userId).toLowerCase();
+  let count = 0;
+  for (const folder of await ownedFolders(ownerId, pool)) {
+    count += await deleteFolder(folder);
+  }
+  await inTransaction(pool, client => client.query(
+    "DELETE FROM moviemo.merged_avatar_folders WHERE owner_id = $1", [ownerId],
+  ));
+  return count;
+}
+
+async function deleteFolder(userId: string): Promise<number> {
   // Finish listing before removing anything so deletion cannot shift offset-based pages.
   const { accountFolder, bucket, paths } = await readAccountAvatarPaths(userId);
   for (let start = 0; start < paths.length; start += AVATAR_BATCH_SIZE) {

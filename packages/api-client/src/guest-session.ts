@@ -22,6 +22,7 @@ type GuestSessionOptions = {
   storageKey: string;
   requireStorage: () => Promise<void>;
   restoreTarget: (tokens: SessionTokens) => Promise<Session>;
+  onMergeAccepted?: (sourceId: string, targetId: string) => Promise<void>;
   request: typeof fetch;
 };
 
@@ -117,6 +118,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
 
     try {
       await requireGuestSession(auth, sourceId);
+      await options.onMergeAccepted?.(sourceId, target.user.id);
       const { data, error } = await auth.setSession(pending.tokens);
       if (error || data.session?.user.id !== target.user.id) throw accountError("merge_pending");
       await storage.removeItem(pendingKey);
@@ -180,6 +182,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
       return withAccountLock(async () => {
         await requireLinkableGuest(sourceId);
         if (linked.user.id !== sourceId || linked.user.is_anonymous !== false) throw accountError("account_changed");
+        await options.onMergeAccepted?.(sourceId, linked.user.id);
         const { data, error } = await auth.setSession(readTokens(linked));
         if (error) throw error;
         if (data.session?.user.id !== sourceId || data.session.user.is_anonymous) throw accountError("account_changed");

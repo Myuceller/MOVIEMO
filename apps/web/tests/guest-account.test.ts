@@ -7,6 +7,13 @@ import { POST as merge } from "../src/app/api/archive/merge/route";
 import { GET as readGroups, POST as changeGroup } from "../src/app/api/groups/route";
 import { GET as readProfile } from "../src/app/api/profile/route";
 import { GET as readFriends, PATCH as changeProfile, PUT as changeFriend } from "../src/app/api/social/route";
+import sharp from "sharp";
+import { GET as readTitles, PUT as equipTitle } from "../src/app/api/achievements/route";
+import { POST as createList } from "../src/app/api/lists/route";
+import { POST as createTier } from "../src/app/api/tier-lists/route";
+import { GET as readTier } from "../src/app/api/tier-lists/[id]/route";
+import { POST as createDefault } from "../src/app/api/tier-lists/default/route";
+import { POST as uploadPhoto, PATCH as restorePhoto, DELETE as removePhoto } from "../src/app/api/profile/avatar/route";
 import { movies } from "../src/data/movies";
 import { normalizeMovie } from "../src/lib/archive-movies";
 import { signupConsentKey, signupPolicy } from "../src/lib/signup-policy";
@@ -266,4 +273,121 @@ test("병합은 한 번만 반영하고 실패 시 기록·친구·그룹을 함
   await assert.rejects(db.query("UPDATE moviemo.archive_owners SET revision = revision + 1 WHERE user_id = $1", [guest]),
     { code: "55000" });
   assert.deepEqual((await db.query("SELECT 1 FROM moviemo.profiles WHERE user_id = $1", [guest])).rows, []);
+});
+
+test("익명 목록 저장 응답이 유실돼도 재시도와 계정 연결 후 같은 목록을 돌려준다", async t => {
+  const { db } = await setup(t);
+  const tier = { title: "내 티어", visibility: "private", ranks: [{ id: "a", name: "A" }], items: [] };
+  const list = { title: "내 영화", description: "", visibility: "private", items: [] };
+  const key = randomUUID();
+  function createRequest(actor: string, content: unknown) {
+    const req = request(actor, "POST", content);
+    req.headers.set("Idempotency-Key", key);
+    return req;
+  }
+  assert.equal((await createList(new Request("https://example.test/api/lists", { method: "POST" }))).status, 401);
+  const firstTier = await createDefault(createRequest(guest, tier));
+  assert.equal(firstTier.status, 200);
+  const tierId = (await firstTier.json()).id;
+  const retried = await createTier(createRequest(guest, tier));
+  assert.equal(retried.status, 201);
+  assert.equal((await retried.json()).id, tierId);
+  const firstList = await createList(createRequest(guest, list));
+  assert.equal(firstList.status, 201);
+  const listId = (await firstList.json()).id;
+  assert.equal((await (await createList(createRequest(guest, list))).json()).id, listId);
+  assert.equal((await createList(createRequest(guest, { ...list, title: "변경" }))).status, 409);
+  assert.notEqual((await (await createList(createRequest(friend, list))).json()).id, listId);
+  assert.equal((await equipTitle(request(guest, "PUT", { titleId: "movies-1000" }))).status, 403);
+  assert.equal((await equipTitle(request(guest, "PUT", { titleId: "first-seat" }))).status, 200);
+  assert.equal((await readTitles(request(guest))).status, 200);
+  assert.equal((await combine()).status, 200);
+  assert.equal((await combine()).status, 200);
+  assert.equal((await (await createList(createRequest(member, list))).json()).id, listId);
+  assert.equal((await (await createTier(createRequest(member, tier))).json()).id, tierId);
+  assert.deepEqual((await db.query("SELECT id FROM moviemo.tier_lists WHERE owner_id = $1", [member])).rows, [{ id: tierId }]);
+  assert.deepEqual((await db.query("SELECT id FROM moviemo.film_lists WHERE owner_id = $1", [member])).rows, [{ id: listId }]);
+  assert.notEqual((await readTitles(request(guest))).status, 200);
+});
+
+test("두 프로필의 사진을 보존하고 소유자만 연결 전 사진을 선택하거나 지운다", async t => {
+  await setup(t);
+  process.env.SUPABASE_SECRET_KEY = "local-only";
+  const removed: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init);
+    assert.ok(req.url.startsWith("https://auth.example.test/storage/v1/object/profile-avatars"));
+    if (req.method === "DELETE") {
+      removed.push(...(await req.json()).prefixes);
+      return Response.json([]);
+    }
+    return Response.json({ Key: "test" });
+  });
+  const image = await sharp({ create: { width: 4, height: 4, channels: 3, background: "red" } }).png().toBuffer();
+  async function upload(actor: string) {
+    const body = new FormData();
+    body.append("file", new Blob([new Uint8Array(image)], { type: "image/png" }), "photo.png");
+    const req = new Request("https://example.test/api/profile/avatar", {
+      method: "POST", body, headers: { Authorization: "Bearer " + actor },
+    });
+    return uploadPhoto(req);
+  }
+  for (let i = 0; i < 5; i++) assert.equal((await upload(guest)).status, 200);
+  const guestPhoto = (await (await upload(guest)).json()).avatarUrl;
+  assert.ok(guestPhoto.includes(guest));
+  assert.equal((await upload(guest)).status, 429);
+  const memberPhoto = (await (await upload(member)).json()).avatarUrl;
+  assert.ok(memberPhoto.includes(member));
+  removed.length = 0;
+  assert.equal((await combine()).status, 200);
+  assert.equal((await combine()).status, 200);
+  const profile = await (await readProfile(request(member))).json();
+  assert.equal(profile.avatarUrl, memberPhoto);
+  assert.deepEqual(profile.savedAvatars, [{ sourceId: guest, url: guestPhoto }]);
+  assert.equal((await restorePhoto(request(friend, "PATCH", { sourceId: guest }))).status, 404);
+  assert.deepEqual(removed, []);
+  const selected = await restorePhoto(request(member, "PATCH", { sourceId: guest }));
+  assert.equal((await selected.json()).avatarUrl, guestPhoto);
+  assert.equal((await removePhoto(request(member, "DELETE"))).status, 200);
+  assert.deepEqual(removed, [memberPhoto, guestPhoto].map(url => url.split("profile-avatars/")[1]));
+});
+
+test("게스트 평가를 보관함에 합쳐도 기존 공개 기본표에 자동으로 올리지 않는다", async t => {
+  await setup(t);
+  const content = { title: "공개 기본표", visibility: "public", ranks: [{ id: "S", name: "S" }], items: [] };
+  const created = await createDefault(request(member, "POST", content));
+  assert.equal(created.status, 200);
+  const { id } = await created.json();
+  const original = snapshot("비공개 평가");
+  assert.equal((await saveArchive(request(guest, "PUT", original))).status, 200);
+  assert.equal((await combine()).status, 200);
+  const archive = await (await readArchive(request(member))).json();
+  assert.equal(archive.archive.logs.length, original.archive.logs.length);
+  const viewer = new Request("https://example.test/api/tier-lists/" + id);
+  const shared = await readTier(viewer, { params: Promise.resolve({ id }) });
+  assert.equal(shared.status, 200);
+  assert.deepEqual((await shared.json()).items, []);
+});
+
+test("게스트가 장착한 칭호와 사진을 빈 회원 프로필로 옮기고 보유율에 같은 사람을 두 번 세지 않는다", async t => {
+  const { db } = await setup(t);
+  assert.equal((await readProfile(request(member))).status, 200);
+  assert.equal((await saveArchive(request(guest, "PUT", snapshot("첫 리뷰")))).status, 200);
+  const path = guest + "/" + randomUUID() + ".webp";
+  await db.query("UPDATE moviemo.profiles SET avatar_path = $1 WHERE user_id = $2", [path, guest]);
+  const equipped = await equipTitle(request(guest, "PUT", { titleId: "first-scene" }));
+  assert.equal(equipped.status, 200);
+  const before = await equipped.json();
+  assert.equal(before.equippedTitle, "first-scene");
+  assert.equal(before.population.totalMembers, 2);
+  assert.equal((await combine()).status, 200);
+  const profile = await (await readProfile(request(member))).json();
+  assert.equal(profile.equippedTitle, "first-scene");
+  assert.ok(profile.avatarUrl.endsWith(path));
+  assert.equal(profile.savedAvatars, undefined);
+  const after = await (await readTitles(request(member))).json();
+  assert.equal(after.population.totalMembers, 1);
+  const title = after.achievements.find((item: { id: string }) => item.id === "first-scene");
+  assert.equal(title.holderCount, 1);
+  assert.equal(title.unlockedAt, before.achievements.find((item: { id: string }) => item.id === title.id).unlockedAt);
 });

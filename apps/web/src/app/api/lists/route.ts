@@ -1,5 +1,6 @@
+import { readCreationRequest } from "@/server/film-lists/creation";
 import { requireShareableList } from "@/server/moderation/content-filter";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { readJsonBody } from "@/server/archive/schema";
 import { filmListContentSchema } from "@/server/film-lists/schema";
 import { createListRepository } from "@/server/film-lists/repository";
@@ -8,7 +9,7 @@ export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 export async function GET(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const repository = createListRepository();
     switch (new URL(request.url).searchParams.get("view")) {
       case "choices":
@@ -26,10 +27,11 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const content = await readJsonBody(request, filmListContentSchema, 2_000_000);
     requireShareableList(content);
-    return Response.json(await createListRepository().create(user.id, content), {
+    const creation = readCreationRequest(request, content);
+    return Response.json(await createListRepository().create(user.id, content, creation), {
       status: 201,
       headers,
     });

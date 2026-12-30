@@ -92,7 +92,7 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
   });
   const ownMovies = useMemo(() => {
     if (isCatalog || !ready) return [];
-    if (filter === "watched" && session && !session.user.is_anonymous) {
+    if (filter === "watched" && session) {
       // /archive/watched와 같이 저장된 영화 순서를 쓴다. 관람일로 정렬하면 탭 전환 시 페이지가 바뀐다.
       return archive.catalog.filter(movie => watchedRatings.has(movie.id) && matchesDiscoveryQuery(movie, query.term));
     }

@@ -72,7 +72,7 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
     (path, accessToken, options) => requestJson(origin, path, accessToken, options),
     token,
     session ? undefined : deviceArchive,
-    Boolean(session && !session.user.is_anonymous),
+    Boolean(session),
   ));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selection, setSelection] = useState<EditorSelection | null>(null);

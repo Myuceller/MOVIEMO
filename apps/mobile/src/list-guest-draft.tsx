@@ -5,11 +5,10 @@ import { randomUUID } from "expo-crypto";
 import { ActivityIndicator, Alert, AppState, View } from "react-native";
 import { Text } from "./typography";
 import { Action, useUiStyles } from "./archive/components";
-import { createArchiveStorage } from "./session-crypto";
-import { createGuestDraftStore, guestTransferKey, type GuestTransfer, type TransferredDraft } from "./list-guest-store";
+import { guestTierDrafts as drafts } from "./tier-draft-storage";
+import { guestTransferKey, type GuestTransfer, type TransferredDraft } from "./list-guest-store";
 import type { BoardDraft } from "./list-model";
 
-const drafts = createGuestDraftStore(createArchiveStorage);
 // 계정 연결을 누르면서 직접 넘긴 초안만 로그인한 회원과 연결한다.
 const loginTransfers = new WeakMap<BoardDraft, GuestTransfer>();
 
