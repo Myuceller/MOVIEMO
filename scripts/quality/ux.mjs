@@ -8,6 +8,7 @@ import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout, checkCollectionEntry } from '../../apps/web/tests/archive-layout.browser.mjs';
 import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry, checkTabCodeLoading, checkTastePreview } from '../../apps/web/tests/discovery-entry.browser.mjs';
+import { checkLanguageLoading } from '../../apps/web/tests/language-loading.browser.mjs';
 import { checkListDiscovery, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
 import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
@@ -372,6 +373,7 @@ try {
   for (const device of devices) {
     const context = await browser.createBrowserContext();
     for (const [name, check] of [
+      ['Load English translations only for English visits and language switches', page => checkLanguageLoading(page, base)],
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['Request only the new search when leaving page two', page => checkMovieSearchRequests(page, base)],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
