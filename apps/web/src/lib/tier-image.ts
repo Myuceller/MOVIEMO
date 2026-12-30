@@ -1,7 +1,7 @@
 import type { TierListContent } from "@/types/tier-list";
 import {
   ACCENT, canvasToPng, CONTENT_WIDTH, createImageCanvas, drawFooter, drawParts, drawPoster, FEED_HEIGHT,
-  IMAGE_WIDTH, loadPosters, paletteFor, setFont, SIDE, STORY_HEIGHT, type ImageStyle, type Palette,
+  IMAGE_WIDTH, loadPosters, paletteFor, setFont, SIDE, STORY_HEIGHT, type ImageStyle, type Palette, type PostersByMovieId,
 } from "./canvas-image";
 import { layoutTierImage, NAME_PADDING_X, POSTER_GAP, ROW_BORDER, wrapText, type TierImageLayout } from "./tier-image-layout";
 import { loadUiFont } from "./ui-font";
@@ -67,7 +67,7 @@ function drawRows(
   ctx: CanvasRenderingContext2D,
   rows: ReturnType<typeof getRankedRows>,
   layout: TierImageLayout,
-  posters: Map<string, HTMLImageElement>,
+  posters: PostersByMovieId,
   palette: Palette,
   top: number,
 ) {
@@ -114,7 +114,7 @@ export async function createTierImage({ content, userName, style }: TierImageInp
   const names = rows.map(row => row.name).join("");
   const [posters] = await Promise.all([
     // Posters are small here, so a smaller source keeps long lists light.
-    loadPosters(rankedMovies, 150),
+    loadPosters(rankedMovies, 342),
     loadUiFont(`영화편….,@Moviemo0123456789${content.title}${names}${userName}`),
   ]);
 

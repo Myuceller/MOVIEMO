@@ -1,7 +1,7 @@
 import type { ArchiveMovie } from "./archive-movies";
 import {
   ACCENT, canvasToPng, CONTENT_WIDTH, createImageCanvas, drawFooter, drawParts, drawPoster, FEED_HEIGHT, fitText,
-  IMAGE_WIDTH, loadPosters, paletteFor, setFont, SIDE, STORY_HEIGHT, type ImageStyle, type Palette,
+  IMAGE_WIDTH, loadPosters, paletteFor, setFont, SIDE, STORY_HEIGHT, type ImageStyle, type Palette, type PostersByMovieId,
 } from "./canvas-image";
 import type { MonthSummary } from "./month-summary";
 import { loadUiFont } from "./ui-font";
@@ -56,7 +56,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, input: MonthImageInput, palet
 function drawCalendar(
   ctx: CanvasRenderingContext2D,
   summary: MonthSummary,
-  posters: Map<string, HTMLImageElement>,
+  posters: PostersByMovieId,
   palette: Palette,
   top: number,
   bottom: number,
@@ -111,7 +111,7 @@ function drawTopMovies(
   ctx: CanvasRenderingContext2D,
   summary: MonthSummary,
   movies: ArchiveMovie[],
-  posters: Map<string, HTMLImageElement>,
+  posters: PostersByMovieId,
   palette: Palette,
 ) {
   const { topRating, topMovieIds } = summary;
@@ -167,7 +167,7 @@ export async function createMonthImage(input: MonthImageInput): Promise<Blob> {
   const titles = movies.filter(movie => summary.topMovieIds.includes(movie.id)).map(movie => movie.title).join("");
   const posterMovies = movies.filter(movie => posterMovieIds.includes(movie.id));
   const [posters] = await Promise.all([
-    loadPosters(posterMovies, 300),
+    loadPosters(posterMovies, 500),
     loadUiFont(`년월일화수목금토영화편가장 좋았던★+….,@Moviemo0123456789${getEnglishMonthName(summary)}${userName}${titles}`),
   ]);
 

@@ -1,4 +1,6 @@
 import type { ArchiveMovie } from "./archive-movies";
+import { drawPoster } from "./canvas-image";
+import { loadCanvasPoster } from "./canvas-poster";
 import type { FilmLog } from "./scene-model";
 import {
   PAGE_WIDTH,
@@ -15,41 +17,32 @@ import { journalFontFamily, loadJournalFonts } from "./journal-fonts";
 import { loadUiFont, uiFontFamily } from "./ui-font";
 
 export type PosterImages = Map<string, HTMLImageElement>;
-const posterCache = new Map<string, Promise<HTMLImageElement>>();
+const posterCache = new Map<string, Promise<HTMLImageElement | null>>();
+
+function loadJournalPoster(src: string) {
+  const cached = posterCache.get(src);
+  if (cached) return cached;
+  const request = loadCanvasPoster(src).then(image => {
+    if (!image) posterCache.delete(src);
+    return image;
+  });
+  posterCache.set(src, request);
+  return request;
+}
+
 export async function loadJournalPosters(
   movies: ArchiveMovie[],
   movieIds: string[],
 ): Promise<PosterImages> {
-  const { getImageProps } = await import("next/image");
-  return new Map(
-    await Promise.all(
-      [...new Set(movieIds)].map(async (id) => {
-        const movie = movies.find((movie) => movie.id === id);
-        if (!movie) {
-          throw new Error("다이어리에 붙인 영화 정보를 찾지 못했어요.");
-        }
-        if (!posterCache.has(movie.poster)) {
-          const promise = new Promise<HTMLImageElement>((resolve, reject) => {
-            const image = new Image();
-            image.crossOrigin = "anonymous";
-            image.onload = () => resolve(image);
-            image.onerror = () => {
-              posterCache.delete(movie.poster);
-              reject(new Error(`〈${movie.title}〉 포스터를 읽지 못했어요. 다시 시도해 주세요.`));
-            };
-            image.src = getImageProps({
-              src: movie.poster,
-              alt: "",
-              width: 600,
-              height: 900,
-            }).props.src;
-          });
-          posterCache.set(movie.poster, promise);
-        }
-        return [id, await posterCache.get(movie.poster)!] as const;
-      }),
-    ),
-  );
+  const posters: PosterImages = new Map();
+  await Promise.all([...new Set(movieIds)].map(async movieId => {
+    const movie = movies.find(movie => movie.id === movieId);
+    if (!movie) throw new Error("다이어리에 붙인 영화 정보를 찾지 못했어요.");
+    const image = await loadJournalPoster(movie.poster);
+    // 이미지가 없는 우표도 기존 제목, 관람일과 별점은 그린다.
+    if (image) posters.set(movieId, image);
+  }));
+  return posters;
 }
 export const TEXT_LINE_HEIGHT = 1.38;
 const sans = uiFontFamily;
@@ -286,26 +279,9 @@ function drawItem(
     }
     s.globalCompositeOperation = "source-over";
     const pad = Math.max(7, width * 0.055);
-    const photoH = height - pad * 2 - 24;
-    if (image) {
-      const crop = Math.min(image.width / (width - pad * 2), image.height / photoH);
-      const sw = (width - pad * 2) * crop;
-      const sh = photoH * crop;
-      s.drawImage(
-        image,
-        (image.width - sw) / 2,
-        (image.height - sh) / 2,
-        sw,
-        sh,
-        pad,
-        pad,
-        width - pad * 2,
-        photoH,
-      );
-    } else {
-      s.fillStyle = "#d9d8d0";
-      s.fillRect(pad, pad, width - pad * 2, photoH);
-    }
+    const photoHeight = height - pad * 2 - 24;
+    const poster = { image: image ?? null, title: movie?.title ?? "영화 우표" };
+    drawPoster(s, poster, pad, pad, width - pad * 2, photoHeight, 0);
     s.fillStyle = "#282824";
     s.font = `650 ${Math.max(7, width * 0.055)}px ${sans}`;
     s.fillText(movie?.title ?? "영화 우표", pad, height - 18, width - pad * 2 - 24);
