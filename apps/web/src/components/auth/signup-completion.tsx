@@ -5,6 +5,7 @@ import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { cancelLoginRequest } from "@/lib/login-action";
 import { HomeLogo } from "@/components/layout/home-logo";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { isCurrentSignupConsent, needsSignupConsent, type SignupConsent } from "@/lib/signup-policy";
@@ -79,6 +80,7 @@ export function SignupCompletion({ session, consent, destination }: SignupComple
   }
 
   async function cancel() {
+    cancelLoginRequest();
     const { error } = await getSupabaseClient().auth.signOut({ scope: "local" });
     if (error) setError(defineMessage("로그아웃하지 못했어요. 다시 시도해 주세요."));
     else window.location.replace("/");

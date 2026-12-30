@@ -23,6 +23,11 @@
   transform-origin:0 30px;
 }
 .bubble[data-placement="below"] { transform-origin:0 0; }
+/* 높이가 낮은 화면에서도 말풍선이 캐릭터의 눈과 안경을 가리지 않도록 한다. */
+@container (height < 310px) {
+  .bubble[data-placement="below"] { top: auto; bottom: 12px; }
+  .speech[data-placement="below"] > span:first-child { display: none; }
+}
 .bubble:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 .bubble:active { transform:scale(.96); }
 .action { font-size:var(--fs-13); font-weight:650; color:light-dark(#c73412, #ff7454); }

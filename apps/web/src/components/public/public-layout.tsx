@@ -6,6 +6,7 @@ import { AnalyticsPreferences } from "@/components/analytics/analytics-preferenc
 import { MovieCredits } from "@/components/layout/movie-credits";
 import { PolicyLinks } from "@/components/policies/policy-links";
 import "@/app/landing-font.css";
+import { PublicLoginLink } from "./public-login-link";
 import styles from "./public.module.css";
 
 export async function PublicHeader() {
@@ -22,9 +23,7 @@ export async function PublicHeader() {
         <Link prefetch={false} href="/app">{t("둘러보기")}</Link>
       </nav>
       <LanguagePicker />
-      <Link className={styles.login} prefetch={false} href="/login">
-        {t("로그인")}{" "}<span aria-hidden="true">↗</span>
-      </Link>
+      <PublicLoginLink />
     </header>
   );
 }

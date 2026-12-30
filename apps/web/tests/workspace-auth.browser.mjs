@@ -42,6 +42,7 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
   assert.equal(new URL(base).href, origin + "/");
   const context = await browser.createBrowserContext();
   const privateRequests = [];
+  let loadingGuestDiscovery = false;
   let refreshCount = 0;
   let signInCount = 0;
 
@@ -78,6 +79,11 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
     }
     if (url.pathname === "/api/movies" && method === "GET" && !request.headers().authorization) {
       return json({ data: [], pagination: { page: 1, totalPages: 1, totalResults: 0 } });
+    }
+    // 작은 화면에서는 첫 방문에도 공개 리스트가 보인다. 세션 갱신 중에는 이 예외를 적용하지 않는다.
+    if (loadingGuestDiscovery && url.href === origin + "/api/list-discovery?view=preview" && method === "GET"
+      && !request.headers().authorization && !request.headers().cookie) {
+      return json({ lists: [] });
     }
     if (url.pathname.startsWith("/api/")) privateRequests.push(url.pathname);
     if (method === "GET" && !request.headers().authorization && !request.headers().cookie &&
@@ -124,7 +130,10 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
   // 기존 탭의 로그인 상태와 분리해 비회원 진입과 만료된 세션 복원을 차례로 검사한다.
   const discovery = await browser.createBrowserContext();
   try {
+    loadingGuestDiscovery = true;
     const { page } = await openGuestTab(discovery, viewport, "discover", 'input[aria-label="영화 검색"]', intercept);
+    loadingGuestDiscovery = false;
+    assert.deepEqual(privateRequests, [], "Only public requests are allowed on the guest page");
     await page.evaluate(user => {
       localStorage.setItem("sb-127-auth-token", JSON.stringify({
         access_token: "expired-fixture", refresh_token: "refresh-fixture", token_type: "bearer", user,

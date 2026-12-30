@@ -37,6 +37,8 @@ ENTRY_SOURCES = [
     "src/components/moviemo/workspace-shell.tsx",
     "src/components/moviemo/workspace-navigation.ts",
     "src/components/public/public-community.tsx",
+    "src/components/public/public-community-skeleton.tsx",
+    "src/components/moviemo/recommendation-heading.tsx",
     "src/components/moviemo/recommendation-layout.tsx",
 ]
 WORKSPACE_SOURCES = [
@@ -50,6 +52,9 @@ WORKSPACE_SOURCES = [
     "src/components/moviemo/recommendation-page.tsx",
     "src/components/moviemo/print-room-frame.tsx",
     "src/components/moviemo/print-room.tsx",
+    "src/components/moviemo/print-panel.tsx",
+    "src/components/moviemo/collection-frame.tsx",
+    "src/components/moviemo/workspace-login.tsx",
     "src/components/moviemo/collection-views.tsx",
     "src/components/moviemo/film-calendar.tsx",
     "src/components/moviemo/cloud-workspace.tsx",
@@ -79,11 +84,14 @@ POLICY_SOURCES = [
 raw = (ROOT / "public/fonts/PretendardVariable.woff2").read_bytes()
 covered = set(TTFont(io.BytesIO(raw)).getBestCmap())
 if variant == "workspace":
-    # Print options come from the scene model. Avoid adding its sample reviews.
-    label_source = "src/lib/scene-model.ts"
+    # Use just the labels from the shared rating criteria.
+    label_source = "../../packages/domain/src/film-log.ts"
     labels = re.findall(r'\blabel:\s*"([^"]+)"', (ROOT / label_source).read_text())
-    sources = [*WORKSPACE_SOURCES, label_source]
-    text = "".join((ROOT / path).read_text() for path in WORKSPACE_SOURCES) + "".join(labels)
+    # The print preview uses the titles of the first three sample movies.
+    preview_source = "src/data/movies.ts"
+    preview_titles = re.findall(r'\btitle:\s*"([^"]+)"', (ROOT / preview_source).read_text())[:3]
+    sources = [*WORKSPACE_SOURCES, label_source, preview_source]
+    text = "".join((ROOT / path).read_text() for path in WORKSPACE_SOURCES) + "".join(labels + preview_titles)
 elif variant == "wordmark":
     # Film pages use the brand typeface only for the text logo.
     sources = ["src/components/public/public-layout.tsx"]

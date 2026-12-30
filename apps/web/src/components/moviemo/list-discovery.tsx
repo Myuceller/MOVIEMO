@@ -181,7 +181,7 @@ function ListDirectory({
     return snapshot.overview;
   }, [directoryRef, userId]);
   const { result, error, refresh } = useListResource(load, !saved || !!userId);
-  if (saved && !userId) return <p className={styles.empty}><button onClick={onLogin}>{t("로그인하고 저장한 리스트 보기")}</button></p>;
+  if (saved && !userId) return <p className={styles.empty}><button onClick={() => onLogin({ kind: "saved-lists" })}>{t("로그인하고 저장한 리스트 보기")}</button></p>;
   if (error) return <LoadError message={error} retry={refresh} />;
   if (!result) return <DiscoveryPlaceholder />;
 
@@ -252,7 +252,7 @@ function ListDirectory({
         </div>
         <ListLayoutToggle showPosters={showPosters} onShowPosters={onShowPosters} />
       </div>
-      {!userId && <button className={styles.guestNotice} onClick={onLogin}>{t("로그인하고 본 영화 수와 관람률 확인하기")} <ArrowRight size={16} /></button>}
+      {!userId && <button className={styles.guestNotice} onClick={() => onLogin({ kind: "progress" })}>{t("로그인하고 본 영화 수와 관람률 확인하기")} <ArrowRight size={16} /></button>}
       {!query && group(defineMessage("내가 좋아한 영화가 담긴 리스트"), result.recommended, true)}
       {matchingCategories.length > 0 && (
         <section className={styles.group}>

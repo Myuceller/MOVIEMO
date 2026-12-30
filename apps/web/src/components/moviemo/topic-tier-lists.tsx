@@ -2,7 +2,7 @@
 
 import { SlidingGroup } from "@/components/ui/sliding-group";
 import { useI18n } from "@moviemo/i18n/client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ImageDown } from "lucide-react";
 import { BackIcon } from "@/components/ui/back-icon";
@@ -229,6 +229,8 @@ export function TopicTierLists({
     window.addEventListener("beforeunload", warnBeforeLeaving);
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
   }, [hasUnsavedChanges]);
+  const resumeGuestDraft = useEffectEvent((draft: SavedTierListDraft) => openDraft(draft));
+
   useEffect(() => {
     let isMounted = true;
     queueMicrotask(() => {
@@ -239,7 +241,14 @@ export function TopicTierLists({
         try {
           const guestDraft = readGuestTierDraft(localStorage, incomingDraftId);
           if (guestDraft) {
-            accountDrafts.unshift({ draftList: guestDraft, activeList: null, guestDraftId: incomingDraftId });
+            const draft = { draftList: guestDraft, activeList: null, guestDraftId: incomingDraftId };
+            accountDrafts.unshift(draft);
+            const url = new URL(window.location.href);
+            if (userId && !isLoading && !listLoadError && url.searchParams.get("resumeTier") === "1") {
+              url.searchParams.delete("resumeTier");
+              window.history.replaceState(window.history.state, "", url);
+              resumeGuestDraft(draft);
+            }
           } else {
             setError(t("이 브라우저에서 작성한 초안을 찾지 못했어요. 처음 작성한 브라우저에서 열어 주세요."));
           }
@@ -250,7 +259,7 @@ export function TopicTierLists({
       setResumableDrafts(accountDrafts);
     });
     return () => { isMounted = false; };
-  }, [userId, t]);
+  }, [userId, t, isLoading, listLoadError]);
   useEffect(() => {
     if (!userId) return;
     const controller = new AbortController();
@@ -383,7 +392,9 @@ export function TopicTierLists({
       if (!returnPath) throw new Error("Invalid draft id");
       window.history.replaceState(window.history.state, "", returnPath);
       isTransferringToLoginRef.current = sameTab;
-      return returnPath;
+      const destination = new URL(returnPath, window.location.origin);
+      destination.searchParams.set("resumeTier", "1");
+      return destination.pathname + destination.search + destination.hash;
     } catch {
       isTransferringToLoginRef.current = false;
       setError(t("초안을 이 브라우저에 보관하지 못했어요. 저장 공간과 브라우저 설정을 확인해 주세요."));
@@ -604,7 +615,7 @@ export function TopicTierLists({
             />
           ))}
         </div>}
-        {!userId && <p>{t("로그인하면 나만의 티어표를 만들 수 있어요.")}</p>}
+        {!userId && <p>{t("먼저 티어표를 만들어 보세요. 로그인하면 계정에 저장할 수 있어요.")}</p>}
       </div>
     );
   }
@@ -685,7 +696,7 @@ export function TopicTierLists({
               : getSaveLabel()}
           </button>
         ) : (
-          <button className={styles.primary} type="button" onClick={continueToLogin}>{t("로그인하고 이어서 만들기")}</button>
+          <button className={styles.primary} type="button" onClick={continueToLogin}>{t("로그인하고 이어서 저장하기")}</button>
         )}
       </div>
     </fieldset> : activeList && <>

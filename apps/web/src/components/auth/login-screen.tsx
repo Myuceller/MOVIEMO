@@ -11,6 +11,7 @@ import { fetchNicknameAvailable } from "@/lib/nickname-availability";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { createSignupCooldown } from "@/lib/supabase/signup-code";
 import { authMessage } from "@/lib/supabase/auth-errors";
+import { prepareLoginCallback, type LoginRequest } from "@/lib/login-action";
 import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { LanguagePicker } from "@/components/appearance/language-picker";
 import { HomeLogo } from "@/components/layout/home-logo";
@@ -151,7 +152,18 @@ export function LoginScreen({ error }: { error: string | null }) {
   );
 }
 
-export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void; onModeChange?: (mode: AuthMode) => void }) {
+interface LoginFormProps {
+  onSuccess?: (userId: string) => void;
+  onModeChange?: (mode: AuthMode) => void;
+  request?: LoginRequest;
+  submitLabel?: string;
+}
+
+export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: LoginFormProps) {
+  function getCallbackUrl() {
+    return prepareLoginCallback(authCallbackUrl(new URL(window.location.href)), request);
+  }
+
   const { t } = useI18n();
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -309,7 +321,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
           email: emailAddress,
           password,
           options: {
-            emailRedirectTo: authCallbackUrl(new URL(window.location.href)),
+            emailRedirectTo: getCallbackUrl(),
             data: { display_name: nickname.trim() },
           },
         }))
@@ -321,7 +333,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       if (error) throw error;
       if (data.session) {
         clearPasswordFields();
-        onSuccess?.();
+        onSuccess?.(data.session.user.id);
         return;
       }
       setConfirmationResendCooldown(createSignupCooldown(emailAddress));
@@ -341,7 +353,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       const { data, error } = await getSupabaseClient().auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: prepareSocialCallback(authCallbackUrl(new URL(window.location.href)), signup ? consent : undefined),
+          redirectTo: prepareSocialCallback(getCallbackUrl(), signup ? consent : undefined),
           // Supabase의 기본 카카오 범위에는 비즈 앱에서만 사용할 수 있는 이메일이 포함된다.
           queryParams: provider === "kakao" ? { scope: kakaoProfileScope } : undefined,
           skipBrowserRedirect: true,
@@ -381,6 +393,7 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
         onStartCooldown={() => setConfirmationResendCooldown(createSignupCooldown(confirmationEmail))}
         onReturnToForm={returnToEmailForm}
         onVerified={onSuccess}
+        getCallbackUrl={getCallbackUrl}
       />
     );
   }
@@ -450,7 +463,10 @@ export function LoginForm({ onSuccess, onModeChange }: { onSuccess?: () => void;
       )}
       {error && !socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
-      <button type="submit" className={styles.primary} disabled={busy}>{activeAction === "email" ? <LoadingIndicator label={t("처리 중…")} /> : signup ? t("회원가입") : t("로그인")}</button>
+      <button type="submit" className={styles.primary} disabled={busy}>
+        {activeAction === "email" && <LoadingIndicator label={t("처리 중…")} />}
+        {activeAction !== "email" && (signup ? t("회원가입") : submitLabel ?? t("로그인"))}
+      </button>
       {signup ? <>{socialSignIn}{modeLinks}</> : <>{modeLinks}{socialSignIn}</>}
       {!signup && (
         <p className={agreementStyles.loginNote}>

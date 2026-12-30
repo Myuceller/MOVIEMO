@@ -515,7 +515,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     await checkWidth(page, "[data-list-detail]");
     await activate(page, saveButton);
     const title = await page.waitForSelector("dialog[open] [data-modal-title]", { visible: true });
-    assert.equal(await title.evaluate(node => node.textContent.trim()), "로그인하고 기록을 남겨보세요");
+    assert.equal(await title.evaluate(node => node.textContent.trim()), "내 리스트에 저장하기");
     assert.deepEqual(writes, [], "Guests must log in before saving a list");
   });
   await checkLargeDirectorList(browser, base, viewport);
@@ -704,6 +704,61 @@ async function checkPersistentAwardControls(page, origin, fixture) {
   await page.goBack();
   await page.waitForSelector('[data-list-detail] progress[max="2"]');
   await checkControls();
+}
+
+// 비회원으로 시작해 이 탭의 로그인 응답만 모의로 돌려준다. 실제 인증이나 DB 쓰기는 하지 않는다.
+export async function checkListLoginResume(browser, base, viewport) {
+  await withListPage(browser, base, viewport, async (page, origin) => {
+    const fixture = createMemberFixture(origin);
+    const headers = { "access-control-allow-origin": origin, "cache-control": "no-store" };
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (url.origin === authOrigin && url.pathname === "/auth/v1/token") {
+        if (request.method() === "OPTIONS") {
+          return request.respond({ status: 204, headers: {
+            ...headers,
+            "access-control-allow-methods": "POST",
+            "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+          } });
+        }
+        assert.equal(request.method(), "POST");
+        return request.respond({
+          headers, contentType: "application/json",
+          body: JSON.stringify({
+            access_token: token, refresh_token: "unused", token_type: "bearer", expires_in: 3600, user,
+          }),
+        });
+      }
+      if (url.origin === origin && url.pathname === `/api/list-discovery/${listId}`
+        && !request.headers().authorization && request.method() === "GET") {
+        return request.continue();
+      }
+      return fixture.intercept(request);
+    });
+
+    await page.goto(origin + "/app#lists/" + listId, { waitUntil: "domcontentloaded" });
+    await activate(page, saveButton);
+    const dialog = 'dialog[open][data-history-key="moviemoLogin"]';
+    await page.waitForSelector(dialog + ' input[name="email"]');
+    const listTitle = await page.$eval("[data-list-detail] h1", heading => heading.innerText.trim());
+    assert.ok(listTitle && (await page.$eval(dialog, node => node.innerText)).includes(listTitle));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(dialog, { hidden: true });
+    assert.deepEqual(fixture.writes, []);
+
+    await activate(page, saveButton);
+    await page.waitForSelector(dialog + ' input[name="email"]');
+    await page.type(dialog + ' input[name="email"]', user.email);
+    await page.type(dialog + ' input[name="password"]', "local-fixture-only");
+    assert.deepEqual(fixture.writes, []);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(removeButton, { visible: true });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(removeButton, { visible: true });
+    assert.deepEqual(fixture.writes, [
+      { method: "PUT", path: `/api/list-discovery/${listId}/saved`, body: { saved: true } },
+    ]);
+  });
 }
 
 export async function checkMemberListDiscovery(browser, base, viewport) {

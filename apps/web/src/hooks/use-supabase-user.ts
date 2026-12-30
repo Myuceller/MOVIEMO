@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { needsSignupConsent, type SignupConsent } from "@/lib/signup-policy";
 import { takeEmailSignupConsent } from "@/lib/supabase/signup-intent";
+import { cancelLoginRequest } from "@/lib/login-action";
 import { observeBrowserAuth } from "@/lib/supabase/auth-ready";
 import { authMessage } from "@/lib/supabase/auth-errors";
 
@@ -31,6 +32,7 @@ export function useSupabaseUser({ deferGuestAuth = false, enabled = true } = {})
       onReady(auth) {
         const { data } = auth.onAuthStateChange((event, current) => {
           if (!active) return;
+          if (event === "SIGNED_OUT") cancelLoginRequest();
           if (current && needsSignupConsent(current.user)) {
             const consent = event === "SIGNED_IN" ? takeEmailSignupConsent(current.user) : undefined;
             setSession({ user: null, loading: false, error: null, pendingSignup: { session: current, consent } });

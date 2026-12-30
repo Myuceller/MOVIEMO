@@ -1,9 +1,9 @@
 {
   "sourceSha256": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
   "fontToolsVersion": "4.25.0",
-  "file": "workspace-c8b6b9bcbfc0.woff2",
-  "bytes": 62972,
-  "codepoints": 315,
+  "file": "workspace-51f64f9d788f.woff2",
+  "bytes": 64256,
+  "codepoints": 323,
   "sourceFiles": [
     "src/app/layout.tsx",
     "src/components/policies/policy-links.tsx",
@@ -14,6 +14,8 @@
     "src/components/moviemo/workspace-shell.tsx",
     "src/components/moviemo/workspace-navigation.ts",
     "src/components/public/public-community.tsx",
+    "src/components/public/public-community-skeleton.tsx",
+    "src/components/moviemo/recommendation-heading.tsx",
     "src/components/moviemo/recommendation-layout.tsx",
     "src/components/analytics/analytics-preferences.tsx",
     "src/components/moviemo/workspace-skeleton.tsx",
@@ -24,14 +26,18 @@
     "src/components/moviemo/recommendation-page.tsx",
     "src/components/moviemo/print-room-frame.tsx",
     "src/components/moviemo/print-room.tsx",
+    "src/components/moviemo/print-panel.tsx",
+    "src/components/moviemo/collection-frame.tsx",
+    "src/components/moviemo/workspace-login.tsx",
     "src/components/moviemo/collection-views.tsx",
     "src/components/moviemo/film-calendar.tsx",
     "src/components/moviemo/cloud-workspace.tsx",
-    "src/lib/scene-model.ts"
+    "../../packages/domain/src/film-log.ts",
+    "src/data/movies.ts"
   ],
   "extra": {
-    "file": "workspace-extra-b0d285c55e58.woff2",
-    "bytes": 34268,
-    "codepoints": 156
+    "file": "workspace-extra-b8d77922ed40.woff2",
+    "bytes": 35760,
+    "codepoints": 165
   }
 }

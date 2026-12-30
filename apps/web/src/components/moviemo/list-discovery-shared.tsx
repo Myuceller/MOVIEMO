@@ -6,6 +6,8 @@ import Image from "next/image";
 import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List, Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SlidingGroup } from "@/components/ui/sliding-group";
+import { useLoginAction } from "@/hooks/use-login-action";
+import type { LoginAction } from "@/lib/login-action";
 import { setListSaved } from "@/lib/api/list-discovery";
 import { getWatchedPercent } from "@/lib/list-pagination";
 import { SOCIAL_UPDATED } from "@/lib/api/social";
@@ -18,7 +20,7 @@ export interface BrowserProps {
   userId: string | null;
   saved: boolean;
   listId: string | null;
-  onLogin: () => void;
+  onLogin: (action: LoginAction) => void;
   onOpen: (movie: ArchiveMovie) => void;
   watchedRatings: ReadonlyMap<string, number | null>;
   watchlist: {
@@ -162,13 +164,21 @@ export function SaveListButton({ list, userId, onLogin, disabled }: AccountProps
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<{ listId: string; message: string } | null>(null);
   const label = list.saved ? t("리스트 저장 해제") : t("리스트 저장");
-  async function toggleSave() {
-    if (!userId) return onLogin();
-    if (pending) return;
+
+  function toggleSave() {
+    if (!userId) {
+      onLogin({ kind: "save-list", listId: list.id, title: getListTitle(list, t) });
+      return;
+    }
+    void changeSaved(!list.saved);
+  }
+
+  async function changeSaved(saved: boolean) {
+    if (!userId || pending || disabled) return;
     setPending(true);
     setFailure(null);
     try {
-      await setListSaved(userId, list.id, !list.saved);
+      await setListSaved(userId, list.id, saved);
       window.dispatchEvent(new Event(bookmarkEvent));
     } catch (error) {
       setFailure({
@@ -179,6 +189,10 @@ export function SaveListButton({ list, userId, onLogin, disabled }: AccountProps
       setPending(false);
     }
   }
+
+  useLoginAction(disabled ? null : userId, "save-list", action => {
+    if (action.listId === list.id && !list.saved) void changeSaved(true);
+  });
 
   return (
     <div className={styles.save}>
@@ -199,14 +213,14 @@ export function SaveListButton({ list, userId, onLogin, disabled }: AccountProps
 interface ListProgressProps {
   watched: number | null;
   total: number;
-  onLogin?: () => void;
+  onLogin?: (action: LoginAction) => void;
 }
 
 export function ListProgress({ watched, total, onLogin }: ListProgressProps) {
   const { t } = useI18n();
   if (watched === null && onLogin) {
     return (
-      <button type="button" className={styles.loginProgress} onClick={onLogin}>
+      <button type="button" className={styles.loginProgress} onClick={() => onLogin({ kind: "progress" })}>
         <ChartPie size={18} aria-hidden="true" />
         {t("로그인하고 관람률 보기")}<ChevronRight size={17} aria-hidden="true" />
       </button>

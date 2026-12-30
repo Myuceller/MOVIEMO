@@ -16,6 +16,14 @@
   background:linear-gradient(180deg,#ebe8fb,#cfd5f8);
 }
 @media (min-width:1000px) { .stage { height:640px; } }
+/* 첫 화면에서 캐릭터 안내 버튼까지 하단 메뉴 위에 보이도록 한다. */
+@media (max-width:700px) {
+  .stage { height:clamp(220px, calc(100svh - 420px - env(safe-area-inset-bottom)), 286px); }
+  .stage[data-cards-open] { min-height:410px; }
+}
+@media (max-width:700px) and (min-height:780px) {
+  .stage { height:clamp(270px, calc(100svh - 496px - env(safe-area-inset-bottom)), 520px); }
+}
 .poster, .stage > .scene, .deck, .preview { position:absolute; inset:0; }
 .poster {
   background:center / cover no-repeat url("/glass-figure/resting-portrait.webp");

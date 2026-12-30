@@ -70,7 +70,7 @@ export function PrintPanel({ controls, children }: { controls?: PrintControls; c
 
 const printerMessages = { idle: "READY TO PRINT", printing: "PRINTING...", done: "PRINT COMPLETE" };
 
-export function PrintMachine({ status }: { status?: PrintStatus }) {
+export function PrintMachine({ status }: { status?: PrintStatus | "preview" }) {
   return (
     <>
       <span className={styles.machineCaption}>MOVIEMO PERSONAL PRINTER / MODEL 001</span>
@@ -80,7 +80,8 @@ export function PrintMachine({ status }: { status?: PrintStatus }) {
           <strong>Moviemo</strong>
           <div className={styles.printerDisplay}>
             <i className={status === "printing" ? styles.blink : undefined} />
-            {status ? printerMessages[status] : "LOADING…"}
+            {status === "preview" && "PREVIEW"}
+            {status !== "preview" && (status ? printerMessages[status] : "LOADING…")}
           </div>
         </div>
         <div className={styles.printerVents} />

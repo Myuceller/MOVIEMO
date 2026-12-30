@@ -32,6 +32,12 @@ export function useMovieSearch({
     return () => clearTimeout(timer);
   }, [isSearchReady, normalizedSearchQuery]);
 
+  function restoreSearch(query: string, pageNumber: number) {
+    setSearchInput(query);
+    setDebouncedSearchQuery(query.trim());
+    setPage(pageNumber);
+  }
+
   function resetSearch() {
     setSearchInput("");
     setDebouncedSearchQuery("");
@@ -47,6 +53,7 @@ export function useMovieSearch({
     searchInput,
     setSearchInput,
     resetSearch,
+    restoreSearch,
     debouncedSearchQuery,
     isSearchReady,
     page,

@@ -5,7 +5,6 @@ import { useEffect, useId, useRef, useState, type ClipboardEvent } from "react";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import type { AuthMode } from "@/lib/supabase/auth-form";
-import { authCallbackUrl } from "@/lib/supabase/auth-return-path";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { SignupConsent } from "@/lib/signup-policy";
 import { withEmailSignupConsent } from "@/lib/supabase/signup-intent";
@@ -26,7 +25,8 @@ type SignupConfirmationProps = {
   resendAvailableAtMs: number;
   onStartCooldown: () => void;
   onReturnToForm: (mode: AuthMode) => void;
-  onVerified?: () => void;
+  onVerified?: (userId: string) => void;
+  getCallbackUrl: () => string;
 };
 
 const digitPositions = Array.from({ length: signupCodeLength }, (_, index) => index);
@@ -58,7 +58,7 @@ function ResendButton({ availableAtMs, busy, onResend }: {
 }
 
 export function SignupConfirmation({
-  email, mode, consent, resendAvailableAtMs, onStartCooldown, onReturnToForm, onVerified,
+  email, mode, consent, resendAvailableAtMs, onStartCooldown, onReturnToForm, onVerified, getCallbackUrl,
 }: SignupConfirmationProps) {
   const { t } = useI18n();
   const id = useId();
@@ -82,11 +82,10 @@ export function SignupConfirmation({
     setAction("verifying");
     try {
       const result = await withEmailSignupConsent(email, consent, () =>
-        verifySignupCode(getSupabaseClient().auth, email, codeToVerify),
+        verifySignupCode(getSupabaseClient().auth, email, codeToVerify, onVerified),
       );
       if (result.verified) {
         setAction("verified");
-        onVerified?.();
         return;
       }
       setCodeError(result.message);
@@ -132,7 +131,7 @@ export function SignupConfirmation({
       const { error } = await getSupabaseClient().auth.resend({
         type: "signup",
         email,
-        options: { emailRedirectTo: authCallbackUrl(new URL(window.location.href)) },
+        options: { emailRedirectTo: getCallbackUrl() },
       });
       if (error) {
         if (error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit") {

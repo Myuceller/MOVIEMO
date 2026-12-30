@@ -405,6 +405,11 @@
 .dialogHead .dialogTitle { min-width:0; overflow-wrap:anywhere; margin:0; font-size:28px; font-weight:800; letter-spacing:-1px; line-height:1.2; }
 @media(max-width:600px) { .grabber { display:block; width:40px; height:5px; margin:-8px auto 14px; border-radius:99px; background:light-dark(#d4d4da, #46464f); } }
 .dialogHead .dialogTitle:focus { outline:none; }
+.dialog[data-history-key="moviemoLogin"] .dialogTitle {
+  font-size:clamp(20px, 6vw, 27px);
+  word-break:keep-all;
+  text-wrap:balance;
+}
 .dayAction { width:100%; min-height:54px; margin-top:18px; font-size:var(--fs-15); }
 .dialog .filmIntro { align-items:flex-start; gap:16px; margin-bottom:22px; }
 .dialog .filmIntro>img { width:96px; height:144px; flex:none; border-radius:8px; box-shadow:0 14px 24px -14px #0007; }
