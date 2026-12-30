@@ -1,4 +1,5 @@
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
+import { drawPoster, loadPosters } from "./canvas-image";
 import { personalTiers, ratingToTier, type FilmLog, type ThemeKey, type Tier } from "./scene-model";
 import { loadUiFont, uiFontFamily } from "./ui-font";
 
@@ -12,8 +13,11 @@ export function getPrintItems(movies: Movie[], logs: FilmLog[], theme: ThemeKey 
   return items.sort((a, b) => (mode === "tier" ? personalTiers.indexOf(a.tier) - personalTiers.indexOf(b.tier) : 0) || (b.score ?? -1) - (a.score ?? -1) || a.movie.title.localeCompare(b.movie.title));
 }
 export async function exportPrintSheet(items: PrintItem[], title: string, user: string, mode: "rating" | "tier") {
-  await Promise.all([document.fonts.ready, loadUiFont(title + user.toUpperCase() + items.map(item => item.movie.title + (item.movie.director ?? item.movie.genres.join(" / "))).join(""))]);
-  const { getImageProps } = await import("next/image");
+  const [posters] = await Promise.all([
+    loadPosters(items.map(item => item.movie), 342),
+    document.fonts.ready,
+    loadUiFont(title + user.toUpperCase() + items.map(item => item.movie.title + (item.movie.director ?? item.movie.genres.join(" / "))).join("")),
+  ]);
   const width = 1200;
   const rowHeight = 186;
   const height = 340 + items.length * rowHeight + 120;
@@ -33,16 +37,8 @@ export async function exportPrintSheet(items: PrintItem[], title: string, user: 
     const y = 320 + index * rowHeight;
     ctx.fillStyle = mode === "tier" && item.tier === "S" ? "#ff4b21" : "#161616";
     ctx.font = `750 38px ${font}`; ctx.fillText(mode === "tier" ? item.tier : String(index + 1).padStart(2, "0"), 76, y + 81);
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error("포스터를 읽지 못했어요. 다시 시도해 주세요."));
-      image.src = getImageProps({ src: item.movie.poster, alt: item.movie.title, width: 300, height: 450 }).props.src;
-    });
-    const cropWidth = Math.min(img.width, img.height * 2 / 3);
-    const cropHeight = cropWidth * 3 / 2;
-    ctx.drawImage(img, (img.width - cropWidth) / 2, (img.height - cropHeight) / 2, cropWidth, cropHeight, 170, y, 100, 150);
+    const poster = posters.get(item.movie.id);
+    if (poster) drawPoster(ctx, poster, 170, y, 100, 150, 0);
     ctx.fillStyle = "#161616"; ctx.font = `700 30px ${font}`;
     ctx.fillText(item.movie.title, 310, y + 50, 585);
     ctx.fillStyle = "#777"; ctx.font = `400 20px ${font}`; ctx.fillText(`${item.movie.year ?? "개봉일 미정"} · ${item.movie.director ?? item.movie.genres.join(" / ")}`, 310, y + 86, 585);
