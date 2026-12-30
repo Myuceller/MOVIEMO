@@ -6,7 +6,8 @@ import { authMessage } from "../src/auth/messages";
 import {
   acceptGuestEmailLink, requestGuestEmailLink, resendEmailChallenge, verifyEmailCode,
 } from "../src/auth/email";
-import { createAccount } from "../src/auth/account";
+import { createAccount, type Account, type SocialProvider } from "../src/auth/account";
+import { signInWithSocialProvider, type NativeSocialClient } from "../src/auth/social-sign-in";
 import { checkStoredAccount } from "../src/auth/recovery";
 import { requestAppleUnlinkCode, signInWithApple, type AppleSignInClient } from "../src/auth/apple-sign-in";
 import { loadPublicConfig } from "../src/auth/config";
@@ -60,7 +61,7 @@ function accountResponse(id: string, isAnonymous: boolean) {
   };
 }
 
-function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, autoConfirm = false } = {}) {
+function fixture({ guestEnabled = true, sameId = false, idTokenEnabled = true, autoConfirm = false } = {}) {
   const storage = new Map<string, string>();
   const guest = accountResponse("guest", true);
   const member = accountResponse(sameId ? "guest" : "member", false);
@@ -69,7 +70,7 @@ function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, aut
   const resends: Request[] = [];
   const challenges: URL[] = [];
   const exchanges: { code_verifier: string; auth_code: string }[] = [];
-  const appleExchanges: { provider: string; id_token: string; nonce: string; link_identity?: boolean }[] = [];
+  const idTokenExchanges: { provider: string; id_token: string; nonce: string; link_identity?: boolean }[] = [];
   const updates: Request[] = [];
   let signups = 0;
   let interruptMerge = false;
@@ -113,8 +114,8 @@ function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, aut
           if (exchange.link_identity) {
             assert.equal(incoming.headers.get("authorization"), "Bearer " + guest.access_token);
           }
-          appleExchanges.push(exchange);
-          if (!appleEnabled) return Response.json({ error_code: "provider_disabled" }, { status: 400 });
+          idTokenExchanges.push(exchange);
+          if (!idTokenEnabled) return Response.json({ error_code: "provider_disabled" }, { status: 400 });
           return Response.json(member);
         }
         exchanges.push(await incoming.json());
@@ -161,13 +162,112 @@ function fixture({ guestEnabled = true, sameId = false, appleEnabled = true, aut
   }
 
   return {
-    start, restart, consent, merges, challenges, exchanges, appleExchanges, verifications, resends,
+    start, restart, consent, merges, challenges, exchanges, idTokenExchanges, verifications, resends,
     guest, member, updates,
     get signups() { return signups; },
     setInterrupted(value: boolean) { interruptMerge = value; },
     setMemberLookupError(code?: typeof memberLookupError) { memberLookupError = code; },
   };
 }
+
+function socialOptions(account: Account, provider: SocialProvider, authorize: NativeSocialClient["authorize"]) {
+  return {
+    account, provider, signal: new AbortController().signal,
+    client: {
+      randomValue: () => "raw-nonce",
+      hashNonce: async (nonce: string) => createHash("sha256").update(nonce).digest("hex"),
+      authorize,
+    },
+    confirmBrowserLogin: async () => assert.fail("브라우저 전환을 제안하면 안 돼요."),
+    openBrowser: async () => assert.fail("브라우저를 열면 안 돼요."),
+  };
+}
+
+for (const provider of ["google", "kakao"] as const) {
+  test(provider + " 앱 인증은 해시로 시작하고 원본 nonce와 ID 토큰을 교환한 후 승인 전까지 게스트를 유지한다", async () => {
+    const scenario = fixture();
+    const account = scenario.start();
+    await account.openSession(emptyDevice);
+    const options = socialOptions(account, provider, async (selected, nonce) => {
+      assert.equal(selected, provider);
+      assert.equal(nonce, createHash("sha256").update("raw-nonce").digest("hex"));
+      return "native-id-token";
+    });
+    const member = await signInWithSocialProvider(options);
+    assert.equal(member?.user.id, "member");
+    const [exchange] = scenario.idTokenExchanges;
+    assert.equal(exchange.provider, provider);
+    assert.equal(exchange.nonce, "raw-nonce");
+    assert.equal(exchange.id_token, "native-id-token");
+    assert.ok(!exchange.link_identity);
+    assert.equal(scenario.challenges.length, 0);
+    assert.equal(scenario.exchanges.length, 0);
+    assert.equal(scenario.merges.length, 0);
+    assert.equal((await scenario.restart())?.user.is_anonymous, true);
+  });
+
+  test(provider + " 앱 가입에서는 게스트 계정에 연결하고 기존 ID를 유지한다", async context => {
+    const scenario = fixture({ sameId: true });
+    const account = scenario.start();
+    context.mock.method(globalThis, "fetch", async () => Response.json({ user: { id: "guest" } }));
+    await account.openSession(emptyDevice);
+    const options = socialOptions(account, provider, async () => "native-id-token");
+    const linked = await signInWithSocialProvider({ ...options, signup: guestSignup });
+    assert.equal(linked?.user.id, "guest");
+    assert.equal(scenario.idTokenExchanges[0].link_identity, true);
+    assert.equal((await scenario.restart())?.user.is_anonymous, false);
+    assert.equal(scenario.merges.length, 0);
+  });
+}
+
+test("앱 로그인 취소, 닫힌 화면의 응답, 빈 토큰으로는 브라우저를 열거나 계정을 전환하지 않는다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  await account.openSession(emptyDevice);
+  const cancel = socialOptions(account, "google", async () => null);
+  assert.equal(await signInWithSocialProvider(cancel), null);
+  const decline = socialOptions(account, "kakao", async () => { throw { code: "Cancelled" }; });
+  assert.equal(await signInWithSocialProvider(decline), null);
+  const controller = new AbortController();
+  const late = socialOptions(account, "google", async () => {
+    controller.abort();
+    return "late-token";
+  });
+  assert.equal(await signInWithSocialProvider({ ...late, signal: controller.signal }), null);
+  const empty = socialOptions(account, "kakao", async () => "");
+  await assert.rejects(signInWithSocialProvider(empty), { code: "oauth_failed" });
+  assert.equal(scenario.idTokenExchanges.length, 0);
+  assert.equal((await scenario.restart())?.user.is_anonymous, true);
+});
+
+test("앱 인증이 끝나지 않아도 화면을 닫으면 대기를 해제한다", { timeout: 2000 }, async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const controller = new AbortController();
+  const options = socialOptions(account, "google", async (_provider, _nonce, signal) => {
+    controller.abort();
+    assert.equal(signal.aborted, true);
+    return new Promise<null>(() => {});
+  });
+  assert.equal(await signInWithSocialProvider({ ...options, signal: controller.signal }), null);
+  assert.equal(scenario.idTokenExchanges.length, 0);
+});
+
+test("카카오톡을 사용할 수 없으면 사용자가 브라우저 전환을 선택한 경우에만 기존 로그인을 시작한다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  const options = socialOptions(account, "kakao", async () => { throw { code: "social_unavailable" }; });
+  const signIn = (approved: boolean) => signInWithSocialProvider({
+    ...options,
+    confirmBrowserLogin: async () => approved,
+    openBrowser: () => account.signInWithProvider("kakao", state, scenario.consent),
+  });
+  assert.equal(await signIn(false), null);
+  assert.equal(scenario.challenges.length, 0);
+  assert.equal((await signIn(true))?.user.id, "member");
+  assert.equal(scenario.challenges.length, 1);
+  assert.equal(scenario.idTokenExchanges.length, 0);
+});
 
 const appleCredential = { state, user: "apple-user", identityToken: "id-token", authorizationCode: "fresh-code" };
 
@@ -224,6 +324,8 @@ test("필수 동의 전에는 소셜 인증 창을 열거나 게스트 계정을
   const client = appleClient(async () => assert.fail("승인 창이 열리면 안 돼요."));
   const missingConsent = { code: "CONSENT_REQUIRED" };
   await assert.rejects(signInWithApple(account, client, signup.signal, signup), missingConsent);
+  const native = socialOptions(account, "kakao", async () => assert.fail("카카오톡을 열면 안 돼요."));
+  await assert.rejects(signInWithSocialProvider({ ...native, signup }), missingConsent);
   await assert.rejects(account.signInWithProvider("google", state, scenario.consent, signup), missingConsent);
   assert.equal(scenario.challenges.length, 0);
   assert.equal((await scenario.restart())?.user.is_anonymous, true);
@@ -237,7 +339,7 @@ test("Apple로 처음 가입할 때 게스트 토큰과 연결 요청을 보내�
   const client = appleClient(async () => appleCredential);
   const linked = await signInWithApple(account, client, guestSignup.signal, guestSignup);
   assert.equal(linked?.user.id, "guest");
-  assert.equal(scenario.appleExchanges[0].link_identity, true);
+  assert.equal(scenario.idTokenExchanges[0].link_identity, true);
   assert.equal((await scenario.restart())?.user.is_anonymous, false);
   assert.equal(scenario.merges.length, 0);
 });
@@ -253,8 +355,8 @@ test("Apple은 해시로 인증하고 원본 nonce로 Supabase에 로그인한 �
   });
   const member = await signInWithApple(account, client, new AbortController().signal);
   assert.ok(member);
-  assert.equal(scenario.appleExchanges.length, 1);
-  const [exchange] = scenario.appleExchanges;
+  assert.equal(scenario.idTokenExchanges.length, 1);
+  const [exchange] = scenario.idTokenExchanges;
   assert.equal(exchange.provider, "apple");
   assert.equal(exchange.id_token, appleCredential.identityToken);
   assert.equal(exchange.nonce, "raw-nonce");
@@ -282,18 +384,18 @@ test("Apple 인증 취소, 닫힌 화면의 응답, 잘못된 state와 빈 토�
     controller.abort();
     return appleCredential;
   }), null);
-  assert.equal(scenario.appleExchanges.length, 0);
+  assert.equal(scenario.idTokenExchanges.length, 0);
   assert.equal(scenario.merges.length, 0);
   assert.equal((await scenario.start().guests.open())?.user.id, "guest");
 });
 
 test("Apple 제공자 비활성화와 익명 세션 응답은 로그인 완료로 처리하지 않는다", async () => {
-  for (const appleEnabled of [false, true]) {
-    const scenario = fixture({ appleEnabled });
+  for (const idTokenEnabled of [false, true]) {
+    const scenario = fixture({ idTokenEnabled });
     scenario.member.user.is_anonymous = true;
     const client = appleClient(async () => appleCredential);
     await assert.rejects(signInWithApple(scenario.start(), client, new AbortController().signal), {
-      code: appleEnabled ? "apple_sign_in_failed" : "apple_not_configured",
+      code: idTokenEnabled ? "apple_sign_in_failed" : "apple_not_configured",
     });
     assert.equal(await scenario.start().guests.open({ createAnonymous: false }), null);
   }

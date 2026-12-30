@@ -19,9 +19,17 @@ EAS를 쓸 경우 `apps/mobile`에서 조직과 프로젝트 연결 상태를 �
 
 ## 2. 인증과 계정
 
-- Google·카카오는 Supabase의 허용된 복귀 주소에 각 대상의 `/auth/callback`을 등록한다. 로그인 시작 앱이 PKCE 검증값을 보관하고 HTTPS 웹 페이지는 고정 스킴으로 상태값과 일회용 코드 또는 실패 신호만 전달한다. 취소, 다른 앱 열기 차단, 콜백 재사용과 만료도 확인한다.
+- Google·카카오의 브라우저 로그인과 구버전 앱을 위해 Supabase의 허용된 복귀 주소에 각 대상의 `/auth/callback`을 등록한다. 로그인 시작 앱이 PKCE 검증값을 보관하고 HTTPS 웹 페이지는 고정 스킴으로 상태값과 일회용 코드 또는 실패 신호만 전달한다. 취소, 다른 앱 열기 차단, 콜백 재사용과 만료도 확인한다.
 - 이메일 가입·재인증, Google, 카카오 로그인을 실제 제공자에서 시험한다. 카카오 이메일이 없는 계정과 [외부 연결 해제](kakao-unlink.md)도 포함한다. [앱 게스트](supabase.md#앱-게스트-활성화)는 첫 실행 때 익명 계정을 받고 같은 ID로 가입한다. 기존 계정으로 로그인할 때는 대상과 공개 범위를 확인한 뒤 기록과 친구·그룹을 합친다. 기기에만 남은 기록은 별도로 백업 의사를 확인한다.
 - 가입 전 계정은 동의를 완료하기 전까지 회원 데이터를 사용하지 않는다. [공통 문서 버전](../packages/domain/src/signup-documents.ts)은 앱에도 들어간다. 문서 개정 시 구버전 앱에서 가입을 마칠 수 있는지 확인하고 업데이트를 안내한다.
+
+### Google·카카오 앱 로그인
+
+1. Google Cloud의 기존 웹 클라이언트와 같은 프로젝트에 iOS와 Android 클라이언트를 만든다. 두 앱의 식별자는 `com.myuceller.scenelog`다. Android에서는 설치할 앱의 서명 인증서 SHA-1을 사용한다. Google Play 앱 서명과 개발용 인증서는 따로 등록하고 공용 예제 키는 등록하지 않는다.
+2. 카카오 디벨로퍼스의 같은 앱에서 카카오 로그인과 OpenID Connect를 켠다. 네이티브 앱 키에 iOS 번들 ID와 Android 패키지명, 인증서의 SHA-1을 Base64로 인코딩한 키 해시를 등록한다.
+3. Supabase Auth에서 Google의 첫 번째 ID는 기존 웹 ID로 두고 iOS ID를 추가한다. 카카오의 REST API Key에는 기존 REST API 키를 맨 앞에 두고 쉼표 뒤에 네이티브 앱 키를 추가한다. 기존 웹 비밀값을 유지하고 Google의 nonce 검사를 건너뛰지 않는다. 웹 로그인 시작 시 두 제공자로 보내는 client_id가 기존 웹 ID인지 확인한다.
+4. [모바일 환경변수 예시](../apps/mobile/.env.example)에 따라 로컬과 해당 빌드 환경에 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정한다. Google의 Android 클라이언트는 패키지와 서명 검증용이고 앱에는 웹 ID를 넣는다. 기존 네이티브 프로젝트가 있다면 직접 수정한 파일을 보존한 뒤 `apps/mobile`에서 `npx expo prebuild`로 설정을 갱신하고 다시 빌드한다.
+5. Android의 Google 계정 선택과 iPhone의 Google 시스템 인증 창, 카카오톡에서 인증 후 앱 복귀를 확인한다. 앱 로그인 설정이나 카카오톡이 없으면 브라우저로 계속할지 묻는다. 취소할 때는 로그인 이전 기록을 유지하고, 처음 가입할 때는 약관 동의 후 같은 게스트 ID에 연결되는지 확인한다.
 
 ### iPhone에서 Apple 로그인 테스트
 
