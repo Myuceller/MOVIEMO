@@ -8,7 +8,33 @@
 @media (max-width: 800px) {
   .recordPreview .record + .record { display: none; }
 }
-.feedAction { min-width: 9.5em; font-size: 14px; text-align: right; }
+.feedActions { display: grid; justify-items: end; gap: 4px; flex: none; }
+.feedActions .feedAction, .friendLinks a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  word-break: keep-all;
+}
+.feedActions .feedAction {
+  min-width: 9.5em;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.friendLinks { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.friendLinks a { color: inherit; font-size: 13px; }
+.friendLinks a:hover { text-decoration: underline; }
+@media (max-width: 760px) {
+  .heading:has(.feedActions) { align-items: flex-start; flex-direction: column; }
+  .feedActions { justify-items: start; max-width: 100%; }
+}
 .feedMessage { display:grid; place-items:center; align-content:center; gap:8px; margin:0; padding:10px 20px; text-align:center; color:var(--muted); font-size:14px; line-height:24px; overflow-wrap:anywhere; }
 .feedMessage button { min-height:44px; padding:8px 16px; border:0; border-radius:999px; background:var(--soft); color:var(--ink); }
 .heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:28px; }

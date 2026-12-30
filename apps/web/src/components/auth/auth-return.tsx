@@ -3,6 +3,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { finishLoginCallback } from "@/lib/login-action";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { authMessage } from "@/lib/supabase/auth-errors";
 import { completeAuthReturn } from "@/lib/supabase/complete-auth-return";
@@ -25,11 +26,19 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
 
   useEffect(() => {
     let active = true;
+    const callbackUrl = new URL(window.location.href);
+    const requestId = new URLSearchParams(callbackUrl.hash.slice(1)).get("resume");
     // Reuse the in-flight exchange if React re-runs the effect.
     callbackResult.current ??= completeAuthReturn(
-      new URL(window.location.href),
+      callbackUrl,
       resetPassword,
-      (code) => getSupabaseClient().auth.exchangeCodeForSession(code),
+      async code => {
+        const result = await getSupabaseClient().auth.exchangeCodeForSession(code);
+        if (!resetPassword && !result.error) {
+          finishLoginCallback(requestId, result.data.session?.user.id);
+        }
+        return result;
+      },
     );
     void callbackResult.current.then((result) => {
       if (!active) return;
@@ -48,6 +57,7 @@ export function AuthReturn({ resetPassword = false }: { resetPassword?: boolean 
       } else if (result.status === "reset-ready") {
         setReady(true);
       } else {
+        if (!resetPassword) finishLoginCallback(requestId);
         setError(result.message);
         setRetryHref(result.retryHref);
       }

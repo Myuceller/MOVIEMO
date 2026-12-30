@@ -1,5 +1,7 @@
 "use client";
+
 import { SlidingGroup } from "@/components/ui/sliding-group";
+import { useLoginAction } from "@/hooks/use-login-action";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { BackIcon } from "@/components/ui/back-icon";
@@ -140,6 +142,10 @@ export function FilmLists({
   function refreshOverview() {
     setRefresh(value => value + 1);
   }
+  useLoginAction(userId, "new-list", () => {
+    if (!listEditorState) startNewList();
+  });
+
   function startNewList() {
     setListEditorState({ kind: "new" });
     setNotice(null);

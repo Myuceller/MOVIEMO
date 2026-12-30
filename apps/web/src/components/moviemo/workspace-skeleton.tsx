@@ -108,7 +108,7 @@ function InitialView({ view, isMember }: { view: View; isMember?: boolean }) {
   if (location && readListLocation(location.hash)) return <DiscoveryPlaceholder />;
   if (view === "friends") {
     const hasSession = isMember ?? (location && document.querySelector("script[data-saved-session]"));
-    return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton />;
+    return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton groupHash="#friends/groups" />;
   }
   if (view === "discover") return <DiscoveryHeroSkeleton />;
   return <ArchivePlaceholder view={view} location={location} />;

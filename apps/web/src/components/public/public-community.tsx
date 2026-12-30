@@ -17,6 +17,8 @@ export { PublicCommunitySkeleton };
 
 type PublicCommunityProps = {
   initialData?: PublicSocial;
+  groupHash?: string;
+  onRecord?: () => void;
   profileId?: string;
   onMovie?: (movie: ArchiveMovie) => void;
 };
@@ -33,14 +35,14 @@ export function PublicCommunity(props: PublicCommunityProps) {
     return () => window.removeEventListener(SOCIAL_UPDATED, refresh);
   }, [user?.id]);
 
-  if (loading) return <PublicCommunitySkeleton profileId={props.profileId} />;
+  if (loading) return <PublicCommunitySkeleton profileId={props.profileId} groupHash={props.groupHash} />;
   if (error) return <p role="alert">{t(error)}</p>;
   // 서버가 미리 읽은 비회원용 결과는 로그인한 회원에게 노출하지 않는다.
   return <PublicFeed key={`${props.profileId}:${user?.id}:${version}`} {...props}
     viewerId={user?.id} initialData={user ? undefined : props.initialData} />;
 }
 
-function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommunityProps & { viewerId?: string }) {
+function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRecord }: PublicCommunityProps & { viewerId?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const feedRef = useRef<HTMLElement>(null);
@@ -107,7 +109,7 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId }: PublicCommuni
     style={reservePageHeight ? { minHeight: previousPageHeight } : undefined}
     aria-labelledby="public-records-title"
   >
-    <PublicFeedHeading profileName={profileName} viewerId={viewerId} />
+    <PublicFeedHeading profileName={profileName} viewerId={viewerId} groupHash={groupHash} onRecord={onRecord} />
     {!pageData && !pageError && (
       <PublicRecordsSkeleton
         label={t("공개 기록을 불러오는 중")}

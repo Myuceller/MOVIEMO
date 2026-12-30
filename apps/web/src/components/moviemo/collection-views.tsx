@@ -1,6 +1,7 @@
 "use client";
 
 import { defineMessage } from "@moviemo/i18n";
+import guest from "./guest-actions.module.css";
 import { useI18n } from "@moviemo/i18n/client";
 import { formatMonth } from "./date-labels";
 import Image from "next/image";
@@ -19,7 +20,8 @@ import styles from "./collection-views.module.css";
 const PAGE_SIZES = [10, 20, 50] as const;
 const sortNames: Record<ViewingArchiveSort, string> = { watched: defineMessage("본 날짜 순"), record: defineMessage("기록한 순"), rating: defineMessage("별점 높은 순"), count: defineMessage("많이 본 순") };
 
-export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRewatch }: {
+export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRewatch, onFirstRecord }: {
+  onFirstRecord?: () => void;
   movies: ArchiveMovie[]; logs: FilmLog[]; user: AccountId;
   filter: RecordFilter;
   onShowAll: () => void;
@@ -82,13 +84,13 @@ export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRe
         button={<><span>{t(sortNames[sort])}</span><ChevronDown size={18} aria-hidden="true" /></>}>
         <div className={strip.list}>{(Object.keys(sortNames) as ViewingArchiveSort[]).map(value => <button type="button" key={value} data-current={sort === value || undefined} onClick={() => { setSort(value); resetPage(); closeMenu(); }}>{t(sortNames[value])}{sort === value && <Check size={16} aria-hidden="true" />}</button>)}</div>
       </Popover>
-      <button type="button" className={strip.toggle} aria-pressed={rewatchedOnly} onClick={() => { setRewatchedOnly(value => !value); resetPage(); }}>{t("다시 본 영화")} <b>{rewatched}</b></button>
+      <button type="button" className={strip.toggle} aria-pressed={rewatchedOnly} onClick={() => { setRewatchedOnly(value => !value); resetPage(); }}>{t("다시 본 영화")} <b>{onFirstRecord ? null : rewatched}</b></button>
       <Popover open={menu === "size"} onToggle={() => setMenu(current => current === "size" ? null : "size")} onClose={closeMenu} label={t("한 페이지에 {count}편씩 보기", { count: pageSize })}
         button={<><span>{t("{count}편씩", { count: pageSize })}</span><ChevronDown size={18} aria-hidden="true" /></>}>
         <div className={strip.list}>{PAGE_SIZES.map(size => <button type="button" key={size} data-current={pageSize === size || undefined} onClick={() => { setPageSize(size); resetPage(); closeMenu(); }}>{t("{count}편씩 보기", { count: size })}{pageSize === size && <Check size={16} aria-hidden="true" />}</button>)}</div>
       </Popover>
     </div>
-    <p ref={resultsRef} tabIndex={-1} className={styles.resultCount} aria-live="polite" aria-atomic="true">
+    {!onFirstRecord && <p ref={resultsRef} tabIndex={-1} className={styles.resultCount} aria-live="polite" aria-atomic="true">
       {visible.length > 0 ? (
         <>
           {t("전체 {count}편 중 {start}–{end}편", {
@@ -99,7 +101,7 @@ export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRe
           <span>· {t("{page} / {total} 페이지", { page: currentPage, total: totalPages })}</span>
         </>
       ) : t("전체 {count}편", { count: 0 })}
-    </p>
+    </p>}
 
     {groups.map(group => <section className={styles.group} key={group.key || "all"} data-flat={!group.label || undefined} aria-label={group.label || undefined}>
       {group.label && <h3 className={styles.month}>{group.label}<span>{t("{count}편", { count: group.items.length })}</span></h3>}
@@ -136,7 +138,14 @@ export function VhsArchive({ movies, logs, user, filter, onShowAll, onOpen, onRe
         {query ? t("제목이나 감상에 일치하는 기록이 없어요.") : rewatchedOnly ? t("아직 다시 본 영화가 없어요.") : t("아직 작성한 리뷰가 없어요.")}
       </p>
     )}
-    {!hasPersonalLogs && filter === "all" && (
+    {onFirstRecord && (
+      <div className={`${guest.notice} ${guest.firstRecord}`}>
+        <h2>{t("아직 비어 있는 컬렉션")}</h2>
+        <p>{t("첫 영화에 별점을 남겨보세요.")}</p>
+        <button type="button" className={guest.action} onClick={onFirstRecord}>{t("첫 영화 기록하기")}</button>
+      </div>
+    )}
+    {!onFirstRecord && !hasPersonalLogs && filter === "all" && (
       <Empty headingLevel={2} title={t("아직 비어 있는 컬렉션")}>
         {t("첫 영화에 별점을 남겨보세요.")}
       </Empty>
