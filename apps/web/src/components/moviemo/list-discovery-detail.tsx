@@ -1,5 +1,6 @@
 "use client";
 
+import { getListTitle } from "@/lib/list-title";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
@@ -12,9 +13,10 @@ import type { DiscoveryListDetail, DiscoveryListItem } from "@/types/list-discov
 import { DiscoveryPlaceholder } from "./list-discovery-loading";
 import { AwardCategories, UnlinkedWinners } from "./list-award-categories";
 import { AwardCompetitionButton } from "./list-award-competition";
+import { usePublicListMetadata } from "./use-public-list-metadata";
 import { ListPages } from "./list-pages";
 import {
-  AwardName, getListTitle, ListLayoutToggle, ListMovieRating, ListPosterThumbnail, ListProgress,
+  AwardName, ListLayoutToggle, ListMovieRating, ListPosterThumbnail, ListProgress,
   LoadError, SaveListButton, useListResource,
   type BrowserProps, type ListLayoutProps,
 } from "./list-discovery-shared";
@@ -47,7 +49,11 @@ function MovieTile({
   const watchLabel = saved ? t("보고 싶은 영화에서 빼기") : t("보고 싶은 영화에 담기");
   return (
     <article className={showPosters ? styles.tile : styles.row} data-list-movie={movie.id}>
-      <button type="button" className={styles.movie} onClick={() => onOpen(movie)}>
+      <a href={`/movies/${movie.id}`} className={styles.movie} onClick={event => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onOpen(movie);
+      }}>
         {showPosters ? (
           <span className={styles.artwork}>
             <Image src={movie.poster} alt="" width={230} height={345} loading="lazy" />
@@ -73,7 +79,7 @@ function MovieTile({
         {showPosters && <span className={styles.year}>
           {movie.year}{awardYear && <span>{t("{year}년 수상", { year: awardYear })}</span>}
         </span>}
-      </button>
+      </a>
       {item.competitionKey && item.awardYear && (
         <AwardCompetitionButton
           winner={item}
@@ -115,7 +121,11 @@ function emptyFilterMessage(decade: number, filter: Filter) {
 export function ListDetail(props: DetailProps) {
   const { listId, userId, watchedRatings } = props;
   const load = useCallback((signal: AbortSignal) => fetchDiscoveryList(userId, listId, signal), [userId, listId]);
-  const { result: list, isPreviousRequest, ratingsChanged, error, refresh } = useListResource(load, true, watchedRatings);
+  // 서버가 내려준 공개 목록에는 회원별 저장 여부나 별점이 없다.
+  const initialList = !userId && props.initialList?.id === listId ? props.initialList : undefined;
+  const { result: list, isPreviousRequest, ratingsChanged, error, refresh } =
+    useListResource(load, !initialList, watchedRatings, initialList);
+  usePublicListMetadata(!props.saved && list?.id === listId ? list : null);
   // 같은 시상식 안에서만 기존 화면을 유지한다. 다른 리스트의 회원 기록과 메모는 재사용하지 않는다.
   const sameAward = list?.award?.categories.some(category => category.id === listId);
   if (!list || (isPreviousRequest && !sameAward)) {

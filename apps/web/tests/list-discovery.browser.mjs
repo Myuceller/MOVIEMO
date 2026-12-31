@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
 const listId = "bong-joon-ho";
-const listLinks = '[data-list-browser] a[href^="#lists/"]';
-const listLink = `[data-list-browser] a[href="#lists/${listId}"]`;
+const listLinks = '[data-list-browser] a:is([href^="/directors/"], [href^="/awards/"])';
+const listLink = `[data-list-browser] a[href="/directors/${listId}"]`;
 const directorPages = 'nav[aria-label="감독별 장편 영화 페이지"]';
 const directorShortcuts = 'nav[aria-label="감독별 장편 영화 페이지 바로가기"]';
 const moviePages = 'nav[aria-label="영화 목록 페이지"]';
@@ -100,7 +100,7 @@ async function checkCompactCards(page, selector, expectedPosterCount) {
     const posterGaps = posters.slice(1).map((poster, index) => poster.left - posters[index].right);
     const captionGaps = posters.map(poster => Math.max(caption.top - poster.bottom, caption.left - poster.right));
     return {
-      id: link.hash,
+      id: link.getAttribute("href"),
       visibleBar: bar.width >= progress.width - 1 && bar.height >= 6,
       count: posters.length,
       hasButton: !!card.querySelector("button"),
@@ -113,7 +113,7 @@ async function checkCompactCards(page, selector, expectedPosterCount) {
   }));
   assert.ok(cards.length > 0, `No list cards for ${selector}`);
   for (const card of cards) {
-    assert.equal(card.count, card.id === "#lists/biff" ? 2 : expectedPosterCount, card.id);
+    assert.equal(card.count, card.id === "/awards/biff" ? 2 : expectedPosterCount, card.id);
     assert.equal(card.hasButton, false, `Unexpected button on list card ${card.id}`);
     assert.ok(card.fits, `Card overflows or title has no width on ${card.id}`);
     assert.ok(card.postersVisible, `Missing thumbnail on ${card.id}`);
@@ -125,8 +125,8 @@ async function checkCompactCards(page, selector, expectedPosterCount) {
 }
 
 async function checkDirectorPage(page, expectedCount, expectedId) {
-  await page.waitForSelector(`[data-list-browser] a[href="#lists/${expectedId}"]`, { visible: true });
-  const links = await page.$$eval(listLinks, anchors => anchors.map(anchor => anchor.hash));
+  await page.waitForSelector(`[data-list-browser] a[href="/directors/${expectedId}"]`, { visible: true });
+  const links = await page.$$eval(listLinks, anchors => anchors.map(anchor => anchor.getAttribute("href")));
   const awards = [
     "oscars", "blue-dragon", "baeksang", "golden-globes", "bafta", "japan-academy", "buil", "annie",
     "cannes", "venice", "berlin", "sundance", "biff", "bifan",
@@ -134,7 +134,7 @@ async function checkDirectorPage(page, expectedCount, expectedId) {
   const headings = await page.$$eval("[data-list-browser] section h2", nodes => nodes.map(node => node.textContent.trim()));
   assert.deepEqual(headings.filter(text => /^(영화 시상식|영화제)/.test(text)), ["영화 시상식 8", "영화제 6"]);
   for (const id of awards) {
-    assert.ok(links.includes("#lists/" + id), `Missing award list ${id}`);
+    assert.ok(links.includes("/awards/" + id), `Missing award list ${id}`);
   }
   assert.equal(links.length, expectedCount + awards.length);
   await checkCompactCards(page, listLinks, 3);
@@ -214,18 +214,18 @@ async function checkLargeDirectorList(browser, base, viewport) {
     await page.waitForSelector(pageField, { hidden: true });
     await checkPageControls(page, directorShortcuts, 1, 80);
     await jumpToPage(page, directorShortcuts, 40);
-    await page.waitForSelector('a[href="#lists/director-469"]');
+    await page.waitForSelector('a[href="/directors/director-469"]');
     assert.equal(await checkPageControls(page, directorShortcuts, 40, 80), width);
     await openPageJump(page, directorPages);
     await page.keyboard.type("80");
     await page.keyboard.press("Enter");
-    await page.waitForSelector('a[href="#lists/director-949"]');
+    await page.waitForSelector('a[href="/directors/director-949"]');
     assert.equal(await page.$$eval(listLinks, links => links.length), 1);
     assert.equal(await checkPageControls(page, directorShortcuts, 80, 80), width);
     assert.equal(await checkPageControls(page, directorPages, 80, 80), width);
     await checkWidth(page, "[data-list-browser]");
     await activate(page, directorShortcuts + ' button[aria-label="이전 페이지"]');
-    await page.waitForSelector('a[href="#lists/director-937"]');
+    await page.waitForSelector('a[href="/directors/director-937"]');
     await checkPageControls(page, directorShortcuts, 79, 80);
     assert.equal(overviewRequests, initialRequests);
   });
@@ -270,7 +270,7 @@ async function checkAwardCategorySwitch(page, competitionRequests) {
   await checkWidth(page, options);
   assert.equal(await page.$$eval(options + " a", links => links.length), 6);
   const requestCount = competitionRequests.length;
-  await activate(page, options + ' a[href="#lists/oscars-adapted"]');
+  await activate(page, options + ' a[href="/awards/oscars-adapted"]');
   const button = 'button[aria-label="2023년 아카데미 각색상 후보작 보기"]';
   await page.waitForSelector(button, { visible: true });
   assert.equal(await page.$eval('select[aria-label="수상 연대"]', select => select.value), "0");
@@ -287,7 +287,49 @@ async function checkAwardCategorySwitch(page, competitionRequests) {
 }
 
 // 비회원은 테스트 서버에서 실제 운영 목록을 읽고, 저장 요청은 서버에 전송하지 않는다.
+async function checkPublicListEntry(browser, base, viewport) {
+  await withListPage(browser, base, viewport, async (page, origin) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (url.origin !== origin || request.method() !== "GET") return request.abort("blockedbyclient");
+      return request.continue();
+    });
+    // 자바스크립트가 없어도 로딩 화면에 가려지지 않은 제목과 작품 링크가 있어야 한다.
+    await page.setJavaScriptEnabled(false);
+    const response = await page.goto(origin + "/directors/bong-joon-ho", { waitUntil: "domcontentloaded" });
+    assert.equal(response.status(), 200);
+    await page.waitForSelector(parasiteTile + ' a[href="/movies/496243"]', { visible: true });
+    assert.match(await page.$eval("[data-list-detail] h1", title => title.innerText), /봉준호/);
+    const login = await page.$eval('a[href^="/login"]', link => new URL(link.href).searchParams.get("next"));
+    assert.equal(login, "/directors/bong-joon-ho");
+    const visibleWidth = await page.$eval("[data-list-detail]", section => section.getBoundingClientRect().width);
+    assert.ok(visibleWidth > 0 && visibleWidth <= viewport.width);
+
+    await page.setJavaScriptEnabled(true);
+    await page.goto(origin + "/awards/annie", { waitUntil: "domcontentloaded" });
+    const categories = 'nav[aria-label="시상 부문"]';
+    await page.waitForSelector(categories + "[data-ready]");
+    const firstTitle = await page.title();
+    await checkWidth(page, "[data-list-detail]");
+    await activate(page, categories + ' a[href="/awards/annie-independent"]');
+    await page.waitForFunction(() => document.querySelector('link[rel="canonical"]')?.href.endsWith("/awards/annie-independent"));
+    assert.equal(page.url(), origin + "/awards/annie-independent");
+    assert.notEqual(await page.title(), firstTitle);
+    await page.goBack();
+    await page.waitForFunction(expected => document.title === expected, {}, firstTitle);
+    assert.equal(page.url(), origin + "/awards/annie");
+    await activate(page, '[data-list-browser] a[href="/app#lists"]');
+    await page.waitForSelector(listLink, { visible: true });
+    assert.equal(page.url(), origin + "/app#lists");
+    assert.match(await page.$eval('meta[name="robots"]', tag => tag.content), /noindex/);
+    assert.deepEqual(errors, []);
+  });
+}
+
 export async function checkListDiscovery(browser, base, viewport) {
+  await checkPublicListEntry(browser, base, viewport);
   await withListPage(browser, base, viewport, async (page, origin) => {
     const writes = [];
     const competitionRequests = [];
@@ -331,7 +373,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     const pending = await previewRequest;
     holdPreview = false;
     await pending.continue();
-    await page.waitForSelector('[data-list-preview] article a[href^="#lists/"]', { visible: true });
+    await page.waitForSelector('[data-list-preview] article a:is([href^="/directors/"], [href^="/awards/"])', { visible: true });
     assert.ok(Math.abs(await previewHeight() - loadingHeight) <= 1, "Loading the preview keeps the catalog in place");
     assert.equal(await page.$$eval("[data-list-preview] article", cards => cards.length), 3);
     assert.deepEqual(overviewResponses, [["preview", 200]], "Preview should not download the directory");
@@ -340,7 +382,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     await activate(page, '[data-list-preview] a[href="#lists"]');
     const firstPage = await checkDirectorPage(page, 12, listId);
     assert.deepEqual(overviewResponses, [["preview", 200], [null, 200]]);
-    assert.ok(!firstPage.includes("#lists/tim-burton"));
+    assert.ok(!firstPage.includes("/directors/tim-burton"));
     assert.match(await page.$eval(listLink, link => link.closest("article").innerText), /—%/);
     assert.equal(await page.$(listLink + " progress"), null, "Guests have no measured progress");
     assert.equal(await page.$(listLink + " .lucide-lock-keyhole"), null, "Public list cards do not show a lock");
@@ -358,11 +400,14 @@ export async function checkListDiscovery(browser, base, viewport) {
       ["bifan", "부천국제판타스틱영화제 부천 초이스 장편 작품상", 10, 2023, "경쟁작"],
     ]) {
       const requestsBefore = competitionRequests.length;
-      const awardLink = `[data-list-browser] a[href="#lists/${id}"]`;
+      const awardLink = `[data-list-browser] a[href="/awards/${id}"]`;
       if (id === "oscars") await openListFromCardCorner(page, awardLink);
       else await activate(page, awardLink);
       const button = `button[aria-label="${year}년 ${label} ${group} 보기"]`;
       await page.waitForSelector(button, { visible: true });
+      assert.equal(new URL(page.url()).pathname, "/awards/" + id);
+      await page.waitForFunction(path => document.querySelector('link[rel="canonical"]')?.href.endsWith(path), {}, "/awards/" + id);
+      assert.doesNotMatch(await page.$eval('meta[name="robots"]', tag => tag.content), /noindex/);
       await checkWidth(page, "[data-list-detail]");
       assert.equal(competitionRequests.length, requestsBefore, "No nomination data before opening the dialog");
       await activate(page, button);
@@ -402,7 +447,7 @@ export async function checkListDiscovery(browser, base, viewport) {
         await page.waitForSelector(options, { visible: true });
         await checkWidth(page, options);
         assert.equal(await page.$$eval(options + " a", links => links.length), 8);
-        await activate(page, options + ' a[href="#lists/sundance-audience"]');
+        await activate(page, options + ' a[href="/awards/sundance-audience"]');
         await activate(page, 'button[aria-label="2025년 선댄스 영화제 미국 극영화 관객상 경쟁작 보기"]');
         await page.waitForSelector("dialog[open] li img", { visible: true });
         assert.equal(competitionRequests.at(-1), "/api/list-discovery/sundance-audience/competitions/2025");
@@ -410,12 +455,12 @@ export async function checkListDiscovery(browser, base, viewport) {
         await activate(page, 'dialog[open] button[aria-label="닫기"]');
         await page.waitForSelector("dialog[open]", { hidden: true });
       }
-      await activate(page, '[data-list-browser] a[href="#lists"]');
+      await activate(page, '[data-list-browser] a[href="/app#lists"]');
       await page.waitForSelector(listLink, { visible: true });
       assert.ok(overviewResponses.slice(2).every(([, status]) => status === 304),
         "Returning to an unchanged directory must not download the full response again");
     }
-    await activate(page, '[data-list-browser] a[href="#lists/cannes"]');
+    await activate(page, '[data-list-browser] a[href="/awards/cannes"]');
     await page.waitForSelector('[data-list-movie="1401459"]');
     await checkWidth(page, "[data-list-detail]");
     await checkCannesHeader(page);
@@ -451,7 +496,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     await checkMovieRows(page, 12);
     await page.select('select[aria-label="수상 연대"]', "0");
     await page.waitForSelector('[data-list-movie="1401459"]', { visible: true });
-    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await activate(page, '[data-list-browser] a[href="/app#lists"]');
     await page.waitForSelector(directorShortcuts, { visible: true });
     const requestsBeforeDirectoryPaging = listRequests.length;
     await checkPageControls(page, directorShortcuts, 1, 3);
@@ -467,12 +512,12 @@ export async function checkListDiscovery(browser, base, viewport) {
     await page.waitForSelector(search);
     await page.focus(search);
     await page.keyboard.sendCharacter("BIFF");
-    await page.waitForSelector('[data-list-browser] a[href="#lists/biff"]', { visible: true });
+    await page.waitForSelector('[data-list-browser] a[href="/awards/biff"]', { visible: true });
     assert.equal(await page.$$eval(listLinks, links => links.length), 1);
     await activate(page, '[data-list-browser] button[aria-label="리스트 검색어 지우기"]');
     await page.focus(search);
     await page.keyboard.sendCharacter("각본상");
-    const screenplay = '[data-list-browser] a[href="#lists/blue-dragon-screenplay"]';
+    const screenplay = '[data-list-browser] a[href="/awards/blue-dragon-screenplay"]';
     await page.waitForSelector(screenplay, { visible: true });
     assert.equal(await page.$$eval(listLinks, links => links.length), 10);
     await activate(page, screenplay);
@@ -481,16 +526,16 @@ export async function checkListDiscovery(browser, base, viewport) {
     assert.match(await page.$eval("dialog[open] li", item => item.innerText), /다음 소희.*수상/s);
     await activate(page, 'dialog[open] button[aria-label="닫기"]');
     await page.waitForSelector("dialog[open]", { hidden: true });
-    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await activate(page, '[data-list-browser] a[href="/app#lists"]');
     await activate(page, '[data-list-browser] button[aria-label="리스트 검색어 지우기"]');
     await page.focus(search);
     await page.keyboard.sendCharacter("미야자키하야오");
-    const miyazaki = '[data-list-browser] a[href="#lists/hayao-miyazaki"]';
+    const miyazaki = '[data-list-browser] a[href="/directors/hayao-miyazaki"]';
     await page.waitForSelector(miyazaki, { visible: true });
     assert.equal(await page.$$eval(listLinks, anchors => anchors.length), 1);
     await activate(page, miyazaki);
     await page.waitForSelector('[data-list-movie="129"]', { visible: true });
-    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await activate(page, '[data-list-browser] a[href="/app#lists"]');
     await page.waitForSelector(miyazaki, { visible: true });
     assert.equal(await page.$eval(search, field => field.value), "미야자키하야오");
     await checkCompactCards(page, miyazaki, 3);
@@ -507,7 +552,7 @@ export async function checkListDiscovery(browser, base, viewport) {
     await activate(page, '[aria-label="리스트 검색어 지우기"]');
     assert.deepEqual(await checkDirectorPage(page, 12, listId), firstPage);
     await page.keyboard.sendCharacter("Spielberg");
-    await page.waitForSelector('[data-list-browser] a[href="#lists/steven-spielberg"]', { visible: true });
+    await page.waitForSelector('[data-list-browser] a[href="/directors/steven-spielberg"]', { visible: true });
     await page.waitForSelector(miyazaki, { hidden: true });
     await activate(page, '[aria-label="리스트 검색어 지우기"]');
     await activate(page, listLink);
@@ -679,7 +724,7 @@ async function checkPersistentAwardControls(page, origin, fixture) {
   }
   await activate(page, filters + " button:last-child");
   await page.waitForSelector(parasiteTile, { hidden: true });
-  const target = categoryBar + ' a[href="#lists/annie-independent"]';
+  const target = categoryBar + ' a[href="/awards/annie-independent"]';
   try {
     await activate(page, target);
     await page.waitForSelector(target + '[aria-current="page"]');
@@ -736,7 +781,7 @@ export async function checkListLoginResume(browser, base, viewport) {
       return fixture.intercept(request);
     });
 
-    await page.goto(origin + "/app#lists/" + listId, { waitUntil: "domcontentloaded" });
+    await page.goto(origin + "/directors/" + listId, { waitUntil: "domcontentloaded" });
     await activate(page, saveButton);
     const dialog = 'dialog[open][data-history-key="moviemoLogin"]';
     await page.waitForSelector(dialog + ' input[name="email"]');
@@ -778,7 +823,7 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
     await openListFromCardCorner(page, listLink);
     await page.waitForSelector(parasiteTile, { visible: true });
     assert.deepEqual(fixture.writes, [], "Opening a card must not save the list or any of its movies");
-    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await activate(page, '[data-list-browser] a[href="/app#lists"]');
     await page.waitForSelector(listLink, { visible: true });
     assert.deepEqual(fixture.directoryStatuses, [200, 304], "Recheck the member's directory before reuse");
     await activate(page, listLink);
@@ -799,7 +844,7 @@ export async function checkMemberListDiscovery(browser, base, viewport) {
       "Filtering the movies must preserve progress for the full list");
     await activate(page, saveButton);
     await page.waitForSelector(removeButton + '[aria-pressed="true"]', { visible: true });
-    await activate(page, '[data-list-browser] a[href="#lists"]');
+    await activate(page, '[data-list-browser] a[href="/app#lists"]');
     await page.waitForSelector(listLink, { visible: true });
     assert.equal(await page.$("[data-list-browser] article button"), null, "Saving a list leaves the card as a single link");
     assert.deepEqual(fixture.directoryStatuses, [200, 304, 200], "Saving changes the next directory response");

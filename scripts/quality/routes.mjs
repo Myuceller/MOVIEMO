@@ -13,6 +13,8 @@ export function pageRoutes({ movieId = '157336', personId, listId, tierListId } 
   return [
     { id: 'landing', path: '/', selector: 'main [aria-label="영화 기록 미리보기"]' },
     { id: 'films', path: '/films', selector: filmResults },
+    { id: 'director', template: '/directors/[id]', path: '/directors/christopher-nolan', selector: filmResults },
+    { id: 'award', template: '/awards/[id]', path: '/awards/oscars', selector: filmResults },
     { id: 'films-page-2', template: '/films', path: '/films?page=2', selector: filmResults },
     { id: 'film-search', template: '/films', path: '/films?query=인터스텔라', selector: filmResults, noindex: true },
     { id: 'movie', template: '/movies/[id]', path: '/movies/' + encodeURIComponent(movieId), selector: 'main article dl' },

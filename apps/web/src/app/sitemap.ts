@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { curatedLists } from "@/server/film-lists/curated";
 import { siteUrl } from "@/lib/site-url";
+import { curatedListPath } from "@/lib/list-navigation";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   // 고정 공개 목록만 사용해 빌드 시 회원 데이터나 외부 영화 API를 조회하지 않는다.
@@ -14,6 +15,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
-  const paths = ["/", "/films", "/community", ...Array.from(movieIds, id => `/movies/${id}`)];
+  const paths = [
+    "/", "/films", "/community",
+    ...curatedLists.map(list => curatedListPath(list.kind, list.id)),
+    ...Array.from(movieIds, id => `/movies/${id}`),
+  ];
   return paths.map(path => ({ url: `${siteUrl}${path}` }));
 }

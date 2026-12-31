@@ -1,6 +1,6 @@
 import { isFriendsLocation, parseGroupLocation, parseProfileLocation } from "../group-navigation";
 import { isDiaryMonth } from "../diary-navigation";
-import { readListLocation } from "../list-navigation";
+import { readCuratedListId, readListLocation } from "../list-navigation";
 
 const defaultReturnPath = "/app";
 const returnPages = new Set(["/app", "/films", "/settings"]);
@@ -16,6 +16,7 @@ export function safeAuthReturnPath(candidate: string | null) {
   const pathname = candidate.split(/[?#]/, 1)[0];
   if (
     returnPages.has(pathname) ||
+    readCuratedListId(pathname) ||
     moviePath.test(pathname) ||
     profilePath.test(pathname) ||
     sharedListPath.test(pathname) ||

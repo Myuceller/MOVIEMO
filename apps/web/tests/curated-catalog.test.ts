@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readListLocation } from "../src/lib/list-navigation";
+import { listDetailHref, readListLocation } from "../src/lib/list-navigation";
 import { getWorkspaceArchiveMode } from "../src/lib/workspace-archive";
 import { workspaceAuthReturnPath } from "../src/lib/supabase/auth-return-path";
 import { getAwardCompetition } from "../src/server/film-lists/competitions";
@@ -36,6 +36,10 @@ test("수상작과 감독별 원본 목록은 검수한 순서를 지키고 찜 
     "akira-kurosawa": 29, "stanley-kubrick": 13, "tim-burton": 19,
   });
   for (const list of curatedLists) {
+    const publicPath = listDetailHref(list, false);
+    assert.equal(publicPath, (list.kind === "director" ? "/directors/" : "/awards/") + list.id);
+    assert.deepEqual(readListLocation("", publicPath), readListLocation("#lists/" + list.id));
+    assert.equal(listDetailHref(list, true), "#saved-lists/" + list.id);
     assert.equal(readListLocation("#lists/" + list.id)?.listId, list.id);
     assert.ok(list.title.trim());
     if (directoryLists.includes(list)) assert.ok(list.description.trim());
@@ -312,5 +316,8 @@ test("둘러보기와 상세에서 전체 아카이브를 먼저 받지 않고 �
     assert.equal(workspaceAuthReturnPath(hash, "vhs"), "/app" + hash);
   }
   assert.equal(readListLocation("#lists/../../bad"), null);
+  assert.equal(listDetailHref({ id: "mine", kind: "member" }, false), "#lists/mine");
+  assert.equal(readListLocation("", "/directors/../../bad"), null);
+  assert.equal(readListLocation("#friends", "/directors/bong-joon-ho"), null);
   assert.equal(readListLocation("#lists?bad=true"), null);
 });
