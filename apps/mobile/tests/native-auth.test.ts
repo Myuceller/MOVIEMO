@@ -807,6 +807,58 @@ test("약관이 바뀌면 이메일 인증은 보존하고 같은 ID로 새 동�
   assert.equal(scenario.merges.length, 0);
 });
 
+async function openPreviousSignup() {
+  const scenario = fixture({ sameId: true });
+  await scenario.start().openSession(emptyDevice);
+  scenario.seedPreviousSignup();
+  const account = scenario.start();
+  await account.openSession(emptyDevice);
+  const member = account.signupConsentMember;
+  assert.ok(member);
+  return { scenario, account, member };
+}
+
+test("재동의 중 탈퇴한 계정은 가입 대기와 기기 세션을 지우고 재실행해도 동의 화면을 열지 않는다", async () => {
+  const { scenario, account, member } = await openPreviousSignup();
+  await account.clearWithdrawnSignup(member.user.id);
+  assert.equal(account.signupConsentMember, undefined);
+  assert.equal(account.signupLoginRequired, false);
+  assert.equal((await account.auth.getSession()).data.session, null);
+
+  const reopened = scenario.start();
+  assert.equal((await reopened.openSession(emptyDevice))?.user.is_anonymous, true);
+  assert.equal(scenario.signups, 2);
+  assert.equal(reopened.signupConsentMember, undefined);
+  assert.equal(reopened.signupLoginRequired, false);
+});
+
+test("다른 회원의 탈퇴로 현재 게스트와 재동의 대기를 지우지 않는다", async () => {
+  const { scenario, account } = await openPreviousSignup();
+  await account.clearWithdrawnSignup("different-member");
+  assert.equal(account.signupConsentMember?.user.id, "guest");
+  assert.equal(account.signupLoginRequired, true);
+  assert.equal((await account.auth.getSession()).data.session?.user.id, "guest");
+
+  const reopened = scenario.start();
+  await reopened.openSession(emptyDevice);
+  assert.equal(reopened.signupConsentMember?.user.id, "guest");
+  assert.equal(scenario.signups, 1);
+});
+
+test("탈퇴 응답 전에 다른 계정으로 전환되면 새 계정을 로그아웃하지 않는다", async context => {
+  const { account, member } = await openPreviousSignup();
+  const other = fixture();
+  const otherMember = await other.start().signInWithProvider("google", state, other.consent);
+  assert.notEqual(otherMember.user.id, member.user.id);
+  context.mock.method(account.auth, "getSession", async () => ({ data: { session: otherMember }, error: null }));
+  const signOut = context.mock.method(account.auth, "signOut");
+
+  await account.clearWithdrawnSignup(member.user.id);
+  assert.equal(account.signupConsentMember, undefined);
+  assert.equal(account.signupLoginRequired, false);
+  assert.equal(signOut.mock.callCount(), 0);
+});
+
 test("구버전 가입 토큰이 만료돼도 재인증만으로 새 약관 동의를 제출하지 않는다", async context => {
   const scenario = fixture({ sameId: true });
   await scenario.start().openSession(emptyDevice);

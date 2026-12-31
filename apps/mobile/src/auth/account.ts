@@ -136,6 +136,34 @@ export function createAccount(
     return linked;
   }
 
+  async function signOutWithdrawnUser(userId: string) {
+    const { data, error } = await auth.getSession();
+    if (error) throw error;
+    if (data.session?.user.id !== userId) return;
+
+    const { error: signOutError } = await auth.signOut({ scope: "local" });
+    if (signOutError) {
+      // 기기에서 로그아웃된 뒤 서버의 토큰 폐기 요청만 실패할 수도 있다.
+      const current = await auth.getSession();
+      if (current.error || current.data.session?.user.id === userId) throw signOutError;
+    }
+  }
+
+  async function clearWithdrawnSignup(userId: string) {
+    if (signupAwaitingLogin?.guestId !== userId || signupConsentMember?.user.id !== userId) return;
+    signupAwaitingLogin = undefined;
+    signupConsentMember = undefined;
+    try {
+      const stored = await storage.getItem(pendingSignupKey);
+      if (stored && readPendingSignup(stored).guestId === userId) {
+        await storage.removeItem(pendingSignupKey);
+      }
+    } finally {
+      // 재동의 중에는 같은 ID의 게스트 세션이 남아 있다. 그사이 바뀐 계정은 유지한다.
+      await signOutWithdrawnUser(userId);
+    }
+  }
+
   async function openSession(
     deviceArchive: Pick<LocalArchive, "read">,
     hasDeviceTierDraft?: () => Promise<boolean>,
@@ -238,7 +266,7 @@ export function createAccount(
 
   return {
     auth, guests, openSession, createCandidate, createLinkCandidate, completeGuestSignup,
-    resumeGuestSignup,
+    resumeGuestSignup, clearWithdrawnSignup,
     get signupConsentMember() { return signupConsentMember; },
     get signupLoginRequired() { return Boolean(signupAwaitingLogin); },
     get passwordSetupUserId() { return passwordSetupUserId; },

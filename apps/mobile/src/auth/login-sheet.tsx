@@ -690,6 +690,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
                 member={screen.member}
                 origin={account.origin}
                 onExit={onClose}
+                onWithdrawn={account.clearWithdrawnSignup}
                 busy={busy}
                 setBusy={setBusy}
                 onAccept={value => void run(async signal => {
