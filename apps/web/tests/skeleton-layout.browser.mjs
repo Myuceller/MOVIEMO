@@ -224,7 +224,7 @@ export async function checkSocialSkeletonLayout(page, base) {
     for (const view of views) {
       gate = Promise.withResolvers();
       await page.goto(origin + "/app#" + view.hash, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('main [aria-label="친구들의 장면"], main [aria-label="내 그룹"]', { visible: true });
+      await page.waitForSelector('main [aria-label="친구"], main [aria-label="내 그룹"]', { visible: true });
       shifts[view.hash] = await compareAfterLoading(page, view, gate);
       const linkedView = linkedViews[view.hash.split("/").at(-1)];
       if (linkedView) {

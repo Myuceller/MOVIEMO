@@ -3,12 +3,13 @@ import Feather from "@expo/vector-icons/Feather";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
+import { FeedbackButton } from "../press-feedback";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { ArchiveEmpty, ArchiveHeading } from "./archive-heading";
 import { CollectionControls, CollectionTabs, type CollectionFilters } from "./collection-controls";
-import { collectionPage, countRecordedMovies, type CollectionPageRow } from "./collection-page";
+import { collectionPage, type CollectionPageRow } from "./collection-page";
 import { CollectionRecord, CollectionRowsPlaceholder } from "./collection-record";
-import { AddMovieButton, Empty, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
+import { Empty, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
 import { useArchive } from "./context";
 import { collectionRows, matchesQuery } from "./model";
 import { GuideTarget, useGuide } from "../onboarding";
@@ -50,8 +51,7 @@ function CollectionPagination({ page, onChange }: {
   );
 }
 
-export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenTiers, filter = "all", onShowAll }: {
-  profileName?: string;
+export function CollectionScreen({ onAddMovie, onOpenLists, onOpenTiers, filter = "all", onShowAll }: {
   filter?: "all" | "reviews";
   onShowAll: () => void;
   onAddMovie?: () => void;
@@ -71,7 +71,6 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
   const resultsOffset = useRef(0);
   const { order, query, pageSize, repeatOnly } = filters;
   const rows = useMemo(() => ready ? collectionRows(archive, order, false, filter) : [], [ready, archive, order, filter]);
-  const totalMovies = useMemo(() => countRecordedMovies(archive.logs), [archive.logs]);
   const repeatCount = useMemo(() => rows.filter(row => row.entries.length > 1).length, [rows]);
   const visible = useMemo(() => rows.filter(row => {
     if (repeatOnly && row.entries.length < 2) return false;
@@ -111,6 +110,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
   }
 
   return (
+    <View style={styles.screen}>
     <FlatList
       ref={list}
       scrollEnabled={!currentStep}
@@ -124,19 +124,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
       onRefresh={refresh}
       ListHeaderComponent={(
         <View>
-          <ArchiveHeading label={"03 / COLLECTED BY " + (profileName?.toUpperCase() || t("나의 계정"))}
-            title={t("나의 영화")} emphasis={t("컬렉션.")}
-            description={ready
-              ? t("좋아하는 만큼, 나만의 순서로. {count}편의 취향이 모였어요.", { count: totalMovies })
-              : t("좋아하는 만큼, 나만의 순서로. …편의 취향이 모였어요.")}>
-            {onAddMovie && (
-              <View style={styles.addWrapper}>
-                <GuideTarget step="collection">
-                  <AddMovieButton onPress={onAddMovie} />
-                </GuideTarget>
-              </View>
-            )}
-          </ArchiveHeading>
+          <ArchiveHeading title={t("컬렉션")} />
           <CollectionTabs onOpenLists={onOpenLists} onOpenTiers={onOpenTiers} />
           {filter === "reviews" && (
             <View style={styles.reviewBanner}>
@@ -183,12 +171,29 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
           onToggle={() => setExpandedId(expandedId === item.movie.id ? undefined : item.movie.id)} />
       )}
     />
+    {onAddMovie && (
+      <View style={styles.floating}>
+        <GuideTarget step="collection">
+          <FeedbackButton accessibilityRole="button" accessibilityLabel={t("영화 추가하기")} onPress={onAddMovie}
+            style={styles.floatingButton}>
+            <Feather name="plus" size={28} color="#fff" />
+          </FeedbackButton>
+        </GuideTarget>
+      </View>
+    )}
+    </View>
   );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  addWrapper: { marginTop: 18 },
-  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 17, paddingBottom: 108 },
+  screen: { flex: 1 },
+  // 아래 탭 막대 바로 위에 띄운다.
+  floating: { position: "absolute", right: 20, bottom: 96 },
+  floatingButton: {
+    width: 60, height: 60, borderRadius: 30, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.accent, boxShadow: "0 6px 18px #00000033",
+  },
+  content: { width: "100%", maxWidth: 760, alignSelf: "center", paddingHorizontal: 17, paddingBottom: 172 },
   resultCount: { paddingHorizontal: 2, paddingTop: 24, marginBottom: 4, fontSize: 14, lineHeight: 23, color: colors.muted },
   rule: { marginTop: 14, borderTopColor: colors.text, borderTopWidth: 2 },
   empty: { marginTop: 19 },

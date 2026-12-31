@@ -137,7 +137,7 @@ export function FilmsPage({
           <Feather name="arrow-right" size={19} color={colors.onAction} />
         </Pressable>
       </View>
-      {!waiting && !query && !unified && <Text accessibilityRole="header" style={styles.title}>{t("다음 장면을 골라볼까요?")}</Text>}
+      {!waiting && !query && !unified && <Text accessibilityRole="header" style={styles.title}>{t("영화 둘러보기")}</Text>}
       {!waiting && unified && token && (
         <MemberSearch key={JSON.stringify([socialRevision, attempt, query])} origin={baseUrl} query={query} token={token}
           onRecord={onRecord} onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />

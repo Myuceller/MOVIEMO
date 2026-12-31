@@ -130,7 +130,7 @@ export function CollectionControls({ filters, repeatCount, onChange }: {
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  toolbar: { paddingVertical: 14, marginBottom: 18, borderTopWidth: 1, borderTopColor: colors.text },
+  toolbar: { paddingBottom: 14, marginBottom: 18 },
   tabs: { backgroundColor: colors.subtle, borderRadius: 25, padding: 4, flexDirection: "row" },
   tab: { flex: 1, minHeight: 42, gap: 4, flexDirection: "row", alignItems: "center", justifyContent: "center", borderRadius: 22 },
   tabText: { fontSize: 12, color: colors.muted, fontWeight: "600", flexShrink: 1 },

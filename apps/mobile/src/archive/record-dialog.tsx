@@ -285,17 +285,11 @@ function RecordEditor({
   function confirmDeletion() {
     if (!original || hasConflict || saving || loading || deleting) return;
     const details = getRecordDeletionDetails(history, original, t);
-    const message = [
-      movie.title,
-      details.summary,
-      "",
-      details.description,
-      t("삭제 후에는 복구할 수 없어요."),
-    ].join("\n");
-    showAlert(t("이 관람 기록을 삭제할까요?"), message, [
+    const message = t("삭제하면 복구할 수 없어요.") + "\n" + details.description;
+    showAlert(t("이 기록을 삭제할까요?"), message, [
       { text: t("취소"), style: "cancel" },
       {
-        text: t("이 기록 삭제"),
+        text: t("삭제"),
         style: "destructive",
         onPress: async () => {
           setDeleting(true);
@@ -303,7 +297,7 @@ function RecordEditor({
           else setDeleting(false);
         },
       },
-    ]);
+    ], { summary: { title: movie.title, detail: details.summary } });
   }
 
   function reconcile() {
@@ -467,7 +461,7 @@ function RecordEditor({
               (pressed || saving || loading) && styles.disabled,
             ]}
           >
-            <Ionicons name="trash-outline" color={colors.error} size={17} />
+            <Ionicons name="trash-outline" color={colors.accentText} size={17} />
             <Text style={styles.deleteLabel}>{deleting ? t("삭제 중…") : t("기록 삭제")}</Text>
           </FeedbackButton>
         )}
@@ -719,9 +713,9 @@ const useStyles = createThemedStyles(colors => {
     saveSlot: { flex: 3 },
     deleteRecord: {
       flex: 2, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", minHeight: 56,
-      paddingHorizontal: 14, borderRadius: 28, backgroundColor: colors.error + "14",
+      paddingHorizontal: 14, borderRadius: 28, backgroundColor: colors.accent + "1a",
     },
-    deleteLabel: { flexShrink: 1, fontSize: 17, fontWeight: "700", textAlign: "center", color: colors.error },
+    deleteLabel: { flexShrink: 1, fontSize: 17, fontWeight: "700", textAlign: "center", color: colors.accentText },
     date: { color: colors.text, fontSize: 15, fontWeight: "600" },
     previous: { paddingVertical: 8, gap: 4, borderRadius: 10 },
     activeEntry: { backgroundColor: colors.tint, paddingHorizontal: 10 },

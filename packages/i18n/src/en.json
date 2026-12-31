@@ -1,4 +1,12 @@
 {
+  "삭제하면 복구할 수 없어요.": "Deleted logs can’t be restored.",
+  "이 기록을 삭제할까요?": "Delete this log?",
+  "내가 본 영화에서도 빠져요.": "It will also leave your watched movies.",
+  "다른 회차의 기록은 남아요.": "Your other viewings are kept.",
+  "{profileName}님의 기록": "{profileName}’s logs",
+  "{name}님의 기록": "{name}’s logs",
+  "내 기록으로 영화 포스터를 만들어요": "Turn your logs into a movie poster",
+  "지금까지 {count}편을 모았어요": "{count} movies collected so far",
   "기록 삭제": "Delete log",
   "이 영화의 매력 포인트": "What stood out",
   "세부 평가가 쌓일수록 추천이 정교해져요": "The more details you rate, the better your picks get",

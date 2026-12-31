@@ -224,7 +224,7 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
     </Modal>
     {deletion && (
       <Modal
-        title={t("이 관람 기록을 삭제할까요?")}
+        title={t("이 기록을 삭제할까요?")}
         initialFocusRef={cancelDeleteButton}
         beforeClose={() => !editorProps.saving}
         onClose={() => setDeleteTarget(null)}
@@ -233,7 +233,7 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
           <strong>{movie.title}</strong>
           <span>{deletion.summary}</span>
         </div>
-        <p className={design.deleteDescription}>{deletion.description} {t("삭제 후에는 복구할 수 없어요.")}</p>
+        <p className={design.deleteDescription}>{t("삭제하면 복구할 수 없어요.")}<br />{deletion.description}</p>
         <div className={design.confirmActions}>
           <button type="button" ref={cancelDeleteButton} className={styles.outlineButton}
             disabled={editorProps.saving} onClick={() => setDeleteTarget(null)}>
@@ -241,7 +241,7 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
           </button>
           <button type="button" className={design.confirmDelete}
             disabled={editorProps.saving} onClick={confirmDeletion}>
-            {editorProps.saving ? t("삭제 중…") : t("이 기록 삭제")}
+            {editorProps.saving ? t("삭제 중…") : t("삭제")}
           </button>
         </div>
       </Modal>

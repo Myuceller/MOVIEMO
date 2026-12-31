@@ -216,8 +216,7 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
           <DiscoveryLists enabled={listsApproached && focused} onBrowseLists={onBrowseLists} />
           <View style={styles.search} onLayout={event => { sectionTop.current = event.nativeEvent.layout.y; }}>
             <View>
-              <Text style={styles.eyebrow}>01 / FIND YOUR NEXT SCENE</Text>
-              <Text style={styles.heading} accessibilityRole="header">{t("다음 장면을 골라볼까요?")}{"  "}
+              <Text style={styles.heading} accessibilityRole="header">{t("영화 둘러보기")}{"  "}
                 <Text style={styles.count}>({movieCount?.toLocaleString(locale) ?? "—"})</Text>
               </Text>
             </View>
@@ -336,7 +335,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   content: { paddingHorizontal: pageInset, paddingBottom: 108 },
   notice: { marginHorizontal: -pageInset },
   metrics: {
-    marginTop: 22, paddingTop: 20, paddingBottom: 18, borderTopWidth: 2, borderTopColor: colors.text,
+    marginTop: 8, paddingTop: 20, paddingBottom: 18, borderTopWidth: 2, borderTopColor: colors.text,
     borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12,
   },
   byline: { flexDirection: "row", gap: 8, alignItems: "center" },

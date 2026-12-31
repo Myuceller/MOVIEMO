@@ -14,10 +14,8 @@ export const collectionTabs = [
   { id: "tier", label: defineMessage("티어표 만들기"), icon: SlidersHorizontal },
 ];
 
-export function CollectionFrame({ view, accountName, count, isGuest, onChange, children }: {
+export function CollectionFrame({ view, isGuest, onChange, children }: {
   view: string;
-  accountName?: string;
-  count?: number;
   isGuest?: boolean;
   onChange?: (view: string) => void;
   children: ReactNode;
@@ -27,11 +25,8 @@ export function CollectionFrame({ view, accountName, count, isGuest, onChange, c
     <section className={styles.pageSection}>
       <div className={styles.pageHeading}>
         <div>
-          <p className={styles.eyebrow}>03 / COLLECTED BY {accountName?.toUpperCase() ?? "…"}</p>
-          <h1>{t("나의 영화")} <em>{t("컬렉션.")}</em></h1>
-          <p>{isGuest
-            ? t("본 영화와 리스트를 모으고 나만의 티어표를 만들어 보세요.")
-            : t("좋아하는 만큼, 나만의 순서로. {count}편의 취향이 모였어요.", { count: count ?? "…" })}</p>
+          <h1>{t("컬렉션")}</h1>
+          {isGuest && <p>{t("본 영화와 리스트를 모으고 나만의 티어표를 만들어 보세요.")}</p>}
         </div>
       </div>
       <div className={styles.collectionToolbar}>

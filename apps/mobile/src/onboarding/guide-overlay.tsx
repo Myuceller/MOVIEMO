@@ -17,7 +17,7 @@ const padding = 10;
 const accent = "#ff672d";
 const dim = "rgba(12,12,16,0.85)";
 const holeRadius: Record<TourStepId, number> = {
-  collection: 28, poster: 16, rating: 22, details: 16, save: 28, tier: 18,
+  collection: 30, poster: 16, rating: 22, details: 16, save: 28, tier: 18,
   discover: 16, diary: 16, themes: 16, lists: 18, friends: 22, print: 22,
 };
 const nextButtonSteps: readonly TourStepId[] = ["rating", "details"];
