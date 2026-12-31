@@ -2,7 +2,7 @@ import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, useWindowDimensions,
+  ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, useWindowDimensions,
   Pressable, ScrollView, StyleSheet, View,
 } from "react-native";
 import { Text, TextInput } from "../typography";
@@ -31,6 +31,7 @@ import {
 import { requirePasswordAccount } from "./login-methods";
 import { authMessage } from "./messages";
 import { failureCode } from "./recovery";
+import { AlertHost, showAlert } from "../app-alert";
 
 interface LoginProps {
   account: Account;
@@ -281,6 +282,7 @@ export function BackupUnavailable({ loading, message, onClose, onRetry, onRecove
           <ServiceInfo />
         </ScrollView>
       </SafeAreaView>
+      <AlertHost />
     </Modal>
   );
 }
@@ -335,14 +337,14 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
       onClose();
       return;
     }
-    Alert.alert(t("비밀번호 설정을 미룰까요?"), t("이메일 연결은 유지돼요. 나중에 로그인할 때 ‘비밀번호 재설정’에서 메일 인증을 받아 주세요."), [
+    showAlert(t("비밀번호 설정을 미룰까요?"), t("이메일 연결은 유지돼요. 나중에 로그인할 때 ‘비밀번호 재설정’에서 메일 인증을 받아 주세요."), [
       { text: t("계속 설정하기"), style: "cancel" },
       { text: t("나중에 설정하기"), onPress: onClose },
     ]);
   }
 
   function offerGuestAccount() {
-    Alert.alert(t("게스트로 시작할까요?"), t("기기 기록은 따로 보관하고 새 게스트 계정으로 친구와 그룹을 이용해요. 홈에서 백업을 선택하면 기기 기록을 합칠 수 있어요."), [
+    showAlert(t("게스트로 시작할까요?"), t("기기 기록은 따로 보관하고 새 게스트 계정으로 친구와 그룹을 이용해요. 홈에서 백업을 선택하면 기기 기록을 합칠 수 있어요."), [
       { text: t("취소"), style: "cancel" },
       { text: t("게스트로 시작"), onPress: () => void run(async () => {
         if ((await deviceArchive.read()).backupTarget) throw authFailure("backup_target_changed");
@@ -438,7 +440,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
       ? t("이 기기에서 카카오톡으로 로그인할 수 없어요.")
       : t("이 기기에서 Google 계정 선택창을 열 수 없어요.");
     return new Promise<boolean>(resolve => {
-      Alert.alert(reason, t("브라우저에서 로그인을 계속할까요?"), [
+      showAlert(reason, t("브라우저에서 로그인을 계속할까요?"), [
         { text: t("취소"), style: "cancel", onPress: () => resolve(false) },
         { text: t("브라우저로 계속"), onPress: () => resolve(true) },
       ]);
@@ -478,7 +480,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
         if (error) throw error;
         if (recoveryMember) {
           onClose();
-          Alert.alert(t("비밀번호를 변경했어요."));
+          showAlert(t("비밀번호를 변경했어요."));
         } else if (isSettingSignupPassword) onClose();
         else show({ type: "login" });
         return;
@@ -810,6 +812,7 @@ export function LoginSheet({ account, deviceArchive, guestId, recoveryMember, on
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      <AlertHost />
     </Modal>
   );
 }

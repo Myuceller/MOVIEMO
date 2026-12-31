@@ -1,7 +1,7 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "./typography";
 import type { ArchiveMovie, TierListContent } from "@moviemo/types";
 import { createThemedStyles } from "./appearance";
@@ -10,6 +10,7 @@ import { ArchivePoster } from "./archive/archive-poster";
 import { summarizeCalendar, type CalendarImage } from "./archive/calendar-image";
 import { CalendarImageView } from "./archive/calendar-image-view";
 import { shareImage } from "./share-image";
+import { AlertHost, showAlert } from "./app-alert";
 
 type PreviewProps = {
   origin: string;
@@ -101,7 +102,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
     try {
       await shareImage(image, { useRenderInContext: true });
     } catch {
-      Alert.alert(t("이미지를 공유하지 못했어요."), t("잠시 후 다시 시도해 주세요."));
+      showAlert(t("이미지를 공유하지 못했어요."), t("잠시 후 다시 시도해 주세요."));
     } finally {
       setSharing(false);
     }
@@ -183,6 +184,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
         )}
         <Action label={saveLabel} disabled={sharing || waitingForPosters} onPress={() => void saveImage()} />
       </ScrollView>
+      <AlertHost />
     </Modal>
   );
 }

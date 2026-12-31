@@ -17,6 +17,7 @@ import { SharedListDetail } from "./shares";
 import { ProfileEditor, ProfileSummary } from "./profile";
 import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
 import { Action, IconButton, Loading, Page, SectionTabs, useSocialStyles } from "./ui";
+import { GuideTarget } from "../onboarding";
 
 export { SafetySettings as SettingsSafety } from "./safety";
 
@@ -199,11 +200,13 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
         <IconButton icon="globe-outline" label={t("공개 기록")} onPress={() => navigation.push("Community")} />
         {onSettings && <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />}
       </View>
-      <SectionTabs<"groups" | "friends">
-        labels={{ groups: t("그룹"), friends: t("친구") }}
-        selected={tab}
-        onSelect={setTab}
-      />
+      <GuideTarget step="friends">
+        <SectionTabs<"groups" | "friends">
+          labels={{ groups: t("그룹"), friends: t("친구") }}
+          selected={tab}
+          onSelect={setTab}
+        />
+      </GuideTarget>
       {tab === "friends" && !isMember && profile?.id === userId && (
         <View style={styles.row}>
           <Text style={[styles.label, styles.grow]}>{t("내 닉네임 · {name}", { name: profile.displayName })}</Text>

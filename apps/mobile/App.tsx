@@ -1,12 +1,14 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, type RefObject } from "react";
-import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, NavigationContainer, StackActions, useNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackScreenProps } from "@react-navigation/native-stack";
 import { serverOrigin } from "./src/server-origin";
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { MotionProvider } from "./src/press-feedback";
-import { Text, appFont, useAppFonts } from "./src/typography";
+import { ScreenHeader } from "./src/screen-header";
+import type { Movie } from "@moviemo/types";
+import { Text, useAppFonts } from "./src/typography";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ArchiveProvider, useArchive } from "./src/archive";
 import { AuthProvider, useAuth } from "./src/auth";
@@ -24,7 +26,8 @@ import { MemberDraftProvider } from "./src/member-draft-provider";
 import { SettingsScreen } from "./src/settings";
 import { AppearanceProvider, useAppearance } from "./src/appearance";
 import { LanguageProvider } from "./src/language";
-import { GuideProvider } from "./src/onboarding";
+import { GuideOverlay, GuideProvider, useGuide } from "./src/onboarding";
+import { AlertHost } from "./src/app-alert";
 
 const Stack = createNativeStackNavigator<AppRoutes>();
 type AccountScreenProps =
@@ -46,23 +49,33 @@ function MovieScreen({ route }: NativeStackScreenProps<AppRoutes, "Movie">) {
   );
 }
 
+const guideStepsOnSearch = ["poster"] as const;
+
 function MoviesScreen({ route, navigation }: NativeStackScreenProps<AppRoutes, "Movies">) {
   const { origin, openMovie } = useArchive();
   const { page, query } = route.params;
+  const { phase, isGuideVisible } = useGuide();
+  // 연습 기록을 마치면 홈으로 돌아와 다음에 볼 것을 묻는다.
+  useEffect(() => {
+    if (isGuideVisible && phase.kind === "ask") navigation.popTo("Home", { tab: "collection" });
+  }, [isGuideVisible, phase.kind, navigation]);
   return (
-    <MovieLayout key={page}>
-      <FilmsPage
-        initialMoviesOnly={route.params.moviesOnly}
-        baseUrl={origin}
-        query={query}
-        page={page}
-        onProfile={id => navigation.push("MemberProfile", { id })}
-        onSearch={nextQuery => navigation.setParams({ query: nextQuery, page: 1 })}
-        onPage={nextPage => navigation.setParams({ page: nextPage })}
-        onRecord={openMovie}
-        onDetails={id => navigation.push("Movie", { id })}
-      />
-    </MovieLayout>
+    <View style={styles.fill}>
+      <MovieLayout key={page}>
+        <FilmsPage
+          initialMoviesOnly={route.params.moviesOnly}
+          baseUrl={origin}
+          query={query}
+          page={page}
+          onProfile={id => navigation.push("MemberProfile", { id })}
+          onSearch={nextQuery => navigation.setParams({ query: nextQuery, page: 1 })}
+          onPage={nextPage => navigation.setParams({ page: nextPage })}
+          onRecord={openMovie}
+          onDetails={id => navigation.push("Movie", { id })}
+        />
+      </MovieLayout>
+      <GuideOverlay steps={guideStepsOnSearch} />
+    </View>
   );
 }
 
@@ -115,24 +128,30 @@ function NativeApp({ origin, pendingTierRef }: {
     }
   }, [loginVisible, loading, session, navigation, pendingTierRef]);
 
+  // 상세 화면은 항상 새로 쌓고, 보던 화면으로 돌아오면 기록 창을 다시 연다.
+  function openDetailsFromRecord(movie: Movie, onReturn: () => void) {
+    if (!navigation.isReady()) return onReturn();
+    const origin = navigation.getCurrentRoute()?.key;
+    navigation.dispatch(StackActions.push("Movie", { id: movie.id }));
+    const unsubscribe = navigation.addListener("state", () => {
+      if (navigation.getCurrentRoute()?.key !== origin) return;
+      unsubscribe();
+      onReturn();
+    });
+  }
+
   function connectForTier(draft: BoardDraft) {
     pendingTierRef.current = draft;
     openLogin();
   }
 
   return (
-    <ArchiveProvider origin={origin} onDetails={movie => {
-      if (navigation.isReady()) navigation.navigate("Movie", { id: movie.id });
-    }}>
+    <ArchiveProvider origin={origin} onDetails={openDetailsFromRecord}>
       <MemberDraftProvider>
       <NavigationContainer ref={navigation} onReady={resumeTier} theme={isDark ? DarkTheme : DefaultTheme}>
         <Stack.Navigator screenOptions={{
           statusBarStyle: isDark ? "light" : "dark",
-          headerTintColor: colors.text,
-          headerTitleStyle: appFont("700"),
-          headerStyle: { backgroundColor: colors.background },
-          headerShadowVisible: false,
-          headerBackButtonDisplayMode: "minimal",
+          header: props => <ScreenHeader {...props} />,
           contentStyle: { backgroundColor: colors.background },
         }}>
           <Stack.Screen name="Home" component={MainTabs} options={{ headerShown: false }} />
@@ -167,6 +186,7 @@ function Root() {
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark ? "light" : "dark"} />
+      <AlertHost root />
       {serverOrigin ? (
         <GuideProvider>
           <AuthProvider origin={serverOrigin}>
@@ -200,6 +220,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   screen: { flex: 1, backgroundColor: "#fafafa" },
   error: { margin: 24, fontSize: 16, lineHeight: 26, color: "#65656c" },
 });

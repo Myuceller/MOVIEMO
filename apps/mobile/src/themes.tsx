@@ -10,6 +10,7 @@ import { LoadNotice, SkeletonBlock } from "./archive/components";
 import { RecommendationPlaceholder, Recommendations } from "./recommendations";
 import { useTaste } from "./use-taste";
 import { GuestNotice } from "./workspace-header";
+import { GuideTarget, useGuide } from "./onboarding";
 
 export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
   const { t } = useI18n();
@@ -19,8 +20,9 @@ export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
   const [category, selectCategory] = useState<RecommendationCategory>("overall");
   const [overallPage, setOverallPage] = useState(0);
 
+  const { isGuideVisible } = useGuide();
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={styles.page} scrollEnabled={!isGuideVisible}>
       <LoadNotice loading={loading} error={error} refresh={refresh}>
         {!ready ? <View style={{ padding: 18, gap: 16 }}>
           <SkeletonBlock style={{ width: "54%", height: 80 }} />
@@ -50,9 +52,14 @@ export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
         />
       )}
       <GuestNotice />
+      <GuideTarget step="themes" style={localStyles.guideArea} />
     </ScrollView>
   );
 }
+
+const localStyles = StyleSheet.create({
+  guideArea: { position: "absolute", top: 8, left: 8, right: 8, height: 240 },
+});
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   page: { paddingBottom: 108 },

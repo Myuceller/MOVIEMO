@@ -3,7 +3,7 @@ import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "./appearance";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, View,
+  ActivityIndicator, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, View,
 } from "react-native";
 import { Text, TextInput } from "./typography";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -39,6 +39,7 @@ import {
   moveWithinRank, removeRank, reorder, type BoardDraft, type SavedBoard,
 } from "./list-model";
 import type { AppRoutes } from "./navigation";
+import { AlertHost, showAlert } from "./app-alert";
 
 type Props = NativeStackScreenProps<AppRoutes, "Lists"> & {
   onConnectForTier: (draft: BoardDraft) => void;
@@ -140,7 +141,7 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
       });
       if (navigation.isFocused()) navigation.push("Lists", { kind, id: board.id });
     } catch (reason) {
-      Alert.alert(t("기본 티어표를 열지 못했어요"), failureMessage(reason));
+      showAlert(t("기본 티어표를 열지 못했어요"), failureMessage(reason));
     } finally {
       setCreating(false);
     }
@@ -165,7 +166,7 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
           <View style={styles.row}>
             <Chip label={t("이어서 편집")} onPress={() =>
               navigation.push("Lists", { kind, id: item.boardId, draftKey: item.key })} />
-            <Chip label={t("초안 버리기")} onPress={() => Alert.alert(t("보관한 초안을 버릴까요?"), t("버린 초안은 복구할 수 없어요."), [
+            <Chip label={t("초안 버리기")} onPress={() => showAlert(t("보관한 초안을 버릴까요?"), t("버린 초안은 복구할 수 없어요."), [
               { text: t("취소"), style: "cancel" },
               { text: t("버리기"), style: "destructive", onPress: async () => {
                 await finishTransfer(transferScope, item.guestTransfer);
@@ -262,7 +263,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       guestStorage.confirmExit(() => navigation.dispatch(data.action));
       return;
     }
-    Alert.alert(t("잠시 보관할까요?"), t("이 앱을 종료하거나 로그아웃하기 전까지 목록에서 이어서 편집할 수 있어요."), [
+    showAlert(t("잠시 보관할까요?"), t("이 앱을 종료하거나 로그아웃하기 전까지 목록에서 이어서 편집할 수 있어요."), [
       { text: t("계속 편집"), style: "cancel" },
       { text: t("초안 버리기"), style: "destructive", onPress: async () => {
         await finishTransfer(transferScope, guestTransfer);
@@ -362,7 +363,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
 
   function confirmSave() {
     if (cancelsGroupSharing && !conflicted) {
-      Alert.alert(t("나만 보기로 저장할까요?"), t("모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요."), [
+      showAlert(t("나만 보기로 저장할까요?"), t("모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요."), [
         { text: t("취소"), style: "cancel" },
         { text: t("나만 보기로 저장"), onPress: () => void save() },
       ]);
@@ -373,7 +374,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
 
   async function save() {
     if (!editable || !draft.title.trim() || (tiers && draft.ranks.some(rank => !rank.name.trim()))) {
-      Alert.alert(t("제목과 등급 이름을 확인해 주세요."));
+      showAlert(t("제목과 등급 이름을 확인해 주세요."));
       return;
     }
     Keyboard.dismiss();
@@ -398,7 +399,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
           method: creating ? "POST" : "PUT", body: creating ? content : { content, revision: board?.revision },
         });
       if (!saved) {
-        Alert.alert(t("다른 기기에서 기본 티어표를 만들었어요."), t("초안은 그대로 보관했어요. 다시 저장하면 별도의 티어표로 만들어요."));
+        showAlert(t("다른 기기에서 기본 티어표를 만들었어요."), t("초안은 그대로 보관했어요. 다시 저장하면 별도의 티어표로 만들어요."));
         return;
       }
       await finishTransfer(transferScope, guestTransfer);
@@ -414,7 +415,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       if (!isNew && !conflicted && reason instanceof ApiError && (reason.status === 409 || reason.status === 404)) {
         setConflicted(true);
       } else {
-        Alert.alert(t("저장하지 못했어요"), failureMessage(reason));
+        showAlert(t("저장하지 못했어요"), failureMessage(reason));
       }
     } finally {
       setSaving(false);
@@ -431,7 +432,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       requestAnimationFrame(() => navigation.goBack());
     } catch (reason) {
       setSaving(false);
-      Alert.alert(t("삭제하지 못했어요"), failureMessage(reason));
+      showAlert(t("삭제하지 못했어요"), failureMessage(reason));
     }
   }
 
@@ -530,7 +531,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
             : <Chip label={t("편집")} onPress={() => setEditing(true)} />)}
           {board && board.visibility !== "private" && (
             <Chip label={t("링크 공유")} onPress={() => {
-              void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => Alert.alert(t("링크를 공유하지 못했어요.")));
+              void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => showAlert(t("링크를 공유하지 못했어요.")));
             }} />
           )}
           {tiers ? (
@@ -612,6 +613,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
               <Action label={t("완료")} onPress={() => setSelectedId(undefined)} />
             </ScrollView>
           </View>
+          <AlertHost />
         </Modal>
       )}
       {editing && <Text style={styles.muted}>{tiers
@@ -627,7 +629,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   );
   const deleteAction = canWrite && !editing && !isDefault && !viewingLatest ? (
     <Action secondary disabled={saving} label={tiers ? t("티어표 삭제") : t("리스트 삭제")}
-      onPress={() => Alert.alert(t("정말 삭제할까요?"), draft.title, [
+      onPress={() => showAlert(t("정말 삭제할까요?"), draft.title, [
         { text: t("취소"), style: "cancel" }, { text: t("삭제"), style: "destructive", onPress: remove },
       ])} />
   ) : undefined;

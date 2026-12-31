@@ -2,13 +2,13 @@ import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
-  Alert,
+  
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   View,
 } from "react-native";
 import { Text, TextInput } from "../typography";
@@ -17,17 +17,36 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { randomUUID } from "expo-crypto";
 import { loadMovieDetail } from "../movie-data";
+import { GuideOverlay, GuideTarget, useGuide } from "../onboarding";
 import { useWatchAvailability } from "../movie-detail/movie-watch-availability";
 import { personalTiers, themes } from "@moviemo/domain";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
 import type { ArchiveStore } from "./store";
 import { Calendar } from "./calendar";
-import { accent, Action, Chip, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
+import { Action, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
 import { isSameLog, seoulDate, validViewingDate } from "./model";
 import { Rating } from "./rating";
 import { RatingComparison } from "./rating-comparison";
+import { recordPalette, useRecordPalette } from "./record-palette";
+import { RecordSwitch } from "./record-switch";
 import { mergeRecordDraft, recordForSave, viewingHistory, type RecordConflict } from "./record-model";
 import { RecordFilm, RecordView } from "./record-view";
+import { AlertHost, showAlert } from "../app-alert";
+import { useSheetDrag } from "../sheet-drag";
+
+const guideStepsOnRecord = ["rating", "details", "save"] as const;
+// 포스터를 눌러 창이 열리는 순간부터 연습 화면이다.
+const practiceSteps: readonly string[] = ["poster", ...guideStepsOnRecord];
+
+// 상세 화면을 다녀오는 동안 작성하던 내용을 기억한다.
+interface EditorMemory {
+  key: string;
+  original?: ArchiveLog;
+  initial: ArchiveLog;
+  draft: ArchiveLog;
+  deferredRating: number | null;
+  rateLater: boolean;
+}
 
 interface RecordDialogProps {
   origin: string;
@@ -38,6 +57,7 @@ interface RecordDialogProps {
   snapshot: ReturnType<ArchiveStore["getSnapshot"]>;
   onClose: () => void;
   onDetails?: (movie: Movie) => void;
+  hidden?: boolean;
 }
 
 function makeDraft(movieId: string, date: string): ArchiveLog {
@@ -53,15 +73,24 @@ function makeDraft(movieId: string, date: string): ArchiveLog {
   };
 }
 
+function MenuItem({ label, current, onPress }: { label: string; current?: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <FeedbackButton accessibilityRole="menuitem" accessibilityState={{ selected: current }} style={styles.menuItem}
+      onPress={onPress}>
+      <Text style={[styles.menuLabel, current && styles.menuCurrent]}>{label}</Text>
+    </FeedbackButton>
+  );
+}
+
 function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (changes: Partial<ArchiveLog>) => void }) {
   const { t } = useI18n();
   const styles = useStyles();
-  const uiStyles = useUiStyles();
-  const { colors } = useAppearance();
+  const palette = useRecordPalette();
   const { watchedOn, tier } = draft;
   const today = seoulDate();
   const yesterday = seoulDate(-1);
-  const [panel, setPanel] = useState<"date" | "tier" | null>(null);
+  const [panel, setPanel] = useState<"date" | "tier" | "calendar" | null>(null);
   const [month, setMonth] = useState((watchedOn || today).slice(0, 7));
 
   function select(changes: Partial<ArchiveLog>) {
@@ -70,19 +99,18 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
   }
 
   function field(key: "date" | "tier", label: string, value: string) {
-    const expanded = panel === key;
-    const icon = key === "date" ? "calendar-outline" : expanded ? "chevron-up" : "chevron-down";
+    const expanded = panel === key || (key === "date" && panel === "calendar");
     return (
-      <View style={[styles.field, styles.flex]}>
-        <Text style={uiStyles.subheading}>{label}</Text>
+      <View style={styles.pair}>
+        <Text style={styles.fieldLabel}>{label}</Text>
         <FeedbackButton accessibilityRole="button" accessibilityLabel={label + " " + value}
-          accessibilityState={{ expanded }} style={[uiStyles.input, uiStyles.between, styles.selector]}
+          accessibilityState={{ expanded }} style={styles.selector}
           onPress={() => {
             if (key === "date") setMonth((watchedOn || today).slice(0, 7));
             setPanel(expanded ? null : key);
           }}>
-          <Text style={[styles.date, styles.flex]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-          <Ionicons name={icon} color={expanded ? colors.accentText : colors.text} size={18} />
+          <Text style={styles.selected} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+          <Ionicons name={key === "date" ? "calendar-outline" : "chevron-down"} color={palette.subtle} size={18} />
         </FeedbackButton>
       </View>
     );
@@ -95,20 +123,21 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
         {field("tier", t("나의 티어"), tier || t("자동 분류"))}
       </View>
       {panel === "date" && (
-        <>
-          <View style={uiStyles.wrap}>
-            <Chip label={t("오늘")} selected={watchedOn === today} onPress={() => select({ watchedOn: today })} />
-            <Chip label={t("어제")} selected={watchedOn === yesterday} onPress={() => select({ watchedOn: yesterday })} />
-            <Chip label={t("기억나지 않음")} selected={!watchedOn} onPress={() => select({ watchedOn: "" })} />
-          </View>
-          <Calendar month={month} onMonth={setMonth} selected={watchedOn} onDay={day => select({ watchedOn: day })} />
-        </>
+        <View style={styles.menu}>
+          <MenuItem label={t("오늘")} current={watchedOn === today} onPress={() => select({ watchedOn: today })} />
+          <MenuItem label={t("어제")} current={watchedOn === yesterday} onPress={() => select({ watchedOn: yesterday })} />
+          <MenuItem label={t("날짜 직접 선택")} onPress={() => setPanel("calendar")} />
+          <MenuItem label={t("기억나지 않음")} current={!watchedOn} onPress={() => select({ watchedOn: "" })} />
+        </View>
+      )}
+      {panel === "calendar" && (
+        <Calendar month={month} onMonth={setMonth} selected={watchedOn} onDay={day => select({ watchedOn: day })} />
       )}
       {panel === "tier" && (
-        <View style={uiStyles.wrap}>
-          <Chip label={t("별점에 따라 자동 분류")} selected={!tier} onPress={() => select({ tier: undefined })} />
+        <View style={styles.menu}>
+          <MenuItem label={t("별점에 따라 자동 분류")} current={!tier} onPress={() => select({ tier: undefined })} />
           {personalTiers.map(option => (
-            <Chip key={option} label={option} selected={option === tier} onPress={() => select({ tier: option })} />
+            <MenuItem key={option} label={option} current={option === tier} onPress={() => select({ tier: option })} />
           ))}
         </View>
       )}
@@ -116,10 +145,17 @@ function ViewingFields({ draft, onChange }: { draft: ArchiveLog; onChange: (chan
   );
 }
 
+const themeIcons = {
+  ost: "musical-notes-outline",
+  visual: "scan-outline",
+  story: "reorder-four-outline",
+  direction: "film-outline",
+} as const;
+
 function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (changes: Partial<ArchiveLog>) => void }) {
   const { t } = useI18n();
   const styles = useStyles();
-  const uiStyles = useUiStyles();
+  const palette = useRecordPalette();
   const [expanded, setExpanded] = useState(true);
   function changeScore(key: ArchiveThemeKey, score?: number) {
     const next = { ...draft.themes };
@@ -129,26 +165,35 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
   }
 
   return (
-    <View style={styles.field}>
-      <FeedbackButton style={uiStyles.between} accessibilityRole="button" accessibilityState={{ expanded }}
+    <View style={styles.themes}>
+      <FeedbackButton style={styles.themesHeading} accessibilityRole="button" accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}>
-        <Text style={uiStyles.subheading}>{t("장면을 더 자세히")}</Text>
-        <Text style={uiStyles.muted}>{t("선택 사항")} {expanded ? "⌃" : "⌄"}</Text>
+        <Text style={styles.themesTitle}>{t("이 영화의 매력 포인트")}</Text>
+        <Text style={styles.optional}>{t("선택")}</Text>
+        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={palette.subtle} style={styles.end} />
       </FeedbackButton>
-      {expanded && <Text style={uiStyles.muted}>{t("음악, 화면, 이야기, 연출을 따로 평가해요.")}</Text>}
+      {expanded && <Text style={styles.themesHint}>{t("세부 평가가 쌓일수록 추천이 정교해져요")}</Text>}
       {expanded && themes.map(({ key, label }) => {
         const score = draft.themes[key];
         return (
-          <View key={key}>
-            <View style={uiStyles.between}>
-              <Text style={styles.themeLabel}>{t(label)}</Text>
-              <Chip
-                label={score === undefined ? t("＋ 평가 남기기") : t("평가 지우기")}
-                onPress={() => changeScore(key, score === undefined ? 4 : undefined)}
-              />
+          <View key={key} style={styles.themeRow}>
+            <View style={styles.themeName}>
+              <Ionicons name={themeIcons[key]} size={18} color={palette.gray} />
+              <Text style={styles.themeLabel} numberOfLines={1} adjustsFontSizeToFit>{t(label)}</Text>
             </View>
-            {score !== undefined && (
-              <Rating inline label={t("{label} 별점", { label: t(label) })} value={score} onChange={rating => changeScore(key, rating)} />
+            {score === undefined ? (
+              <FeedbackButton accessibilityRole="button" style={styles.themeAdd} onPress={() => changeScore(key, 4)}>
+                <Ionicons name="add" size={14} color={palette.subtle} />
+                <Text style={styles.themeAddLabel}>{t("평가 남기기")}</Text>
+              </FeedbackButton>
+            ) : (
+              <>
+                <Rating inline label={t("{label} 별점", { label: t(label) })} value={score} onChange={rating => changeScore(key, rating)} />
+                <FeedbackButton accessibilityRole="button" accessibilityLabel={t("{theme} 평가 지우기", { theme: t(label) })}
+                  style={styles.themeClear} onPress={() => changeScore(key)}>
+                  <Ionicons name="close" size={16} color={palette.faint} />
+                </FeedbackButton>
+              </>
             )}
           </View>
         );
@@ -159,6 +204,9 @@ function ScoreFields({ draft, onChange }: { draft: ArchiveLog; onChange: (change
 
 interface EditorProps extends RecordDialogProps {
   children: ReactNode;
+  memoryKey: string;
+  remembered?: EditorMemory;
+  remember: (memory: EditorMemory) => void;
   history: ArchiveLog[];
   entry?: ArchiveLog;
   selectEntry: (entry: ArchiveLog | undefined) => void;
@@ -166,23 +214,30 @@ interface EditorProps extends RecordDialogProps {
 }
 
 function RecordEditor({
-  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children,
+  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children, memoryKey, remembered: rememberedProp, remember,
 }: EditorProps) {
   const { t } = useI18n();
   const styles = useStyles();
   const uiStyles = useUiStyles();
+  const palette = useRecordPalette();
   const { colors } = useAppearance();
   // 새로고침이나 저장 재시도에도 새 기록의 ID와 편집을 시작한 시점의 원본은 바뀌지 않는다.
-  const [original, setOriginal] = useState(entry);
-  const [initial, setInitial] = useState(() => entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
-  const [draft, setDraft] = useState(initial);
-  const [deferredRating, setDeferredRating] = useState<number | null>(null);
-  const [rateLater, setRateLater] = useState(entry?.rating === null);
+  // 다시 열린 창은 처음 한 번만 기억해 둔 내용을 가져온다.
+  const [remembered] = useState(() => rememberedProp?.key === memoryKey ? rememberedProp : undefined);
+  const [original, setOriginal] = useState(remembered ? remembered.original : entry);
+  const [initial, setInitial] = useState(() => remembered?.initial ?? entry ?? makeDraft(movie.id, initialDate ?? seoulDate()));
+  const [draft, setDraft] = useState(remembered?.draft ?? initial);
+  const [deferredRating, setDeferredRating] = useState(remembered?.deferredRating ?? null);
+  const [rateLater, setRateLater] = useState(remembered?.rateLater ?? entry?.rating === null);
   const [adjustingRating, setAdjustingRating] = useState(false);
   const [conflicts, setConflicts] = useState<RecordConflict[]>();
   const [deleted, setDeleted] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { saving, loading, error } = snapshot;
+  const { currentStep, goNext } = useGuide();
+  const isPractice = practiceSteps.includes(currentStep ?? "");
+  const [scoreSectionY, setScoreSectionY] = useState<number>();
+  const [recordSectionY, setRecordSectionY] = useState<number>();
   const current = history.find(log => log.id === draft.id);
   const hasConflict = !isSameLog(original, current);
   const validDate = validViewingDate(draft.watchedOn, seoulDate());
@@ -190,8 +245,18 @@ function RecordEditor({
   const hasRating = savedEntry?.rating != null;
 
   useEffect(() => {
+    remember({ key: memoryKey, original, initial, draft, deferredRating, rateLater });
+  }, [remember, memoryKey, original, initial, draft, deferredRating, rateLater]);
+
+  useEffect(() => {
     if (error || hasConflict || conflicts || deleted) scroll.current?.scrollToEnd({ animated: true });
   }, [error, hasConflict, conflicts, deleted]);
+
+  // 별점 안내가 시작되면 실제 입력 칸이 보이는 위치로 옮긴다.
+  useEffect(() => {
+    const y = currentStep === "rating" ? recordSectionY : currentStep === "details" ? scoreSectionY : undefined;
+    if (y !== undefined) scroll.current?.scrollTo({ y, animated: true });
+  }, [currentStep, recordSectionY, scoreSectionY]);
 
   function update(changes: Partial<ArchiveLog>) {
     const next = { ...draft, ...changes };
@@ -204,8 +269,15 @@ function RecordEditor({
   }
 
   async function save() {
+    // 안내에서 입력한 값은 연습이므로 보관함에 저장하지 않는다.
+    if (isPractice) {
+      goNext();
+      onClose();
+      return;
+    }
     const record = recordForSave(draft, original);
-    if (await store.saveRecord(movie, record, original)) onClose();
+    if (!await store.saveRecord(movie, record, original)) return;
+    onClose();
   }
 
   function reconcile() {
@@ -243,35 +315,37 @@ function RecordEditor({
     if (hasConflict) return t("최신 기록과 비교하기");
     if (deleted) return t("새 기록으로 저장");
     if (conflicts?.length) return t("작성한 내용으로 수정하기");
-    return original ? t("기록 수정하기") : t("나의 장면으로 저장");
+    return original ? t("기록 수정하기") : t("저장하기");
   }
 
+  const isSubmitDisabled = saving || loading || (!hasConflict && !validDate);
   const submitButton = (
-    <Action
-      label={submitLabel()}
-      disabled={saving || loading || (!hasConflict && !validDate)}
-      onPress={handleSubmit}
-    />
+    <FeedbackButton accessibilityRole="button" accessibilityState={{ disabled: isSubmitDisabled }}
+      disabled={isSubmitDisabled} onPress={handleSubmit} style={[styles.submit, isSubmitDisabled && styles.disabled]}>
+      <Ionicons name="checkmark" size={18} color={palette.onInk} />
+      <Text style={styles.submitLabel}>{submitLabel()}</Text>
+    </FeedbackButton>
   );
 
   return (
     <>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-        contentContainerStyle={uiStyles.content}>
+        scrollEnabled={!isPractice}
+        contentContainerStyle={[styles.body, isPractice && styles.practiceSpace]}>
         <View pointerEvents={saving ? "none" : "auto"} style={styles.form}>
           {children}
-          <View style={styles.field}>
-            <Text style={styles.section}>{t("나의 기록")}</Text>
-            <View style={uiStyles.wrap}>
-              <Text style={[styles.badge, history.length > 0 && styles.complete]}>{history.length ? t("관람 완료") : t("아직 안봄")}</Text>
-              <Text style={[styles.badge, hasRating && styles.complete]}>{hasRating ? t("평가 완료") : t("평가 전")}</Text>
+          <View style={styles.record} onLayout={event => setRecordSectionY(event.nativeEvent.layout.y)}>
+            <View style={styles.tabs}>
+              <Text style={styles.tab}>{t("나의 기록")}</Text>
             </View>
-            <View style={[uiStyles.between, styles.wrapping]}>
-              <Text style={uiStyles.subheading}>{t("이 영화, 어땠나요?")}</Text>
+            <View style={styles.ratingHeading}>
+              <View style={styles.ratingTitle}>
+                <Text style={styles.question}>{t("이 영화, 어땠나요?")}</Text>
+              </View>
               <View style={styles.later}>
-                <Text style={uiStyles.muted}>{t("별점은 나중에")}</Text>
-                <Switch accessibilityLabel={t("별점은 나중에")} value={rateLater} trackColor={{ true: accent }}
-                  onValueChange={next => {
+                <Text style={styles.laterLabel}>{t("별점은 나중에")}</Text>
+                <RecordSwitch label={t("별점은 나중에")} value={rateLater} onColor={colors.accent}
+                  onChange={next => {
                     if (next) setDeferredRating(draft.rating);
                     setRateLater(next);
                     update({ rating: next ? null : deferredRating });
@@ -279,9 +353,17 @@ function RecordEditor({
               </View>
             </View>
             <View pointerEvents={rateLater ? "none" : "auto"} accessibilityElementsHidden={rateLater}
-              importantForAccessibility={rateLater ? "no-hide-descendants" : "auto"} style={rateLater && styles.disabled}>
-              <Rating label={t("나의 별점")} value={draft.rating} disabled={rateLater}
-                onAdjustingChange={setAdjustingRating} onChange={changeRating} />
+              importantForAccessibility={rateLater ? "no-hide-descendants" : "auto"}>
+              <GuideTarget step="rating">
+                <Rating label={t("나의 별점")} value={draft.rating} disabled={rateLater}
+                  status={(
+                    <View style={styles.badges}>
+                      <Text style={[styles.badge, history.length > 0 && styles.complete]}>{history.length ? t("관람 완료") : t("아직 안봄")}</Text>
+                      <Text style={[styles.badge, hasRating && styles.complete]}>{hasRating ? t("평가 완료") : t("평가 전")}</Text>
+                    </View>
+                  )}
+                  onAdjustingChange={setAdjustingRating} onChange={changeRating} />
+              </GuideTarget>
             </View>
             {draft.rating !== null && (
               <RatingComparison origin={origin} archive={snapshot.archive} overview={snapshot.overview} movieId={movie.id}
@@ -290,8 +372,8 @@ function RecordEditor({
           </View>
           <ViewingFields draft={draft} onChange={update} />
           {!validDate && <Text style={uiStyles.error}>{t("오늘까지의 날짜를 골라 주세요.")}</Text>}
-          <View style={styles.field}>
-            <Text style={uiStyles.subheading}>{t("기억하고 싶은 이야기")}</Text>
+          <View style={styles.pairColumn}>
+            <Text style={styles.fieldLabel}>{t("기억하고 싶은 이야기")}</Text>
             <TextInput
               accessibilityLabel={t("리뷰")}
               multiline
@@ -300,20 +382,20 @@ function RecordEditor({
               value={draft.review}
               onChangeText={review => update({ review })}
               placeholder={t("어떤 장면이 오래 남았나요?")}
-              placeholderTextColor={colors.muted}
-              style={[uiStyles.input, styles.review]}
+              placeholderTextColor={palette.subtle}
+              style={styles.review}
             />
-            <View style={uiStyles.between}>
-              <Text style={uiStyles.muted}>{t("리뷰에 스포일러가 있어요")}</Text>
-              <Switch
-                accessibilityLabel={t("스포일러 표시")}
-                value={draft.spoiler}
-                trackColor={{ true: accent }}
-                onValueChange={spoiler => update({ spoiler })}
-              />
-            </View>
           </View>
-          <ScoreFields draft={draft} onChange={update} />
+          <View style={uiStyles.between}>
+            <Text style={styles.spoiler}>{t("리뷰에 스포일러가 있어요")}</Text>
+            <RecordSwitch label={t("스포일러 표시")} value={draft.spoiler} onColor={palette.ink}
+              onChange={spoiler => update({ spoiler })} />
+          </View>
+          <View onLayout={event => setScoreSectionY(event.nativeEvent.layout.y)}>
+            <GuideTarget step="details">
+              <ScoreFields draft={draft} onChange={update} />
+            </GuideTarget>
+          </View>
           {history.length > 0 && (
             <View style={styles.field}>
               <Text style={uiStyles.subheading}>{t("이 영화와의 기록 · {count}회", { count: history.length })}</Text>
@@ -347,17 +429,26 @@ function RecordEditor({
           )}
         </View>
       </ScrollView>
-      <View style={styles.footer}>{submitButton}</View>
+      <View style={styles.footer}>
+        <GuideTarget step="save">{submitButton}</GuideTarget>
+      </View>
     </>
   );
+}
+
+function ignoreDirty() {
+  // 연습 입력은 닫을 때 확인하지 않는다.
 }
 
 export function RecordDialog(props: RecordDialogProps) {
   const { region, t } = useI18n();
   const uiStyles = useUiStyles();
   const styles = useStyles();
-  const { colors } = useAppearance();
-  const { origin, movie, snapshot, store, onClose, onDetails } = props;
+  const palette = useRecordPalette();
+  const { origin, movie, snapshot, store, onClose, onDetails, hidden } = props;
+  const [editorMemory, setEditorMemory] = useState<EditorMemory>();
+  const { currentStep } = useGuide();
+  const isPractice = practiceSteps.includes(currentStep ?? "");
   const { archive, revision, saving } = snapshot;
   const offers = useWatchAvailability(origin, movie.source === "tmdb" ? movie.id : undefined);
   const [details, setDetails] = useState<MovieDetail | null>(null);
@@ -375,7 +466,7 @@ export function RecordDialog(props: RecordDialogProps) {
     return !current || log.createdAt > current.createdAt ? log : current;
   }, undefined);
   const entry = editor.id ? history.find(log => log.id === editor.id) : latest;
-  const viewed = editor.rewatch || editor.editing || dirty ? undefined : entry;
+  const viewed = editor.rewatch || editor.editing || dirty || isPractice ? undefined : entry;
   const displayMovie = details ?? movie;
 
   useEffect(() => {
@@ -391,7 +482,7 @@ export function RecordDialog(props: RecordDialogProps) {
   function confirmDiscard(next: () => void) {
     if (saving) return;
     if (!dirty) return next();
-    Alert.alert(t("작성한 내용을 버릴까요?"), t("아직 저장하지 않은 내용이 있어요."), [
+    showAlert(t("작성한 내용을 버릴까요?"), t("아직 저장하지 않은 내용이 있어요."), [
       { text: t("계속 작성"), style: "cancel" },
       { text: t("버리기"), style: "destructive", onPress: next },
     ]);
@@ -404,12 +495,26 @@ export function RecordDialog(props: RecordDialogProps) {
     });
   }
 
+  // 창을 닫지 않고 숨기므로 작성 중인 내용을 버릴지 묻지 않는다.
   function openDetails() {
-    confirmDiscard(() => {
-      onClose();
-      onDetails?.(displayMovie);
-    });
+    if (!saving) onDetails?.(displayMovie);
   }
+
+  const drag = useSheetDrag({ onDismiss: () => confirmDiscard(onClose), canSlide: !dirty, disabled: saving });
+
+  // 손잡이와 제목 줄은 스크롤 밖에 두어 언제든 끌어 닫을 수 있게 한다.
+  const header = (
+    <View {...drag.handlers} style={styles.sheetHeader}>
+      <View style={styles.grabber} />
+      <View style={styles.head}>
+        <Text style={styles.title} numberOfLines={2}>{viewed ? t("나의 기록") : movie.title}</Text>
+        <FeedbackButton disabled={saving} accessibilityRole="button" accessibilityLabel={t("기록 창 닫기")}
+          onPress={() => confirmDiscard(onClose)} style={styles.close}>
+          <Ionicons name="close" size={24} color={palette.strong} />
+        </FeedbackButton>
+      </View>
+    </View>
+  );
 
   const film = (
     <RecordFilm origin={origin} movie={displayMovie} reading={!!viewed} saved={saved} offers={offers}
@@ -420,7 +525,7 @@ export function RecordDialog(props: RecordDialogProps) {
   function renderContent() {
     if (revision === null) {
       return (
-        <ScrollView contentContainerStyle={uiStyles.content}>
+        <ScrollView contentContainerStyle={[styles.body, styles.stack]}>
           {film}
           <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh}>
             <View style={styles.field}>
@@ -452,15 +557,18 @@ export function RecordDialog(props: RecordDialogProps) {
     }
     if (!viewed) {
       return (
-        <RecordEditor key={editor.version} {...props} movie={displayMovie} history={history}
-          entry={editor.rewatch ? undefined : entry} selectEntry={selectEntry} setDirty={setDirty}>
+        // 연습 화면은 기존 기록 없이 빈 칸으로 열고, 안내가 끝나면 입력값을 버린다.
+        <RecordEditor key={editor.version + (isPractice ? "-practice" : "")} {...props} movie={displayMovie}
+          remembered={editorMemory} remember={setEditorMemory} memoryKey={editor.version + (isPractice ? "-practice" : "")}
+          history={isPractice ? [] : history} entry={isPractice || editor.rewatch ? undefined : entry}
+          selectEntry={selectEntry} setDirty={isPractice ? ignoreDirty : setDirty}>
           {film}
         </RecordEditor>
       );
     }
     return (
       <>
-        <ScrollView key={editor.version} contentContainerStyle={uiStyles.content}>
+        <ScrollView key={editor.version} contentContainerStyle={[styles.body, styles.stack]}>
           {film}
           {snapshot.error && <LoadNotice error={snapshot.error} loading={snapshot.loading} refresh={store.refresh} />}
           <RecordView entry={viewed} history={history} onSelect={selectEntry} />
@@ -480,42 +588,92 @@ export function RecordDialog(props: RecordDialogProps) {
   }
 
   return (
-    <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => confirmDiscard(onClose)}>
-      <SafeAreaView style={uiStyles.page}>
-        <KeyboardAvoidingView style={uiStyles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View style={[uiStyles.between, styles.header]}>
-            <Text style={[uiStyles.heading, styles.flex]} numberOfLines={1}>{viewed ? t("나의 기록") : movie.title}</Text>
-            <FeedbackButton
-              disabled={saving} accessibilityRole="button" accessibilityLabel={t("기록 창 닫기")}
-              onPress={() => confirmDiscard(onClose)} hitSlop={12}
-            >
-              <Ionicons name="close" size={28} color={colors.text} />
-            </FeedbackButton>
-          </View>
-          {renderContent()}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+    <Modal visible={!hidden} transparent animationType="slide" onRequestClose={() => confirmDiscard(onClose)}>
+      <View style={styles.backdrop}>
+        <Animated.View style={[styles.sheet, drag.style]}>
+          <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+            <SafeAreaView edges={["bottom"]} style={styles.fill}>
+              {header}
+              {renderContent()}
+            </SafeAreaView>
+          </KeyboardAvoidingView>
+        </Animated.View>
+        <SafeAreaView pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <GuideOverlay steps={guideStepsOnRecord} />
+        </SafeAreaView>
+      </View>
+      <AlertHost />
     </Modal>
   );
 }
 
-const useStyles = createThemedStyles(colors => StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.card, borderBottomWidth: 1, borderColor: colors.border },
-  form: { gap: 20 },
-  footer: { paddingVertical: 10, paddingHorizontal: 18, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
-  actions: { flexDirection: "row", gap: 10 },
-  wrapping: { flexWrap: "wrap" },
-  flex: { flex: 1 },
-  section: { fontSize: 17, fontWeight: "700", paddingBottom: 12, borderBottomWidth: 2, borderColor: colors.text, color: colors.text },
-  badge: { fontSize: 13, color: colors.muted, backgroundColor: colors.subtle, borderRadius: 14, overflow: "hidden", paddingVertical: 5, paddingHorizontal: 10 },
-  complete: { color: colors.accentText, backgroundColor: colors.tint },
-  later: { flexDirection: "row", alignItems: "center", gap: 8 },
-  disabled: { opacity: 0.42 },
-  field: { gap: 10 },
-  selector: { gap: 4, paddingHorizontal: 10 },
-  themeLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  date: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  review: { minHeight: 110, textAlignVertical: "top", lineHeight: 24 },
-  previous: { padding: 12, gap: 5, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
-  activeEntry: { backgroundColor: colors.tint, borderColor: colors.tint },
-}));
+const useStyles = createThemedStyles(colors => {
+  const palette = recordPalette(colors);
+  return StyleSheet.create({
+    backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(17,17,17,0.47)" },
+    sheet: { height: "88%", backgroundColor: palette.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: "hidden" },
+    fill: { flex: 1 },
+    body: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14 },
+    sheetHeader: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 10 },
+    grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, marginTop: -8, marginBottom: 14,
+      backgroundColor: colors.background === "#fafafa" ? "#d4d4da" : "#46464f" },
+    head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+    title: { flex: 1, color: palette.ink, fontSize: 28, fontWeight: "800", letterSpacing: -1, lineHeight: 34 },
+    close: { width: 44, height: 44, borderRadius: 22, backgroundColor: palette.soft, alignItems: "center", justifyContent: "center" },
+    form: { gap: 20 },
+    stack: { gap: 18 },
+    section: { color: palette.ink, fontSize: 17, fontWeight: "700", paddingBottom: 12 },
+    // 마지막 항목도 화면 위쪽까지 올려 설명이 가운데에 오게 한다.
+    practiceSpace: { paddingBottom: 460 },
+    footer: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, backgroundColor: palette.surface },
+    submit: { minHeight: 56, borderRadius: 28, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
+      backgroundColor: palette.ink, elevation: 6 },
+    submitLabel: { color: palette.onInk, fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },
+    actions: { flexDirection: "row", gap: 16 },
+    flex: { flex: 1 },
+    record: { gap: 4 },
+    tabs: { flexDirection: "row", borderBottomWidth: 1, borderColor: palette.line, marginBottom: 3 },
+    tab: { paddingVertical: 13, borderBottomWidth: 2, borderColor: colors.accent, marginBottom: -1,
+      color: colors.text, fontSize: 15, fontWeight: "700" },
+    ratingHeading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
+      gap: 12, marginTop: 20, marginBottom: 4 },
+    ratingTitle: { gap: 8, flexShrink: 1 },
+    question: { color: palette.ink, fontSize: 18, fontWeight: "800", letterSpacing: -0.6 },
+    badges: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 5 },
+    badge: { paddingVertical: 4, paddingHorizontal: 11, borderRadius: 13, overflow: "hidden",
+      color: palette.badgeText, backgroundColor: palette.badge, fontSize: 13, fontWeight: "700", lineHeight: 18 },
+    complete: { color: palette.doneText, backgroundColor: palette.done },
+    later: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" },
+    laterLabel: { color: palette.gray, fontSize: 15, fontWeight: "600" },
+    disabled: { opacity: 0.42 },
+    field: { gap: 8 },
+    pair: { flex: 1, gap: 8, minWidth: 0 },
+    pairColumn: { gap: 8 },
+    fieldLabel: { color: palette.ink, fontSize: 17, fontWeight: "700" },
+    selector: { minHeight: 50, borderRadius: 14, backgroundColor: palette.control, paddingHorizontal: 14,
+      flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    selected: { flex: 1, color: palette.ink, fontSize: 16, fontWeight: "500" },
+    menu: { padding: 6, borderRadius: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, elevation: 4 },
+    menuItem: { minHeight: 46, paddingHorizontal: 12, borderRadius: 10, justifyContent: "center" },
+    menuLabel: { color: palette.ink, fontSize: 17, fontWeight: "600" },
+    menuCurrent: { color: colors.accent },
+    review: { minHeight: 126, borderRadius: 14, backgroundColor: palette.control, paddingHorizontal: 14, paddingVertical: 12,
+      color: palette.ink, fontSize: 16, fontWeight: "500", lineHeight: 26, textAlignVertical: "top" },
+    spoiler: { flex: 1, color: palette.strong, fontSize: 17, fontWeight: "600" },
+    themes: { marginTop: 10, paddingTop: 18, borderTopWidth: 2, borderColor: palette.ink },
+    themesHeading: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
+    themesTitle: { color: palette.ink, fontSize: 20, fontWeight: "800", letterSpacing: -0.6 },
+    optional: { color: palette.faint, fontSize: 15, fontWeight: "600" },
+    end: { marginLeft: "auto" },
+    themesHint: { marginTop: 6, marginBottom: 4, color: palette.subtle, fontSize: 16 },
+    themeRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 64, borderBottomWidth: 1, borderColor: palette.line },
+    themeName: { flexDirection: "row", alignItems: "center", gap: 6, width: 76 },
+    themeLabel: { flex: 1, color: palette.ink, fontSize: 17, fontWeight: "700" },
+    themeAdd: { marginLeft: "auto", minHeight: 44, paddingLeft: 12, paddingRight: 2, flexDirection: "row", alignItems: "center", gap: 4 },
+    themeAddLabel: { color: palette.subtle, fontSize: 16, fontWeight: "600" },
+    themeClear: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    date: { color: colors.text, fontSize: 15, fontWeight: "600" },
+    previous: { paddingVertical: 8, gap: 4, borderRadius: 10 },
+    activeEntry: { backgroundColor: colors.tint, paddingHorizontal: 10 },
+  });
+});

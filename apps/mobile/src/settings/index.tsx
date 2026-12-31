@@ -1,7 +1,7 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useState, type ComponentProps } from "react";
-import { Alert, Image, ScrollView, StyleSheet, View } from "react-native";
+import { Image, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -19,6 +19,7 @@ import { RegionPicker } from "../region-picker";
 import { useGuide } from "../onboarding";
 import { shareArchive } from "./archive-export";
 import { PolicyReader, type DocumentName } from "./policy-reader";
+import { showAlert } from "../app-alert";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지
 const tmdbLogo = require("../../assets/tmdb-alt-short-blue.png");
@@ -65,7 +66,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
   const methods = isMember && session ? loginMethods(session.user, t) : undefined;
 
   function confirmSignOut() {
-    Alert.alert(t("이 기기에서 로그아웃할까요?"), t("계정에 저장한 기록은 그대로 남아요."), [
+    showAlert(t("이 기기에서 로그아웃할까요?"), t("계정에 저장한 기록은 그대로 남아요."), [
       { text: t("취소"), style: "cancel" },
       { text: t("로그아웃"), onPress: () => void signOut() },
     ]);
@@ -76,14 +77,14 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
     try {
       await shareArchive(session?.user.id ?? "device", archive);
     } catch {
-      Alert.alert(t("기록을 내보내지 못했어요"), t("저장 공간과 파일 공유 설정을 확인해 주세요."));
+      showAlert(t("기록을 내보내지 못했어요"), t("저장 공간과 파일 공유 설정을 확인해 주세요."));
     } finally {
       setExporting(false);
     }
   }
 
   function confirmExport() {
-    Alert.alert(t("기록을 파일로 내보낼까요?"),
+    showAlert(t("기록을 파일로 내보낼까요?"),
       t("관람일, 별점, 비공개 감상과 찜 목록이 암호화되지 않은 JSON 파일에 담겨요. 웹 다이어리와 사진은 포함되지 않아요. 저장 위치를 확인해 주세요."),
       [
         { text: t("취소"), style: "cancel" },
@@ -144,7 +145,10 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
           {session && <SettingsSafety />}
           <Text style={styles.heading}>{t("도움말과 정책")}</Text>
           <View style={styles.section}>
-            <Row icon="help-circle-outline" label={t("무비모 사용법 보기")} onPress={openGuide} />
+            <Row icon="help-circle-outline" label={t("무비모 사용법 보기")} onPress={() => {
+              openGuide();
+              navigation.popTo("Home", { tab: "collection" });
+            }} />
             <Row icon="mail-outline" label={t("문의·신고")} onPress={() => setReading("support")} />
             <Row icon="document-text-outline" label={t("서비스 이용약관")} onPress={() => setReading("terms")} />
             <Row icon="shield-checkmark-outline" label={t("개인정보 처리방침")} onPress={() => setReading("privacy")} />

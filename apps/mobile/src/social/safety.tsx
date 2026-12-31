@@ -3,7 +3,7 @@ import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { Text, TextInput } from "../typography";
 import type { AppRoutes } from "../navigation";
 import { useAppearance } from "../appearance";
@@ -13,6 +13,7 @@ import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests"
 import {
   isBlockedMemberProfile, reasons, reportBody, reportDate, type OwnReport, type ReportTarget, type ReportReason,
 } from "./safety-model";
+import { showAlert } from "../app-alert";
 
 const targets = { profile: defineMessage("프로필"), review: defineMessage("관람 기록"), group_post: defineMessage("그룹 게시물") };
 const statuses = { pending: defineMessage("접수"), resolved: defineMessage("처리 완료"), dismissed: defineMessage("조치 없이 종료") };
@@ -40,8 +41,8 @@ function BlockAction({ member, undo = false }: { member: BlockedMember; undo?: b
         else navigation.replace("Home", { tab: "friends" });
       }
       refresh();
-      if (undo) Alert.alert(t("차단을 해제했어요"));
-      else Alert.alert(t("차단했어요"), t("계정 설정의 차단 목록에서 확인할 수 있어요."));
+      if (undo) showAlert(t("차단을 해제했어요"));
+      else showAlert(t("차단했어요"), t("계정 설정의 차단 목록에서 확인할 수 있어요."));
     });
   }
 
@@ -60,7 +61,7 @@ function ReportForm({ target, onClose }: { target: ReportTarget; onClose: () => 
     if (!reason) return;
     const result = await save<{ id: string }>("/api/reports", "POST", reportBody(target, reason, details));
     if (result?.id) {
-      Alert.alert(t("신고를 접수했어요"), t("계정 설정의 신고 내역에서 처리 상태를 확인할 수 있어요."));
+      showAlert(t("신고를 접수했어요"), t("계정 설정의 신고 내역에서 처리 상태를 확인할 수 있어요."));
       onClose();
     }
   }

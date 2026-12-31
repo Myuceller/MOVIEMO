@@ -2,7 +2,7 @@ import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
 import { useRef, useState } from "react";
-import { Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import { createThemedStyles, useAppearance } from "../appearance";
@@ -11,6 +11,8 @@ import { ArchiveEmpty } from "./archive-heading";
 import { ArchivePoster } from "./archive-poster";
 import { useArchive } from "./context";
 import { seoulDate } from "./model";
+import { useSheetDrag } from "../sheet-drag";
+import { AlertHost } from "../app-alert";
 
 export type DiarySelection = { day: string; pickingMovie: boolean };
 
@@ -51,11 +53,15 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
     if (Platform.OS !== "ios") finishDismissal();
   }
 
+  const drag = useSheetDrag({ onDismiss: () => dismiss() });
+
   return (
     <Modal visible={visible} transparent animationType="fade" onDismiss={Platform.OS === "ios" ? finishDismissal : undefined} onRequestClose={() => dismiss()}>
       <View style={styles.backdrop}>
         <FeedbackButton accessibilityRole="button" accessibilityLabel={t("닫기")} style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
-        <View style={styles.sheet}>
+        <Animated.View style={[styles.sheet, drag.style]}>
+          <View {...drag.handlers}>
+          <View style={styles.grabber} />
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">
               {selection.pickingMovie ? t("영화 선택") : t("{date}의 장면", { date: dateLabel })}
@@ -63,6 +69,7 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
             <FeedbackButton accessibilityRole="button" accessibilityLabel={t("닫기")} style={styles.close} onPress={() => dismiss()}>
               <Ionicons name="close" size={22} color={colors.text} />
             </FeedbackButton>
+          </View>
           </View>
           <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {selection.pickingMovie ? (
@@ -108,8 +115,9 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
               </>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
+      <AlertHost />
     </Modal>
   );
 }
@@ -118,8 +126,9 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "#0007", justifyContent: "flex-end" },
   sheet: {
     backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, maxHeight: "88%",
+    paddingHorizontal: 20, paddingTop: 14, paddingBottom: 40, maxHeight: "88%",
   },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, marginBottom: 14, backgroundColor: colors.border },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
   title: { flex: 1, color: colors.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.7 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.subtle },

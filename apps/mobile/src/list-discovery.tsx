@@ -1,6 +1,6 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, FlatList, ScrollView, View, useWindowDimensions } from "react-native";
+import { FlatList, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "./typography";
 import { FeedbackButton } from "./press-feedback";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -22,6 +22,7 @@ import { AccountBoundary } from "./social";
 import { Resource, useAccount, useMutation } from "./social/requests";
 import { SafetyActions } from "./social/safety";
 import { Action, Choices, MovieRow, confirmAction, useSocialStyles } from "./social/ui";
+import { showAlert } from "./app-alert";
 
 interface ExposureProps {
   list: FilmList;
@@ -62,7 +63,7 @@ export function ListExposure({ list, token, saving, onSavingChange }: ExposurePr
       });
       setListed(exposure.listed);
     } catch (error) {
-      Alert.alert(t("소개 설정을 변경하지 못했어요"), error instanceof ApiError ? error.message : t("연결 상태를 확인해 주세요."));
+      showAlert(t("소개 설정을 변경하지 못했어요"), error instanceof ApiError ? error.message : t("연결 상태를 확인해 주세요."));
     } finally {
       onSavingChange(false);
     }

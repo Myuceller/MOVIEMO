@@ -2,13 +2,16 @@ import { createThemedStyles } from "./appearance";
 import type { PropsWithChildren } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { Text } from "./typography";
+import { useGuide } from "./onboarding";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export function MovieLayout({ children }: PropsWithChildren) {
   const styles = useStyles();
+  const { isGuideVisible } = useGuide();
   return (
     <SafeAreaView style={styles.page} edges={["left", "right", "bottom"]}>
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+        scrollEnabled={!isGuideVisible}>
         {children}
         <Text style={styles.notice}>
           This product uses the TMDB API but is not endorsed or certified by TMDB.

@@ -6,9 +6,8 @@ import {
   useEffect,
   useState,
   useSyncExternalStore,
-  type ReactNode,
-} from "react";
-import { Alert, AppState } from "react-native";
+  type ReactNode, useRef } from "react";
+import { AppState } from "react-native";
 import type { ArchiveLog, Movie, PersonalArchive } from "@moviemo/types";
 import { useAuth } from "../auth";
 import { requestJson } from "../native-api";
@@ -16,6 +15,7 @@ import { archiveSessionKey } from "./model";
 import { createArchiveStore } from "./store";
 import type { ArchiveOverview } from "./overview";
 import { RecordDialog } from "./record-dialog";
+import { showAlert } from "../app-alert";
 
 interface ArchiveContextValue {
   overview?: ArchiveOverview;
@@ -43,7 +43,8 @@ interface EditorSelection {
 interface ArchiveProviderProps {
   origin: string;
   children: ReactNode;
-  onDetails?: (movie: Movie) => void;
+  /** 상세 화면을 열고, 거기서 돌아오면 onReturn을 부른다. */
+  onDetails?: (movie: Movie, onReturn: () => void) => void;
 }
 
 const ArchiveContext = createContext<ArchiveContextValue | null>(null);
@@ -75,7 +76,9 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
     Boolean(session && !session.user.is_anonymous),
   ));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const [selection, setSelection] = useState<EditorSelection | null>(null);
+  // opened는 창을 새로 열 때마다 바뀌고, hidden은 상세 화면을 보는 동안만 창을 숨긴다.
+  const [selection, setSelection] = useState<EditorSelection & { opened: number; hidden?: boolean } | null>(null);
+  const openedCount = useRef(0);
 
   useEffect(() => {
     if (!loading) store.setAccessToken(token);
@@ -93,23 +96,23 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
 
   const openMovie = useCallback((movie: Movie, entry?: ArchiveLog) => {
     store.selectMovie(movie.id);
-    setSelection({ movie, entryId: entry?.id });
+    setSelection({ movie, entryId: entry?.id, opened: ++openedCount.current });
   }, [store]);
 
   const addViewing = useCallback((movie: Movie, initialDate: string) => {
     store.selectMovie(movie.id);
-    setSelection({ movie, initialDate });
+    setSelection({ movie, initialDate, opened: ++openedCount.current });
   }, [store]);
 
   const toggleWatchlist = useCallback(async (movie: Movie) => {
     if (loading) {
-      Alert.alert(t("기록을 준비하고 있어요"), t("잠시 후 다시 눌러 주세요."));
+      showAlert(t("기록을 준비하고 있어요"), t("잠시 후 다시 눌러 주세요."));
       return;
     }
     const current = store.getSnapshot();
     if (current.saving) return;
     if (current.revision === null) {
-      Alert.alert(t("찜 목록을 먼저 확인해 주세요."), current.error ? t(current.error) : t("기록을 불러오는 중이에요."));
+      showAlert(t("찜 목록을 먼저 확인해 주세요."), current.error ? t(current.error) : t("기록을 불러오는 중이에요."));
       if (!current.loading) await store.refresh();
       return;
     }
@@ -117,7 +120,7 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
     const succeeded = await store.saveWatchlist(movie, shouldSave);
     if (!succeeded && store.isActive()) {
       const message = store.getSnapshot().error;
-      Alert.alert(t("찜 목록을 확인해 주세요."), message ? t(message) : t("변경 사항을 확인할 수 없어요."));
+      showAlert(t("찜 목록을 확인해 주세요."), message ? t(message) : t("변경 사항을 확인할 수 없어요."));
       await store.refresh();
     }
   }, [store, loading, t]);
@@ -137,12 +140,12 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
       openMovie,
       addViewing,
       toggleWatchlist,
-      dialogVisible: Boolean(selection),
+      dialogVisible: Boolean(selection && !selection.hidden),
     }}>
       {children}
       {selection && (
         <RecordDialog
-          key={selection.movie.id}
+          key={selection.opened}
           {...selection}
           origin={origin}
           snapshot={snapshot.overview && snapshot.historyMovieId !== selection.movie.id
@@ -152,7 +155,14 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
             store.clearSelection();
             setSelection(null);
           }}
-          onDetails={onDetails}
+          onDetails={onDetails && (movie => {
+            const { opened } = selection;
+            const setHidden = (hidden: boolean) => {
+              setSelection(current => current?.opened === opened ? { ...current, hidden } : current);
+            };
+            setHidden(true);
+            onDetails(movie, () => setHidden(false));
+          })}
         />
       )}
     </ArchiveContext.Provider>

@@ -5,7 +5,7 @@ import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
 import {
-  Alert,
+  
   AppState,
   Image,
   Linking,
@@ -26,6 +26,7 @@ import {
   getOfferGroups,
   hasYouTubeOffer,
 } from "./watch-providers";
+import { showAlert } from "../app-alert";
 
 const won = new Intl.NumberFormat("ko-KR");
 
@@ -103,7 +104,7 @@ async function openExternalLink(url: string) {
   try {
     await Linking.openURL(safeUrl);
   } catch {
-    Alert.alert(t("링크를 열 수 없어요."), t("잠시 후 다시 시도해 주세요."));
+    showAlert(t("링크를 열 수 없어요."), t("잠시 후 다시 시도해 주세요."));
   }
 }
 
