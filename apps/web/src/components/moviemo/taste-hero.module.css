@@ -21,6 +21,16 @@
   .actions { flex-direction:column; align-items:stretch; gap:6px; }
   .monthLink { justify-content:center; }
 }
+/* 작은 폰에서도 캐릭터 아래 안내가 하단 메뉴에 가리지 않도록 제목 위 여백을 줄인다. */
+@media(max-width:400px) {
+  .hero { padding-top:8px; }
+}
+@media(max-width:340px) {
+  .hero { padding-top:0; }
+  .title { margin-bottom:6px; }
+  .eyebrow { margin-bottom:0; }
+  .hero h1 { font-size:22px; line-height:1.15; }
+}
 @media(prefers-reduced-motion:reduce) { .primary,.miniShelf>img { transition:none; } }
 .sampleCard { box-sizing:border-box; width:min(100%,340px); padding:clamp(20px,4vw,30px); border-radius:24px; background:var(--surface); color:var(--ink); box-shadow:0 12px 40px -24px #37345e70; word-break:keep-all; }
 .sampleLabel { margin:0; color:light-dark(#6c647d, #b5b5bf); font-size:var(--fs-13); font-weight:650; }
