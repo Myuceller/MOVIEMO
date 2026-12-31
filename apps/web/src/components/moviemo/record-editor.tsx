@@ -204,7 +204,7 @@ function RecordForm({
     if (onRefreshArchive) return t("최신 기록 불러오기");
     if (refresh?.status === "deleted") return t("새 기록으로 저장");
     if (refresh?.conflicts.length) return t("작성한 내용으로 수정하기");
-    return entry ? t("기록 수정하기") : t("나의 장면으로 저장");
+    return entry ? t("기록 수정하기") : t("저장하기");
   }
 
   function setThemeScore(theme: ThemeKey, score: number | undefined) {
@@ -249,7 +249,7 @@ function RecordForm({
       <div className={design.fields}><div className={design.field}><span className={design.fieldLabel}>{t("관람일")}</span><WatchedDate value={watchedOn} max={getTodayInSeoul()} onChange={watchedOn => updateDraft({ watchedOn })} /></div><div className={design.field}><span className={design.fieldLabel}>{t("나의 티어")}</span><TierMenu value={tier} onChange={tier => updateDraft({ tier })} /></div></div>
       <label className={design.field}><span className={design.fieldLabel}>{t("기억하고 싶은 이야기")}</span><textarea className={design.textarea} aria-label={t("리뷰")} value={review} onChange={e => updateDraft({ review: e.target.value })} maxLength={5000} placeholder={t("어떤 장면이 오래 남았나요?")} rows={4} /></label>
       <label className={design.switchRow}><span>{t("리뷰에 스포일러가 있어요")}</span><input type="checkbox" role="switch" checked={spoiler} onChange={e => updateDraft({ spoiler: e.target.checked })} /><i aria-hidden="true" /></label>
-      <details className={design.themeDetails} open><summary>{t("장면을 더 자세히")} <small>{t("선택")}</small><ChevronDown size={18} /></summary><p>{t("음악, 화면, 이야기, 연출을 따로 평가해요.")}</p><div className={design.themeRows}>{themes.map(theme => {
+      <details className={design.themeDetails} open><summary>{t("이 영화의 매력 포인트")} <small>{t("선택")}</small><ChevronDown size={18} /></summary><p>{t("세부 평가가 쌓일수록 추천이 정교해져요")}</p><div className={design.themeRows}>{themes.map(theme => {
         const Icon = { ost: Music2, visual: Frame, story: AlignLeft, direction: Clapperboard }[theme.key];
         const enabled = themeScores[theme.key] !== undefined;
         const toggle = () => setThemeScore(theme.key, enabled ? undefined : 4);
@@ -270,7 +270,7 @@ function RecordForm({
             <button type="button" className={design.deleteRecord} disabled={saving}
               onClick={() => onRequestDelete(entry)}>
               <Trash2 size={17} aria-hidden="true" />
-              {t("관람 기록 삭제")}
+              {t("기록 삭제")}
             </button>
           )}
           <button ref={saveButton} form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>

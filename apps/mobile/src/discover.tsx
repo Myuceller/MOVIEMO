@@ -1,7 +1,7 @@
 import type { TasteCardBounds } from "./taste-deck-layout";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useCallback } from "react";
 import {
   FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
@@ -22,9 +22,8 @@ import { CatalogStatus, Pager, SearchBox, useCatalog, YearFilter } from "./catal
 import { DiscoveryHero } from "./discovery-hero";
 import { DiscoveryLists } from "./discovery-lists";
 import { getCatalogReleaseLabel } from "./discovery-model";
-import { useGuide } from "./onboarding";
+import { GuideTarget, useGuide, useGuideScroll } from "./onboarding";
 import { useTaste } from "./use-taste";
-import { DeviceStorageNotice } from "./workspace-header";
 
 interface DiscoverProps {
   obscured?: boolean;
@@ -73,7 +72,10 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
   const focused = useIsFocused();
   const isFigureActive = focused && !obscured && figureOnScreen && !dialogVisible && !loginVisible && !isGuideVisible;
   const list = useRef<FlatList<Movie>>(null);
-  const [noticeHeight, setNoticeHeight] = useState(0);
+  const scrollToGuide = useCallback((y: number) => {
+    list.current?.scrollToOffset({ offset: Math.max(0, y - 80), animated: false });
+  }, []);
+  const guide = useGuideScroll("discover", scrollToGuide);
   const [viewportHeight, setViewportHeight] = useState(0);
   const sectionTop = useRef(0);
   const { width, height } = useWindowDimensions();
@@ -147,9 +149,9 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement } = event.nativeEvent;
-    const visible = contentOffset.y < figureBottom.current + noticeHeight;
+    const visible = contentOffset.y < figureBottom.current;
     if (visible !== figureOnScreen) setFigureOnScreen(visible);
-    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current + noticeHeight) {
+    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current) {
       setListsApproached(true);
     }
   }
@@ -187,21 +189,19 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
       onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}
       contentContainerStyle={styles.content} columnWrapperStyle={styles.row}
       keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-      scrollEnabled={!dragging} onScroll={handleScroll} scrollEventThrottle={100}
+      scrollEnabled={!dragging && !guide.isScrollLocked} onScroll={handleScroll} scrollEventThrottle={100}
       onRefresh={refresh} refreshing={Boolean(ready || overview) && loading && !dialogVisible}
       removeClippedSubviews={false}
       ListHeaderComponent={
         <View>
-          <View style={styles.notice} onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}>
-            <DeviceStorageNotice />
-          </View>
           <DiscoveryHero
-            availableHeight={viewportHeight - noticeHeight}
+            availableHeight={viewportHeight}
             width={contentWidth} taste={taste} active={isFigureActive} onDrag={setDragging}
             onSearch={onSearch} onDiary={onDiary} onTaste={onTaste}
             onFigureLayout={bottom => { figureBottom.current = bottom; }}
           />
-          <View style={styles.metrics}>
+          <View style={styles.metrics} onLayout={guide.onTargetLayout}>
+            <GuideTarget step="discover" style={StyleSheet.absoluteFill} />
             <View style={styles.byline}>
               <View style={styles.dot} />
               <Text style={styles.archiveName} numberOfLines={1}>{archiveName}’s ARCHIVE</Text>

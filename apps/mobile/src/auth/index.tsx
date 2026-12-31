@@ -1,7 +1,7 @@
 import { getTranslator } from "@moviemo/i18n";
 import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, AppState } from "react-native";
+import { AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { createDeviceArchive, type LocalArchive } from "../archive/device-archive";
 import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
@@ -16,6 +16,7 @@ import { recoveryProject } from "./recovery";
 import { guestDraftScope } from "../list-guest-store";
 import { guestTierDrafts } from "../tier-draft-storage";
 import { loginMethods } from "./login-methods";
+import { showAlert } from "../app-alert";
 
 interface AuthValue {
   deviceArchive: LocalArchive;
@@ -87,7 +88,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
         await guestTierDrafts.moveToAccount(origin, config.url, userId, userId).catch(() => {
           if (!active) return;
           const t = getTranslator(getClientLocale());
-          Alert.alert(t("로그인 전 초안은 기기에 남아 있어요."), t("저장 공간을 확인하고 앱을 다시 열어 주세요."));
+          showAlert(t("로그인 전 초안은 기기에 남아 있어요."), t("저장 공간을 확인하고 앱을 다시 열어 주세요."));
         });
       }
       if (!active) return;
@@ -142,7 +143,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }
 
   function confirmFreshLogin(project: string) {
-    Alert.alert(
+    showAlert(
       t("계정 연결을 다시 시작할까요?"),
       t("기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요."),
       [
@@ -161,14 +162,14 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       setLoginVisible(true);
     } catch {
       setLoading(false);
-      Alert.alert(t("기존 파일을 보관하지 못했어요"), t("계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요."));
+      showAlert(t("기존 파일을 보관하지 못했어요"), t("계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요."));
     }
   }
 
   function openLogin() {
     if (loading) return;
     if (session?.user.is_anonymous && pendingBoards.current.size > 0) {
-      Alert.alert(t("저장하지 않은 초안이 있어요"), t("계정을 연결하기 전에 리스트와 티어표의 초안을 저장하거나 버려 주세요."));
+      showAlert(t("저장하지 않은 초안이 있어요"), t("계정을 연결하기 전에 리스트와 티어표의 초안을 저장하거나 버려 주세요."));
       return;
     }
     setLoginVisible(true);
@@ -195,7 +196,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const { error } = await account.auth.signOut({ scope: "local" });
       if (error) throw error;
     } catch {
-      Alert.alert(t("로그아웃하지 못했어요"), t("연결 상태를 확인한 뒤 다시 시도해 주세요."));
+      showAlert(t("로그아웃하지 못했어요"), t("연결 상태를 확인한 뒤 다시 시도해 주세요."));
     }
   }
 

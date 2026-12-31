@@ -1,7 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
 import { File } from "expo-file-system";
-import { Alert, Share, View } from "react-native";
+import { Share, View } from "react-native";
 import { Text, TextInput } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import { findAchievement, withExpectedSharing } from "@moviemo/domain";
@@ -14,6 +14,7 @@ import { pickPhoto } from "./photo";
 import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests";
 import { Action, Avatar, confirmAction, useSocialStyles } from "./ui";
 import { confirmProfileSave, useVisibilityLabels, VisibilityFields } from "./visibility";
+import { showAlert } from "../app-alert";
 
 export function VisibilityLine({ profile }: { profile?: OwnProfile }) {
   const { userId } = useAccount();
@@ -98,7 +99,7 @@ export function ProfileSummary({ profile, showAchievements, onCollection }: Prof
     try {
       await Share.share({ message: origin + "/people/" + encodeURIComponent(profile.id) });
     } catch {
-      Alert.alert(t("프로필 링크를 공유하지 못했어요."));
+      showAlert(t("프로필 링크를 공유하지 못했어요."));
     }
   }
 
@@ -158,7 +159,7 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
     setDisplayName(updated.displayName);
     setVisibility(getVisibilityDraft(updated));
     refresh();
-    Alert.alert(t("프로필을 저장했어요."));
+    showAlert(t("프로필을 저장했어요."));
   }
 
   async function changeAvatar() {

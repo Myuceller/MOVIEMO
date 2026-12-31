@@ -1,6 +1,6 @@
 import { useI18n } from "@moviemo/i18n/client";
 import Feather from "@expo/vector-icons/Feather";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
 import { createThemedStyles, useAppearance } from "../appearance";
@@ -11,6 +11,7 @@ import { CollectionRecord, CollectionRowsPlaceholder } from "./collection-record
 import { AddMovieButton, Empty, LoadNotice, SkeletonBlock, useUiStyles } from "./components";
 import { useArchive } from "./context";
 import { collectionRows, matchesQuery } from "./model";
+import { GuideTarget, useGuide } from "../onboarding";
 
 function CollectionPagination({ page, onChange }: {
   page: ReturnType<typeof collectionPage>;
@@ -90,6 +91,12 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
     list.current?.scrollToOffset({ offset: resultsOffset.current, animated: true });
   }
 
+  // 안내 중에는 강조할 버튼이 보이는 맨 위에 고정한다.
+  const { currentStep } = useGuide();
+  useEffect(() => {
+    if (currentStep) list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [currentStep]);
+
   function renderEmpty() {
     if (!ready) return undefined;
     if (rows.length === 0) {
@@ -106,6 +113,7 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
   return (
     <FlatList
       ref={list}
+      scrollEnabled={!currentStep}
       style={uiStyles.page}
       contentContainerStyle={styles.content}
       data={page.rows}
@@ -123,7 +131,9 @@ export function CollectionScreen({ profileName, onAddMovie, onOpenLists, onOpenT
               : t("좋아하는 만큼, 나만의 순서로. …편의 취향이 모였어요.")}>
             {onAddMovie && (
               <View style={styles.addWrapper}>
-                <AddMovieButton onPress={onAddMovie} />
+                <GuideTarget step="collection">
+                  <AddMovieButton onPress={onAddMovie} />
+                </GuideTarget>
               </View>
             )}
           </ArchiveHeading>

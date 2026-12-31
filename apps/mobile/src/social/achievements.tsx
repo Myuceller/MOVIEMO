@@ -19,6 +19,7 @@ import {
 import { useAccount, useMutation } from "./requests";
 import { TitlePlaceholder } from "./placeholders";
 import { Action, Avatar, IconButton, useSocialStyles } from "./ui";
+import { AlertHost } from "../app-alert";
 
 type Viewer = { avatarUrl: string | null; name: string };
 const batchSize = 24;
@@ -100,6 +101,7 @@ function AchievementDetails({ progress, population, equipped, saving, viewer, on
           </ScrollView>
         </View>
       </View>
+      <AlertHost />
     </Modal>
   );
 }

@@ -5,7 +5,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { Text } from "../typography";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
-import { DeviceStorageNotice } from "../workspace-header";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
@@ -17,6 +16,7 @@ import { SharedListDetail } from "./shares";
 import { ProfileEditor, ProfileSummary } from "./profile";
 import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
 import { Action, IconButton, Loading, Page, SectionTabs, useSocialStyles } from "./ui";
+import { GuideTarget } from "../onboarding";
 
 export { SafetySettings as SettingsSafety } from "./safety";
 
@@ -184,11 +184,6 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   if (community) {
     return (
       <Page floatingMenu={initialTab !== "public"} onRefresh={refresh}>
-        {!userId && initialTab !== "public" && (
-          <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 14 }}>
-            <DeviceStorageNotice />
-          </View>
-        )}
         <Community revision={revision} onProfile={openProfile} onSettings={onSettings} />
       </Page>
     );
@@ -201,11 +196,13 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
         <IconButton icon="globe-outline" label={t("공개 기록")} onPress={() => navigation.push("Community")} />
         {onSettings && <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />}
       </View>
-      <SectionTabs<"groups" | "friends">
-        labels={{ groups: t("그룹"), friends: t("친구") }}
-        selected={tab}
-        onSelect={setTab}
-      />
+      <GuideTarget step="friends">
+        <SectionTabs<"groups" | "friends">
+          labels={{ groups: t("그룹"), friends: t("친구") }}
+          selected={tab}
+          onSelect={setTab}
+        />
+      </GuideTarget>
       {tab === "groups" && (
         <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
           {summary => summary.incomingRequests > 0 && (

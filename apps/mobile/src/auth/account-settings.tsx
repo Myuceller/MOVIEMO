@@ -1,7 +1,7 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Image, Modal, Pressable, View } from "react-native";
+import { Image, Modal, Pressable, View } from "react-native";
 import { Text, TextInput } from "../typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Session } from "@supabase/supabase-js";
@@ -18,6 +18,7 @@ import {
   checkMembership, emptyAgreements, hasAllAgreements, saveAgreements,
   withdrawMember, withdrawalPhrase, guestDeletionPhrase, type Agreements,
 } from "./membership";
+import { AlertHost, showAlert } from "../app-alert";
 
 // 웹에서 사용하는 공식 SVG를 네이티브 Image가 지원하는 PNG 형식으로 변환했다.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro 정적 이미지 자산
@@ -127,7 +128,7 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
       confirmAction(phrase, warning, () => withdraw());
       return;
     }
-    Alert.alert(t("회원 탈퇴"), warning + "\n\n" + appleInstructions, [
+    showAlert(t("회원 탈퇴"), warning + "\n\n" + appleInstructions, [
       { text: t("Apple 연결 해제 후 탈퇴"), onPress: () => void withdraw(appleUserId), style: "destructive" },
       { text: t("무비모만 탈퇴"), onPress: () => void withdraw(), style: "destructive" },
       { text: t("취소"), style: "cancel" },
@@ -145,17 +146,17 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
       const message = status === "cleanup_pending"
         ? t("계정을 삭제했어요. 남은 데이터는 정리 중이에요. 진행 상황은 계정 문의에서 확인할 수 있어요.")
         : t("무비모 계정을 삭제했어요. 기기에 따로 보관한 기록과 백업은 직접 관리해 주세요.");
-      Alert.alert(phrase, appleUserId && !unlinkAppleId ? message + "\n\n" + appleInstructions : message);
+      showAlert(phrase, appleUserId && !unlinkAppleId ? message + "\n\n" + appleInstructions : message);
     } catch (error) {
       if (failureCode(error).startsWith("apple_")) {
-        Alert.alert(t("탈퇴를 중단했어요"), authMessage(error));
+        showAlert(t("탈퇴를 중단했어요"), authMessage(error));
       } else if (!guest && error instanceof ApiError && (error.code === "REAUTHENTICATION_REQUIRED" || error.status === 401)) {
-        Alert.alert(t("본인 확인이 필요해요"), t("로그아웃하고 같은 계정으로 다시 로그인한 뒤 탈퇴해 주세요."), [
+        showAlert(t("본인 확인이 필요해요"), t("로그아웃하고 같은 계정으로 다시 로그인한 뒤 탈퇴해 주세요."), [
           { text: t("취소"), style: "cancel" },
           { text: t("계정 연결 종료"), onPress: onExit },
         ]);
       } else {
-        Alert.alert(t("탈퇴 결과 확인"), error instanceof ApiError
+        showAlert(t("탈퇴 결과 확인"), error instanceof ApiError
           ? error.message : t("결과를 확인할 수 없어요. 다시 요청하기 전에 계정 문의에서 처리 상태를 확인해 주세요."));
       }
     } finally {
@@ -202,6 +203,7 @@ export function WithdrawalSheet({ origin, member, onExit, onClose }: MemberProps
           <Withdrawal origin={origin} member={member} onExit={onExit} onCancel={onClose} onBusyChange={setBusy} />
         </Page>
       </SafeAreaView>
+      <AlertHost />
     </Modal>
   );
 }
@@ -239,7 +241,7 @@ export function MembershipBoundary({ origin, member, onExit, children }: MemberP
       await saveAgreements(origin, member, agreements);
       setStatus("ready");
     } catch (error) {
-      Alert.alert(t("동의 내역을 저장하지 못했어요"), authMessage(error));
+      showAlert(t("동의 내역을 저장하지 못했어요"), authMessage(error));
     } finally {
       setBusy(false);
     }

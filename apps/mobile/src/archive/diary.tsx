@@ -2,7 +2,7 @@ import { formatMonth } from "../language-preference";
 import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createThemedStyles, useAppearance } from "../appearance";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import {
   FlatList,
   StyleSheet,
@@ -21,6 +21,8 @@ import { calendarCoverScope, createCalendarCoverStore, dayCover, type CalendarCo
 import { ArchiveRow, LoadNotice, useUiStyles } from "./components";
 import { ArchivePoster } from "./archive-poster";
 import { indexLogs, seoulDate } from "./model";
+import { GuideTarget, useGuideScroll } from "../onboarding";
+import type { ArchiveLog } from "@moviemo/types";
 
 const coverStore = createCalendarCoverStore(createArchiveStorage);
 
@@ -49,6 +51,11 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
   const [coverError, setCoverError] = useState<string>();
   const [pendingCoverSaves, setPendingCoverSaves] = useState(0);
   const [preview, setPreview] = useState(false);
+  const list = useRef<FlatList<ArchiveLog>>(null);
+  const scrollToGuide = useCallback((y: number) => {
+    list.current?.scrollToOffset({ offset: Math.max(0, y - 60), animated: false });
+  }, []);
+  const guide = useGuideScroll("diary", scrollToGuide);
   const catalog = useMemo(() => new Map(archive.catalog.map(movie => [movie.id, movie])), [archive]);
   const monthly = useMemo(() => archive.logs
     .filter(log => log.watchedOn.startsWith(month + "-"))
@@ -117,6 +124,8 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
   return (
     <>
       <FlatList
+        ref={list}
+        scrollEnabled={!guide.isScrollLocked}
         data={showMonthly ? monthly : []}
         keyExtractor={log => log.id}
         style={uiStyles.page}
@@ -133,12 +142,13 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
                 <Text style={styles.addText}>{t("관람 기록")}</Text>
               </FeedbackButton>
             </ArchiveHeading>
-            <View style={styles.paper}>
+            <View style={styles.paper} onLayout={guide.onTargetLayout}>
               <DiaryCalendar month={month} onMonth={changeMonth}
                 onDay={day => setSelection({ day, pickingMovie: false })}
                 disabled={!ready} posterForDay={dayPoster}
                 countForDay={day => logsByDay.get(day)?.length ?? 0}
               />
+              <GuideTarget step="diary" style={styles.guideArea} />
             </View>
             {coverError && <Text accessibilityRole="alert" style={uiStyles.muted}>{coverError}</Text>}
             {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
@@ -191,6 +201,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   addText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
   disabled: { opacity: 0.5 },
   paper: { backgroundColor: colors.background },
+  guideArea: { position: "absolute", top: 0, left: 0, right: 0, height: 300 },
   dayPoster: { width: "100%", height: "100%", aspectRatio: undefined, borderRadius: 0 },
   rating: {
     position: "absolute", bottom: 0, left: 0, right: 0, paddingLeft: 3,

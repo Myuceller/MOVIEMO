@@ -7,10 +7,8 @@ import { useFocusEffect } from "@react-navigation/native";
 import Feather from "@expo/vector-icons/Feather";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { useArchive } from "./archive/context";
 import { useAuth } from "./auth";
 import { requestJson } from "./native-api";
-import { useGuide } from "./onboarding";
 import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 import { Avatar } from "./social/ui";
@@ -78,25 +76,6 @@ export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
     profile: current?.profile,
     notifications: current?.notifications ?? 0,
   };
-}
-
-export function DeviceStorageNotice() {
-  const { t } = useI18n();
-  const { session, loading, openLogin } = useAuth();
-  const { saving } = useArchive();
-  const { openGuide } = useGuide();
-  const styles = useStyles();
-  if (getWorkspaceAccountAction({ loading, session }) !== "connect") return null;
-  return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeText}>
-        {t("지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.")}{"  "}
-        <Text accessibilityRole="button" disabled={saving} onPress={openLogin} style={styles.more}>{t("계정 연결 ↗")}</Text>
-        {"  "}
-        <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>{t("무비모 소개 ↗")}</Text>
-      </Text>
-    </View>
-  );
 }
 
 export function Brand({ onPress }: { onPress: () => void }) {
@@ -192,7 +171,4 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   smallLogin: { paddingHorizontal: 12, maxWidth: 108 },
   loginText: { fontWeight: "700", fontSize: 15, letterSpacing: -0.2, color: colors.onAction },
   busy: { opacity: 0.5 },
-  notice: { paddingVertical: 16, paddingHorizontal: 24, backgroundColor: colors.notice },
-  noticeText: { lineHeight: 25, color: colors.noticeText, textAlign: "center", fontSize: 14 },
-  more: { textDecorationLine: "underline" },
 }));

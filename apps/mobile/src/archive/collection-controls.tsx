@@ -6,6 +6,7 @@ import { Text, TextInput } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import { createThemedStyles, useAppearance } from "../appearance";
 import { sortLabels, type SortOrder } from "./model";
+import { GuideTarget } from "../onboarding";
 
 interface CollectionNavigation {
   onOpenLists: () => void;
@@ -18,10 +19,11 @@ export function CollectionTabs({ onOpenLists, onOpenTiers }: CollectionNavigatio
   const styles = useStyles();
   const { width, fontScale } = useWindowDimensions();
   const showIcons = width >= 360 && fontScale <= 1.15;
+
   const tabs = [
     { label: t("기록"), icon: "list", onPress: undefined },
-    { label: t("리스트"), icon: "book-open", onPress: onOpenLists },
-    { label: t("티어표 만들기"), icon: "sliders", onPress: onOpenTiers },
+    { label: t("리스트"), icon: "book-open", onPress: onOpenLists, guideStep: "lists" },
+    { label: t("티어표 만들기"), icon: "sliders", onPress: onOpenTiers, guideStep: "tier" },
   ] as const;
 
   return (
@@ -36,6 +38,7 @@ export function CollectionTabs({ onOpenLists, onOpenTiers }: CollectionNavigatio
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, selected && styles.currentText]}>
                 {tab.label}
               </Text>
+              {"guideStep" in tab && <GuideTarget step={tab.guideStep} style={StyleSheet.absoluteFill} />}
             </FeedbackButton>
           );
         })}

@@ -57,7 +57,9 @@
 .pendingSubmit { background:var(--soft); border-radius:999px; min-height:56px; }
 .submit { width:100%; min-height:56px; font-size:var(--fs-15); box-shadow:0 10px 30px #0000003d; }
 .actions,.confirmActions { display:flex; gap:12px; }
-.actions .submit { flex:1 1 0; min-width:0; padding-inline:10px; }
+.actions .submit { flex:3 1 0; min-width:0; padding-inline:10px; }
+/* 높이와 글자 크기는 저장 버튼과 같게, 너비는 2:3으로 저장 쪽을 넓게 둔다. */
+.actions .deleteRecord { flex:2 1 0; min-width:0; min-height:56px; padding-inline:10px; font-size:var(--fs-15); }
 .deleteRecord,.confirmDelete {
   display:inline-flex;
   align-items:center;
@@ -94,8 +96,7 @@
 .confirmDelete:hover:not(:disabled) { background:light-dark(#a72d1c, #ffab9c); }
 @container (max-width:360px) {
   .actions { gap:8px; }
-  .deleteRecord { padding-inline:10px; font-size:var(--fs-13); }
-  .actions .submit { font-size:var(--fs-14); }
+  .actions .submit,.actions .deleteRecord { font-size:var(--fs-14); }
 }
 @media(prefers-reduced-motion:reduce) { .switchRow i,.switchRow i::after { transition:none; } }
 .themeDetails { margin-top:10px; padding-top:18px; border-top:2px solid var(--ink); }

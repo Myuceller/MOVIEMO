@@ -386,7 +386,7 @@ async function checkMemberRecordGuide(page, origin) {
     await waitForStep("save");
     assert.equal(fixture.recordWrites.length, 0, "Choosing a rating must not save the record");
     const readsBeforeSave = fixture.archiveReads.length;
-    await activate(page, 'dialog[open] ::-p-aria([name="나의 장면으로 저장"][role="button"])');
+    await activate(page, 'dialog[open] ::-p-aria([name="저장하기"][role="button"])');
     await page.waitForSelector("dialog[open], [data-guide-step]", { hidden: true });
     assert.equal(fixture.recordWrites.length, 1);
     const [record] = fixture.recordWrites;

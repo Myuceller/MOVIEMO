@@ -5,12 +5,13 @@ import {
   type ReactNode,
 } from "react";
 import { useIsFocused } from "@react-navigation/native";
-import { Alert, AppState, View } from "react-native";
+import { AppState, View } from "react-native";
 import { Text } from "../typography";
 import { ApiError, requestJson } from "../native-api";
 import { getMemberToken, type SocialScreenProps } from "./model";
 import { Action, Loading, useSocialStyles } from "./ui";
 import { createVisibleRequest, type VisibleResult } from "./visible-request";
+import { showAlert } from "../app-alert";
 
 const SocialRefreshContext = createContext<{ revision: number; refresh: () => void } | null>(null);
 
@@ -159,7 +160,7 @@ export function useMutation() {
       onSuccess?.();
       return data;
     } catch (error) {
-      if (!controller.signal.aborted) Alert.alert(t("저장하지 못했어요"), messageForError(error));
+      if (!controller.signal.aborted) showAlert(t("저장하지 못했어요"), messageForError(error));
     } finally {
       if (!controller.signal.aborted) setSaving(false);
       active.current = null;

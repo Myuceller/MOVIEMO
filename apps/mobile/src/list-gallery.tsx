@@ -1,7 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useRef, useState, type ComponentRef, type ReactElement } from "react";
 import {
-  Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions,
+  FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions,
 } from "react-native";
 import { Text } from "./typography";
 import { listVisibilityLabels } from "@moviemo/types";
@@ -10,6 +10,7 @@ import { Action, Chip, Poster } from "./archive/components";
 import type { BoardDraft, BoardEntry } from "./list-model";
 import { filmImagePages } from "./list-sharing";
 import { shareImage } from "./share-image";
+import { AlertHost, showAlert } from "./app-alert";
 
 interface GalleryProps {
   header: ReactElement;
@@ -88,14 +89,14 @@ export function FilmListSharePreview({ draft, origin, owner, onClose }: SharePro
 
   async function sharePage() {
     if (items.some(item => !loaded.current.has(item.movie.id))) {
-      Alert.alert(t("포스터를 불러오고 있어요."), t("이미지가 표시되면 다시 시도해 주세요."));
+      showAlert(t("포스터를 불러오고 있어요."), t("이미지가 표시되면 다시 시도해 주세요."));
       return;
     }
     setSharing(true);
     try {
       await shareImage(sheet);
     } catch {
-      Alert.alert(t("이미지를 공유하지 못했어요."));
+      showAlert(t("이미지를 공유하지 못했어요."));
     } finally {
       setSharing(false);
     }
@@ -142,6 +143,7 @@ export function FilmListSharePreview({ draft, origin, owner, onClose }: SharePro
           </View>
         </ScrollView>
       </View>
+      <AlertHost />
     </Modal>
   );
 }

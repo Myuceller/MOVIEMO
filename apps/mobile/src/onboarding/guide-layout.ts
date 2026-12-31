@@ -1,34 +1,24 @@
-import type { GuideStep } from "./guide";
+export interface GuideRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-const gap = 18;
-const edge = 8;
+const gap = 14;
 
-// 안전 영역 안에서 강조할 요소와 말풍선이 차지하는 공간을 나눈다.
-export function guideLayout(step: GuideStep, width: number, height: number) {
-  const above = step === "rating" || step === "save";
-  const posterWidth = Math.min((width - 12) / 2, height * 0.24);
-  const targetWidth = step === "poster" ? posterWidth : width;
-  const targetHeight = step === "poster" ? posterWidth * 1.5 : 66;
-  const tabSpace = step === "collection" && height >= 480 ? 92 : 0;
-  const reserve = Math.min(245, (height - tabSpace) * 0.58);
-  let top: number;
-  if (above) {
-    const footer = step === "rating" ? 82 : edge;
-    top = Math.max(height - targetHeight - footer, reserve + gap);
-  } else {
-    const preferredTop = height * (step === "poster" ? 0.24 : 0.4);
-    top = Math.min(preferredTop, height - targetHeight - gap - reserve - tabSpace);
-  }
-  top = Math.max(edge, Math.min(top, height - targetHeight - edge));
-  const tipOffset = above ? height - top + gap : top + targetHeight + gap;
+// 강조 영역이 화면 아래쪽이면 설명을 위에, 위쪽이면 아래에 놓는다.
+export function guideLayout(target: GuideRect, height: number) {
+  const above = target.y + target.height / 2 > height / 2;
   return {
     above,
-    tabSpace,
-    target: { top, width: targetWidth, height: targetHeight },
-    tip: {
-      top: above ? undefined : tipOffset,
-      bottom: above ? tipOffset : undefined,
-      maxHeight: Math.max(0, height - tipOffset - edge - tabSpace),
-    },
+    message: above
+      ? { bottom: height - target.y + gap }
+      : { top: target.y + target.height + gap },
   };
+}
+
+export function isSameRect(first: GuideRect | null, second: GuideRect) {
+  if (!first) return false;
+  return (["x", "y", "width", "height"] as const).every(key => Math.abs(first[key] - second[key]) < 1);
 }

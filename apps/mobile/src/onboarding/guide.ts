@@ -4,22 +4,27 @@ export const guideSteps = [
   {
     id: "collection",
     title: defineMessage("본 영화를 추가해요"),
-    description: defineMessage("컬렉션에서 영화를 찾아 별점과 감상을 남겨요."),
+    description: defineMessage("아래 버튼을 직접 눌러 보세요."),
   },
   {
     id: "poster",
     title: defineMessage("포스터를 눌러 보세요"),
-    description: defineMessage("제목으로 검색하거나 목록에서 본 영화를 골라요."),
+    description: defineMessage("본 영화를 하나 골라 주세요.\n검색은 안내 뒤에 할 수 있어요."),
   },
   {
     id: "rating",
     title: defineMessage("별을 밀어 점수를 정해요"),
-    description: defineMessage("별을 톡 누르거나 옆으로 밀면 0.1점씩 조절할 수 있어요."),
+    description: defineMessage("별을 톡 누르거나 옆으로 밀면\n0.1점씩 조절할 수 있어요."),
+  },
+  {
+    id: "details",
+    title: defineMessage("더 자세하게 기록해 볼까요?"),
+    description: defineMessage("음악, 화면, 이야기, 연출 별점은\n취향에 맞는 추천을\n더 세밀하게 만들어요."),
   },
   {
     id: "save",
-    title: defineMessage("감상은 나중에 써도 돼요"),
-    description: defineMessage("실제 기록은 ‘나의 장면으로 저장’을 눌러야 남아요. 이 예시는 저장되지 않아요."),
+    title: defineMessage("이 버튼으로 저장해요"),
+    description: defineMessage("지금은 연습이라\n기록에 남지 않아요."),
   },
 ] as const;
 

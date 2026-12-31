@@ -13,11 +13,21 @@ import { useAuth } from "./auth";
 import { MemberSearchPanel } from "./member-search";
 import { DiscoverScreen } from "./discover";
 import type { AppRoutes } from "./navigation";
-import { useGuide } from "./onboarding";
+import { GuideOverlay, useGuide } from "./onboarding";
+import { features, type TourStepId } from "./onboarding/tour";
 import { PrintScreen } from "./print-screen";
 import { FriendsScreen } from "./social";
 import { ThemesScreen } from "./themes";
 import { useWorkspaceAccount, WorkspaceHeader } from "./workspace-header";
+
+const guideStepsOnHome = [
+  "collection", "discover", "diary", "themes", "lists", "tier", "friends", "print",
+] as const;
+// 안내 단계가 보이는 홈 탭.
+const guideTabs: Partial<Record<TourStepId, HomeTab>> = {
+  collection: "collection",
+  ...Object.fromEntries(features.map(feature => [feature.id, feature.tab])),
+};
 
 function TabPane({ direction, children }: { direction: number; children: ReactNode }) {
   const entry = useEntrance(240);
@@ -30,7 +40,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
   const tab = route.params?.tab ?? "discover";
   const { origin, saving, openMovie, dialogVisible } = useArchive(tab === "discover" || tab === "friends" ? "current" : "full");
   const { session, loading, loginVisible } = useAuth();
-  const { showFirstVisitGuide } = useGuide();
+  const { showFirstVisitGuide, currentStep } = useGuide();
   const [searchVisible, setSearchVisible] = useState(false);
   const account = useWorkspaceAccount(origin, tab === "friends");
   const [diaryMonth, setDiaryMonth] = useState(() => seoulDate().slice(0, 7));
@@ -50,6 +60,11 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
   useFocusEffect(useCallback(() => {
     if (!loading && !loginVisible && !dialogVisible && !searchVisible) showFirstVisitGuide();
   }, [loading, loginVisible, dialogVisible, searchVisible, showFirstVisitGuide]));
+
+  useFocusEffect(useCallback(() => {
+    const guideTab = currentStep ? guideTabs[currentStep] : undefined;
+    if (guideTab && tab !== guideTab) setTab(guideTab);
+  }, [currentStep, tab, setTab]));
 
   useFocusEffect(useCallback(() => {
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -104,6 +119,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
             onMovieSearch={query => navigation.push("Movies", { query, page: 1, moviesOnly: true })} />}
         </View>
       </SafeAreaView>
+      <GuideOverlay steps={guideStepsOnHome} />
     </SafeAreaView>
   );
 }

@@ -29,39 +29,43 @@ export function RecordFilm({ origin, movie, reading, saved, offers, onToggleWatc
   return (
     <View>
       <View style={styles.summary}>
-        <Poster movie={movie} origin={origin} style={styles.poster} />
+        <Poster movie={movie} origin={origin} style={reading ? styles.poster : styles.editorPoster} />
         <View style={styles.facts}>
-          <Text style={reading ? styles.title : styles.original}>{reading ? movie.title : movie.originalTitle || movie.title}</Text>
-          <Text style={styles.muted}>
+          {reading && <Text style={styles.title}>{movie.title}</Text>}
+          {!reading && !!movie.originalTitle && movie.originalTitle !== movie.title && (
+            <Text style={styles.original}>{movie.originalTitle}</Text>
+          )}
+          <Text style={reading ? styles.muted : styles.editorMeta}>
             {movie.year ?? t("개봉일 미정")}{director && " · " + director}
             {movie.genres.length ? "\n" + movie.genres.map(genre => t(genre)).join(" / ") : ""}
           </Text>
           {!reading && !!movie.description && (
-            <View>
-              <Text style={styles.description} numberOfLines={expanded ? undefined : 3}
-                onTextLayout={event => { if (event.nativeEvent.lines.length >= 3) setLongSynopsis(true); }}>
-                {movie.description}
-              </Text>
-              {longSynopsis && (
-                <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} hitSlop={5}>
-                  <Text style={styles.link}>{expanded ? t("접기") : t("더보기")}</Text>
-                </Pressable>
-              )}
-            </View>
+            <Text style={styles.editorMeta} numberOfLines={expanded ? undefined : 3}
+              onTextLayout={event => { if (event.nativeEvent.lines.length >= 3) setLongSynopsis(true); }}>
+              {movie.description}
+            </Text>
           )}
-          {onDetails && movie.source === "tmdb" && (
-            <Pressable accessibilityRole="button" onPress={onDetails} style={styles.detailButton}>
-              <Text style={styles.link}>{t("상세 보기")}</Text>
-              <Ionicons name="arrow-forward" color={colors.muted} size={15} />
-            </Pressable>
-          )}
+          <View style={styles.links}>
+            {!reading && longSynopsis && (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
+                hitSlop={5} style={styles.linkButton}>
+                <Text style={styles.link}>{expanded ? t("접기") : t("더보기")}</Text>
+              </Pressable>
+            )}
+            {onDetails && movie.source === "tmdb" && (
+              <Pressable accessibilityRole="button" onPress={onDetails} style={styles.detailButton}>
+                <Text style={styles.link}>{t("상세 보기")}</Text>
+                <Ionicons name="arrow-forward" color={colors.muted} size={15} />
+              </Pressable>
+            )}
+          </View>
         </View>
       </View>
       {onToggleWatchlist && (
         <Pressable accessibilityRole="button" accessibilityState={{ selected: saved }} onPress={onToggleWatchlist}
           style={[styles.watchlist, saved && styles.saved]}>
           <Ionicons name={saved ? "bookmark" : "bookmark-outline"} size={19} color={saved ? colors.accent : colors.text} />
-          <Text style={styles.label}>{saved ? t("보고 싶은 영화에 저장했어요") : t("보고 싶은 영화에 저장")}</Text>
+          <Text style={[styles.watchlistLabel, saved && styles.accent]}>{saved ? t("보고 싶은 영화에 저장했어요") : t("보고 싶은 영화에 저장")}</Text>
         </Pressable>
       )}
       {movie.source === "tmdb" && <MovieWatchAvailability offers={offers} title={movie.title} />}
@@ -136,16 +140,20 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   poster: { width: 92, aspectRatio: 2 / 3, borderRadius: 12 },
   facts: { flex: 1, gap: 6 },
   title: { fontSize: 21, color: colors.text, fontWeight: "800", letterSpacing: -0.7 },
-  original: { fontSize: 16, fontWeight: "700", color: colors.text },
+  original: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3, lineHeight: 22, color: colors.text },
+  editorPoster: { width: 96, aspectRatio: 2 / 3, borderRadius: 8 },
+  editorMeta: { fontSize: 13, color: colors.muted, lineHeight: 20 },
   muted: { fontSize: 14, color: colors.muted, lineHeight: 21 },
-  description: { fontSize: 15, color: colors.secondary, lineHeight: 22 },
   link: { color: colors.secondary, fontSize: 14, fontWeight: "600", textDecorationLine: "underline", paddingVertical: 5 },
-  detailButton: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, minHeight: 38 },
+  links: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  linkButton: { minHeight: 38, justifyContent: "center" },
+  detailButton: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 38, marginLeft: "auto" },
   watchlist: {
-    flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 23,
-    backgroundColor: colors.subtle, marginTop: 14, paddingHorizontal: 10,
+    flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", minHeight: 50, borderRadius: 25,
+    borderWidth: 1.5, borderColor: colors.text, marginTop: 22, paddingHorizontal: 10,
   },
-  saved: { backgroundColor: colors.tint },
+  saved: { backgroundColor: colors.tint, borderColor: colors.accent },
+  watchlistLabel: { fontSize: 17, fontWeight: "700", color: colors.text },
   view: { gap: 20 },
   stats: { flexDirection: "row", paddingVertical: 16, borderColor: colors.border, borderTopWidth: 1, borderBottomWidth: 1 },
   stat: { flex: 1, alignItems: "center", gap: 4 },

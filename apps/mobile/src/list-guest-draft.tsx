@@ -2,12 +2,13 @@ import { getTranslator } from "@moviemo/i18n";
 import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
-import { ActivityIndicator, Alert, AppState, View } from "react-native";
+import { ActivityIndicator, AppState, View } from "react-native";
 import { Text } from "./typography";
 import { Action, useUiStyles } from "./archive/components";
 import { guestTierDrafts as drafts } from "./tier-draft-storage";
 import { guestTransferKey, type GuestTransfer, type TransferredDraft } from "./list-guest-store";
 import type { BoardDraft } from "./list-model";
+import { showAlert } from "./app-alert";
 
 // 계정 연결을 누르면서 직접 넘긴 초안만 로그인한 회원과 연결한다.
 const loginTransfers = new WeakMap<BoardDraft, GuestTransfer>();
@@ -18,7 +19,7 @@ export function useGuestTransfer(memberScope?: string, transferred?: BoardDraft)
     if (!memberScope || !transfer) return;
     void drafts.link(memberScope, transfer).catch(() => {
       const t = getTranslator(getClientLocale());
-      Alert.alert(t("로그인 전 초안은 기기에 남아 있어요."), t("계정에서 다시 열려면 지금 편집 중인 티어표를 저장해 주세요."));
+      showAlert(t("로그인 전 초안은 기기에 남아 있어요."), t("계정에서 다시 열려면 지금 편집 중인 티어표를 저장해 주세요."));
     });
   }, [memberScope, transfer]);
   return transfer;
@@ -30,7 +31,7 @@ export async function finishTransfer(memberScope?: string, transfer?: GuestTrans
     await drafts.complete(memberScope, transfer);
   } catch {
     const t = getTranslator(getClientLocale());
-    Alert.alert(t("기기 초안을 삭제하지 못했어요."), t("로그인 전에 작성한 초안이 이 기기에 남아 있을 수 있어요."));
+    showAlert(t("기기 초안을 삭제하지 못했어요."), t("로그인 전에 작성한 초안이 이 기기에 남아 있을 수 있어요."));
   }
 }
 
@@ -94,14 +95,14 @@ export function GuestDraftDirectory({ scope, disabled, onOpen }: {
       setDraft(null);
       setFailed(false);
     } catch {
-      Alert.alert(t("기기 초안을 지우지 못했어요."), t("다시 시도해 주세요."));
+      showAlert(t("기기 초안을 지우지 못했어요."), t("다시 시도해 주세요."));
     } finally {
       setRemoving(false);
     }
   }
 
   function confirmDiscard() {
-    Alert.alert(t("기기의 티어표 초안을 삭제할까요?"), t("관람 기록과 별점은 그대로 남아요."), [
+    showAlert(t("기기의 티어표 초안을 삭제할까요?"), t("관람 기록과 별점은 그대로 남아요."), [
       { text: t("취소"), style: "cancel" },
       { text: t("초안 삭제"), style: "destructive", onPress: () => void discard() },
     ]);
@@ -173,10 +174,10 @@ export function useGuestDraft(scope: string | undefined, draft: BoardDraft) {
       } catch {
         leaving.current = false;
         setFailed(true);
-        Alert.alert(keep ? t("기기 초안을 저장하지 못했어요.") : t("기기 초안을 지우지 못했어요."), t("작성한 내용은 편집기에 남아 있어요."));
+        showAlert(keep ? t("기기 초안을 저장하지 못했어요.") : t("기기 초안을 지우지 못했어요."), t("작성한 내용은 편집기에 남아 있어요."));
       }
     }
-    Alert.alert(t("티어표 편집을 마칠까요?"), t("이 기기에 초안을 보관하면 나중에 이어서 편집할 수 있어요."), [
+    showAlert(t("티어표 편집을 마칠까요?"), t("이 기기에 초안을 보관하면 나중에 이어서 편집할 수 있어요."), [
       { text: t("계속 편집"), style: "cancel" },
       { text: t("초안 삭제"), style: "destructive", onPress: () => void finish(false) },
       { text: t("초안 보관"), onPress: () => void finish(true) },
@@ -189,7 +190,7 @@ export function useGuestDraft(scope: string | undefined, draft: BoardDraft) {
       await drafts.write(scope, draft, transferId);
     } catch {
       setFailed(true);
-      Alert.alert(t("기기에 초안을 보관하지 못했어요."), t("계정을 연결하기 전에 저장 공간을 확인하고 다시 시도해 주세요."));
+      showAlert(t("기기에 초안을 보관하지 못했어요."), t("계정을 연결하기 전에 저장 공간을 확인하고 다시 시도해 주세요."));
       return;
     }
     loginTransfers.set(draft, { scope, transferId });

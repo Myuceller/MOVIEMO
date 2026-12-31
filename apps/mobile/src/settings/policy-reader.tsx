@@ -1,12 +1,13 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useRef, useState } from "react";
-import { Alert, type LayoutChangeEvent, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type LayoutChangeEvent, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getPrivacyDocument, getTermsDocument } from "@moviemo/domain/policies";
 import { buildSupportMailto, supportTopics } from "@moviemo/domain/support";
 import { createThemedStyles } from "../appearance";
 import { serverOrigin } from "../server-origin";
+import { AlertHost, showAlert } from "../app-alert";
 
 export type DocumentName = "terms" | "privacy" | "support";
 type Page = { name: DocumentName; section?: string };
@@ -73,9 +74,9 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
       setHistory([...history, { name, section }]);
     } else if (path === "/account/delete") {
       if (onWithdraw) onWithdraw();
-      else Alert.alert(t("회원 탈퇴"), t("계정 연결 후 설정에서 회원 탈퇴를 선택하세요. 계정에 접근하기 어렵다면 문의·신고에서 계정 문의를 이용해 주세요."));
+      else showAlert(t("회원 탈퇴"), t("계정 연결 후 설정에서 회원 탈퇴를 선택하세요. 계정에 접근하기 어렵다면 문의·신고에서 계정 문의를 이용해 주세요."));
     } else if (href.startsWith("https://") || href.startsWith("mailto:")) {
-      Linking.openURL(href).catch(() => Alert.alert(t("링크를 열 수 없어요"), operator));
+      Linking.openURL(href).catch(() => showAlert(t("링크를 열 수 없어요"), operator));
     }
   }
 
@@ -147,6 +148,7 @@ export function PolicyReader({ document, initialSection, onClose, onWithdraw }: 
           )}
         </ScrollView>
       </SafeAreaView>
+      <AlertHost />
     </Modal>
   );
 }
