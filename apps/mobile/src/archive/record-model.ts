@@ -2,17 +2,6 @@ import { getTranslator } from "@moviemo/i18n";
 import { getClientLocale } from "@moviemo/i18n/store";
 import { ratingToTier, themes } from "@moviemo/domain";
 import type { ArchiveLog } from "@moviemo/types";
-import type { ArchiveStore } from "./store";
-
-export function isFirstGuestRecord(
-  user: { is_anonymous?: boolean } | undefined,
-  beforeSave: ReturnType<ArchiveStore["getSnapshot"]>,
-) {
-  if (!user?.is_anonymous || beforeSave.revision === null) return false;
-  // 발견 화면에서는 logs에 선택한 영화의 기록만 들어간다. 별점이 없는 관람도 한 편으로 센다.
-  const watchedCount = beforeSave.overview?.watchedRatings.length ?? beforeSave.archive.logs.length;
-  return watchedCount === 0;
-}
 
 export function recordForSave(draft: ArchiveLog, original: ArchiveLog | undefined, now = new Date()) {
   return { ...draft, createdAt: original?.createdAt ?? now.toISOString() };

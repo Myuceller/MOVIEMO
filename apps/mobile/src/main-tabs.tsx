@@ -84,9 +84,10 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
       <WorkspaceHeader account={account} saving={saving} printing={tab === "print"} spotlight={tab === "themes"}
         onHome={() => setTab("discover")} onPrint={() => setTab("print")}
         onSearch={account.hasSession ? () => setSearchVisible(open => !open) : search}
-        onProfile={() => {
+        onAccount={() => {
           setSearchVisible(false);
-          navigation.push("Profile");
+          if (account.hasSession) navigation.push("Profile");
+          else navigation.push("Settings");
         }} />
       {account.hasSession && <DeviceBackupNotice />}
       <SafeAreaView style={styles.full} edges={["bottom"]}>

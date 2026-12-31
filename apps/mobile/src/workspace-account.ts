@@ -3,9 +3,11 @@ import type { Session } from "@supabase/supabase-js";
 interface WorkspaceAuth {
   loading: boolean;
   session: Session | null;
+  sessionFailed?: boolean;
 }
 
-export function getWorkspaceAccountAction({ loading, session }: WorkspaceAuth) {
+export function getWorkspaceAccountAction({ loading, session, sessionFailed }: WorkspaceAuth) {
   if (loading) return "loading";
-  return session ? "profile" : "connect";
+  if (session) return "profile";
+  return sessionFailed ? "retry" : "settings";
 }
