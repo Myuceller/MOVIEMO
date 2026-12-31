@@ -21,7 +21,7 @@ import { DiaryCalendar } from "./calendar";
 import { calendarCoverScope, createCalendarCoverStore, dayCover, type CalendarCovers } from "./calendar-covers";
 import { LoadNotice, useUiStyles } from "./components";
 import { ArchivePoster } from "./archive-poster";
-import { indexLogs, seoulDate } from "./model";
+import { indexLogs } from "./model";
 import { GuideTarget, useGuideScroll } from "../onboarding";
 
 const coverStore = createCalendarCoverStore(createArchiveStorage);
@@ -124,13 +124,7 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={ready && loading} onRefresh={refresh} />}
       >
-        <ArchiveHeading title={t("일지")}>
-          <FeedbackButton accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
-            onPress={() => setSelection({ day: seoulDate(), pickingMovie: true })}>
-            <Ionicons name="add" size={18} color={colors.onAction} />
-            <Text style={styles.addText}>{t("관람 기록")}</Text>
-          </FeedbackButton>
-        </ArchiveHeading>
+        <ArchiveHeading title={t("일지")} />
         <View style={styles.paper} onLayout={guide.onTargetLayout}>
           <DiaryCalendar month={month} onMonth={onMonth}
             onDay={day => setSelection({ day, pickingMovie: false })}
@@ -167,12 +161,6 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
   content: { width: "100%", alignSelf: "center", maxWidth: 580, paddingHorizontal: 17, paddingBottom: 108 },
-  add: {
-    alignSelf: "flex-start", backgroundColor: colors.action, minHeight: 48, paddingHorizontal: 22, marginTop: 20,
-    borderRadius: 24, flexDirection: "row", gap: 8, alignItems: "center",
-  },
-  addText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
-  disabled: { opacity: 0.5 },
   paper: { backgroundColor: colors.background },
   guideArea: { position: "absolute", top: 0, left: 0, right: 0, height: 300 },
   dayPoster: { width: "100%", height: "100%", aspectRatio: undefined, borderRadius: 0 },

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FilmLog } from "@moviemo/domain";
 import type { Movie } from "@moviemo/types";
-import { monthlyPreview } from "../src/discovery-model";
 import { fetchFilmography, searchMembersAndMovies } from "../src/member-search-api";
 import { loadCrewWorks, loadMovieDetail, loadMovies } from "../src/movie-data";
 
@@ -12,24 +10,6 @@ function movie(id: string): Movie {
     rating: 4, genres: ["드라마"], source: "tmdb", description: "",
   };
 }
-
-function viewing(movieId: string, watchedOn: string, score = 4): FilmLog {
-  return {
-    movieId, watchedOn, id: movieId + watchedOn, rating: score, themes: { visual: score },
-    createdAt: watchedOn, spoiler: false, review: "", userId: "local",
-  };
-}
-
-test("이달의 장면은 재관람을 횟수에 포함하고 포스터는 중복 없이 관람일순으로 네 장만 보여준다", () => {
-  const logs = [
-    viewing("1", "2026-12-22"), viewing("1", "2026-12-01"), viewing("2", "2026-12-24"),
-    viewing("1", "2027-01-03"), viewing("3", "2026-11-30"), viewing("4", "2026-12-05"),
-    viewing("5", "2026-12-11"), viewing("6", "2026-12-02"), viewing("2", ""),
-  ];
-  const preview = monthlyPreview(logs, ["1", "2", "3", "4", "5", "6"].map(movie), "2026-12");
-  assert.equal(preview.count, 6);
-  assert.deepEqual(preview.posters.map(item => item.id), ["2", "1", "5", "4"]);
-});
 
 test("두 화면이 같은 영화를 동시에 요청해도 한 번만 조회하고 한쪽을 닫아도 다른 화면은 결과를 받는다", async context => {
   let complete!: (value: Response) => void;

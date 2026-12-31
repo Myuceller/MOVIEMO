@@ -1,5 +1,4 @@
 import { useI18n } from "@moviemo/i18n/client";
-import { formatMonth } from "./language-preference";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { FeedbackButton } from "./press-feedback";
@@ -8,8 +7,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { MIN_RATED } from "@moviemo/domain/taste-insights";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { useArchive } from "./archive";
-import { Poster } from "./archive/components";
-import { seoulDate } from "./archive/model";
 import { buildHeroData } from "./hero-data";
 import { InteractiveFigure } from "./figure/interactive-figure";
 import { TasteDeck } from "./taste-deck";
@@ -23,7 +20,6 @@ interface HeroProps {
   width: number;
   onDrag: (dragging: boolean) => void;
   onSearch: () => void;
-  onDiary: () => void;
   onTaste: (insightId?: string, card?: TasteCardBounds) => void;
   onFigureLayout: (bottom: number) => void;
 }
@@ -39,19 +35,18 @@ function useSpeech(ratedCount: number, hasCards: boolean) {
   return { text, action: t("눌러서 내 기록 보기") };
 }
 
-export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, onSearch, onDiary, onTaste, onFigureLayout }: HeroProps) {
+export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, onSearch, onTaste, onFigureLayout }: HeroProps) {
   const { t, locale } = useI18n();
   const styles = useStyles();
   const { colors, isDark } = useAppearance();
-  const { archive, origin, overview } = useArchive();
+  const { archive, overview } = useArchive();
   const [deckOpen, setDeckOpen] = useState(false);
   const [seenBubble, setSeenBubble] = useState("");
-  const month = seoulDate().slice(0, 7);
   const hero = useMemo(
-    () => buildHeroData(overview?.hero, archive, taste, month, locale),
-    [overview, archive, taste, month, locale],
+    () => buildHeroData(overview?.hero, archive, taste, locale),
+    [overview, archive, taste, locale],
   );
-  const { ratedCount, cards, monthlyCount, monthPosters } = hero;
+  const { ratedCount, cards } = hero;
   const hasCards = cards.length > 0;
   const bubble = useSpeech(ratedCount, hasCards);
   const canRecommend = cards.some(card => card.id === "rank" || card.id === "like");
@@ -158,24 +153,12 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
         <Ionicons name="add" size={23} color={colors.onAction} />
         <Text style={styles.primaryText}>{t("영화 기록하기")}</Text>
       </FeedbackButton>
-      <FeedbackButton style={styles.month} onPress={onDiary} accessibilityRole="button">
-        <Text style={styles.monthTitle}>
-          {t("{month}의 장면", { month: formatMonth(month, locale) })}{"  "}
-          <Text style={styles.monthCount}>{t("{count}회", { count: monthlyCount })}</Text>
-        </Text>
-        {monthPosters.length > 0 && (
-          <View style={styles.posters}>
-            {monthPosters.map(movie => <Poster key={movie.id} movie={movie} origin={origin} style={styles.thumbnail} />)}
-          </View>
-        )}
-        <Ionicons name="arrow-forward" size={17} color={colors.secondary} />
-      </FeedbackButton>
     </View>
   );
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  hero: { paddingTop: 20, paddingBottom: 10 },
+  hero: { paddingTop: 20, paddingBottom: 24 },
   eyebrow: { color: colors.muted, fontWeight: "600", fontSize: 17, marginBottom: 4 },
   headline: { fontSize: 27, lineHeight: 34, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 14 },
   accent: { color: colors.accent, fontWeight: "800" },
@@ -204,9 +187,4 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
     backgroundColor: colors.action, minHeight: 56, borderRadius: 32,
   },
   primaryText: { fontSize: 19, fontWeight: "700", color: colors.onAction },
-  month: { alignItems: "center", justifyContent: "center", flexDirection: "row", flexWrap: "wrap", gap: 10, minHeight: 44, marginTop: 6 },
-  monthTitle: { color: colors.secondary, fontSize: 16 },
-  monthCount: { fontWeight: "700", color: colors.text },
-  posters: { flexDirection: "row", paddingLeft: 4 },
-  thumbnail: { width: 22, height: 31, borderWidth: 2, borderColor: colors.background, marginLeft: -4, borderRadius: 4 },
 }));

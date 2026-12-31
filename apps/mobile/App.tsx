@@ -82,14 +82,18 @@ function AccountScreen({ route, navigation }: AccountScreenProps) {
   const { origin } = useArchive(route.name === "Profile" ? "full" : "current");
   const props = {
     origin,
-    onSettings: () => navigation.push("Settings"),
     onMovie: (id: string) => navigation.push("Movie", { id }),
     onOpenList: (id: string) => navigation.push("Lists", { kind: "lists", id }),
     onOpenTier: (id: string) => navigation.push("Lists", { kind: "tier-lists", id }),
   };
   if (route.name === "Profile") {
-    return <ProfileScreen {...props} onCollection={(collectionFilter = "all") =>
-      navigation.popTo("Home", { tab: "collection", collectionFilter })} />;
+    return (
+      <ProfileScreen
+        {...props}
+        onSettings={() => navigation.push("Settings")}
+        onCollection={(collectionFilter = "all") => navigation.popTo("Home", { tab: "collection", collectionFilter })}
+      />
+    );
   }
   if (route.name === "MemberProfile") {
     return <MemberProfileScreen {...props} profileId={route.params.id} />;

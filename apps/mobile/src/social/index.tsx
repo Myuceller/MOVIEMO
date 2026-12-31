@@ -118,20 +118,16 @@ export function GroupScreen(props: SocialScreenProps & { groupId: string; shared
 }
 
 type FriendsTab = "friends" | "groups";
-interface FriendsHomeProps {
-  profile?: OwnProfile;
-  onSettings: () => void;
-}
 
-export function FriendsScreen(props: SocialScreenProps & FriendsHomeProps) {
+export function FriendsScreen(props: SocialScreenProps) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome profile={props.profile} onSettings={props.onSettings} />
+      <FriendsHome />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ onSettings, profile }: FriendsHomeProps) {
+function FriendsHome() {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
@@ -147,10 +143,7 @@ function FriendsHome({ onSettings, profile }: FriendsHomeProps) {
 
   return (
     <Page key={tab} floatingMenu onRefresh={userId ? refresh : undefined}>
-      <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구")}</Text>
-        <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />
-      </View>
+      <Text accessibilityRole="header" style={styles.heading}>{t("친구")}</Text>
       <GuideTarget step="friends">
         {userId ? (
           <SectionTabs<FriendsTab>
@@ -178,7 +171,6 @@ function FriendsHome({ onSettings, profile }: FriendsHomeProps) {
       )}
       {userId && tab === "friends" && (
         <FriendDirectory
-          profile={profile}
           onProfile={openProfile}
           onChange={refresh}
           onOpenGroups={() => setTab("groups")}

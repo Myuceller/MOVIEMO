@@ -1,31 +1,13 @@
 import { getTranslator, type Locale } from "@moviemo/i18n";
 import { getRegionName } from "@moviemo/i18n/region";
 import type { TasteInsight } from "@moviemo/domain/taste-insights";
-import type { ArchiveLog, DiscoveryList, DiscoveryOverview, Movie } from "@moviemo/types";
+import type { DiscoveryList, DiscoveryOverview } from "@moviemo/types";
 
 export function getCatalogReleaseLabel(region: string, locale: Locale) {
   const t = getTranslator(locale);
   if (region === "auto") return t("내 지역 공개작");
   if (region === "KR") return t("국내 공개작");
   return t("{region} 공개작", { region: getRegionName(region, locale) });
-}
-
-// 이달의 관람 횟수는 재관람을 포함하고, 포스터는 영화마다 이번 달 마지막 입력 한 장만 쓴다.
-export function monthlyPreview(logs: ArchiveLog[], catalog: Movie[], month: string) {
-  const latest = new Map<string, ArchiveLog>();
-  let count = 0;
-  for (const log of logs) {
-    if (!log.watchedOn.startsWith(month)) continue;
-    count++;
-    const previous = latest.get(log.movieId);
-    if (!previous || previous.createdAt <= log.createdAt) latest.set(log.movieId, log);
-  }
-  const movies = new Map(catalog.map(movie => [movie.id, movie]));
-  const posters = [...latest.values()]
-    .sort((left, right) => right.watchedOn.localeCompare(left.watchedOn))
-    .flatMap(log => movies.get(log.movieId) ?? [])
-    .slice(0, 4);
-  return { count, posters };
 }
 
 // 웹 피규어의 짧은 카드에는 수치 위주로, 전체 설명은 상세 화면에 표시한다.

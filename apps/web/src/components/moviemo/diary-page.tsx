@@ -1,12 +1,11 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { formatMonth } from "./date-labels";
-import { ChevronLeft, ChevronRight, ImageDown, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageDown } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./moviemo.module.css";
 
 type DiaryActions = {
   recordCount: number;
-  addRecord: () => void;
   shiftMonth: (offset: number) => void;
   showCurrentMonth: () => void;
   saveCalendar: () => void;
@@ -23,12 +22,7 @@ export function DiaryPage({ month, actions, children }: {
   return (
     <section className={styles.pageSection} aria-busy={!actions}>
       <div className={styles.pageHeading}>
-        <div>
-          <h1>{t("일지")}</h1>
-        </div>
-        <button className={styles.blackButton} disabled={!actions} onClick={actions?.addRecord}>
-          <Plus size={17} />{t("관람 기록")}
-        </button>
+        <h1>{t("일지")}</h1>
       </div>
       <div className={styles.calendarHeading}>
         <div className={styles.monthTitle}>

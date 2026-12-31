@@ -1,16 +1,14 @@
-import { getTranslator, type Locale } from "@moviemo/i18n";
+import type { Locale } from "@moviemo/i18n";
 import type { ArchiveLog, Movie, PersonalArchive } from "@moviemo/types";
 import type { TasteInsight } from "@moviemo/domain/taste-insights";
 import type { ArchiveOverview } from "./archive/overview";
-import { figureCard, monthlyPreview } from "./discovery-model";
+import { figureCard } from "./discovery-model";
 
 type HeroSummary = ArchiveOverview["hero"];
 export interface HeroData {
   cards: (HeroSummary["cards"][number] & { id: string })[];
   ratedCount: number;
   ratedFilms: NonNullable<HeroSummary["ratedFilms"]>;
-  monthlyCount: number;
-  monthPosters: Pick<Movie, "id" | "poster" | "title">[];
 }
 
 function recentRatings(latest: ArchiveLog[], catalog: Movie[]) {
@@ -30,12 +28,10 @@ export function buildHeroData(
   summary: HeroSummary | undefined,
   archive: PersonalArchive,
   taste: { latest: ArchiveLog[]; insights: TasteInsight[]; ratedCount: number },
-  month: string,
   locale: Locale = "ko",
 ): HeroData {
   // 요약을 보는 동안 기기에 남은 다른 기록과 서버의 카드를 섞지 않는다.
   if (summary) {
-    const t = getTranslator(locale);
     const cards = locale === "en" && summary.englishCards ? summary.englishCards : summary.cards;
     return {
       cards: cards.flatMap((card, index) => {
@@ -44,16 +40,11 @@ export function buildHeroData(
       }),
       ratedCount: summary.ratedCount,
       ratedFilms: summary.ratedFilms ?? [],
-      monthlyCount: summary.monthlyCount,
-      monthPosters: summary.monthPosters.map(movie => ({ ...movie, title: t("영화 포스터") })),
     };
   }
-  const preview = monthlyPreview(archive.logs, archive.catalog, month);
   return {
     cards: taste.insights.map(insight => ({ id: insight.id, label: insight.label, ...figureCard(insight, locale) })),
     ratedCount: taste.ratedCount,
     ratedFilms: taste.insights.length ? [] : recentRatings(taste.latest, archive.catalog),
-    monthlyCount: preview.count,
-    monthPosters: preview.posters,
   };
 }
