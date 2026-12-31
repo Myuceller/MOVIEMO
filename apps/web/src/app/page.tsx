@@ -15,6 +15,11 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: t(homeTitle) },
     description: t(homeDescription),
     alternates: { canonical: `${siteUrl}/` },
+    verification: {
+      other: {
+        "naver-site-verification": "f09bb55c6cf27ed8152e45f3dc7c69a863544178",
+      },
+    },
     ...brandMetadata(locale, "/"),
   };
 }
