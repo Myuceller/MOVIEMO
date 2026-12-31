@@ -10,6 +10,7 @@ import type { DatabasePool } from "../src/server/db/pool";
 import { createPublicReader } from "../src/server/social/public-repository";
 import { getSupabaseAuth } from "../src/server/supabase/auth";
 import type { PublicSocial } from "../src/types/public-social";
+import type { SearchResponse } from "../src/types/search";
 
 async function createFeedDatabase(t: TestContext) {
   const database = new PGlite();
@@ -65,7 +66,50 @@ function useFeedApi(t: TestContext, pool: DatabasePool) {
   }));
 }
 
-test("회원 검색은 로그인해야 하며 공개 기록과 개별 공개 프로필은 비회원도 읽을 수 있다", async t => {
+test("비회원 통합검색은 전체 공개 프로필만 페이지별로 반환하고 공개 범위 변경과 운영 제한을 적용한다", async t => {
+  const { database, pool } = await createFeedDatabase(t);
+  useFeedApi(t, pool);
+  await addProfile(database, "visible", "관객 A");
+  await addProfile(database, "private", "관객 B");
+  await addProfile(database, "friends", "관객 C");
+  await addProfile(database, "restricted", "관객 D");
+  await addTimedRecords(database, "visible", 1, "2026-01-01T00:00:00Z");
+  await database.exec(`
+    UPDATE moviemo.viewing_logs SET rating_tenths = 40, review = '기록';
+    UPDATE moviemo.profiles SET share_ratings = false, share_reviews = true WHERE user_id = 'visible';
+    UPDATE moviemo.profiles SET collection_visibility = 'private' WHERE user_id = 'private';
+    UPDATE moviemo.profiles SET collection_visibility = 'friends' WHERE user_id = 'friends';
+    INSERT INTO moviemo.contribution_restrictions VALUES (gen_random_uuid(), 'restricted', now() + interval '1 day');
+  `);
+  async function searchPage(page: number) {
+    const response = await search(new Request(`http://localhost/api/search?category=user&q=관객&page=${page}`));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Vary"), "Authorization");
+    const result: SearchResponse = await response.json();
+    assert.ok(result.users && !result.users.error);
+    return result.users;
+  }
+
+  const first = await searchPage(1);
+  assert.deepEqual(first.items.map(profile => profile.id), ["visible"]);
+  assert.equal(first.items[0].ratedCount, null);
+  assert.equal(first.items[0].reviewCount, 1);
+  assert.equal("friendCount" in first.items[0], false);
+  assert.equal("friendship" in first.items[0], false);
+  assert.equal(first.hasNext, false);
+  await database.exec("UPDATE moviemo.profiles SET collection_visibility = 'private' WHERE user_id = 'visible'");
+  assert.deepEqual((await searchPage(1)).items, []);
+
+  for (let index = 10; index <= 20; index++) {
+    await addProfile(database, `user-${index}`, `관객 ${index}`);
+  }
+  assert.equal((await searchPage(1)).hasNext, true);
+  const last = await searchPage(2);
+  assert.deepEqual(last.items.map(profile => profile.id), ["user-20"]);
+  assert.equal(last.hasNext, false);
+});
+
+test("피드의 닉네임 필터는 인증이 필요하며 공개 기록과 개별 공개 프로필은 비회원도 읽을 수 있다", async t => {
   const { database, pool } = await createFeedDatabase(t);
   await addProfile(database, "author", "영화 모임");
   await addProfile(database, "other", "다른 관객");
@@ -87,7 +131,6 @@ test("회원 검색은 로그인해야 하며 공개 기록과 개별 공개 프
   const filters = new URLSearchParams({ q: "모임" });
   assert.equal((await requestFeed(filters)).status, 401);
   assert.equal((await requestFeed(new URLSearchParams({ q: "모임", profile: "author" }))).status, 401);
-  assert.equal((await search(new Request("http://localhost/api/search?category=user&q=author"))).status, 401);
   assert.equal((await readSocial(new Request("http://localhost/api/social?tab=discover&q=author"))).status, 401);
   assert.equal(connect.mock.callCount(), 0);
 
@@ -115,6 +158,19 @@ test("회원 검색은 로그인해야 하며 공개 기록과 개별 공개 프
   assert.equal(connect.mock.callCount(), beforeGuestRequests);
   const nextPage: PublicSocial = await (await requestFeed(filters, "member")).json();
   assert.deepEqual(nextPage.records.map(record => record.id), ["1"]);
+
+  const searchUrl = "http://localhost/api/search?category=user&q=모임";
+  async function searchAsMember() {
+    const response = await search(new Request(searchUrl, { headers: { Authorization: "Bearer member" } }));
+    const result: SearchResponse = await response.json();
+    assert.ok(result.users && !result.users.error);
+    return result.users.items.map(profile => profile.id);
+  }
+  assert.deepEqual(await searchAsMember(), ["author"]);
+  await database.exec("INSERT INTO moviemo.member_blocks (blocker_id, blocked_id) VALUES ('author', 'viewer')");
+  assert.deepEqual(await searchAsMember(), []);
+  const publicResults: SearchResponse = await (await search(new Request(searchUrl))).json();
+  assert.deepEqual(publicResults.users?.items.map(profile => profile.id), ["author"]);
 });
 
 test("새 기록이 끼거나 경계 기록이 삭제되어도 다음 페이지는 작성 시각·회원·기록 ID 순서를 이어간다", async t => {

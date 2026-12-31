@@ -92,6 +92,7 @@ test("감독과 시상 부문은 각자 대표 주소와 제목을 갖고 회원
 test("사이트맵에는 공개 고정 목록과 중복 없는 영화 상세 주소를 포함한다", () => {
   assert.equal(robots().sitemap, `${siteUrl}/sitemap.xml`);
   const urls = sitemap().map(entry => entry.url);
+  assert.ok(!urls.includes(siteUrl + "/community"));
   const movieUrls = curatedLists.flatMap(list =>
     list.items.map(({ movie }) => `${siteUrl}/movies/${parseMovieId(movie.id)}`),
   );
@@ -99,8 +100,8 @@ test("사이트맵에는 공개 고정 목록과 중복 없는 영화 상세 주
   const listUrls = curatedLists.map(list =>
     siteUrl + (list.kind === "director" ? "/directors/" : "/awards/") + list.id,
   );
-  assert.deepEqual(new Set(urls), new Set([siteUrl + "/", siteUrl + "/films", siteUrl + "/community", ...listUrls, ...movieUrls]));
-  for (const path of ["/", "/films", "/community", "/movies/496243"]) {
+  assert.deepEqual(new Set(urls), new Set([siteUrl + "/", siteUrl + "/films", ...listUrls, ...movieUrls]));
+  for (const path of ["/", "/films", "/movies/496243"]) {
     assert.ok(urls.includes(siteUrl + path));
   }
   for (const url of urls) {
@@ -108,7 +109,7 @@ test("사이트맵에는 공개 고정 목록과 중복 없는 영화 상세 주
     assert.equal(origin, siteUrl);
     assert.equal(search, "");
     assert.equal(hash, "");
-    assert.match(pathname, /^\/(films|community|movies\/[1-9]\d*|(?:directors|awards)\/[a-z0-9-]+)?$/);
+    assert.match(pathname, /^\/(films|movies\/[1-9]\d*|(?:directors|awards)\/[a-z0-9-]+)?$/);
   }
 });
 

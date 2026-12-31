@@ -211,7 +211,7 @@ export function RecordDialog(props: RecordDialogProps | PendingRecordProps) {
       )}
       {movie.source === "tmdb" && <MovieWatchAvailability key={movie.id} movieId={movie.id} title={movie.title} />}
       {readOnly ? (
-        <div className={styles.guestNotice}>
+        <div className={styles.recordLogin}>
           <p>{t("이 영화에 대한 별점과 감상을 남겨보세요.")}</p>
           <button className={styles.blackButton} onClick={onLogin}>{t("로그인하고 기록하기")}</button>
         </div>

@@ -9,7 +9,7 @@
   .recordPreview .record + .record { display: none; }
 }
 .feedActions { display: grid; justify-items: end; gap: 4px; flex: none; }
-.feedActions .feedAction, .friendLinks a {
+.feedActions .feedAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,8 +19,6 @@
   text-decoration: none;
   text-align: center;
   word-break: keep-all;
-}
-.feedActions .feedAction {
   min-width: 9.5em;
   padding: 8px 16px;
   border: none;
@@ -28,9 +26,6 @@
   background: var(--ink);
   color: var(--on-ink);
 }
-.friendLinks { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.friendLinks a { color: inherit; font-size: 13px; }
-.friendLinks a:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   .heading:has(.feedActions) { align-items: flex-start; flex-direction: column; }
   .feedActions { justify-items: start; max-width: 100%; }

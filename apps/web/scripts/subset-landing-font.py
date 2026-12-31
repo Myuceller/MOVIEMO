@@ -35,9 +35,10 @@ ENTRY_SOURCES = [
     "src/components/auth/login-screen.tsx",
     "src/components/profile/settings-session.tsx",
     "src/components/moviemo/workspace-shell.tsx",
+    "src/components/moviemo/guest-friends.tsx",
     "src/components/moviemo/workspace-navigation.ts",
-    "src/components/public/public-community.tsx",
-    "src/components/public/public-community-skeleton.tsx",
+    "src/components/public/public-profile-records.tsx",
+    "src/components/public/public-profile-records-skeleton.tsx",
     "src/components/moviemo/recommendation-heading.tsx",
     "src/components/moviemo/recommendation-layout.tsx",
 ]
@@ -68,7 +69,7 @@ LANDING_SOURCES = [
     *PUBLIC_SOURCES,
     "src/app/page.tsx",
     "src/components/public/scene-preview.tsx",
-    "src/components/public/public-community.tsx",
+    "src/components/public/public-profile-records.tsx",
 ]
 POLICY_SOURCES = [
     *PUBLIC_SOURCES,

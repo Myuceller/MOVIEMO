@@ -52,7 +52,9 @@ button.row:hover { background:var(--soft); }
   .panel { transform-origin:top right; animation:openSearch .18s ease-out; }
 }
 @keyframes openSearch { from { opacity:0; transform:translateY(-8px) scale(.98); } }
-@media(max-width:600px) { .panel { right:-52px; width:calc(100vw - 40px); }.form input { font-size:16px; }.results { max-height:60svh; } }
+@media(max-width:600px) { .panel { width:calc(100vw - 40px); }.form input { font-size:16px; }.results { max-height:60svh; } }
 @media(max-width:900px) {
+  /* 로그인 버튼과 프로필 너비에 관계없이 헤더 오른쪽 끝에 맞춘다. */
+  .root { position:static; }
   .panel { max-height:calc(100dvh - 168px - env(safe-area-inset-bottom)); }
 }

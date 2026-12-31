@@ -74,9 +74,6 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
       }
     }
     if (url.origin !== origin) return request.abort("blockedbyclient");
-    if (url.pathname === "/api/public/social" && method === "GET") {
-      return json({ profiles: [], records: [], page: 1, hasNext: false, nextCursor: null });
-    }
     if (url.pathname === "/api/movies" && method === "GET" && !request.headers().authorization) {
       return json({ data: [], pagination: { page: 1, totalPages: 1, totalResults: 0 } });
     }
@@ -94,7 +91,7 @@ export async function checkDeferredWorkspaceAuth(browser, base, viewport) {
   }
 
   try {
-    const friends = await openGuestTab(context, viewport, "friends", ".public-community > p", intercept);
+    const friends = await openGuestTab(context, viewport, "friends", "main:not([aria-busy]) #guest-friends-title", intercept);
     const prompt = 'main header + button[type="button"]';
     const themes = await openGuestTab(context, viewport, "themes", prompt, intercept);
     const { page } = themes;

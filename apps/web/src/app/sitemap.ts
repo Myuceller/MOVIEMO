@@ -16,7 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
 
   const paths = [
-    "/", "/films", "/community",
+    "/", "/films",
     ...curatedLists.map(list => curatedListPath(list.kind, list.id)),
     ...Array.from(movieIds, id => `/movies/${id}`),
   ];

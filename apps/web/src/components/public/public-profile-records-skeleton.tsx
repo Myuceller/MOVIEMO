@@ -9,21 +9,18 @@ import styles from "@/components/social/friends-tab.module.css";
 
 const recordHref = "/app?compose=1#discover";
 
-interface PublicFeedHeadingProps {
-  groupHash?: string;
-  onRecord?: () => void;
+interface ProfileRecordsHeadingProps {
   profileName?: string;
   viewerId?: string;
   checkingViewer?: boolean;
 }
 
-export function PublicFeedHeading({ profileName, viewerId, checkingViewer, groupHash, onRecord }: PublicFeedHeadingProps) {
+export function ProfileRecordsHeading({ profileName, viewerId, checkingViewer }: ProfileRecordsHeadingProps) {
   const { t } = useI18n();
   return (
     <div className={styles.heading}>
       <div>
-        <h1 id="public-records-title">{profileName ? t("{profileName}님의 기록", { profileName }) : t("공개 기록")}</h1>
-        <p>{t("공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.")}</p>
+        <h1 id="public-records-title">{profileName ? t("{profileName}님의 기록", { profileName }) : t("회원 프로필")}</h1>
       </div>
       <div className={styles.feedActions}>
         {checkingViewer && (
@@ -31,21 +28,10 @@ export function PublicFeedHeading({ profileName, viewerId, checkingViewer, group
             <TextPlaceholder width="9em" />
           </span>
         )}
-        {!checkingViewer && onRecord && (
-          <button className={styles.feedAction} type="button" onClick={onRecord}>
-            {t("로그인하고 기록 남기기 ↗")}
-          </button>
-        )}
-        {!checkingViewer && !onRecord && (
+        {!checkingViewer && (
           <Link className={styles.feedAction} href={viewerId ? recordHref : loginHref(recordHref)} prefetch={false}>
             {viewerId ? t("기록 남기기 ↗") : t("로그인하고 기록 남기기 ↗")}
           </Link>
-        )}
-        {groupHash && !viewerId && (
-          <div className={styles.friendLinks}>
-            <Link href={loginHref("/app#friends")} prefetch={false}>{t("로그인하고 친구 찾기")}</Link>
-            <Link href={loginHref(`/app${groupHash}`)} prefetch={false}>{t("로그인하고 그룹 참여")}</Link>
-          </div>
         )}
       </div>
     </div>
@@ -75,12 +61,12 @@ export function PublicRecordsSkeleton({
   );
 }
 
-export function PublicCommunitySkeleton({ profileId, groupHash }: { profileId?: string; groupHash?: string }) {
+export function PublicProfileSkeleton() {
   const { t } = useI18n();
   return (
-    <section className={`${styles.page} public-community`} aria-labelledby="public-records-title">
-      <PublicFeedHeading checkingViewer groupHash={groupHash} />
-      <PublicRecordsSkeleton label={t("공개 범위를 확인하는 중")} showProfileActions={!!profileId} />
+    <section className={`${styles.page} public-profile-records`} aria-labelledby="public-records-title">
+      <ProfileRecordsHeading checkingViewer />
+      <PublicRecordsSkeleton label={t("공개 범위를 확인하는 중")} showProfileActions />
     </section>
   );
 }

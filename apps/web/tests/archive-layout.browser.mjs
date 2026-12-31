@@ -7,7 +7,7 @@ function isNextChunkScript(request) {
   return pathname.startsWith("/_next/static/chunks/") || pathname.startsWith("/_next/static/immutable/chunks/");
 }
 
-// 본문 코드가 도착하기 전에는 컬렉션의 메뉴와 비회원 안내만 표시한다.
+// 컬렉션은 로딩 중에도 메뉴 바로 아래에서 시작한다.
 export async function checkCollectionEntry(page, base) {
   const scripts = Promise.withResolvers();
   const workspaceFonts = [];
@@ -23,16 +23,16 @@ export async function checkCollectionEntry(page, base) {
   page.on("request", intercept);
   try {
     await page.goto(new URL("/app#collection", base).href, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("p[data-pending]", { visible: true });
+    await page.waitForSelector("header + main[aria-busy]");
     const initialTop = await page.$eval("main[aria-busy]", async main => {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return main.getBoundingClientRect().top;
     });
-    assert.deepEqual(workspaceFonts, [], "The initial collection notice waits to load workspace fonts");
+    assert.deepEqual(workspaceFonts, [], "The collection shell defers workspace fonts");
 
     scripts.resolve();
     const search = await page.waitForSelector('main:not([aria-busy]) input[aria-label="영화 기록 검색"]', { visible: true });
-    const readyTop = await page.$eval("main", async main => {
+    const readyTop = await page.$eval("header + main", async main => {
       await document.fonts.ready;
       return main.getBoundingClientRect().top;
     });

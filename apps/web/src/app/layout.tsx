@@ -24,11 +24,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { colorScheme: "light dark" };
 
 // Run before the theme script waits for CSS. Only the browser knows the entry tab.
-// At 520px tall the stage always uses the portrait up to 520 × 21/20 = 546px.
-// Leave larger viewports to the container query in glass-figure.module.css.
+// Only the square stage in glass-figure.module.css guarantees the portrait before layout.
 const preloadDiscoveryPortrait = `
   if (location.pathname === "/app" && (!location.hash || location.hash === "#discover")
-      && matchMedia("(max-width: 546px)").matches) {
+      && matchMedia("(max-width: 700px)").matches) {
     const portrait = document.createElement("link");
     portrait.rel = "preload";
     portrait.as = "image";
