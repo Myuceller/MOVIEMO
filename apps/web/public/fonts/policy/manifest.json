@@ -1,9 +1,9 @@
 {
   "sourceSha256": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
   "fontToolsVersion": "4.25.0",
-  "file": "policy-eaecf8c50ebf.woff2",
-  "bytes": 97048,
-  "codepoints": 514,
+  "file": "policy-efa418674866.woff2",
+  "bytes": 69636,
+  "codepoints": 346,
   "sourceFiles": [
     "src/app/layout.tsx",
     "src/components/policies/policy-links.tsx",

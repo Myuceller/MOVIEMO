@@ -5,7 +5,7 @@ import { inTransaction } from "@/server/db/transaction";
 import { ApiError } from "@/server/http/errors";
 
 // 반드시 검증한 익명 ID와 트랜잭션 전용 연결을 사용한다. 풀에 설정을 남기지 않는다.
-export async function createGuestProfile(client: DatabaseClient, userId: string) {
+async function createGuestProfile(client: DatabaseClient, userId: string) {
   await client.query("SELECT set_config('moviemo.verified_guest_id', $1, true)", [userId]);
   await client.query(
     `INSERT INTO moviemo.profiles (user_id, display_name, collection_visibility)

@@ -219,7 +219,11 @@ export function PendingAccount({ origin, member, onExit, onAccept, busy, setBusy
 
   return (
     <>
-      <Text style={styles.note}>{t("{account}으로 가입을 마친 뒤 기록을 연결할 수 있어요.", { account: member.user.email || t("인증한 계정") })}</Text>
+      <Text style={styles.note}>
+        {t("{account}으로 가입을 마치려면 필수 항목을 확인해 주세요.", {
+          account: member.user.email || t("인증한 계정"),
+        })}
+      </Text>
       <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
       <Action label={t("가입 완료")} primary disabled={busy || !hasAllAgreements(agreements)} onPress={() => onAccept(agreements)} />
       <Action label={t("가입하지 않고 나가기")} disabled={busy} onPress={onExit} />

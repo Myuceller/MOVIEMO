@@ -5,7 +5,12 @@ import {
 type SessionTokens = Pick<Session, "access_token" | "refresh_token">;
 type SessionAuth = Pick<SupabaseClient["auth"], "getSession" | "signInAnonymously" | "setSession">;
 
-type PendingMerge = {
+type SavedGuest = {
+  guestId: string;
+  tokens: SessionTokens;
+};
+
+type LegacyTransfer = {
   scope: "account";
   sourceId: string;
   targetId: string;
@@ -21,8 +26,8 @@ type GuestSessionOptions = {
   storage: SupportedStorage;
   storageKey: string;
   requireStorage: () => Promise<void>;
-  restoreTarget: (tokens: SessionTokens) => Promise<Session>;
-  onMergeAccepted?: (sourceId: string, targetId: string) => Promise<void>;
+  validateSession: (tokens: SessionTokens) => Promise<Session>;
+  onDraftTransfer?: (sourceId: string, targetId: string) => Promise<void>;
   request: typeof fetch;
 };
 
@@ -44,10 +49,24 @@ export function requiresSessionReauthentication(error: unknown) {
   ].includes(String(error.code));
 }
 
-function parsePendingMerge(value: string): PendingMerge {
-  const pending = JSON.parse(value);
-  if (!pending || typeof pending.sourceId !== "string" || typeof pending.targetId !== "string" ||
-      typeof pending.tokens?.access_token !== "string" || typeof pending.tokens.refresh_token !== "string") {
+function parseStoredSession(value: string) {
+  try {
+    const stored = JSON.parse(value);
+    const tokens = stored?.tokens;
+    if (typeof tokens?.access_token !== "string" || !tokens.access_token ||
+        typeof tokens.refresh_token !== "string" || !tokens.refresh_token) {
+      throw accountError("session_storage_unavailable");
+    }
+    return stored;
+  } catch {
+    throw accountError("session_storage_unavailable");
+  }
+}
+
+function parseLegacyTransfer(value: string): LegacyTransfer {
+  const pending = parseStoredSession(value);
+  if (typeof pending.sourceId !== "string" || !pending.sourceId ||
+      typeof pending.targetId !== "string" || !pending.targetId) {
     throw accountError("session_storage_unavailable");
   }
   if (pending.scope !== "account") throw accountError("legacy_guest_session");
@@ -62,11 +81,12 @@ export async function requireGuestSession(auth: Pick<SessionAuth, "getSession">,
 }
 
 export function createGuestSessionManager(options: GuestSessionOptions) {
-  const { auth, storage, storageKey, requireStorage, request, restoreTarget } = options;
+  const { auth, storage, storageKey, requireStorage, request, validateSession } = options;
+  const savedGuestKey = storageKey + "-saved-guest";
   const pendingKey = storageKey + "-pending-account";
   const lockName = storageKey + "-account-change";
   let opening: Promise<Session | null> | undefined;
-  let mergeLoginRequired = false;
+  let recoveryLoginRequired = false;
   let queue = Promise.resolve();
 
   // 로그인 화면과 홈이 함께 열려도 잠금을 얻은 뒤 저장된 세션을 다시 확인한다.
@@ -77,26 +97,59 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     return result;
   }
 
-  async function finishMerge(sourceId: string, target: Session) {
-    const source = await requireGuestSession(auth, sourceId);
-    if (!target.user.id || target.user.is_anonymous !== false || target.user.id === sourceId) {
+  async function saveGuest(guest: Session) {
+    const saved: SavedGuest = { guestId: guest.user.id, tokens: readTokens(guest) };
+    await storage.setItem(savedGuestKey, JSON.stringify(saved));
+  }
+
+  // 회원 세션이 사라진 경우에만 원래 게스트를 복원한다. 다른 ID나 회원으로 바뀐
+  // 인증 정보가 주 세션에 저장되지 않도록 별도의 인증 클라이언트에서 먼저 확인한다.
+  async function restoreGuest(value: string) {
+    const saved: SavedGuest = parseStoredSession(value);
+    if (typeof saved.guestId !== "string" || !saved.guestId) {
+      throw accountError("session_storage_unavailable");
+    }
+    let guest: Session;
+    try {
+      guest = await validateSession(saved.tokens);
+    } catch (error) {
+      if (requiresSessionReauthentication(error)) throw accountError("guest_session_expired");
+      throw error;
+    }
+    if (guest.user.id !== saved.guestId || guest.user.is_anonymous !== true) {
+      throw accountError("guest_session_expired");
+    }
+    // 검증 과정에서 갱신된 토큰은 주 세션 복원이 중단돼도 다시 사용할 수 있어야 한다.
+    await saveGuest(guest);
+    const active = await auth.getSession();
+    if (active.error) throw active.error;
+    if (active.data.session) return active.data.session;
+    const { data, error } = await auth.setSession(readTokens(guest));
+    if (error) throw error;
+    if (data.session?.user.id !== saved.guestId || !data.session.user.is_anonymous) {
       throw accountError("account_changed");
     }
-    const pending: PendingMerge = {
-      scope: "account",
-      sourceId,
-      targetId: target.user.id,
-      tokens: readTokens(target),
-    };
-    // 서버 커밋 직후 앱이 닫혀도 동일한 두 계정으로 요청을 다시 보낼 수 있어야 한다.
-    await storage.setItem(pendingKey, JSON.stringify(pending));
+    await storage.removeItem(savedGuestKey);
+    return data.session;
+  }
+
+  // 구버전에서 응답을 받지 못한 경우에만 완료 여부를 조회한다.
+  // 구 서버에서는 POST가 실제 병합을 수행하므로 재전송하지 않는다.
+  async function checkLegacyTransfer(pending: LegacyTransfer, member: Session) {
+    const { sourceId, targetId } = pending;
+    if (member.user.id !== targetId || member.user.is_anonymous !== false || sourceId === targetId) {
+      throw accountError("merge_conflict");
+    }
+    const guest = await requireGuestSession(auth, sourceId);
+    const tokens = readTokens(member);
+    await storage.setItem(pendingKey, JSON.stringify({ ...pending, tokens }));
     let response: Response;
     try {
       response = await request("/api/archive/merge", {
-        method: "POST",
+        method: "GET",
         headers: {
-          Authorization: "Bearer " + target.access_token,
-          "X-Anonymous-Authorization": "Bearer " + source.access_token,
+          Authorization: "Bearer " + member.access_token,
+          "X-Anonymous-Authorization": "Bearer " + guest.access_token,
           "X-Merge-Scope": "account",
         },
         cache: "no-store",
@@ -106,26 +159,30 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     } catch {
       throw accountError("merge_pending");
     }
-    if (!response.ok) {
-      if (response.status >= 500) throw accountError("merge_pending");
-      const body = await response.json().catch(() => null);
-      await storage.removeItem(pendingKey);
-      if (body?.error?.code === "ARCHIVE_ALREADY_MERGED") throw accountError("merge_conflict");
-      throw accountError("merge_failed");
-    }
     const result = await response.json().catch(() => null);
-    if (result?.merged !== true) throw accountError("merge_pending");
+    if (response.status === 410 && result?.error?.code === "ACCOUNT_MERGE_DISABLED") {
+      const currentGuest = await requireGuestSession(auth, sourceId);
+      await storage.removeItem(pendingKey);
+      recoveryLoginRequired = false;
+      return currentGuest;
+    }
+    // 서버가 두 계정으로 복구할 수 없다고 확인한 경우에만 인증 파일 복구 옵션을 제공한다.
+    const errorCode = result?.error?.code;
+    if ((response.status === 409 && ["ARCHIVE_ALREADY_MERGED", "ACCOUNT_CHANGED"].includes(errorCode)) ||
+        (response.status === 401 && errorCode === "INVALID_SESSION")) {
+      throw accountError("legacy_guest_session");
+    }
+    if (!response.ok || result?.merged !== true) throw accountError("merge_pending");
 
     try {
       await requireGuestSession(auth, sourceId);
-      await options.onMergeAccepted?.(sourceId, target.user.id);
-      const { data, error } = await auth.setSession(pending.tokens);
-      if (error || data.session?.user.id !== target.user.id) throw accountError("merge_pending");
+      await options.onDraftTransfer?.(sourceId, targetId);
+      const { data, error } = await auth.setSession(tokens);
+      if (error || data.session?.user.id !== targetId) throw accountError("merge_pending");
       await storage.removeItem(pendingKey);
-      mergeLoginRequired = false;
+      recoveryLoginRequired = false;
       return data.session;
     } catch {
-      // 이전은 끝났으므로 세션 전환이 실패해도 취소나 다른 계정으로의 이전은 허용하지 않는다.
       throw accountError("merge_pending");
     }
   }
@@ -137,24 +194,30 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
     const session = data.session;
     const pendingValue = await storage.getItem(pendingKey);
     if (pendingValue) {
-      const pending = parsePendingMerge(pendingValue);
+      const pending = parseLegacyTransfer(pendingValue);
       if (session?.user.id === pending.sourceId && session.user.is_anonymous) {
         let target: Session;
         try {
-          target = await restoreTarget(pending.tokens);
+          target = await validateSession(pending.tokens);
         } catch (error) {
           if (!requiresSessionReauthentication(error)) throw error;
           // 인증만 다시 받는다. 사용자가 승인한 두 ID는 보존해 다른 계정으로의 재시도를 막는다.
-          mergeLoginRequired = true;
+          recoveryLoginRequired = true;
           return session;
         }
-        if (target.user.id !== pending.targetId) throw accountError("account_changed");
-        return finishMerge(pending.sourceId, target);
+        return checkLegacyTransfer(pending, target);
       }
       // 로그아웃하거나 다른 계정으로 전환한 뒤에는 이전 세션을 복원하지 않는다.
       await storage.removeItem(pendingKey);
     }
-    if (session || !createAnonymous) return session;
+    if (session) {
+      // 회원 전환 전에 앱이 닫혔다면 남은 복사본을 제거한다. 이후 게스트 삭제 시 복원하지 않는다.
+      if (session.user.is_anonymous) await storage.removeItem(savedGuestKey);
+      return session;
+    }
+    const savedGuest = await storage.getItem(savedGuestKey);
+    if (savedGuest) return restoreGuest(savedGuest);
+    if (!createAnonymous) return null;
     if (typeof createAnonymous === "function" && !(await createAnonymous())) return null;
     const signup = await auth.signInAnonymously();
     // 익명 가입을 아직 열지 않은 프로젝트에서는 기존 둘러보기와 소셜 로그인을 제공한다.
@@ -172,7 +235,7 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
   }
 
   return {
-    get mergeLoginRequired() { return mergeLoginRequired; },
+    get recoveryLoginRequired() { return recoveryLoginRequired; },
     open(options: OpenSessionOptions = {}) {
       opening ??= withAccountLock(() => openSession(options)).finally(() => { opening = undefined; });
       return opening;
@@ -182,22 +245,42 @@ export function createGuestSessionManager(options: GuestSessionOptions) {
       return withAccountLock(async () => {
         await requireLinkableGuest(sourceId);
         if (linked.user.id !== sourceId || linked.user.is_anonymous !== false) throw accountError("account_changed");
-        await options.onMergeAccepted?.(sourceId, linked.user.id);
+        await storage.removeItem(savedGuestKey);
+        await options.onDraftTransfer?.(sourceId, linked.user.id);
         const { data, error } = await auth.setSession(readTokens(linked));
         if (error) throw error;
         if (data.session?.user.id !== sourceId || data.session.user.is_anonymous) throw accountError("account_changed");
         return data.session;
       });
     },
-    merge(sourceId: string, target: Session) {
+    signInSeparately(guestId: string, member: Session) {
       return withAccountLock(async () => {
         await requireStorage();
+        const guest = await requireGuestSession(auth, guestId);
+        if (!member.user.id || member.user.id === guestId || member.user.is_anonymous !== false) {
+          throw accountError("account_changed");
+        }
         const previous = await storage.getItem(pendingKey);
         if (previous) {
-          const pending = parsePendingMerge(previous);
-          if (pending.sourceId !== sourceId || pending.targetId !== target.user.id) throw accountError("merge_conflict");
+          const pending = parseLegacyTransfer(previous);
+          if (pending.sourceId !== guestId) throw accountError("account_changed");
+          return checkLegacyTransfer(pending, member);
         }
-        return finishMerge(sourceId, target);
+        // 게스트를 보관하지 못하면 현재 세션을 교체하지 않는다.
+        await saveGuest(guest);
+        try {
+          const { data, error } = await auth.setSession(readTokens(member));
+          if (error) throw error;
+          if (data.session?.user.id !== member.user.id || data.session.user.is_anonymous) {
+            throw accountError("account_changed");
+          }
+          return data.session;
+        } catch (error) {
+          // SDK가 회원 세션을 이미 저장했을 수도 있다. 원래 게스트가 남아 있을 때만 정리한다.
+          const activeGuest = await requireGuestSession(auth, guestId).catch(() => null);
+          if (activeGuest) await storage.removeItem(savedGuestKey);
+          throw error;
+        }
       });
     },
   };
