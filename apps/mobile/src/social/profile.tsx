@@ -9,78 +9,12 @@ import type { FilmListSummary, OwnProfile, TierListSummary } from "@moviemo/type
 import { useArchive } from "../archive";
 import { TitleGallery } from "./achievements";
 import { profileRecords } from "./profile-model";
-import { describeSharedFields, getProfileChanges, getVisibilityDraft, type VisibilityDraft } from "./model";
+import { describeSharedFields, getProfileChanges, getVisibilityDraft } from "./model";
 import { pickPhoto } from "./photo";
 import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests";
 import { Action, Avatar, confirmAction, useSocialStyles } from "./ui";
 import { confirmProfileSave, useVisibilityLabels, VisibilityFields } from "./visibility";
 import { showAlert } from "../app-alert";
-
-export function VisibilityLine({ profile }: { profile?: OwnProfile }) {
-  const { userId } = useAccount();
-  const { refresh, revision } = useSocialRefresh();
-  function renderEditor(current: OwnProfile) {
-    // 다른 기기에서 공개 설정을 바꿨다면 이전에 열어 둔 편집 상태로 덮어쓰지 않는다.
-    const key = [current.id, current.collectionVisibility, current.shareRatings, current.shareReviews].join("/");
-    return <VisibilityEditor key={key} profile={current} onChange={refresh} />;
-  }
-  if (profile && userId === profile.id) return renderEditor(profile);
-  return (
-    <Resource<OwnProfile> key={revision} path="/api/profile" placeholder={<View style={{ height: 44 }} />}>
-      {renderEditor}
-    </Resource>
-  );
-}
-
-function VisibilityEditor({ profile, onChange }: { profile: OwnProfile; onChange: () => void }) {
-  const visibilityLabels = useVisibilityLabels();
-  const { t } = useI18n();
-  const styles = useSocialStyles();
-  const [draft, setDraft] = useState<VisibilityDraft | null>(null);
-  const { save, saving } = useMutation();
-  const changes = draft && getProfileChanges(profile, { displayName: profile.displayName, ...draft });
-
-  async function saveVisibility() {
-    if (!changes) return;
-    const body = withExpectedSharing(profile, changes);
-    const updated = await save<OwnProfile>("/api/social", "PATCH", body);
-    if (updated) {
-      setDraft(null);
-      onChange();
-    }
-  }
-
-  return (
-    <>
-      <FeedbackButton
-        accessibilityRole="button"
-        accessibilityState={{ expanded: !!draft, disabled: saving }}
-        disabled={saving}
-        onPress={() => setDraft(draft ? null : getVisibilityDraft(profile))}
-        style={[styles.row, { minHeight: 44 }]}
-      >
-        <Text style={styles.caption}>{t("내 기록 공개")}</Text>
-        <Text style={[styles.label, styles.grow]}>
-          {visibilityLabels[profile.collectionVisibility]}
-          {profile.collectionVisibility !== "private" && " · " + describeSharedFields(getVisibilityDraft(profile), t)}
-        </Text>
-        <Text style={styles.title}>{draft ? "⌄" : "›"}</Text>
-      </FeedbackButton>
-      {draft && (
-        <View style={styles.card}>
-          <Text style={styles.label}>{t("내 기록 공개 범위")}</Text>
-          <VisibilityFields profile={profile} draft={draft} saving={saving} onChange={setDraft} />
-          <Action
-            primary
-            label={t("저장")}
-            disabled={!changes || saving}
-            onPress={() => confirmProfileSave(draft, changes, saveVisibility, t)}
-          />
-        </View>
-      )}
-    </>
-  );
-}
 
 interface ProfileSummaryProps {
   profile: OwnProfile;

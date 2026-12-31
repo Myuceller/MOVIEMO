@@ -91,8 +91,12 @@ export function ListBrowser({ browseLists, onOpen, children }: BrowserProps) {
 
   return (
     <View style={styles.page}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 10 }}
+      >
         <Choices labels={sections} selected={section} onSelect={setSection} />
       </ScrollView>
       {renderSection()}

@@ -24,32 +24,28 @@ test("서버 요약의 카드 순서와 상세 ID를 연결하고 기기 기록�
   const result = buildHeroData({
     cards, insights: [{ id: "best" }, { id: "rank" }], ratedCount: 120,
     monthlyCount: 7, monthPosters: [{ id: "server", poster: "/images/server.png" }],
-  }, archive, taste, "2026-12");
+  }, archive, taste);
   assert.deepEqual(result.cards, [{ ...cards[0], id: "best" }, { ...cards[1], id: "rank" }]);
   assert.equal(result.ratedCount, 120);
-  assert.equal(result.monthlyCount, 7);
-  assert.deepEqual(result.monthPosters.map(item => item.id), ["server"]);
+  assert.ok(!("monthlyCount" in result));
+  assert.ok(!("monthPosters" in result));
   assert.deepEqual(result.ratedFilms, []);
 });
 
-test("취향 카드가 없을 때도 서버의 별점과 이번 달 빈 목록을 그대로 표시한다", () => {
+test("취향 카드가 없을 때도 서버의 별점을 그대로 표시한다", () => {
   const ratedFilms = [{ id: "server", title: "다른 영화", rating: 2.5, genres: ["미스터리"] }];
   const result = buildHeroData({
     cards: [], ratedCount: 1, ratedFilms, monthlyCount: 0, monthPosters: [],
-  }, archive, taste, "2026-12");
+  }, archive, taste);
   assert.deepEqual(result.ratedFilms, ratedFilms);
-  assert.equal(result.monthlyCount, 0);
-  assert.deepEqual(result.monthPosters, []);
 });
 
-test("비회원과 전체 기록에서는 재관람 횟수와 최근 영화별 별점을 따로 계산한다", () => {
-  const result = buildHeroData(undefined, archive, taste, "2026-12");
-  assert.equal(result.monthlyCount, 2);
-  assert.equal(result.monthPosters.length, 1);
+test("기기 기록에서 재관람한 영화는 마지막 별점만 표시한다", () => {
+  const result = buildHeroData(undefined, archive, taste);
   assert.deepEqual(result.ratedFilms, [{ id: movie.id, title: movie.title, genres: movie.genres, rating: 4 }]);
 });
 
-test("언어를 전환하면 요약 카드와 포스터 설명을 바꾸되 카드 ID와 관람 횟수는 유지한다", () => {
+test("언어를 전환하면 요약 카드의 문구를 바꾸고 카드 ID는 유지한다", () => {
   const summary = {
     cards: [{ label: "장르", title: "좋아한 순", lines: ["1위 드라마"] }],
     englishCards: [{ label: "Genres", title: "By rating", lines: ["1. Drama"] }],
@@ -58,11 +54,8 @@ test("언어를 전환하면 요약 카드와 포스터 설명을 바꾸되 카�
     monthlyCount: 2,
     monthPosters: [{ id: "poster", poster: "/images/cover.png" }],
   };
-  const english = buildHeroData(summary, archive, taste, "2026-12", "en");
-  const korean = buildHeroData(summary, archive, taste, "2026-12", "ko");
+  const english = buildHeroData(summary, archive, taste, "en");
+  const korean = buildHeroData(summary, archive, taste, "ko");
   assert.deepEqual(english.cards, [{ ...summary.englishCards[0], id: "rank" }]);
   assert.deepEqual(korean.cards, [{ ...summary.cards[0], id: "rank" }]);
-  assert.equal(english.monthlyCount, korean.monthlyCount);
-  assert.doesNotMatch(english.monthPosters[0].title, /[가-힣]/);
-  assert.equal(korean.monthPosters[0].title, "영화 포스터");
 });

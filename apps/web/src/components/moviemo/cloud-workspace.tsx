@@ -852,7 +852,6 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
           month={month}
           actions={{
             recordCount: monthLogs.length,
-            addRecord: () => chooseFilm(),
             shiftMonth,
             showCurrentMonth: () => changeDiaryMonth(getTodayInSeoul().slice(0, 7)),
             saveCalendar: () => setIsMonthImageDialogOpen(true),

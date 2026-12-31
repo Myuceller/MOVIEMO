@@ -109,7 +109,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
               onShowAll={() => setTab("collection")}
               onOpenLists={() => showList()} onOpenTiers={() => showTier()} />}
             {tab === "themes" && <ThemesScreen onSearch={search} />}
-            {tab === "friends" && <FriendsScreen profile={account.profile} onSettings={() => navigation.push("Settings")}
+            {tab === "friends" && <FriendsScreen
               origin={origin} onMovie={showMovie} onOpenList={showList} onOpenTier={showTier} />}
             {tab === "print" && <PrintScreen accountName={account.profile?.displayName} />}
           </TabPane>
