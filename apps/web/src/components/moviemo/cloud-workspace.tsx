@@ -17,7 +17,8 @@ import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { Movie as CatalogMovie } from "@/types/movie";
 import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collection-navigation";
-import { readListLocation } from "@/lib/list-navigation";
+import { curatedListPath, readListLocation } from "@/lib/list-navigation";
+import { siteUrl } from "@/lib/site-url";
 import type { ListDirectorySnapshot } from "@/lib/api/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
 import listStyles from "./list-discovery-frame.module.css";
@@ -150,11 +151,19 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const socialSummary = member?.socialSummary ?? guestSummary;
   const accountName = profile?.displayName || user?.user_metadata?.full_name || t("나의 계정");
   // 탭, 리스트, 관람 월을 같은 브라우저 기록에서 읽어 중간 화면을 그리지 않는다.
-  const href = useSyncExternalStore(subscribeWorkspaceUrl, () => window.location.href, () => "");
-  const workspaceUrl = useMemo(() => href ? new URL(href) : null, [href]);
+  const initialList = entryTab.initialList;
+  const initialHref = initialList && initialList.kind !== "member"
+    ? curatedListPath(initialList.kind, initialList.id)
+    : "";
+  const href = useSyncExternalStore(
+    subscribeWorkspaceUrl,
+    () => location.pathname + location.search + location.hash,
+    () => initialHref,
+  );
+  const workspaceUrl = useMemo(() => href ? new URL(href, siteUrl) : null, [href]);
   const locationHash = workspaceUrl?.hash ?? "";
   const view = readView(locationHash);
-  const listLocation = readListLocation(locationHash);
+  const listLocation = readListLocation(locationHash, workspaceUrl?.pathname);
   const listDirectory = useRef<ListDirectorySnapshot | null>(null);
   const isOnDiscoveryHome = view === "discover" && !listLocation;
   // 목록과 상세를 오갈 때만 위로 이동한다. 같은 시상식의 부문 전환은 위치를 유지한다.
@@ -410,6 +419,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
 
   const guestLoginLink = !user && (
     <GuestLoginLink
+      listPath={listLocation && !locationHash ? workspaceUrl?.pathname : undefined}
       locationHash={locationHash}
       collectionView={collectionView}
       diaryMonth={month}
@@ -678,12 +688,24 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
 
 
-  const listBrowser = listLocation && (
-    <Suspense fallback={<DiscoveryPlaceholder />}>
-      <ListDiscovery key={state.userId} userId={user?.id ?? null} directoryRef={listDirectory} {...listLocation}
-        onLogin={requestLogin} onOpen={openMovie} watchedRatings={watchedRatings} watchlist={watchlistControls} />
-    </Suspense>
+  const listContent = listLocation && (
+    <ListDiscovery
+      key={state.userId}
+      userId={user?.id ?? null}
+      directoryRef={listDirectory}
+      {...listLocation}
+      initialList={initialList}
+      Detail={entryTab.ListDetail}
+      onLogin={requestLogin}
+      onOpen={openMovie}
+      watchedRatings={watchedRatings}
+      watchlist={watchlistControls}
+    />
   );
+  // 공개 주소는 목록 코드도 함께 받는다. 로딩 화면 뒤에 첫 HTML을 숨기지 않는다.
+  const listBrowser = !listContent || entryTab.ListDiscovery
+    ? listContent
+    : <Suspense fallback={<DiscoveryPlaceholder />}>{listContent}</Suspense>;
   const activeCollectionView = listLocation?.saved ? "lists" : collectionView;
   const workspaceContent = <>
     <WorkspaceHeader

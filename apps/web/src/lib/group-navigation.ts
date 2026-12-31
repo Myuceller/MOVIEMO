@@ -1,4 +1,5 @@
 import type { GroupMovieCategory } from "@/types/group-movie";
+import { readCuratedListId } from "./list-navigation";
 
 export type GroupSection = "polls" | GroupMovieCategory | "lists";
 export type GroupLocation = { groupId: string | null; section: GroupSection };
@@ -54,6 +55,7 @@ export function readLocationHash() {
 
 export function navigateToHash(hash: string) {
   if (window.location.hash === hash) return;
-  window.history.pushState(null, "", hash);
+  const destination = readCuratedListId(window.location.pathname) ? "/app" + hash : hash;
+  window.history.pushState(null, "", destination);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Translator } from "@moviemo/i18n";
+import { getListTitle } from "@/lib/list-title";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { Bookmark, ChartPie, Check, ChevronRight, LayoutGrid, List, Star } from "lucide-react";
@@ -17,6 +17,7 @@ import type { Movie } from "@/types/movie";
 import styles from "./list-discovery.module.css";
 
 export interface BrowserProps {
+  initialList?: DiscoveryListDetail;
   userId: string | null;
   saved: boolean;
   listId: string | null;
@@ -32,15 +33,6 @@ export interface BrowserProps {
 
 export type AccountProps = Pick<BrowserProps, "userId" | "onLogin">;
 const bookmarkEvent = "moviemo:list-bookmarks-changed";
-
-export function getListTitle(list: DiscoveryList, t: Translator) {
-  if (list.kind === "member") return list.title;
-  if (list.award && list.id !== list.award.primaryId) {
-    const category = list.award.categories.find(item => item.id === list.id);
-    if (category) return t(list.award.name) + " " + t(category.label);
-  }
-  return t(list.title);
-}
 
 export function AwardName({ name }: { name: string }) {
   const { t, locale } = useI18n();
@@ -97,9 +89,11 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
   load: (signal: AbortSignal, options: { refresh: boolean }) => Promise<T>,
   enabled = true,
   watchedRatings?: BrowserProps["watchedRatings"],
+  initialData?: T,
 ) {
   const { t } = useI18n();
-  const [response, setResponse] = useState<{ data: T; ratings: typeof watchedRatings; source: typeof load } | null>(null);
+  const initialResponse = initialData ? { data: initialData, ratings: watchedRatings, source: load } : null;
+  const [response, setResponse] = useState(initialResponse);
   const [failure, setFailure] = useState<{ source: typeof load; message: string } | null>(null);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => {
@@ -150,10 +144,11 @@ export function useListResource<T extends DiscoveryListDetail | DiscoveryOvervie
       window.removeEventListener(SOCIAL_UPDATED, recheckAccess);
     };
   }, [enabled, refresh]);
+  const current = initialResponse ?? response;
   return {
-    result: response?.data ?? null,
-    isPreviousRequest: response?.source !== load,
-    ratingsChanged: response?.ratings !== watchedRatings,
+    result: current?.data ?? null,
+    isPreviousRequest: current?.source !== load,
+    ratingsChanged: current?.ratings !== watchedRatings,
     refresh,
     error: failure?.source === load ? failure.message : "",
   };

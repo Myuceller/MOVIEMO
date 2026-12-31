@@ -3,6 +3,8 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { ArrowUpRight, Check, ChevronDown, Trophy } from "lucide-react";
 import { useState } from "react";
+import { listDetailHref } from "@/lib/list-navigation";
+import { followListLink } from "./workspace-navigation";
 import type { AwardSeries, DiscoveryListItem, UnlinkedWinner } from "@/types/list-discovery";
 import { SlidingGroup } from "@/components/ui/sliding-group";
 import { Modal } from "./ui";
@@ -58,16 +60,18 @@ export function AwardCategories({ award, items, listId, saved }: CategoryProps) 
     return <div className={styles.byline}>{t(current.label)} {summary}</div>;
   }
 
-  const destination = saved ? "#saved-lists/" : "#lists/";
   const hasTwoCategories = award.categories.length === 2;
   const links = award.categories.map(category => {
     const isCurrent = category.id === listId;
     return (
       <a
         key={category.id}
-        href={destination + category.id}
+        href={listDetailHref({ kind: "award", id: category.id }, saved)}
         aria-current={isCurrent ? "page" : undefined}
-        onClick={() => setPickerOpen(false)}
+        onClick={event => {
+          setPickerOpen(false);
+          followListLink(event);
+        }}
       >
         {isPickerOpen && isCurrent && <Check size={16} aria-hidden="true" />}
         <span>{t(category.label)}</span>

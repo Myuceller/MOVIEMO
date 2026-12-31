@@ -1,5 +1,6 @@
 "use client";
 
+import { getListTitle } from "@/lib/list-title";
 import { defineMessage, type Translator } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
@@ -8,16 +9,18 @@ import { ArrowRight, Bookmark, ChevronLeft, LibraryBig, Search, X } from "lucide
 import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { fetchDiscoveryOverview, fetchListPreview, type ListDirectorySnapshot } from "@/lib/api/list-discovery";
 import { selectPreviewLists } from "@/lib/list-preview";
+import { curatedListPath, listDetailHref } from "@/lib/list-navigation";
+import { followListLink } from "./workspace-navigation";
 import type { DiscoveryList } from "@/types/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
 import { ListPages } from "./list-pages";
 import {
-  AwardName, getListTitle, ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, useListResource,
+  AwardName, ListLayoutToggle, ListPosterThumbnail, ListProgress, LoadError, useListResource,
   type AccountProps, type BrowserProps, type ListLayoutProps,
 } from "./list-discovery-shared";
 import styles from "./list-discovery.module.css";
 
-const ListDetail = dynamic(() => import("./list-discovery-detail").then(module => module.ListDetail), {
+const DeferredListDetail = dynamic(() => import("./list-discovery-detail").then(module => module.ListDetail), {
   loading: DiscoveryPlaceholder,
 });
 
@@ -33,7 +36,7 @@ interface ListCardProps {
 
 const ListCard = memo(function ListCard({ list, isSignedIn, saved, personalized, compact = false }: ListCardProps) {
   const { t } = useI18n();
-  const destination = saved ? "#saved-lists/" : "#lists/";
+  const destination = listDetailHref(list, saved);
   const group = list.kind === "award" ? t("영화상") : t("감독");
   const displayTitle = getListTitle(list, t);
   const title = compact && list.kind === "director" ? displayTitle.replace(/의 영화들$/, "") : displayTitle;
@@ -41,7 +44,7 @@ const ListCard = memo(function ListCard({ list, isSignedIn, saved, personalized,
   const covers = compact ? list.posters.slice(0, COMPACT_POSTER_COUNT) : list.posters;
   return (
     <article className={styles.card} data-compact={compact || undefined}>
-      <a href={destination + list.id} className={styles.cardLink}>
+      <a href={destination} className={styles.cardLink} onClick={followListLink}>
         <div className={styles.covers} aria-hidden="true">
           {covers.map(poster => compact
             ? <ListPosterThumbnail key={poster.id} poster={poster.poster} />
@@ -73,9 +76,12 @@ interface DirectoryAccess {
 }
 
 type PreviewProps = DirectoryAccess & Pick<BrowserProps, "userId" | "watchedRatings">;
+type ListBrowserProps = BrowserProps & DirectoryAccess & {
+  Detail?: typeof DeferredListDetail;
+};
 
 // 미리보기와 전체 목록이 같은 지연 로더를 사용해 첫 전체보기에도 받은 모듈을 바로 쓴다.
-export function ListDiscovery(props: PreviewProps | (BrowserProps & DirectoryAccess)) {
+export function ListDiscovery(props: PreviewProps | ListBrowserProps) {
   if ("listId" in props) return <ListBrowser {...props} />;
   return <ListPreview {...props} />;
 }
@@ -259,7 +265,7 @@ function ListDirectory({
           <h2>{t("시상 부문")} <span>{matchingCategories.length}</span></h2>
           <div className={styles.categoryResults}>
             {matchingCategories.map(category => (
-              <a key={category.id} href={"#lists/" + category.id}>
+              <a key={category.id} href={curatedListPath("award", category.id)} onClick={followListLink}>
                 {category.title}
                 <span>{t("{count}편", { count: category.itemCount })}</span>
                 <ArrowRight size={17} aria-hidden="true" />
@@ -289,13 +295,14 @@ function ListDirectory({
   );
 }
 
-function ListBrowser(props: BrowserProps & DirectoryAccess) {
+function ListBrowser({ Detail = DeferredListDetail, ...props }: ListBrowserProps) {
   const { t } = useI18n();
   const { saved, listId } = props;
   const [search, setSearch] = useState("");
   const [pages, setPages] = useState<Record<string, number>>({});
   const [showPosters, setShowPosters] = useState(false);
   const layout = { showPosters, onShowPosters: setShowPosters };
+  const directoryHref = saved ? "#saved-lists" : "/app#lists";
 
   function changeSearch(value: string) {
     setSearch(value);
@@ -309,12 +316,12 @@ function ListBrowser(props: BrowserProps & DirectoryAccess) {
   return (
     <section data-list-browser className={saved && !listId ? styles.savedBrowser : styles.browser}>
       {(!saved || listId) && (
-        <a className={styles.back} href={listId ? (saved ? "#saved-lists" : "#lists") : "#discover"}>
+        <a className={styles.back} href={listId ? directoryHref : "#discover"} onClick={followListLink}>
           <ChevronLeft size={17} /> {listId ? (saved ? t("저장한 리스트") : t("리스트 둘러보기")) : t("발견")}
         </a>
       )}
       {listId
-        ? <ListDetail {...props} {...layout} listId={listId} />
+        ? <Detail {...props} {...layout} listId={listId} />
         : <ListDirectory {...props} {...layout} search={search} onSearch={changeSearch} pages={pages} onPageChange={changePage} />}
     </section>
   );

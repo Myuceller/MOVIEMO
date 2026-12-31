@@ -101,7 +101,7 @@ export function PendingMain({ children }: { children: ReactNode }) {
 function InitialView({ view, isMember }: { view: View; isMember?: boolean }) {
   const href = useSyncExternalStore(subscribeToLocation, () => window.location.href, () => "");
   const location = href ? new URL(href) : null;
-  if (location && readListLocation(location.hash)) return <DiscoveryPlaceholder />;
+  if (location && readListLocation(location.hash, location.pathname)) return <DiscoveryPlaceholder />;
   if (view === "friends") {
     const hasSession = isMember ?? (location && document.querySelector("script[data-saved-session]"));
     return hasSession ? <FriendsWorkspaceSkeleton /> : <GuestFriends locationHash={location?.hash ?? ""} />;

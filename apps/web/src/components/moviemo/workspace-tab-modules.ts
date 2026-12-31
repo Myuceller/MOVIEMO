@@ -1,4 +1,5 @@
 import { readListLocation } from "@/lib/list-navigation";
+import type { DiscoveryListDetail } from "@/types/list-discovery";
 import { readView } from "./workspace-navigation";
 
 export const hasSavedSession = typeof document !== "undefined" && !!document.querySelector("script[data-saved-session]");
@@ -19,7 +20,7 @@ export const loadCollectionViews = () => import("./collection-views");
 
 // 해시는 서버에 전달되지 않는다. 본문이 준비되기 전에 주소가 가리키는 탭의 코드만 함께 받는다.
 function loadEntryTab() {
-  if (readListLocation(location.hash)) return loadListDiscovery();
+  if (readListLocation(location.hash, location.pathname)) return loadListDiscovery();
   switch (readView()) {
     case "discover":
       if (startsOnMemberDiscovery) return;
@@ -37,6 +38,8 @@ function loadEntryTab() {
 }
 
 export interface EntryTab {
+  initialList?: DiscoveryListDetail;
+  ListDetail?: typeof import("./list-discovery-detail").ListDetail;
   GuestTasteHero?: typeof import("./taste-hero-frame").GuestTasteHero;
   TasteHero?: typeof import("./taste-hero").TasteHero;
   FriendsTab?: typeof import("@/components/social/friends-tab").FriendsTab;
