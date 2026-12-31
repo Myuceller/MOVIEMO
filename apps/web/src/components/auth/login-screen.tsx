@@ -144,8 +144,7 @@ export function LoginScreen({ error }: { error: string | null }) {
               <span>{t("회원가입")}</span>
             </header>
           )}
-          {error && <p role="alert" className={styles.error}>{t(error)}</p>}
-          <LoginForm onModeChange={setMode} />
+          <LoginForm onModeChange={setMode} sessionError={error} />
         </div>
       </section>
     </main>
@@ -157,9 +156,10 @@ interface LoginFormProps {
   onModeChange?: (mode: AuthMode) => void;
   request?: LoginRequest;
   submitLabel?: string;
+  sessionError?: string | null;
 }
 
-export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: LoginFormProps) {
+export function LoginForm({ onSuccess, onModeChange, request, submitLabel, sessionError }: LoginFormProps) {
   function getCallbackUrl() {
     return prepareLoginCallback(authCallbackUrl(new URL(window.location.href)), request);
   }
@@ -398,12 +398,23 @@ export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: Log
     );
   }
 
+  const showFieldErrors = signup || (!notice && !error && !busy);
+  const emailError = showFieldErrors ? fieldError("email") : undefined;
+  const passwordError = showFieldErrors ? fieldError("password") : undefined;
+  const emailHintId = signup ? `${id}-email-hint` : undefined;
+  const emailErrorId = `${id}-email-error`;
+  const passwordErrorId = `${id}-password-error`;
+  const showSessionError = !busy && !submitted && !notice && !emailError && !passwordError;
+  const loginError = error?.message ?? (showSessionError ? sessionError : null);
+
   const modeLinks = (
     <div className={styles.links}>
       <button type="button" className={styles.switchMode} disabled={busy} onClick={() => changeMode(signup ? "login" : "signup")}><span>{signup ? t("이미 계정이 있나요?") : t("처음이신가요?")}</span><strong>{signup ? t("로그인") : t("회원가입")}</strong></button>
-      {!signup && <button type="button" onClick={resetPassword} disabled={busy}>
-        {activeAction === "password-reset" ? <LoadingIndicator size="small" label={t("재설정 메일 전송 중…")} /> : t("비밀번호 재설정")}
-      </button>}
+      {!signup && (
+        <button type="button" onClick={resetPassword} disabled={busy}>
+          {t("비밀번호 재설정")}
+        </button>
+      )}
     </div>
   );
 
@@ -428,7 +439,7 @@ export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: Log
               : <Image src={mark} width={26} height={26} alt="" unoptimized />}
           </button>
         ))}
-        {socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
+        {signup && socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
       </div>
     </>
   );
@@ -448,10 +459,48 @@ export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: Log
       </div>}
       <div className={styles.field}>
         <label htmlFor={`${id}-email`}>{t("이메일")}</label>
-        <input id={`${id}-email`} name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" required maxLength={254} value={email} onChange={event => { setEmail(event.target.value); setError(null); setNotice(""); }} onBlur={() => touch("email")} disabled={busy} aria-invalid={!!fieldError("email")} aria-describedby={fieldError("email") ? `${id}-email-error` : signup ? `${id}-email-hint` : undefined} />
-        {fieldError("email") ? <p id={`${id}-email-error`} className={styles.fieldError}>{fieldError("email")}</p> : signup && <p id={`${id}-email-hint`} className={styles.hint}>{t("인증번호를 받을 이메일 주소를 입력해 주세요.")}</p>}
+        <input
+          id={`${id}-email`}
+          name="email"
+          type="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="you@example.com"
+          required
+          maxLength={254}
+          value={email}
+          onChange={event => {
+            setEmail(event.target.value);
+            setError(null);
+            setNotice("");
+          }}
+          onBlur={() => touch("email")}
+          disabled={busy}
+          aria-invalid={!!emailError}
+          aria-describedby={emailError ? emailErrorId : emailHintId}
+        />
+        {signup && (emailError
+          ? <p id={emailErrorId} className={styles.fieldError}>{emailError}</p>
+          : <p id={emailHintId} className={styles.hint}>{t("인증번호를 받을 이메일 주소를 입력해 주세요.")}</p>)}
       </div>
-      <PasswordField key={`${mode}-password`} name="password" label={t("비밀번호")} value={password} onChange={value => { setPassword(value); setError(null); }} onBlur={() => touch("password")} disabled={busy} signup={signup} error={fieldError("password")} hint={signup ? t("8자 이상으로 입력해 주세요.") : undefined} />
+      <PasswordField
+        key={`${mode}-password`}
+        name="password"
+        label={t("비밀번호")}
+        value={password}
+        onChange={value => {
+          setPassword(value);
+          setError(null);
+          setNotice("");
+        }}
+        onBlur={() => touch("password")}
+        disabled={busy}
+        signup={signup}
+        error={passwordError}
+        loginErrorId={passwordErrorId}
+        hint={signup ? t("8자 이상으로 입력해 주세요.") : undefined}
+      />
       {signup && <PasswordField key="password-confirm" name="passwordConfirm" label={t("비밀번호 확인")} value={passwordConfirm} onChange={value => { setPasswordConfirm(value); setError(null); }} onBlur={() => touch("passwordConfirm")} disabled={busy} signup error={fieldError("passwordConfirm")} matched={passwordConfirm.length > 0 && password === passwordConfirm && !errors.password} />}
       {signup && (
         <SignupAgreements
@@ -461,8 +510,16 @@ export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: Log
           showError={showConsentError && !isCurrentSignupConsent(consent)}
         />
       )}
-      {error && !socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
-      {notice && <p role="status" className={styles.notice}>{notice}</p>}
+      {signup && error && !socialError && <p role="alert" className={styles.error}>{t(error.message)}</p>}
+      {!signup && (
+        <div className={styles.loginFeedback}>
+          {activeAction === "password-reset" && <LoadingIndicator size="small" label={t("재설정 메일 전송 중…")} />}
+          {emailError && <p id={emailErrorId} role="alert" className={styles.fieldError}>{emailError}</p>}
+          {passwordError && <p id={passwordErrorId} role="alert" className={styles.fieldError}>{passwordError}</p>}
+          {loginError && <p role="alert" className={styles.error}>{t(loginError)}</p>}
+          {notice && <p role="status">{notice}</p>}
+        </div>
+      )}
       <button type="submit" className={styles.primary} disabled={busy}>
         {activeAction === "email" && <LoadingIndicator label={t("처리 중…")} />}
         {activeAction !== "email" && (signup ? t("회원가입") : submitLabel ?? t("로그인"))}
@@ -480,21 +537,22 @@ export function LoginForm({ onSuccess, onModeChange, request, submitLabel }: Log
   </>;
 }
 
-function PasswordField({ name, label, value, onChange, onBlur, disabled, signup, error, hint, matched }: {
+function PasswordField({ name, label, value, onChange, onBlur, disabled, signup, error, loginErrorId, hint, matched }: {
   name: "password" | "passwordConfirm"; label: string; value: string;
   onChange: (value: string) => void; onBlur: () => void; disabled: boolean; signup: boolean;
-  error?: string; hint?: string; matched?: boolean;
+  error?: string; loginErrorId?: string; hint?: string; matched?: boolean;
 }) {
   const { t } = useI18n();
   const id = useId();
   const [visible, setVisible] = useState(false);
   const message = error || (matched ? t("비밀번호가 일치해요.") : hint);
+  const messageId = signup ? `${id}-message` : loginErrorId;
   return <div className={styles.field}>
     <label htmlFor={id}>{label}</label>
     <div className={styles.passwordInput}>
-      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} minLength={signup ? 8 : 1} maxLength={128} required value={value} onChange={event => onChange(event.target.value)} onBlur={onBlur} disabled={disabled} aria-invalid={!!error} aria-describedby={message ? `${id}-message` : undefined} />
+      <input id={id} name={name} type={visible ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} minLength={signup ? 8 : 1} maxLength={128} required value={value} onChange={event => onChange(event.target.value)} onBlur={onBlur} disabled={disabled} aria-invalid={!!error} aria-describedby={message ? messageId : undefined} />
       <button type="button" className={styles.visibilityButton} aria-label={visible ? t("{label} 숨기기", { label }) : t("{label} 보기", { label })} aria-pressed={visible} onClick={() => setVisible(current => !current)} disabled={disabled}>{visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>
     </div>
-    <p id={`${id}-message`} className={error ? styles.fieldError : matched ? styles.success : styles.hint} aria-live="polite">{message}</p>
+    {signup && <p id={messageId} className={error ? styles.fieldError : matched ? styles.success : styles.hint} aria-live="polite">{message}</p>}
   </div>;
 }

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { pageRoutes } from './routes.mjs';
 import { checkArchiveLayout, checkCollectionEntry } from '../../apps/web/tests/archive-layout.browser.mjs';
-import { checkGuestSettingsLayout } from '../../apps/web/tests/auth-layout.browser.mjs';
+import { checkGuestSettingsLayout, checkLoginFeedback } from '../../apps/web/tests/auth-layout.browser.mjs';
 import { checkDiscoveryEntry, checkTabCodeLoading, checkTastePreview } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkLanguageLoading } from '../../apps/web/tests/language-loading.browser.mjs';
 import { checkListDiscovery, checkListLoginResume, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
@@ -426,6 +426,7 @@ try {
       console.log('PASS', device, 'Deferred guest auth, login modal and signup consent across tabs');
 
       for (const [name, check] of [
+        ['Stable sign-in form during validation, requests and failures', checkLoginFeedback],
         ['Delayed member requests and group invitations', checkDelayedMemberDirectory],
         ['Social loading, navigation, record editor and image export controls', checkSocialSkeletonLayout],
       ]) {
