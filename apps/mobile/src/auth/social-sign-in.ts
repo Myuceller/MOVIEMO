@@ -70,7 +70,7 @@ export async function signInWithSocialProvider(options: SocialLoginOptions) {
   }
   if (!credentials || signal.aborted) return null;
 
-  // 동의와 기록 이전을 마치기 전에는 기기의 활성 세션을 바꾸지 않는다.
+  // 인증한 계정과 가입 동의를 확인하기 전에는 기기의 활성 세션을 바꾸지 않는다.
   const { data, error } = signup
     ? await candidate.linkIdentity(credentials)
     : await candidate.signInWithIdToken(credentials);

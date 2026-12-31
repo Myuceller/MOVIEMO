@@ -32,8 +32,9 @@ function directories() {
   return { active, other, archive, open, files };
 }
 
-test("기기 저장 오류와 프로젝트가 모두 확인된 경우에만 새 로그인을 제안한다", () => {
+test("기기 저장 오류나 게스트 인증 만료 시 해당 프로젝트에서만 새 로그인을 제안한다", () => {
   assert.equal(recoveryProject(unavailable, project), project);
+  assert.equal(recoveryProject({ code: "guest_session_expired" }, project), project);
   assert.equal(recoveryProject(unavailable), undefined);
   for (const reason of [
     new TypeError("network error"), { code: "merge_pending" }, { code: "supabase_not_configured" },
@@ -56,7 +57,7 @@ test("세션 키 유실과 손상된 세션·연동 값을 SDK가 덮어쓰기 �
   await checkStoredAccount({ async getItem(key) { return key === sessionKey ? session : null; } }, sessionKey);
 });
 
-test("게스트와 계정 병합에 동의한 대기 세션은 복원하고 예전 기록 이전은 따로 안내한다", async () => {
+test("구버전의 계정 이전 대기값만 결과 조회를 허용하고 더 오래된 형식은 복구를 안내한다", async () => {
   const guest = JSON.stringify({ ...JSON.parse(session), user: { id: "guest", is_anonymous: true } });
   const approvedTransfer = JSON.stringify({ ...JSON.parse(pending), scope: "account" });
   for (const transfer of [null, approvedTransfer]) {

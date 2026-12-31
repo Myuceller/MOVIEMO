@@ -3,7 +3,7 @@ import { isDiaryMonth } from "../diary-navigation";
 import { readListLocation } from "../list-navigation";
 
 const defaultReturnPath = "/app";
-const returnPages = new Set(["/app", "/films", "/community", "/settings"]);
+const returnPages = new Set(["/app", "/films", "/settings"]);
 const workspaceHashes = new Set(["#discover", "#diary", "#collection", "#themes", "#friends", "#print"]);
 const moviePath = /^\/movies\/[1-9]\d*$/;
 const profilePath = /^\/people\/[a-zA-Z0-9_-]{1,128}$/;

@@ -17,11 +17,6 @@ export async function PublicHeader() {
         <span className={styles.logoMark} aria-hidden="true"><i /><i /><i /><i /></span>
         {t("무비모")}
       </Link>
-      <nav aria-label={t("공개 메뉴")}>
-        <Link href="/films">{t("영화")}</Link>
-        <Link href="/community">{t("공개 기록")}</Link>
-        <Link prefetch={false} href="/app">{t("둘러보기")}</Link>
-      </nav>
       <LanguagePicker />
       <PublicLoginLink />
     </header>

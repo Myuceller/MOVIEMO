@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import { GET as readAccount } from "../src/app/api/auth/me/route";
 import { GET as readArchive, PUT as saveArchive } from "../src/app/api/archive/route";
-import { POST as merge } from "../src/app/api/archive/merge/route";
+import { GET as readLegacyMerge, POST as retryLegacyMerge } from "../src/app/api/archive/merge/route";
 import { GET as readGroups, POST as changeGroup } from "../src/app/api/groups/route";
 import { GET as readProfile } from "../src/app/api/profile/route";
 import { GET as readFriends, PATCH as changeProfile, PUT as changeFriend } from "../src/app/api/social/route";
@@ -18,6 +18,7 @@ import { movies } from "../src/data/movies";
 import { normalizeMovie } from "../src/lib/archive-movies";
 import { signupConsentKey, signupPolicy } from "../src/lib/signup-policy";
 import type { DatabasePool } from "../src/server/db/pool";
+import { readPublicSocial } from "../src/server/social/public-repository";
 import { getSupabaseAuth } from "../src/server/supabase/auth";
 import { createCleanupDatabase } from "./cleanup-database";
 
@@ -69,7 +70,12 @@ async function setup(t: TestContext) {
       error: null,
     };
   });
-  return { db, anonymousUsers, consentedUsers };
+  async function completeSignup(userId: string) {
+    await db.query("UPDATE auth.users SET is_anonymous = false WHERE id = $1", [userId]);
+    anonymousUsers.delete(userId);
+    consentedUsers.add(userId);
+  }
+  return { db, anonymousUsers, consentedUsers, completeSignup };
 }
 
 function request(token: string, method = "GET", body?: unknown, path = "/api/archive") {
@@ -79,11 +85,15 @@ function request(token: string, method = "GET", body?: unknown, path = "/api/arc
   });
 }
 
-function combine(sourceToken: string = guest, targetToken: string = member, scope = "account") {
-  const transfer = request(targetToken, "POST");
-  transfer.headers.set("X-Merge-Scope", scope);
-  if (sourceToken) transfer.headers.set("X-Anonymous-Authorization", "Bearer " + sourceToken);
-  return merge(transfer);
+function checkLegacyMerge({
+  method = "GET", sourceToken = guest, targetToken = member, scope = "account",
+}: { method?: "GET" | "POST"; sourceToken?: string; targetToken?: string; scope?: string } = {}) {
+  const statusRequest = request(targetToken, method, undefined, "/api/archive/merge");
+  statusRequest.headers.set("X-Merge-Scope", scope);
+  if (sourceToken) {
+    statusRequest.headers.set("X-Anonymous-Authorization", "Bearer " + sourceToken);
+  }
+  return method === "POST" ? retryLegacyMerge(statusRequest) : readLegacyMerge(statusRequest);
 }
 
 function snapshot(review: string) {
@@ -147,14 +157,14 @@ test("익명 계정은 인증 후에만 친구·그룹을 쓰며, 같은 ID로 �
   assert.deepEqual((await (await readArchive(request(upgraded))).json()).archive, snapshot("내 기록").archive);
 });
 
-test("앱 게스트도 친구에게 별점과 리뷰를 따로 숨기고, 계정 병합 후에도 숨긴 내용을 보호한다", async t => {
-  await setup(t);
+test("앱 게스트는 친구에게 별점과 리뷰를 따로 숨기고 같은 ID로 가입해도 설정을 유지한다", async t => {
+  const { completeSignup } = await setup(t);
   await addFriendAndGroup(guest);
   const viewing = snapshot("감상 내용");
   viewing.archive.logs = [{ ...viewing.archive.logs[0], spoiler: true }];
   assert.equal((await saveArchive(request(guest, "PUT", viewing))).status, 200);
-  const profileOf = async (viewerId: string, ownerId = guest) => {
-    const response = await readFriends(request(viewerId, "GET", undefined, "/api/social?profile=" + ownerId));
+  const profileOf = async (viewerId: string) => {
+    const response = await readFriends(request(viewerId, "GET", undefined, "/api/social?profile=" + guest));
     assert.equal(response.status, 200);
     return response.json();
   };
@@ -207,62 +217,80 @@ test("앱 게스트도 친구에게 별점과 리뷰를 따로 숨기고, 계정
   assert.equal(ratingsOnly.records[0].spoiler, false);
   assert.deepEqual(await feed(), ratingsOnly.records);
   assert.equal((await profileOf(guest)).records[0].review, "감상 내용");
-  assert.equal((await changeProfile(request(member, "PATCH", {
-    collectionVisibility: "friends", shareRatings: false, expectedSharing: privateDefaults,
-  }))).status, 200);
-  assert.equal((await combine()).status, 200);
-  const merged = await (await readProfile(request(member))).json();
-  assert.equal(merged.shareRatings, false);
-  assert.equal(merged.shareReviews, false);
-  const afterMerge = await profileOf(friend, member);
-  assert.equal(afterMerge.records[0].rating, null);
-  assert.equal(afterMerge.records[0].review, "");
-  assert.equal((await profileOf(member, member)).records[0].review, "감상 내용");
+  await completeSignup(guest);
+  assert.deepEqual((await profileOf(friend)).records, ratingsOnly.records);
+  assert.equal((await profileOf(guest)).records[0].review, "감상 내용");
 });
 
-test("두 토큰과 병합 범위·가입 동의·실제 DB의 익명 상태를 검증한다", async t => {
+test("과거 병합 조회도 두 토큰과 범위, 가입 동의, DB의 실제 계정 상태를 검증한다", async t => {
   const { db } = await setup(t);
-  assert.equal((await combine("")).status, 401);
-  assert.equal((await combine(guest, member, "archive")).status, 400);
-  assert.equal((await combine(member, friend)).status, 409);
-  assert.equal((await combine(guest, upgraded)).status, 401);
-  assert.equal((await combine(guest, "missing-consent")).status, 403);
+  for (const method of ["GET", "POST"] as const) {
+    assert.equal((await checkLegacyMerge({ method, sourceToken: "" })).status, 401);
+    assert.equal((await checkLegacyMerge({ method, targetToken: "" })).status, 401);
+    assert.equal((await checkLegacyMerge({ method, scope: "archive" })).status, 400);
+    assert.equal((await checkLegacyMerge({ method, sourceToken: friend })).status, 409);
+    assert.equal((await checkLegacyMerge({ method, targetToken: upgraded })).status, 401);
+    assert.equal((await checkLegacyMerge({ method, targetToken: "missing-consent" })).status, 403);
+    const disabled = await checkLegacyMerge({ method });
+    assert.equal(disabled.status, 410);
+    assert.equal((await disabled.json()).error.code, "ACCOUNT_MERGE_DISABLED");
+  }
   await db.query("UPDATE auth.users SET is_anonymous = false WHERE id = $1", [guest]);
-  assert.equal((await combine()).status, 409);
+  assert.equal((await checkLegacyMerge()).status, 409);
   await db.query("INSERT INTO moviemo.pending_account_cleanups(user_id) VALUES ($1)", [member]);
-  assert.equal((await combine(upgraded)).status, 409);
+  assert.equal((await checkLegacyMerge({ sourceToken: upgraded })).status, 409);
   assert.deepEqual((await db.query("SELECT * FROM moviemo.archive_owners")).rows, []);
+  assert.deepEqual((await db.query("SELECT * FROM moviemo.profiles")).rows, []);
 });
 
-test("병합은 한 번만 반영하고 실패 시 기록·친구·그룹을 함께 되돌린다", async t => {
-  const { db } = await setup(t);
+test("구버전의 병합 요청과 결과 조회는 두 계정의 기록, 친구, 그룹, 공개 설정을 변경하지 않는다", async t => {
+  await setup(t);
   const groupId = await addFriendAndGroup(guest);
-  assert.equal((await saveArchive(request(guest, "PUT", snapshot("기기의 감상")))).status, 200);
-  assert.equal((await saveArchive(request(member, "PUT", snapshot("기존 감상")))).status, 200);
-  await db.query(`INSERT INTO moviemo.member_reports (reporter_id, target_user_id, target_type, target_id, reason)
-     VALUES ($1, $2, 'review', 'collision', 'spam')`, [friend, guest]);
-  await db.exec(`CREATE FUNCTION fail_merge() RETURNS trigger LANGUAGE plpgsql AS $$
-      BEGIN RAISE EXCEPTION 'rollback'; END $$;
-    CREATE TRIGGER fail_merge BEFORE DELETE ON moviemo.profiles FOR EACH ROW EXECUTE FUNCTION fail_merge();`);
-  assert.ok((await combine()).status >= 500);
-  await assertFriendAndGroup(guest, groupId);
-  assert.deepEqual((await (await readArchive(request(guest))).json()).archive, snapshot("기기의 감상").archive);
-  assert.deepEqual((await (await readArchive(request(member))).json()).archive, snapshot("기존 감상").archive);
-  await db.exec("DROP TRIGGER fail_merge ON moviemo.profiles");
+  const guestArchive = snapshot("비공개 감상");
+  const memberArchive = snapshot("기존 감상");
+  assert.equal((await saveArchive(request(guest, "PUT", guestArchive))).status, 200);
+  assert.equal((await saveArchive(request(member, "PUT", memberArchive))).status, 200);
+  assert.equal((await changeProfile(request(member, "PATCH", { collectionVisibility: "public" }))).status, 200);
 
-  assert.deepEqual(await (await combine()).json(), { merged: true });
-  assert.deepEqual(await (await combine()).json(), { merged: true });
-  const conflict = await combine(guest, friend);
-  assert.equal(conflict.status, 409);
-  assert.equal((await conflict.json()).error.code, "ARCHIVE_ALREADY_MERGED");
-  await assertFriendAndGroup(member, groupId);
-  const { archive, revision } = await (await readArchive(request(member))).json();
-  assert.equal(revision, 2);
-  assert.equal(archive.catalog.length, 1);
-  assert.equal(archive.watchlist.length, 1);
-  assert.deepEqual(archive.logs.map((log: { review: string }) => log.review), ["기존 감상", "같은 관람", "기기의 감상"]);
-  const report = await db.query("SELECT target_user_id, target_id FROM moviemo.member_reports");
-  assert.deepEqual(report.rows, [{ target_user_id: member, target_id: archive.logs[2].id }]);
+  for (const method of ["POST", "GET"] as const) {
+    const disabled = await checkLegacyMerge({ method });
+    assert.equal(disabled.status, 410);
+    assert.equal((await disabled.json()).error.code, "ACCOUNT_MERGE_DISABLED");
+    assert.equal(disabled.headers.get("Cache-Control"), "no-store");
+  }
+  await assertFriendAndGroup(guest, groupId);
+  assert.deepEqual((await (await readFriends(request(member))).json()).users, []);
+  assert.deepEqual((await (await readGroups(request(member))).json()).groups, []);
+  assert.equal((await (await readProfile(request(guest))).json()).collectionVisibility, "private");
+  assert.equal((await (await readProfile(request(member))).json()).collectionVisibility, "public");
+  assert.deepEqual(await (await readArchive(request(guest))).json(), { ...guestArchive, revision: 1 });
+  assert.deepEqual(await (await readArchive(request(member))).json(), { ...memberArchive, revision: 1 });
+
+  const publicFeed = await readPublicSocial({ q: "", page: 1 });
+  const publicReviews = publicFeed.records.map(record => record.review).sort();
+  assert.deepEqual(publicReviews, memberArchive.archive.logs.map(log => log.review).sort());
+
+  assert.equal((await changeProfile(request(member, "PATCH", { collectionVisibility: "friends" }))).status, 200);
+  const profileRequest = request(friend, "GET", undefined, "/api/social?profile=" + member);
+  const memberViewedByGuestFriend = await readFriends(profileRequest);
+  assert.equal(memberViewedByGuestFriend.status, 200);
+  assert.deepEqual((await memberViewedByGuestFriend.json()).records, []);
+});
+
+test("이미 완료한 병합은 같은 두 계정에서만 확인하고 원본 계정을 다시 만들 수 없다", async t => {
+  const { db } = await setup(t);
+  await db.query("INSERT INTO moviemo.archive_owners (user_id, merged_into_user_id) VALUES ($1, $2), ($2, NULL)",
+    [guest, member]);
+
+  for (const method of ["GET", "POST"] as const) {
+    const completed = await checkLegacyMerge({ method });
+    assert.equal(completed.status, 200);
+    assert.equal(completed.headers.get("Cache-Control"), "private, no-store");
+    assert.deepEqual(await completed.json(), { merged: true });
+    const conflict = await checkLegacyMerge({ method, targetToken: friend });
+    assert.equal(conflict.status, 409);
+    assert.equal((await conflict.json()).error.code, "ARCHIVE_ALREADY_MERGED");
+  }
   assert.equal((await readProfile(request(guest))).status, 409);
   assert.equal((await readGroups(request(guest))).status, 409);
   await assert.rejects(db.exec(`BEGIN;
@@ -275,8 +303,8 @@ test("병합은 한 번만 반영하고 실패 시 기록·친구·그룹을 함
   assert.deepEqual((await db.query("SELECT 1 FROM moviemo.profiles WHERE user_id = $1", [guest])).rows, []);
 });
 
-test("익명 목록 저장 응답이 유실돼도 재시도와 계정 연결 후 같은 목록을 돌려준다", async t => {
-  const { db } = await setup(t);
+test("익명 목록 저장 응답이 유실돼도 같은 ID로 가입하면 재시도 시 같은 목록을 돌려준다", async t => {
+  const { db, completeSignup } = await setup(t);
   const tier = { title: "내 티어", visibility: "private", ranks: [{ id: "a", name: "A" }], items: [] };
   const list = { title: "내 영화", description: "", visibility: "private", items: [] };
   const key = randomUUID();
@@ -301,17 +329,16 @@ test("익명 목록 저장 응답이 유실돼도 재시도와 계정 연결 후
   assert.equal((await equipTitle(request(guest, "PUT", { titleId: "movies-1000" }))).status, 403);
   assert.equal((await equipTitle(request(guest, "PUT", { titleId: "first-seat" }))).status, 200);
   assert.equal((await readTitles(request(guest))).status, 200);
-  assert.equal((await combine()).status, 200);
-  assert.equal((await combine()).status, 200);
-  assert.equal((await (await createList(createRequest(member, list))).json()).id, listId);
-  assert.equal((await (await createTier(createRequest(member, tier))).json()).id, tierId);
-  assert.deepEqual((await db.query("SELECT id FROM moviemo.tier_lists WHERE owner_id = $1", [member])).rows, [{ id: tierId }]);
-  assert.deepEqual((await db.query("SELECT id FROM moviemo.film_lists WHERE owner_id = $1", [member])).rows, [{ id: listId }]);
-  assert.notEqual((await readTitles(request(guest))).status, 200);
+  await completeSignup(guest);
+  assert.equal((await (await createList(createRequest(guest, list))).json()).id, listId);
+  assert.equal((await (await createTier(createRequest(guest, tier))).json()).id, tierId);
+  assert.deepEqual((await db.query("SELECT id FROM moviemo.tier_lists WHERE owner_id = $1", [guest])).rows, [{ id: tierId }]);
+  assert.deepEqual((await db.query("SELECT id FROM moviemo.film_lists WHERE owner_id = $1", [guest])).rows, [{ id: listId }]);
+  assert.equal((await readTitles(request(guest))).status, 200);
 });
 
-test("두 프로필의 사진을 보존하고 소유자만 연결 전 사진을 선택하거나 지운다", async t => {
-  await setup(t);
+test("게스트 사진은 따로 보관하고 과거 병합으로 남긴 사진만 소유자가 선택하거나 지운다", async t => {
+  const { db } = await setup(t);
   process.env.SUPABASE_SECRET_KEY = "local-only";
   const removed: string[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -339,20 +366,29 @@ test("두 프로필의 사진을 보존하고 소유자만 연결 전 사진을 
   const memberPhoto = (await (await upload(member)).json()).avatarUrl;
   assert.ok(memberPhoto.includes(member));
   removed.length = 0;
-  assert.equal((await combine()).status, 200);
-  assert.equal((await combine()).status, 200);
+  assert.equal((await checkLegacyMerge({ method: "POST" })).status, 410);
+  assert.equal((await restorePhoto(request(member, "PATCH", { sourceId: guest }))).status, 404);
+  const legacySource = randomUUID();
+  const legacyPath = legacySource + "/" + randomUUID() + ".webp";
+  await db.query(
+    "INSERT INTO moviemo.merged_avatar_folders (source_id, owner_id, saved_path) VALUES ($1, $2, $3)",
+    [legacySource, member, legacyPath],
+  );
   const profile = await (await readProfile(request(member))).json();
   assert.equal(profile.avatarUrl, memberPhoto);
-  assert.deepEqual(profile.savedAvatars, [{ sourceId: guest, url: guestPhoto }]);
-  assert.equal((await restorePhoto(request(friend, "PATCH", { sourceId: guest }))).status, 404);
+  assert.equal(profile.savedAvatars.length, 1);
+  assert.equal(profile.savedAvatars[0].sourceId, legacySource);
+  assert.ok(profile.savedAvatars[0].url.endsWith(legacyPath));
+  assert.equal((await restorePhoto(request(friend, "PATCH", { sourceId: legacySource }))).status, 404);
   assert.deepEqual(removed, []);
-  const selected = await restorePhoto(request(member, "PATCH", { sourceId: guest }));
-  assert.equal((await selected.json()).avatarUrl, guestPhoto);
+  const selected = await restorePhoto(request(member, "PATCH", { sourceId: legacySource }));
+  assert.equal((await selected.json()).avatarUrl, profile.savedAvatars[0].url);
   assert.equal((await removePhoto(request(member, "DELETE"))).status, 200);
-  assert.deepEqual(removed, [memberPhoto, guestPhoto].map(url => url.split("profile-avatars/")[1]));
+  assert.deepEqual(removed, [memberPhoto.split("profile-avatars/")[1], legacyPath]);
+  assert.equal((await (await readProfile(request(guest))).json()).avatarUrl, guestPhoto);
 });
 
-test("게스트 평가를 보관함에 합쳐도 기존 공개 기본표에 자동으로 올리지 않는다", async t => {
+test("구버전 요청으로 게스트 평가가 기존 회원 보관함이나 공개 기본표에 들어가지 않는다", async t => {
   await setup(t);
   const content = { title: "공개 기본표", visibility: "public", ranks: [{ id: "S", name: "S" }], items: [] };
   const created = await createDefault(request(member, "POST", content));
@@ -360,17 +396,17 @@ test("게스트 평가를 보관함에 합쳐도 기존 공개 기본표에 자�
   const { id } = await created.json();
   const original = snapshot("비공개 평가");
   assert.equal((await saveArchive(request(guest, "PUT", original))).status, 200);
-  assert.equal((await combine()).status, 200);
+  assert.equal((await checkLegacyMerge({ method: "POST" })).status, 410);
   const archive = await (await readArchive(request(member))).json();
-  assert.equal(archive.archive.logs.length, original.archive.logs.length);
+  assert.deepEqual(archive.archive.logs, []);
   const viewer = new Request("https://example.test/api/tier-lists/" + id);
   const shared = await readTier(viewer, { params: Promise.resolve({ id }) });
   assert.equal(shared.status, 200);
   assert.deepEqual((await shared.json()).items, []);
 });
 
-test("게스트가 장착한 칭호와 사진을 빈 회원 프로필로 옮기고 보유율에 같은 사람을 두 번 세지 않는다", async t => {
-  const { db } = await setup(t);
+test("같은 ID로 가입하면 게스트가 장착한 칭호와 사진, 보유율을 유지한다", async t => {
+  const { db, completeSignup } = await setup(t);
   assert.equal((await readProfile(request(member))).status, 200);
   assert.equal((await saveArchive(request(guest, "PUT", snapshot("첫 리뷰")))).status, 200);
   const path = guest + "/" + randomUUID() + ".webp";
@@ -380,13 +416,13 @@ test("게스트가 장착한 칭호와 사진을 빈 회원 프로필로 옮기�
   const before = await equipped.json();
   assert.equal(before.equippedTitle, "first-scene");
   assert.equal(before.population.totalMembers, 2);
-  assert.equal((await combine()).status, 200);
-  const profile = await (await readProfile(request(member))).json();
+  await completeSignup(guest);
+  const profile = await (await readProfile(request(guest))).json();
   assert.equal(profile.equippedTitle, "first-scene");
   assert.ok(profile.avatarUrl.endsWith(path));
   assert.equal(profile.savedAvatars, undefined);
-  const after = await (await readTitles(request(member))).json();
-  assert.equal(after.population.totalMembers, 1);
+  const after = await (await readTitles(request(guest))).json();
+  assert.equal(after.population.totalMembers, 2);
   const title = after.achievements.find((item: { id: string }) => item.id === "first-scene");
   assert.equal(title.holderCount, 1);
   assert.equal(title.unlockedAt, before.achievements.find((item: { id: string }) => item.id === title.id).unlockedAt);

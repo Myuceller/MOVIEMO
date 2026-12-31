@@ -66,7 +66,8 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
   const methods = isMember && session ? loginMethods(session.user, t) : undefined;
 
   function confirmSignOut() {
-    showAlert(t("이 기기에서 로그아웃할까요?"), t("계정에 저장한 기록은 그대로 남아요."), [
+    const message = t("회원 기록은 그대로 남아요. 이 기기에 유효한 게스트 인증 정보가 있으면 원래 게스트로 돌아와요.");
+    showAlert(t("이 기기에서 로그아웃할까요?"), message, [
       { text: t("취소"), style: "cancel" },
       { text: t("로그아웃"), onPress: () => void signOut() },
     ]);
@@ -138,7 +139,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
           </View>
           {isGuest && (
             <Text style={styles.hint}>
-              {t("게스트 기록과 친구, 그룹은 서버에 저장돼요. 앱을 삭제하거나 기기를 바꾸기 전에 계정을 연결해야 다시 불러올 수 있어요.")}
+              {t("게스트 기록과 친구, 그룹은 서버에 저장돼요. 웹이나 다른 기기에서도 이어서 쓰려면 앱을 삭제하거나 기기를 바꾸기 전에 여기서 새로 가입해 주세요.")}
             </Text>
           )}
           {!session && <Text style={styles.hint}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>}

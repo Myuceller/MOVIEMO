@@ -48,9 +48,9 @@ test("게스트 계정 연결 실패는 오류 코드를 보존하면서 현재 
   }
 });
 
-function accountResponse(id: string, isAnonymous: boolean) {
+function accountResponse(id: string, isAnonymous: boolean, expiresInSeconds = 3600) {
   const payload = Buffer.from(JSON.stringify({
-    sub: id, exp: Math.floor(Date.now() / 1000) + 3600, is_anonymous: isAnonymous,
+    sub: id, exp: Math.floor(Date.now() / 1000) + expiresInSeconds, is_anonymous: isAnonymous,
   })).toString("base64url");
   return {
     access_token: "e30." + payload + ".e30", refresh_token: "fixture-" + id, token_type: "bearer", expires_in: 3600,
@@ -73,7 +73,7 @@ function fixture({ guestEnabled = true, sameId = false, idTokenEnabled = true, a
   const idTokenExchanges: { provider: string; id_token: string; nonce: string; link_identity?: boolean }[] = [];
   const updates: Request[] = [];
   let signups = 0;
-  let interruptMerge = false;
+  let guestRefreshes = 0;
   let memberLookupError: "session_not_found" | "over_request_rate_limit" | undefined;
 
   const request: typeof fetch = async (input, init) => {
@@ -81,7 +81,7 @@ function fixture({ guestEnabled = true, sameId = false, idTokenEnabled = true, a
     const url = new URL(incoming.url);
     if (incoming.url === origin + "/api/archive/merge") {
       merges.push(incoming.headers);
-      if (interruptMerge) return Response.json({}, { status: 503 });
+      assert.equal(incoming.method, "GET");
       return Response.json({ merged: true });
     }
     assert.equal(url.origin, config.url);
@@ -108,7 +108,14 @@ function fixture({ guestEnabled = true, sameId = false, idTokenEnabled = true, a
         verifications.push(await incoming.json());
         return Response.json(member);
       case "/auth/v1/token":
-        if (url.searchParams.get("grant_type") === "refresh_token") return Response.json(member);
+        if (url.searchParams.get("grant_type") === "refresh_token") {
+          const tokens = await incoming.json();
+          if (tokens.refresh_token === guest.refresh_token && !sameId) {
+            guestRefreshes++;
+            return Response.json({ ...guest, refresh_token: "refreshed-guest" });
+          }
+          return Response.json(member);
+        }
         if (url.searchParams.get("grant_type") === "id_token") {
           const exchange = await incoming.json();
           if (exchange.link_identity) {
@@ -165,7 +172,33 @@ function fixture({ guestEnabled = true, sameId = false, idTokenEnabled = true, a
     start, restart, consent, merges, challenges, exchanges, idTokenExchanges, verifications, resends,
     guest, member, updates,
     get signups() { return signups; },
-    setInterrupted(value: boolean) { interruptMerge = value; },
+    get guestRefreshes() { return guestRefreshes; },
+    expireSavedGuestAccess() {
+      const key = "sb-movie-auth-token-saved-guest";
+      const stored = storage.get(key);
+      assert.ok(stored);
+      const saved = JSON.parse(stored);
+      saved.tokens.access_token = accountResponse("guest", true, -60).access_token;
+      storage.set(key, JSON.stringify(saved));
+    },
+    seedPreviousSignup() {
+      storage.set("sb-movie-auth-token-pending-signup", JSON.stringify({
+        guestId: guest.user.id,
+        method: "email",
+        tokens: { access_token: member.access_token, refresh_token: member.refresh_token },
+        agreements: guestSignup.agreements,
+        termsVersion: "2026-12-29.1",
+        privacyVersion: "2026-12-29.1",
+      }));
+    },
+    seedLegacyTransfer() {
+      storage.set("sb-movie-auth-token-pending-account", JSON.stringify({
+        scope: "account",
+        sourceId: guest.user.id,
+        targetId: member.user.id,
+        tokens: { access_token: member.access_token, refresh_token: member.refresh_token },
+      }));
+    },
     setMemberLookupError(code?: typeof memberLookupError) { memberLookupError = code; },
   };
 }
@@ -458,48 +491,62 @@ test("기기 기록이 있으면 자동 가입하지 않고 백업을 미룬 회
   assert.equal(upload.mock.callCount(), 0);
 });
 
-test("카카오 계정은 승인하기 전까지 기기의 게스트로 남고, 승인 후 통신 오류는 재실행하면 복구한다", async () => {
-  const scenario = fixture();
-  const account = scenario.start();
-  assert.equal((await account.guests.open())?.user.id, "guest");
-  const member = await account.signInWithProvider("kakao", state, scenario.consent);
-  assert.equal((await scenario.start().guests.open())?.user.id, "guest");
-  assert.equal(scenario.merges.length, 0);
-  scenario.setInterrupted(true);
-  await assert.rejects(account.acceptSession(member, "guest"), { code: "merge_pending" });
-  assert.equal(scenario.merges[0].get("authorization"), "Bearer " + scenario.member.access_token);
-  assert.equal(scenario.merges[0].get("x-anonymous-authorization"), "Bearer " + scenario.guest.access_token);
-  assert.equal(scenario.merges[0].get("x-merge-scope"), "account");
-  scenario.setInterrupted(false);
-  assert.equal((await scenario.restart())?.user.id, "member");
-  assert.equal(scenario.merges.length, 2);
-  for (const header of ["authorization", "x-anonymous-authorization"]) {
-    assert.equal(scenario.merges[1].get(header), scenario.merges[0].get(header));
-  }
-  assert.equal(scenario.signups, 1);
-});
+for (const provider of ["google", "kakao"] as const) {
+  test(provider + " 기존 회원으로 로그인해도 원래 게스트를 보존하고 로그아웃하면 복원한다", async () => {
+    const scenario = fixture();
+    const account = scenario.start();
+    const original = await account.openSession(emptyDevice);
+    assert.equal(original?.user.id, "guest");
+    const member = await account.signInWithProvider(provider, state, scenario.consent);
+    assert.equal((await scenario.restart())?.user.id, "guest");
+    await account.acceptSession(member, "guest");
+    const restarted = scenario.start();
+    assert.equal((await restarted.openSession(emptyDevice))?.user.id, "member");
+    assert.equal((await restarted.auth.signOut({ scope: "local" })).error, null);
+    const returned = await scenario.restart();
+    assert.equal(returned?.user.id, original?.user.id);
+    assert.equal(returned?.user.is_anonymous, true);
+    assert.equal(scenario.signups, 1);
+    assert.equal(scenario.merges.length, 0);
+  });
+}
 
-test("병합 복원 중 SDK가 폐기된 세션을 감지하면 처음 승인한 계정으로만 다시 로그인한다", async () => {
+test("오래 로그인한 회원이 로그아웃하면 원래 게스트의 인증을 갱신하고 같은 ID로 돌아간다", async () => {
   const scenario = fixture();
   const account = scenario.start();
   await account.openSession(emptyDevice);
   const member = await account.signInWithProvider("google", state, scenario.consent);
-  scenario.setInterrupted(true);
-  await assert.rejects(account.acceptSession(member, "guest"), { code: "merge_pending" });
-  scenario.setInterrupted(false);
+  await account.acceptSession(member, "guest");
+  scenario.expireSavedGuestAccess();
+  assert.equal((await account.auth.signOut({ scope: "local" })).error, null);
+  const guest = await scenario.restart();
+  assert.equal(guest?.user.id, "guest");
+  assert.equal(guest?.user.is_anonymous, true);
+  assert.equal(guest?.refresh_token, "refreshed-guest");
+  assert.equal(scenario.guestRefreshes, 1);
+  assert.equal(scenario.signups, 1);
+  assert.equal(scenario.merges.length, 0);
+});
+
+test("구버전의 완료 여부 조회는 처음 승인한 회원으로만 재인증하고 새 병합을 요청하지 않는다", async () => {
+  const scenario = fixture();
+  const account = scenario.start();
+  await account.openSession(emptyDevice);
+  scenario.seedLegacyTransfer();
   scenario.setMemberLookupError("session_not_found");
   const restarted = scenario.start();
   assert.equal((await restarted.openSession(emptyDevice))?.user.is_anonymous, true);
-  assert.equal(restarted.guests.mergeLoginRequired, true);
+  assert.equal(restarted.guests.recoveryLoginRequired, true);
+  const member = await restarted.signInWithProvider("google", state, scenario.consent);
   const otherMember = { ...member, user: { ...member.user, id: "other" } };
   await assert.rejects(restarted.acceptSession(otherMember, "guest"), { code: "merge_conflict" });
-  assert.equal(scenario.merges.length, 1);
+  assert.equal(scenario.merges.length, 0);
 
   scenario.setMemberLookupError();
   const confirmed = await restarted.signInWithProvider("google", state, scenario.consent);
   assert.equal((await restarted.acceptSession(confirmed, "guest")).user.id, "member");
-  assert.equal(restarted.guests.mergeLoginRequired, false);
-  assert.equal(scenario.merges.length, 2);
+  assert.equal(restarted.guests.recoveryLoginRequired, false);
+  assert.equal(scenario.merges.length, 1);
 });
 
 test("가입 복원 중 일시 오류는 대기값을 지키고 세션 폐기 후에는 같은 ID로만 동의를 저장한다", async context => {
@@ -538,6 +585,7 @@ test("가입 복원 중 일시 오류는 대기값을 지키고 세션 폐기 �
   assert.equal(membership.mock.callCount(), 1);
   assert.equal(restarted.signupLoginRequired, true);
   const linked = await restarted.resumeGuestSignup(confirmed, guestSignup.signal);
+  assert.ok(linked);
   assert.equal(linked.user.id, "guest");
   assert.equal(linked.user.is_anonymous, false);
   assert.equal(restarted.signupLoginRequired, false);
@@ -650,6 +698,56 @@ test("이메일 인증 직후 동의 서버가 중단되면 회원 전환을 미
   assert.equal(restarted.passwordSetupUserId, "guest");
   assert.equal(scenario.verifications.length, 1);
   assert.equal(scenario.signups, 1);
+});
+
+test("약관이 바뀌면 이메일 인증은 보존하고 같은 ID로 새 동의를 받은 뒤 비밀번호 설정을 안내한다", async context => {
+  const scenario = fixture({ sameId: true });
+  await scenario.start().openSession(emptyDevice);
+  scenario.seedPreviousSignup();
+  const membership = context.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url === origin + "/api/auth/me") {
+      return Response.json({ error: { code: "SIGNUP_CONSENT_REQUIRED" } }, { status: 403 });
+    }
+    assert.equal(url, origin + "/api/auth/signup-consent");
+    return new Response(null, { status: 204 });
+  });
+  const restarted = scenario.start();
+  assert.equal((await restarted.openSession(emptyDevice))?.user.is_anonymous, true);
+  assert.equal(restarted.signupConsentMember?.user.id, "guest");
+  assert.equal(membership.mock.callCount(), 0);
+
+  const retry = scenario.start();
+  await retry.openSession(emptyDevice);
+  const member = retry.signupConsentMember;
+  assert.ok(member);
+  await assert.rejects(retry.resumeGuestSignup({ ...member, user: { ...member.user, id: "other" } },
+    guestSignup.signal, guestSignup.agreements), { code: "signup_account_mismatch" });
+  assert.equal(membership.mock.callCount(), 0);
+  const linked = await retry.resumeGuestSignup(member, guestSignup.signal, guestSignup.agreements);
+  assert.equal(linked?.user.is_anonymous, false);
+  assert.equal(retry.passwordSetupUserId, "guest");
+  assert.equal(retry.signupConsentMember, undefined);
+  assert.equal(membership.mock.callCount(), 2);
+  assert.equal(scenario.signups, 1);
+  assert.equal(scenario.merges.length, 0);
+});
+
+test("구버전 가입 토큰이 만료돼도 재인증만으로 새 약관 동의를 제출하지 않는다", async context => {
+  const scenario = fixture({ sameId: true });
+  await scenario.start().openSession(emptyDevice);
+  scenario.seedPreviousSignup();
+  scenario.setMemberLookupError("session_not_found");
+  const membership = context.mock.method(globalThis, "fetch", async () => {
+    throw new Error("새 약관 동의가 필요하다");
+  });
+  const restarted = scenario.start();
+  assert.equal((await restarted.openSession(emptyDevice))?.user.is_anonymous, true);
+  assert.equal(restarted.signupLoginRequired, true);
+  scenario.setMemberLookupError();
+  const member = await restarted.signInWithProvider("google", state, scenario.consent);
+  assert.equal(await restarted.resumeGuestSignup(member, guestSignup.signal), null);
+  assert.equal(restarted.signupConsentMember?.user.id, "guest");
+  assert.equal(membership.mock.callCount(), 0);
 });
 
 test("이메일 자동 확인 환경에서는 회원 토큰을 갱신하고 인증번호를 기다리지 않는다", async () => {
