@@ -5,7 +5,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { Text } from "../typography";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
-import { DeviceStorageNotice } from "../workspace-header";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
@@ -185,11 +184,6 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   if (community) {
     return (
       <Page floatingMenu={initialTab !== "public"} onRefresh={refresh}>
-        {!userId && initialTab !== "public" && (
-          <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 14 }}>
-            <DeviceStorageNotice />
-          </View>
-        )}
         <Community revision={revision} onProfile={openProfile} onSettings={onSettings} />
       </Page>
     );

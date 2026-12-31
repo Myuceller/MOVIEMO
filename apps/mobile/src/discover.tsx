@@ -24,7 +24,6 @@ import { DiscoveryLists } from "./discovery-lists";
 import { getCatalogReleaseLabel } from "./discovery-model";
 import { GuideTarget, useGuide, useGuideScroll } from "./onboarding";
 import { useTaste } from "./use-taste";
-import { DeviceStorageNotice } from "./workspace-header";
 
 interface DiscoverProps {
   obscured?: boolean;
@@ -77,7 +76,6 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
     list.current?.scrollToOffset({ offset: Math.max(0, y - 80), animated: false });
   }, []);
   const guide = useGuideScroll("discover", scrollToGuide);
-  const [noticeHeight, setNoticeHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const sectionTop = useRef(0);
   const { width, height } = useWindowDimensions();
@@ -151,9 +149,9 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement } = event.nativeEvent;
-    const visible = contentOffset.y < figureBottom.current + noticeHeight;
+    const visible = contentOffset.y < figureBottom.current;
     if (visible !== figureOnScreen) setFigureOnScreen(visible);
-    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current + noticeHeight) {
+    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current) {
       setListsApproached(true);
     }
   }
@@ -196,11 +194,8 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
       removeClippedSubviews={false}
       ListHeaderComponent={
         <View>
-          <View style={styles.notice} onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}>
-            <DeviceStorageNotice />
-          </View>
           <DiscoveryHero
-            availableHeight={viewportHeight - noticeHeight}
+            availableHeight={viewportHeight}
             width={contentWidth} taste={taste} active={isFigureActive} onDrag={setDragging}
             onSearch={onSearch} onDiary={onDiary} onTaste={onTaste}
             onFigureLayout={bottom => { figureBottom.current = bottom; }}

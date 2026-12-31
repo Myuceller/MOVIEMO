@@ -270,7 +270,7 @@ function RecordForm({
             <button type="button" className={design.deleteRecord} disabled={saving}
               onClick={() => onRequestDelete(entry)}>
               <Trash2 size={17} aria-hidden="true" />
-              {t("관람 기록 삭제")}
+              {t("기록 삭제")}
             </button>
           )}
           <button ref={saveButton} form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>

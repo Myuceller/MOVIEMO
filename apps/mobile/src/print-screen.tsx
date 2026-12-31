@@ -11,7 +11,6 @@ import { useArchive } from "./archive";
 import Feather from "@expo/vector-icons/Feather";
 import { Action, LoadNotice, Poster, accent, useUiStyles } from "./archive/components";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { DeviceStorageNotice } from "./workspace-header";
 import { usePrintCompletion } from "./print-completion";
 import { initialPrintJob, printDurationMs, updatePrintJob } from "./print-job";
 import {
@@ -300,7 +299,6 @@ export function PrintScreen({ accountName }: { accountName?: string }) {
     <ScrollView ref={scroll} scrollEnabled={!guide.isScrollLocked} contentContainerStyle={form.page} keyboardShouldPersistTaps="handled"
       onLayout={event => setContentWidth(event.nativeEvent.layout.width)}
       automaticallyAdjustKeyboardInsets removeClippedSubviews={false}>
-      <DeviceStorageNotice />
       <View style={form.intro}>
         <Text style={form.caption}>06 / THE PRINT ROOM</Text>
         <Text style={form.title}>{t("취향을 한 장에.")} <Text style={form.english}>Print it.</Text></Text>

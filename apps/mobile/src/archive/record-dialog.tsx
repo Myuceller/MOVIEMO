@@ -469,10 +469,10 @@ function RecordEditor({
             ]}
           >
             <Ionicons name="trash-outline" color={colors.error} size={17} />
-            <Text style={styles.deleteLabel}>{deleting ? t("삭제 중…") : t("관람 기록 삭제")}</Text>
+            <Text style={styles.deleteLabel}>{deleting ? t("삭제 중…") : t("기록 삭제")}</Text>
           </FeedbackButton>
         )}
-        <View style={styles.flex}>
+        <View style={styles.saveSlot}>
           <GuideTarget step="save">{submitButton}</GuideTarget>
         </View>
       </View>
@@ -716,11 +716,13 @@ const useStyles = createThemedStyles(colors => {
     themeAdd: { marginLeft: "auto", minHeight: 44, paddingLeft: 12, paddingRight: 2, flexDirection: "row", alignItems: "center", gap: 4 },
     themeAddLabel: { color: palette.subtle, fontSize: 16, fontWeight: "600" },
     themeClear: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    // 높이와 글자 크기는 저장 버튼과 같게, 너비는 2:3으로 저장 쪽을 넓게 둔다.
+    saveSlot: { flex: 3 },
     deleteRecord: {
-      flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", minHeight: 56, maxWidth: "45%",
-      paddingHorizontal: 14, paddingVertical: 8, borderRadius: 28, backgroundColor: colors.error + "14",
+      flex: 2, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", minHeight: 56,
+      paddingHorizontal: 14, borderRadius: 28, backgroundColor: colors.error + "14",
     },
-    deleteLabel: { flexShrink: 1, fontSize: 15, fontWeight: "700", textAlign: "center", color: colors.error },
+    deleteLabel: { flexShrink: 1, fontSize: 17, fontWeight: "700", textAlign: "center", color: colors.error },
     date: { color: colors.text, fontSize: 15, fontWeight: "600" },
     previous: { paddingVertical: 8, gap: 4, borderRadius: 10 },
     activeEntry: { backgroundColor: colors.tint, paddingHorizontal: 10 },

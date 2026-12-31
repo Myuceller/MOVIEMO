@@ -1,4 +1,5 @@
 {
+  "기록 삭제": "Delete log",
   "이 영화의 매력 포인트": "What stood out",
   "세부 평가가 쌓일수록 추천이 정교해져요": "The more details you rate, the better your picks get",
   "뒤로 가기": "Back",
@@ -608,7 +609,6 @@
   "관람": "Watched",
   "관람 기록": "Log a movie",
   "관람 기록 {entries}건과 찜 {saved}편": "{entries, plural, one {# entry} other {# entries}} and {saved, plural, one {# saved movie} other {# saved movies}}",
-  "관람 기록 삭제": "Delete viewing",
   "관람 기록과 별점은 그대로 남아요.": "Your watch history and ratings will stay as they are.",
   "관람 기록과 찜": "Entries and watchlist",
   "관람 기록과 찜은 이 계정에 자동으로 저장돼요. 다른 기기에서도 같은 계정으로 이어서 볼 수 있어요.": "Your watch history and watchlist are saved automatically. Sign in with this account on another device to pick up where you left off.",
