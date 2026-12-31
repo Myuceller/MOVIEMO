@@ -22,7 +22,6 @@
 .passwordInput { position: relative; }
 .passwordInput input { padding-right: 48px; }
 .form .visibilityButton { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: light-dark(#666,#b4b4bb); }
-.notice { margin: 0; padding: 12px; background: light-dark(#f5f3ee,#302c26); font-size: 13px; line-height: 1.6; }
 
 .title { margin: 16px 0; font-size: clamp(24px, 5vw, 30px); letter-spacing: -1px; line-height: 1.3; }
 .form input:focus-visible, .form button:focus-visible { outline: 2px solid light-dark(#e84b29,#ff7454); outline-offset: 3px; }
@@ -169,6 +168,7 @@
 .title em { color: var(--accent); font-style: normal; }
 
 /* Underlined fields instead of boxed ones. The form is shared with the sign-in popups. */
+.form, .field { grid-template-columns: minmax(0, 1fr); }
 .form { gap: 6px; padding: 12px 0 0; }
 .field { gap: 2px; }
 .form label { font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -179,6 +179,16 @@
 .passwordInput input { padding-right: 44px; }
 .form .visibilityButton { top: 0; bottom: 0; right: 0; min-height: 0; }
 .form .primary { min-height: 54px; margin-top: 12px; }
+.loginFeedback {
+  display: grid;
+  align-content: center;
+  min-block-size: 2lh;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.loginFeedback p { margin: 0; font-size: inherit; line-height: inherit; }
+.loginFeedback + .primary { margin-top: 0; }
 .links { align-items: center; }
 .links button { min-height: 40px; }
 /* Round icon buttons, no text. Kakao: #FEE500 with the black symbol. Google: white with a 1px #747775 border and the G mark. */
@@ -198,7 +208,7 @@
   .collage::after { inset: 0 0 0 auto; width: 120px; height: auto; background: linear-gradient(90deg, transparent, var(--surface)); }
   .collageColumn { flex: 1 1 0; width: auto; gap: 14px; }
   .collageColumn > * { width: 100%; height: auto; aspect-ratio: 2 / 3; }
-  .panel { flex: 1 1 0; margin: 0; padding: 48px; display: grid; align-content: safe center; overflow-y: auto; }
+  .panel { flex: 1 1 0; margin: 0; padding: 48px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; overflow-y: auto; }
 }
 
 /* SIGN-UP PAGE */
