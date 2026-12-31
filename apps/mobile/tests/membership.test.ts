@@ -111,10 +111,29 @@ test("삭제 확인 문구와 본인 ID를 검증하고 재인증, 정리 지연
     return responses.shift();
   });
   const guest = { ...member, user: { id: "guest", is_anonymous: true } };
-  await assert.rejects(withdrawMember(origin, guest, "회원 탈퇴"), { code: "account_changed" });
+  await assert.rejects(withdrawMember(origin, guest, "회원 탈퇴"), { code: "CONFIRMATION_REQUIRED" });
   await assert.rejects(withdrawMember(origin, member, ""), { code: "CONFIRMATION_REQUIRED" });
   assert.equal(fetch.mock.callCount(), 0);
   await assert.rejects(withdrawMember(origin, member, "회원 탈퇴"), { code: "REAUTHENTICATION_REQUIRED" });
   assert.equal(await withdrawMember(origin, member, "회원 탈퇴"), "cleanup_pending");
   assert.equal(await withdrawMember(origin, member, "회원 탈퇴"), "deleted");
+});
+
+test("게스트 삭제 요청은 계정 종류와 ID를 확인하고 202와 204만 각각 정리 중과 완료로 처리한다", async t => {
+  const guest = { access_token: "guest-token", user: { id: "guest-id", is_anonymous: true } };
+  const replies = [
+    Response.json({ status: "cleanup_pending" }),
+    Response.json({ status: "cleanup_pending" }, { status: 202 }),
+    new Response(null, { status: 204 }),
+  ];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.equal(new Headers(init.headers).get("X-Account-Type"), "guest");
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer guest-token");
+    assert.deepEqual(JSON.parse(String(init.body)), { expectedUserId: "guest-id", confirmation: "게스트 삭제" });
+    return replies.shift();
+  });
+  await assert.rejects(withdrawMember(origin, guest, "게스트 삭제"), { code: "INVALID_RESPONSE" });
+  assert.equal(await withdrawMember(origin, guest, "게스트 삭제"), "cleanup_pending");
+  assert.equal(await withdrawMember(origin, guest, "게스트 삭제"), "deleted");
+  assert.equal(replies.length, 0);
 });

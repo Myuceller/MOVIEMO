@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { readJsonBody } from "@/server/archive/schema";
-import { authenticateMember } from "@/server/auth/authenticate";
+import { verifyMemberOrGuest } from "@/server/auth/authenticate";
 import { errorResponse } from "@/server/http/errors";
 import { requireCanContribute } from "@/server/moderation/restrictions";
 import { discovery, headers, type ListContext } from "../../_shared";
@@ -12,7 +12,7 @@ const exposureSchema = z.object({
 
 export async function GET(request: Request, context: ListContext) {
   try {
-    const owner = await authenticateMember(request);
+    const owner = await verifyMemberOrGuest(request);
     const { id } = await context.params;
     const listed = await discovery.exposure(owner.id, id);
     return Response.json({ listed }, { headers });
@@ -23,7 +23,7 @@ export async function GET(request: Request, context: ListContext) {
 
 export async function PUT(request: Request, context: ListContext) {
   try {
-    const owner = await authenticateMember(request);
+    const owner = await verifyMemberOrGuest(request);
     const { id } = await context.params;
     const { listed, revision } = await readJsonBody(request, exposureSchema, 1024);
     // 작성 제한 중에도 이미 소개한 목록의 노출을 취소할 수 있다.

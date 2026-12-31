@@ -128,6 +128,35 @@ export function createGuestDraftStore(openStorage: (scope: string) => Promise<Dr
         await source.setItem(storageKey, JSON.stringify({ ...stored, claimed: true }));
       });
     },
+    // 같은 ID로 가입하거나 서버에서 병합 성공을 확인한 두 계정 사이에서만 호출한다.
+    // 대상에 먼저 복사한다. 기록 중단 후 같은 인계를 반복해도 중복되지 않는다.
+    moveToAccount(origin: string, project: string, sourceId: string, targetId: string) {
+      const sourceScope = guestDraftScope(origin, project, sourceId);
+      const previousScope = memberTransferScope(origin, project, sourceId);
+      const targetScope = memberTransferScope(origin, project, targetId);
+      return run(sourceScope, async source => {
+        const raw = await source.getItem(storageKey);
+        const value: unknown = raw ? JSON.parse(raw) : null;
+        const previous = sourceId === targetId ? null : await openStorage(previousScope);
+        const pendingCopies = previous ? await readTransfers(previous) : [];
+        const unclaimed = isRecord(value) && !value.claimed;
+        if (unclaimed) {
+          if (typeof value.transferId !== "string") throw new Error("초안의 저장 요청 번호를 확인할 수 없어요.");
+          pendingCopies.push({
+            transfer: { scope: sourceScope, transferId: value.transferId },
+            draft: parseDraft(value),
+          });
+        }
+        if (!pendingCopies.length) return;
+        const destination = await openStorage(targetScope);
+        const existing = await readTransfers(destination);
+        const byKey = new Map(existing.map(item => [guestTransferKey(item.transfer), item]));
+        for (const copy of pendingCopies) byKey.set(guestTransferKey(copy.transfer), copy);
+        await destination.setItem(transferKey, JSON.stringify([...byKey.values()]));
+        if (unclaimed) await source.removeItem(storageKey);
+        if (previous) await previous.removeItem(transferKey);
+      });
+    },
     recover(memberScope: string) {
       return run(memberScope, readTransfers);
     },

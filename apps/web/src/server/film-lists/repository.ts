@@ -1,4 +1,5 @@
 import "server-only";
+import { findCreatedBoard, type CreationRequest } from "./creation";
 import { randomUUID } from "node:crypto";
 import { getDatabasePool, type DatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { inTransaction } from "@/server/db/transaction";
@@ -126,15 +127,17 @@ export function createListRepository(getPool: () => DatabasePool = getDatabasePo
       ),
     read: (id: string, viewerId: string | null) =>
       runFilmListTransaction((client) => read(client, id, viewerId)),
-    create: (userId: string, content: FilmListContent) =>
+    create: (userId: string, content: FilmListContent, creation?: CreationRequest) =>
       runFilmListTransaction(async (client) => {
         await client.query(
           "INSERT INTO moviemo.profiles(user_id, display_name) VALUES ($1,$2) ON CONFLICT DO NOTHING",
           [userId, initialProfileName(userId, undefined)],
         );
+        const existingId = await findCreatedBoard(client, "lists", userId, creation);
+        if (existingId) return read(client, existingId, userId);
         const id = randomUUID();
         await client.query(
-          "INSERT INTO moviemo.film_lists(id, owner_id, title, description, visibility, items) VALUES ($1,$2,$3,$4,$5,$6::jsonb)",
+          "INSERT INTO moviemo.film_lists(id, owner_id, title, description, visibility, items, creation_key, creation_hash) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)",
           [
             id,
             userId,
@@ -142,6 +145,8 @@ export function createListRepository(getPool: () => DatabasePool = getDatabasePo
             content.description,
             content.visibility,
             JSON.stringify(content.items),
+            creation?.key ?? null,
+            creation?.hash ?? null,
           ],
         );
         return read(client, id, userId);

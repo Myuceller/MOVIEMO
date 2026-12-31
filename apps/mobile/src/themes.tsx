@@ -9,7 +9,7 @@ import { useArchive } from "./archive";
 import { LoadNotice, SkeletonBlock } from "./archive/components";
 import { RecommendationPlaceholder, Recommendations } from "./recommendations";
 import { useTaste } from "./use-taste";
-import { GuestNotice } from "./workspace-header";
+import { DeviceStorageNotice } from "./workspace-header";
 import { GuideTarget, useGuide } from "./onboarding";
 
 export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
@@ -51,7 +51,7 @@ export function ThemesScreen({ onSearch }: { onSearch: () => void }) {
           onSearch={onSearch}
         />
       )}
-      <GuestNotice />
+      <DeviceStorageNotice />
       <GuideTarget step="themes" style={localStyles.guideArea} />
     </ScrollView>
   );

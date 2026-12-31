@@ -2,7 +2,7 @@
 
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
-import { Clapperboard, AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, X } from "lucide-react";
+import { Clapperboard, AlignLeft, CalendarDays, Check, ChevronDown, Frame, Music2, Plus, Trash2, X } from "lucide-react";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import { getLatestLogsByMovie, newId, themes, getTodayInSeoul, personalTiers, type FilmLog, type SceneState, type ThemeKey, type Tier } from "@/lib/scene-store";
 import { createRecordDraft, hasRecordDraftChanges, mergeRecordDraft, type RecordConflict, type RecordDraft } from "@/lib/record-draft";
@@ -88,7 +88,10 @@ export type RecordEditorProps = {
   onComment: (body: string, spoiler: boolean) => void;
 };
 
-type GuardedEditorProps = RecordEditorProps & { dirtyRef: RefObject<boolean> };
+type GuardedEditorProps = RecordEditorProps & {
+  dirtyRef: RefObject<boolean>;
+  onRequestDelete?: (entry: FilmLog) => void;
+};
 
 export function RecordEditor(props: GuardedEditorProps) {
   if (props.movie.source === "tmdb" && !props.movie.detailLoaded) {
@@ -122,7 +125,7 @@ function RecordRefreshNotice({ refresh }: { refresh: RecordRefresh }) {
 
 function RecordForm({
   movie, movies, watchedRatings, personal = false, saving = false, saveError, entry: originalEntry,
-  initialDate, state, onSave, onDismissGuide, onRefreshArchive, onRewatch, onComment, dirtyRef,
+  initialDate, state, onSave, onRequestDelete, onDismissGuide, onRefreshArchive, onRewatch, onComment, dirtyRef,
 }: GuardedEditorProps) {
   const { t } = useI18n();
   const formId = useId();
@@ -262,13 +265,22 @@ function RecordForm({
         </div>
       )}
       <ModalFooter>
-        <button ref={saveButton} form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
-          {saving ? (
-            <LoadingIndicator size="small" label={onRefreshArchive ? t("불러오는 중…") : t("저장 중…")} />
-          ) : (
-            <><Check size={18} />{submitLabel()}</>
+        <div className={design.actions}>
+          {entry && onRequestDelete && !onRefreshArchive && (
+            <button type="button" className={design.deleteRecord} disabled={saving}
+              onClick={() => onRequestDelete(entry)}>
+              <Trash2 size={17} aria-hidden="true" />
+              {t("관람 기록 삭제")}
+            </button>
           )}
-        </button>
+          <button ref={saveButton} form={formId} className={`${styles.blackButton} ${design.submit}`} type="submit" disabled={saving}>
+            {saving ? (
+              <LoadingIndicator size="small" label={onRefreshArchive ? t("불러오는 중…") : t("저장 중…")} />
+            ) : (
+              <><Check size={18} />{submitLabel()}</>
+            )}
+          </button>
+        </div>
         {showGuide && (
           <RecordHint
             step={needsRating ? "rate" : "save"}

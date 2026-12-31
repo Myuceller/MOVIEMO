@@ -20,6 +20,7 @@ import { loadMovieDetail } from "../movie-data";
 import { GuideOverlay, GuideTarget, useGuide } from "../onboarding";
 import { useWatchAvailability } from "../movie-detail/movie-watch-availability";
 import { personalTiers, themes } from "@moviemo/domain";
+import { getRecordDeletionDetails } from "@moviemo/domain/personal-archive";
 import type { ArchiveLog, ArchiveThemeKey, Movie, MovieDetail } from "@moviemo/types";
 import type { ArchiveStore } from "./store";
 import { Calendar } from "./calendar";
@@ -56,6 +57,7 @@ interface RecordDialogProps {
   store: ArchiveStore;
   snapshot: ReturnType<ArchiveStore["getSnapshot"]>;
   onClose: () => void;
+  onSaved: () => void;
   onDetails?: (movie: Movie) => void;
   hidden?: boolean;
 }
@@ -214,7 +216,8 @@ interface EditorProps extends RecordDialogProps {
 }
 
 function RecordEditor({
-  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children, memoryKey, remembered: rememberedProp, remember,
+  origin, movie, history, entry, initialDate, store, snapshot, onClose, onSaved, selectEntry, setDirty, children,
+  memoryKey, remembered: rememberedProp, remember,
 }: EditorProps) {
   const { t } = useI18n();
   const styles = useStyles();
@@ -232,6 +235,7 @@ function RecordEditor({
   const [adjustingRating, setAdjustingRating] = useState(false);
   const [conflicts, setConflicts] = useState<RecordConflict[]>();
   const [deleted, setDeleted] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { saving, loading, error } = snapshot;
   const { currentStep, goNext } = useGuide();
@@ -276,8 +280,31 @@ function RecordEditor({
       return;
     }
     const record = recordForSave(draft, original);
-    if (!await store.saveRecord(movie, record, original)) return;
-    onClose();
+    if (await store.saveRecord(movie, record, original)) onSaved();
+  }
+
+  function confirmDeletion() {
+    if (!original || hasConflict || saving || loading || deleting) return;
+    const details = getRecordDeletionDetails(history, original, t);
+    const message = [
+      movie.title,
+      details.summary,
+      "",
+      details.description,
+      t("삭제 후에는 복구할 수 없어요."),
+    ].join("\n");
+    showAlert(t("이 관람 기록을 삭제할까요?"), message, [
+      { text: t("취소"), style: "cancel" },
+      {
+        text: t("이 기록 삭제"),
+        style: "destructive",
+        onPress: async () => {
+          setDeleting(true);
+          if (await store.deleteRecord(original)) onClose();
+          else setDeleting(false);
+        },
+      },
+    ]);
   }
 
   function reconcile() {
@@ -311,6 +338,7 @@ function RecordEditor({
   }
 
   function submitLabel() {
+    if (deleting) return t("기록 수정하기");
     if (saving) return t("저장 중…");
     if (hasConflict) return t("최신 기록과 비교하기");
     if (deleted) return t("새 기록으로 저장");
@@ -429,8 +457,24 @@ function RecordEditor({
           )}
         </View>
       </ScrollView>
-      <View style={styles.footer}>
-        <GuideTarget step="save">{submitButton}</GuideTarget>
+      <View style={[styles.footer, styles.actions]}>
+        {original && !hasConflict && (
+          <FeedbackButton
+            accessibilityRole="button"
+            disabled={saving || loading}
+            onPress={confirmDeletion}
+            style={({ pressed }) => [
+              styles.deleteRecord,
+              (pressed || saving || loading) && styles.disabled,
+            ]}
+          >
+            <Ionicons name="trash-outline" color={colors.error} size={17} />
+            <Text style={styles.deleteLabel}>{deleting ? t("삭제 중…") : t("관람 기록 삭제")}</Text>
+          </FeedbackButton>
+        )}
+        <View style={styles.flex}>
+          <GuideTarget step="save">{submitButton}</GuideTarget>
+        </View>
       </View>
     </>
   );
@@ -672,6 +716,11 @@ const useStyles = createThemedStyles(colors => {
     themeAdd: { marginLeft: "auto", minHeight: 44, paddingLeft: 12, paddingRight: 2, flexDirection: "row", alignItems: "center", gap: 4 },
     themeAddLabel: { color: palette.subtle, fontSize: 16, fontWeight: "600" },
     themeClear: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    deleteRecord: {
+      flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", minHeight: 56, maxWidth: "45%",
+      paddingHorizontal: 14, paddingVertical: 8, borderRadius: 28, backgroundColor: colors.error + "14",
+    },
+    deleteLabel: { flexShrink: 1, fontSize: 15, fontWeight: "700", textAlign: "center", color: colors.error },
     date: { color: colors.text, fontSize: 15, fontWeight: "600" },
     previous: { paddingVertical: 8, gap: 4, borderRadius: 10 },
     activeEntry: { backgroundColor: colors.tint, paddingHorizontal: 10 },

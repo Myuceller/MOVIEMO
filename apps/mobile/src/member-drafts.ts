@@ -3,6 +3,7 @@ import type { GuestTransfer } from "./list-guest-store";
 
 export interface MemberDraft {
   key: string;
+  copyKey?: string;
   kind: ListKind;
   boardId: string;
   revision?: number;

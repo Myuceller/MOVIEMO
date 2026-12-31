@@ -1,5 +1,5 @@
 import { requireShareableList } from "@/server/moderation/content-filter";
-import { authenticate, verifyMemberOrGuest } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest, verifyMemberOrGuest } from "@/server/auth/authenticate";
 import { readJsonBody } from "@/server/archive/schema";
 import {
   filmListIdSchema,
@@ -29,7 +29,7 @@ export async function GET(request: Request, context: Context) {
 }
 export async function PUT(request: Request, context: Context) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const id = await idOf(context);
     const body = await readJsonBody(request, filmListWriteSchema, 2_000_000);
     requireShareableList(body.content);
@@ -43,7 +43,7 @@ export async function PUT(request: Request, context: Context) {
 }
 export async function DELETE(request: Request, context: Context) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const id = await idOf(context);
     const body = await readJsonBody(request, filmListDeleteSchema, 1024);
     await createListRepository().remove(user.id, id, body.revision);

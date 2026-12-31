@@ -189,3 +189,22 @@ test("저장 실패 뒤 이전 초안을 유지하고 다시 보관할 수 있�
   await store.write(testScope, { ...draft, title: "새 제목" });
   assert.equal((await store.read(testScope))?.title, "새 제목");
 });
+
+test("게스트 초안은 계정 보관에 실패하면 기기에 남고 재시도와 재시작 후 한 번만 보인다", async () => {
+  const device = createDevice();
+  const transfer = { scope: testScope, transferId: "draft-move" };
+  const move = (id: string) => device.openStore().moveToAccount("https://app.example", "project", "anonymous-1", id);
+  await device.openStore().write(testScope, draft, transfer.transferId);
+  device.setWritable(false, ownerScope);
+  await assert.rejects(move("member-1"), /storage unavailable/);
+  assert.deepEqual(await device.openStore().read(testScope), draft);
+  device.setWritable(true);
+  await move("anonymous-1");
+  const guestScope = memberTransferScope("https://app.example", "project", "anonymous-1");
+  assert.deepEqual(await device.openStore().recover(guestScope), [{ draft, transfer }]);
+  await move("member-1");
+  await move("member-1");
+  assert.deepEqual(await device.openStore().recover(ownerScope), [{ draft, transfer }]);
+  assert.deepEqual(await device.openStore().recover(guestScope), []);
+  assert.deepEqual(await device.openStore().recover(memberTransferScope("https://app.example", "project", "member-2")), []);
+});

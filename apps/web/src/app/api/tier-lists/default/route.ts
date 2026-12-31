@@ -1,4 +1,6 @@
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
+import { readCreationRequest } from "@/server/film-lists/creation";
+import { requireShareableList } from "@/server/moderation/content-filter";
 import { readJsonBody } from "@/server/archive/schema";
 import { createTierListRepository } from "@/server/tier-lists/repository";
 import { tierListContentSchema } from "@/server/tier-lists/schema";
@@ -10,9 +12,11 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
 /** Create the account's default tier list once, preserving any existing edits. */
 export async function POST(request: Request) {
   try {
-    const user = await authenticate(request);
+    const user = await authenticateMemberOrGuest(request);
     const content = await readJsonBody(request, tierListContentSchema, 2_000_000);
-    return Response.json(await createTierListRepository().createDefault(user.id, content), { headers });
+    requireShareableList(content);
+    const creation = readCreationRequest(request, content);
+    return Response.json(await createTierListRepository().createDefault(user.id, content, creation), { headers });
   } catch (error) {
     return errorResponse(error);
   }

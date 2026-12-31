@@ -153,6 +153,10 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
             <Row icon="document-text-outline" label={t("서비스 이용약관")} onPress={() => setReading("terms")} />
             <Row icon="shield-checkmark-outline" label={t("개인정보 처리방침")} onPress={() => setReading("privacy")} />
           </View>
+          {isGuest && <View style={styles.section}>
+            <Row icon="person-remove-outline" label={t("게스트 삭제")} onPress={openWithdrawal}
+              disabled={saving || loading || exporting} destructive />
+          </View>}
           {isMember && <View style={styles.section}>
             <Row icon="log-out-outline" label={t("이 기기에서 로그아웃")} onPress={confirmSignOut} disabled={saving || loading || exporting} />
             <Row icon="person-remove-outline" label={t("회원 탈퇴")} onPress={openWithdrawal} disabled={saving || loading || exporting} destructive />
@@ -162,7 +166,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
         </ScrollView>
       </AccountBoundary>
       {reading && <PolicyReader document={reading} onClose={() => setReading(undefined)}
-        onWithdraw={isMember && !saving && !loading ? () => {
+        onWithdraw={session && !saving && !loading ? () => {
           setReading(undefined);
           openWithdrawal();
         } : undefined} />}

@@ -80,20 +80,17 @@ export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
   };
 }
 
-export function GuestNotice() {
+export function DeviceStorageNotice() {
   const { t } = useI18n();
   const { session, loading, openLogin } = useAuth();
   const { saving } = useArchive();
   const { openGuide } = useGuide();
   const styles = useStyles();
-  if (loading || (session && !session.user.is_anonymous)) return null;
-  const notice = session
-    ? t("게스트 기록은 서버에 저장돼요. 앱 삭제나 기기 변경 전에 계정을 연결해 주세요.")
-    : t("지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.");
+  if (getWorkspaceAccountAction({ loading, session }) !== "connect") return null;
   return (
     <View style={styles.notice}>
       <Text style={styles.noticeText}>
-        {notice}{"  "}
+        {t("지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.")}{"  "}
         <Text accessibilityRole="button" disabled={saving} onPress={openLogin} style={styles.more}>{t("계정 연결 ↗")}</Text>
         {"  "}
         <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>{t("무비모 소개 ↗")}</Text>

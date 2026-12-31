@@ -299,7 +299,7 @@ test("인증된 API에서 계정별로 저장하며 제재 중에는 게시 취�
   assert.ok(initialTag);
   const overview: DiscoveryOverview = await initial.json();
 
-  await t.test("게스트는 차단한 작성자의 리스트와 티어표를 볼 수 없고 저장과 게시는 회원만 할 수 있다", async () => {
+  await t.test("게스트는 북마크할 수 있지만 타인 목록의 수정·게시와 차단 후 조회는 할 수 없다", async () => {
     const tierList = await createTierListRepository().create("author", {
       title: "공개 티어표",
       visibility: "public",
@@ -315,15 +315,23 @@ test("인증된 API에서 계정별로 저장하며 제재 중에는 게시 취�
     assert.equal((await getDetail(request("guest"), context)).status, 200);
     assert.equal((await getSharedList(request("guest"), context)).status, 200);
     assert.equal((await getSharedTierList(request("guest"), tierContext)).status, 200);
-    assert.equal((await saveList(request("guest", { saved: true }), context)).status, 401);
-    assert.equal((await changeExposure(request("guest", options), context)).status, 401);
-    assert.equal((await editList(request("guest", {}), context)).status, 401);
-    assert.equal((await editTierList(request("guest", {}), tierContext)).status, 401);
+    for (const saved of [true, true, false, true]) {
+      assert.equal((await saveList(request("guest", { saved }), context)).status, 200);
+      const directory = await (await getOverview(request("guest"))).json();
+      assert.equal(directory.saved.length, saved ? 1 : 0);
+    }
+    assert.equal((await changeExposure(request("guest", options), context)).status, 404);
+    assert.equal((await editList(request("guest", { content, revision: list.revision }), context)).status, 409);
+    const tierContent = { title: "수정", ranks: tierList.ranks, visibility: "public", items: [] };
+    assert.equal((await editTierList(request("guest", { content: tierContent, revision: tierList.revision }), tierContext)).status, 409);
 
     await db.exec("INSERT INTO moviemo.member_blocks(blocker_id, blocked_id) VALUES ('guest', 'author')");
     const blocked = await revalidateOverview("guest", guestTag);
     assert.equal(blocked.status, 200);
-    assert.deepEqual((await blocked.json()).members, []);
+    const blockedOverview = await blocked.json();
+    assert.deepEqual(blockedOverview.members, []);
+    assert.deepEqual(blockedOverview.saved, []);
+    assert.equal((await saveList(request("guest", { saved: true }), context)).status, 404);
     assert.equal((await getDetail(request("guest"), context)).status, 404);
     assert.equal((await getSharedList(request("guest"), context)).status, 404);
     assert.equal((await getSharedTierList(request("guest"), tierContext)).status, 404);

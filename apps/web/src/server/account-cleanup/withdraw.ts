@@ -1,7 +1,7 @@
 import "server-only";
 import { MOBILE_APP_ID } from "@moviemo/types";
 import { z } from "zod";
-import { verifySession } from "@/server/auth/authenticate";
+import { createAuthenticator, verifySession } from "@/server/auth/authenticate";
 import { getDatabasePool, type DatabasePool } from "@/server/db/pool";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { getSupabaseAdmin } from "@/server/supabase/storage";
@@ -12,9 +12,10 @@ import { unlinkKakaoAccount } from "./kakao";
 import { beginAccountCleanup, finishAccountCleanup, requireRecentSession } from "./pending";
 import { deleteAccountAvatars, previewAccountAvatars } from "./storage";
 
+const verifyGuestDeletion = createAuthenticator(undefined, { allowAnonymous: true });
 const confirmationSchema = z.strictObject({
   expectedUserId: z.uuid(),
-  confirmation: z.literal("회원 탈퇴"),
+  confirmation: z.enum(["회원 탈퇴", "게스트 삭제"]),
   appleBundleId: z.literal(MOBILE_APP_ID).optional(),
   appleAuthorizationCode: z.string().max(4096).regex(/^\S+$/).optional(),
 });
@@ -49,7 +50,11 @@ async function deleteAuthAccount(userId: string) {
 export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabasePool) {
   return async function withdraw(request: Request) {
     try {
-      const user = await verifySession(request);
+      const guestDeletion = request.headers.get("x-account-type") === "guest";
+      const user = guestDeletion ? await verifyGuestDeletion(request) : await verifySession(request);
+      if (guestDeletion && user.is_anonymous !== true) {
+        throw new ApiError(409, "ACCOUNT_CHANGED", "이미 연결된 계정이에요. 계정 상태를 확인해 주세요.");
+      }
       const confirmation = confirmationSchema.safeParse(await request.json().catch(() => null));
       if (!confirmation.success) {
         if (confirmation.error.issues.some(issue => issue.path[0] === "appleAuthorizationCode")) {
@@ -57,20 +62,26 @@ export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabas
         }
         throw new ApiError(400, "CONFIRMATION_REQUIRED", "회원 탈퇴 확인 문구를 입력해 주세요.");
       }
+      const expectedPhrase = guestDeletion ? "게스트 삭제" : "회원 탈퇴";
+      const hasAppleCredentials = confirmation.data.appleAuthorizationCode || confirmation.data.appleBundleId;
+      if (confirmation.data.confirmation !== expectedPhrase || (guestDeletion && hasAppleCredentials)) {
+        throw new ApiError(400, "CONFIRMATION_REQUIRED", "계정 삭제 확인 문구를 확인해 주세요.");
+      }
       if (confirmation.data.expectedUserId !== user.id) {
         throw new ApiError(409, "ACCOUNT_CHANGED", "로그인한 계정이 바뀌었어요. 다시 확인해 주세요.");
       }
 
       const pool = getPool();
-      await requireRecentSession(pool, user.id, readVerifiedSessionId(request));
-      await previewAccountAvatars(user.id);
-      await beginAccountCleanup(pool, user.id);
+      const sessionId = readVerifiedSessionId(request);
+      if (!guestDeletion) await requireRecentSession(pool, user.id, sessionId);
+      await previewAccountAvatars(user.id, pool);
+      await beginAccountCleanup(pool, user.id, guestDeletion ? sessionId : undefined);
       try {
         // 웹과 구버전 앱은 새 Apple 인증 코드를 발급할 수 없어 기존 탈퇴 절차를 유지한다.
         if (confirmation.data.appleAuthorizationCode) {
           await unlinkAppleAccount(user, confirmation.data.appleAuthorizationCode, confirmation.data.appleBundleId);
         }
-        await unlinkKakaoAccount(user);
+        if (!guestDeletion) await unlinkKakaoAccount(user);
       } catch (error) {
         await finishAccountCleanup(pool, user.id);
         throw error;
@@ -79,7 +90,7 @@ export function createWithdrawalHandler(getPool: () => DatabasePool = getDatabas
       await deleteAuthAccount(user.id);
       try {
         await deleteAccountData(pool, user.id);
-        await deleteAccountAvatars(user.id);
+        await deleteAccountAvatars(user.id, pool);
         await finishAccountCleanup(pool, user.id);
       } catch {
         // 인증 계정이 없어서 다시 로그인할 수 없다. 미완료 건은 운영자 CLI에서 복구한다.

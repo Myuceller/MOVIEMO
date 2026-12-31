@@ -222,3 +222,32 @@ test("응답 대기 중 계정이 바뀌면 다른 사용자의 세션 위에 �
   assert.equal(fixture.switches, 0);
   assert.equal(fixture.stored.size, 0);
 });
+
+test("서버 병합 뒤 기기 초안 복사에 실패하면 같은 대상에 복구한 뒤에만 전환한다", async () => {
+  const fixture = createFixture();
+  const copies: string[][] = [];
+  fixture.options.onMergeAccepted = async (sourceId, targetId) => {
+    copies.push([sourceId, targetId]);
+    if (copies.length === 1) throw new Error("storage locked");
+  };
+  await assert.rejects(fixture.start().merge("guest", member), { code: "merge_pending" });
+  assert.equal(fixture.session, guest);
+  assert.equal(fixture.switches, 0);
+  await assert.rejects(fixture.start().merge("guest", otherMember), { code: "merge_conflict" });
+  assert.equal(await fixture.start().open(), member);
+  assert.deepEqual(copies, [["guest", "member"], ["guest", "member"]]);
+  assert.equal(fixture.switches, 1);
+  assert.equal(fixture.stored.size, 0);
+});
+
+test("같은 ID로 가입할 때도 초안을 먼저 인계한다", async () => {
+  const fixture = createFixture();
+  const copies: string[][] = [];
+  fixture.options.onMergeAccepted = async (sourceId, targetId) => {
+    assert.equal(fixture.switches, 0);
+    copies.push([sourceId, targetId]);
+  };
+  assert.equal(await fixture.start().acceptLinkedSession("guest", upgraded), upgraded);
+  assert.deepEqual(copies, [["guest", "guest"]]);
+  assert.equal(fixture.requests.length, 0);
+});

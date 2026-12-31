@@ -14,6 +14,7 @@ import type {
 } from "@moviemo/types";
 import { avatarUrl } from "@/server/supabase/storage";
 import { inTransaction } from "@/server/db/transaction";
+import { readSavedAvatars, takeSavedAvatar } from "./avatar-ownership";
 import { lockMemberPair } from "./blocks";
 import {
   CAN_VIEW_COLLECTION_SQL, CAN_VIEW_RATINGS_SQL, CAN_VIEW_REVIEWS_SQL, sharedRecordFieldsSql,
@@ -183,21 +184,29 @@ export function readOwnProfile(actor: SocialActor, timing?: ServerTiming): Promi
       `SELECT ${OWN_PROFILE} FROM moviemo.profiles WHERE user_id = $1`, [uid],
     );
     const { rows: [profile] } = await (timing ? timing.measure("db_query", query) : query());
-    return withAvatar(profile);
+    const own = withAvatar(profile);
+    const savedAvatars = await readSavedAvatars(client, uid);
+    return savedAvatars.length ? { ...own, savedAvatars } : own;
   }, timing);
 }
 
-export async function replaceAvatar(actor: SocialActor, path: string | null): Promise<{ previousPath: string | null; profile: OwnProfile }> {
+export async function replaceAvatar(actor: SocialActor, selection: string | null | { sourceId: string }): Promise<{ previousPath: string | null; profile: OwnProfile }> {
   const uid = actorId(actor);
   try {
     return await inTransaction(getDatabasePool(), async client => {
       await client.query(`INSERT INTO moviemo.profiles (user_id, display_name) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [uid, actorName(actor)]);
       const { rows: [previous] } = await client.query<{ avatar_path: string | null }>("SELECT avatar_path FROM moviemo.profiles WHERE user_id = $1 FOR UPDATE", [uid]);
+      const path = selection && typeof selection === "object"
+        ? await takeSavedAvatar(client, uid, selection.sourceId)
+        : selection;
       const { rows: [profile] } = await client.query<WithAvatarPath<OwnProfile>>(`UPDATE moviemo.profiles SET avatar_path = $2, updated_at = now() WHERE user_id = $1
         RETURNING ${OWN_PROFILE}`, [uid, path]);
       return { previousPath: previous.avatar_path, profile: withAvatar(profile) };
     });
-  } catch { throw new ApiError(503, "PROFILE_SAVE_FAILED", "프로필 사진을 저장하지 못했습니다. 다시 시도해 주세요."); }
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(503, "PROFILE_SAVE_FAILED", "프로필 사진을 저장하지 못했습니다. 다시 시도해 주세요.");
+  }
 }
 
 export async function saveFriendship(actor: SocialActor, target: string, action: FriendshipAction): Promise<{ userId: string; friendship: FriendshipState }> {

@@ -175,10 +175,24 @@ async function mergeGroups(client: DatabaseClient, accounts: MergeAccounts) {
 }
 
 async function mergeProfileCollections(client: DatabaseClient, accounts: MergeAccounts) {
+  // 저장소 파일은 옮기지 않는다. 원본 폴더의 정리 책임과 겹친 사진을 같은 트랜잭션에서 인계한다.
+  await client.query(
+    `INSERT INTO moviemo.merged_avatar_folders (source_id, owner_id, saved_path)
+     SELECT guest.user_id, member.user_id,
+            CASE WHEN member.avatar_path IS NOT NULL THEN guest.avatar_path END
+     FROM moviemo.profiles guest CROSS JOIN moviemo.profiles member
+     WHERE guest.user_id = $1 AND member.user_id = $2
+       AND (guest.avatar_path IS NOT NULL OR guest.avatar_window_start IS NOT NULL)`,
+    accounts,
+  );
+
   // 기존 계정의 공개 범위를 유지하되, 어느 한쪽에서 숨긴 항목은 병합으로 공개되지 않게 한다.
   await client.query(
     `UPDATE moviemo.profiles member
-     SET share_ratings = member.share_ratings AND guest.share_ratings,
+     SET avatar_path = COALESCE(member.avatar_path, guest.avatar_path),
+         equipped_title = CASE WHEN member.equipped_title = 'first-seat'
+           THEN guest.equipped_title ELSE member.equipped_title END,
+         share_ratings = member.share_ratings AND guest.share_ratings,
          share_reviews = member.share_reviews AND guest.share_reviews,
          updated_at = now()
      FROM moviemo.profiles guest WHERE guest.user_id = $1 AND member.user_id = $2`,
@@ -188,9 +202,18 @@ async function mergeProfileCollections(client: DatabaseClient, accounts: MergeAc
   // 공개 기본 티어표가 기존 계정의 평가까지 자동 공개하지 않도록 일반 목록으로 보관한다.
   await client.query(
     `WITH lists AS (
-       UPDATE moviemo.film_lists SET owner_id = $2 WHERE owner_id = $1
+       UPDATE moviemo.film_lists incoming SET owner_id = $2,
+         creation_key = CASE WHEN NOT EXISTS (
+           SELECT 1 FROM moviemo.film_lists owned
+           WHERE owned.owner_id = $2 AND owned.creation_key = incoming.creation_key
+         ) THEN incoming.creation_key END
+       WHERE owner_id = $1
      ), tiers AS (
-       UPDATE moviemo.tier_lists SET owner_id = $2,
+       UPDATE moviemo.tier_lists incoming SET owner_id = $2,
+         creation_key = CASE WHEN NOT EXISTS (
+           SELECT 1 FROM moviemo.tier_lists owned
+           WHERE owned.owner_id = $2 AND owned.creation_key = incoming.creation_key
+         ) THEN incoming.creation_key END,
          is_default = is_default AND visibility = 'private' AND NOT EXISTS (
            SELECT 1 FROM moviemo.tier_lists WHERE owner_id = $2 AND is_default
          )

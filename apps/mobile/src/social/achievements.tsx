@@ -52,7 +52,7 @@ function Progress({ progress, population }: { progress: AchievementProgress; pop
       <Text style={[styles.caption, { textAlign: "center" }]}>
         {progress.unlockedAt ? t("달성 완료") : current + " / " + progress.target}
       </Text>
-      <Text style={[styles.caption, { textAlign: "center", fontSize: 12 }]}>{t("회원의 {ownership}가 보유하고 있어요.", { ownership })}</Text>
+      <Text style={[styles.caption, { textAlign: "center", fontSize: 12 }]}>{t("전체 프로필의 {ownership}가 보유하고 있어요.", { ownership })}</Text>
     </View>
   );
 }
@@ -275,7 +275,7 @@ function GalleryContent({ collection, onEquip, ...viewer }: Viewer & {
       <Text style={styles.caption}>
         {t("같은 영화는 한 편으로 집계해요. 캘린더와 재관람은 서로 다른 관람일로 계산하고 미래 관람일은 제외해요. 획득한 칭호는 기록을 수정해도 유지돼요.")}</Text>
       <Text style={styles.caption}>
-        {t("보유율은 프로필을 만든 회원 중 획득이 확인된 회원의 비율이에요. 장착 여부와는 무관해요.")}{" "}
+        {t("게스트를 포함한 전체 프로필 중 획득이 확인된 비율이에요. 장착 여부와는 무관해요.")}{" "}
         {t("{date} 집계 (한국 시간)", { date: new Date(collection.population.calculatedAt).toLocaleString(locale, { timeZone: "Asia/Seoul" }) })}
       </Text>
       {selected && (
