@@ -16,8 +16,6 @@ import { createArchiveStore } from "./store";
 import type { ArchiveOverview } from "./overview";
 import { RecordDialog } from "./record-dialog";
 import { showAlert } from "../app-alert";
-import { isFirstGuestRecord } from "./record-model";
-import { FirstRecordNotice } from "./first-record-notice";
 
 interface ArchiveContextValue {
   overview?: ArchiveOverview;
@@ -81,19 +79,11 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
   // opened는 창을 새로 열 때마다 바뀌고, hidden은 상세 화면을 보는 동안만 창을 숨긴다.
   const [selection, setSelection] = useState<EditorSelection & { opened: number; hidden?: boolean } | null>(null);
   const openedCount = useRef(0);
-  const [showFirstRecordNotice, setShowFirstRecordNotice] = useState(false);
 
   function closeRecordDialog() {
     store.clearSelection();
     setSelection(null);
   }
-
-  function handleRecordSaved() {
-    closeRecordDialog();
-    if (isFirstGuestRecord(session?.user, snapshot)) setShowFirstRecordNotice(true);
-  }
-
-  const hideFirstRecordNotice = useCallback(() => setShowFirstRecordNotice(false), []);
 
   useEffect(() => {
     if (!loading) store.setAccessToken(token);
@@ -158,7 +148,6 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
       dialogVisible: Boolean(selection && !selection.hidden),
     }}>
       {children}
-      {showFirstRecordNotice && <FirstRecordNotice onDismiss={hideFirstRecordNotice} />}
       {selection && (
         <RecordDialog
           key={selection.opened}
@@ -168,7 +157,6 @@ function ArchiveSession({ origin, children, onDetails }: ArchiveProviderProps) {
             ? { ...snapshot, revision: null } : snapshot}
           store={store}
           onClose={closeRecordDialog}
-          onSaved={handleRecordSaved}
           onDetails={onDetails && (movie => {
             const { opened } = selection;
             const setHidden = (hidden: boolean) => {

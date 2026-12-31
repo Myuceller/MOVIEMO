@@ -23,6 +23,7 @@ interface AuthValue {
   project?: string;
   session: Session | null;
   loading: boolean;
+  sessionFailed: boolean;
   loginVisible: boolean;
   openLogin: () => void;
   registerPendingBoard: () => () => void;
@@ -94,8 +95,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       if (!active) return;
       setAccount(current);
       setSession(restored);
-      if (current.guests.recoveryLoginRequired || current.signupLoginRequired) setLoginVisible(true);
-      if (restored && !restored.user.is_anonymous) setLoginVisible(Boolean(current.passwordSetupUserId));
+      if (current.guests.recoveryLoginRequired || current.signupLoginRequired) {
+        setLoginVisible(true);
+      } else if (restored) {
+        setLoginVisible(Boolean(current.passwordSetupUserId));
+      }
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
@@ -205,7 +209,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     ? loginMethods(session.user).recoveryEmail : undefined;
   return (
     <AuthContext.Provider value={{
-      session, loading, deviceArchive,
+      session, loading, deviceArchive, sessionFailed: problem !== null,
       loginVisible: loginVisible || Boolean(withdrawalId || recoveryEmail),
       openPasswordReset,
       openLogin, openWithdrawal, registerPendingBoard, signOut: () => signOut(), project: account?.project,

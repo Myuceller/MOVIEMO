@@ -137,11 +137,6 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<AppRoutes,
               disabled={!ready || loading || saving || refreshing || exporting || Boolean(error)} onPress={confirmExport} />
             <Row icon="library-outline" label={t("내 컬렉션")} onPress={() => navigation.popTo("Home", { tab: "collection" })} />
           </View>
-          {isGuest && (
-            <Text style={styles.hint}>
-              {t("게스트 기록과 친구, 그룹은 서버에 저장돼요. 웹이나 다른 기기에서도 이어서 쓰려면 앱을 삭제하거나 기기를 바꾸기 전에 여기서 새로 가입해 주세요.")}
-            </Text>
-          )}
           {!session && <Text style={styles.hint}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>}
           {session && <SettingsSafety />}
           <Text style={styles.heading}>{t("도움말과 정책")}</Text>

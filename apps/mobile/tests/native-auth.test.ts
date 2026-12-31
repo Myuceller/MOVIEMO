@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { getClientLocale, setClientLocale } from "@moviemo/i18n/store";
+import type { ArchiveLog, ArchiveMovie, ArchiveResponse } from "@moviemo/types";
+import { createArchiveStore } from "../src/archive/store";
 import { authMessage } from "../src/auth/messages";
 import {
   acceptGuestEmailLink, requestGuestEmailLink, resendEmailChallenge, verifyEmailCode,
@@ -327,6 +329,77 @@ test("첫 실행에서는 게스트를 한 번만 만들고 다시 열 때는 �
   assert.equal(disabled.signups, 1);
 });
 
+test("설치 직후 첫 관람을 게스트 세션으로 저장하고 재실행한 같은 계정에서 불러온다", async () => {
+  const scenario = fixture();
+  const guest = await scenario.start().openSession(emptyDevice);
+  assert.ok(guest?.user.is_anonymous);
+  const movie: ArchiveMovie = {
+    id: "1", title: "여름", originalTitle: "", year: 2025, description: "", poster: "/images/poster-placeholder.svg",
+    genres: [], source: "tmdb", rating: null, runtime: 100, director: null, detailLoaded: true,
+  };
+  const log: ArchiveLog = {
+    id: "first", movieId: movie.id, rating: 4, review: "다시 보고 싶다", spoiler: false,
+    themes: {}, createdAt: "2026-12-01T00:00:00.000Z", watchedOn: "2026-12-01",
+  };
+  let saved: ArchiveResponse = await emptyDevice.read();
+  type RequestArchive = Parameters<typeof createArchiveStore>[0];
+  const request: RequestArchive = async <T>(path: string, token: string, options: Parameters<RequestArchive>[2]) => {
+    assert.equal(token, guest.access_token);
+    if (options.method === "PUT") {
+      assert.equal(path, "/api/archive/log");
+      assert.deepEqual(options.body, { movie, log, revision: 0 });
+      saved = { revision: 1, archive: { logs: [log], catalog: [movie], watchlist: [] } };
+      return { revision: 1, movie, log } as T;
+    }
+    assert.equal(path, "/api/archive");
+    return saved as T;
+  };
+
+  const store = createArchiveStore(request, guest.access_token);
+  await store.refresh();
+  assert.equal(await store.saveRecord(movie, log), true);
+  store.stop();
+
+  const restored = await scenario.restart();
+  assert.equal(restored?.user.id, guest.user.id);
+  const reopened = createArchiveStore(request, restored?.access_token);
+  await reopened.refresh();
+  assert.deepEqual(reopened.getSnapshot().archive.logs, [log]);
+  assert.equal(scenario.signups, 1);
+});
+
+test("첫 실행 중 공개 설정 조회만 일시적인 네트워크·서버 오류에 한 번 재시도한다", async t => {
+  const previousEnv = process.env;
+  process.env = { ...previousEnv };
+  t.after(() => { process.env = previousEnv; });
+  delete process.env.EXPO_PUBLIC_SUPABASE_URL;
+  delete process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+  for (const failure of ["offline", "gateway"]) {
+    let requests = 0;
+    const loaded = await loadPublicConfig(origin, false, async url => {
+      assert.equal(url, origin + "/api/auth/mobile-config");
+      requests++;
+      if (requests === 1) {
+        if (failure === "offline") throw new TypeError("Network request failed");
+        return new Response(null, { status: 503 });
+      }
+      return Response.json(config);
+    });
+    assert.deepEqual(loaded, config);
+    assert.equal(requests, 2);
+  }
+
+  for (const status of [403, 429, 503]) {
+    let requests = 0;
+    await assert.rejects(loadPublicConfig(origin, false, async () => {
+      requests++;
+      return new Response(null, { status });
+    }), { code: "supabase_not_configured" });
+    assert.equal(requests, status === 503 ? 2 : 1);
+  }
+});
+
 test("인증 준비 중에는 계정 연결을 유도하지 않고, 게스트와 회원은 모두 프로필로 이동한다", async () => {
   const scenario = fixture();
   const account = scenario.start();
@@ -338,7 +411,9 @@ test("인증 준비 중에는 계정 연결을 유도하지 않고, 게스트와
 
   const member = await account.signInWithProvider("google", state, scenario.consent);
   assert.equal(getWorkspaceAccountAction({ loading: false, session: member }), "profile");
-  assert.equal(getWorkspaceAccountAction({ loading: false, session: null }), "connect");
+  assert.equal(getWorkspaceAccountAction({ loading: false, session: null }), "settings");
+  assert.equal(getWorkspaceAccountAction({ loading: false, session: null, sessionFailed: true }), "retry");
+  assert.equal(getWorkspaceAccountAction({ loading: true, session: null, sessionFailed: true }), "loading");
 });
 
 test("기기 보관함을 읽지 못한 경우 게스트 계정을 새로 만들지 않는다", async () => {

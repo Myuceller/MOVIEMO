@@ -57,7 +57,6 @@ interface RecordDialogProps {
   store: ArchiveStore;
   snapshot: ReturnType<ArchiveStore["getSnapshot"]>;
   onClose: () => void;
-  onSaved: () => void;
   onDetails?: (movie: Movie) => void;
   hidden?: boolean;
 }
@@ -216,7 +215,7 @@ interface EditorProps extends RecordDialogProps {
 }
 
 function RecordEditor({
-  origin, movie, history, entry, initialDate, store, snapshot, onClose, onSaved, selectEntry, setDirty, children,
+  origin, movie, history, entry, initialDate, store, snapshot, onClose, selectEntry, setDirty, children,
   memoryKey, remembered: rememberedProp, remember,
 }: EditorProps) {
   const { t } = useI18n();
@@ -280,7 +279,7 @@ function RecordEditor({
       return;
     }
     const record = recordForSave(draft, original);
-    if (await store.saveRecord(movie, record, original)) onSaved();
+    if (await store.saveRecord(movie, record, original)) onClose();
   }
 
   function confirmDeletion() {
