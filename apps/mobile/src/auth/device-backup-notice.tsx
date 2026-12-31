@@ -1,12 +1,13 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "../appearance";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import { Text } from "../typography";
 import { useArchive } from "../archive";
 import { hasDeviceRecords } from "../archive/device-archive";
 import { useAuth } from "./index";
 import { authMessage } from "./messages";
+import { showAlert } from "../app-alert";
 
 // 인증 서버가 복구되어 이전 세션이 돌아와도 따로 작성한 기기 기록은 동의 없이 올리지 않는다.
 export function DeviceBackupNotice() {
@@ -23,7 +24,7 @@ export function DeviceBackupNotice() {
     void deviceArchive.read().then(snapshot => {
       if (active && hasDeviceRecords(snapshot)) setRevision(snapshot.revision);
     }).catch(() => {
-      if (active) Alert.alert(t("기기 기록을 확인하지 못했어요"), t("잠금과 저장 공간을 확인한 뒤 앱을 다시 열어 주세요."));
+      if (active) showAlert(t("기기 기록을 확인하지 못했어요"), t("잠금과 저장 공간을 확인한 뒤 앱을 다시 열어 주세요."));
     });
     return () => { active = false; };
   }, [deviceArchive, session, t]);
@@ -41,7 +42,7 @@ export function DeviceBackupNotice() {
       setRevision(undefined);
       await refresh();
     } catch (error) {
-      Alert.alert(t("기기 기록을 백업하지 못했어요"), authMessage(error));
+      showAlert(t("기기 기록을 백업하지 못했어요"), authMessage(error));
     } finally {
       setUploading(false);
     }
@@ -54,7 +55,7 @@ export function DeviceBackupNotice() {
     if (session?.user.is_anonymous) {
       message += " " + t("게스트로는 앱을 지우거나 기기를 바꾼 뒤 기록을 다시 열 수 없어요. 그 전에 계정을 연결해 주세요.");
     }
-    Alert.alert(t("기기 기록을 합칠까요?"), message, [
+    showAlert(t("기기 기록을 합칠까요?"), message, [
       { text: t("나중에"), style: "cancel" },
       { text: t("백업하기"), onPress: () => void upload(approvedRevision) },
     ]);

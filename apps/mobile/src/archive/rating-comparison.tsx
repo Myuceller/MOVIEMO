@@ -83,14 +83,17 @@ export const RatingComparison = memo(function RatingComparison({
 
   return (
     <View style={styles.block}>
-      <Text style={ui.subheading}>{t("내 {rating}점은 이런 영화 · {count}편", { rating: rating.toFixed(1), count })}</Text>
+      <Text style={styles.heading}>
+        {t("내 {rating}점은 이런 영화", { rating: rating.toFixed(1) })}
+        <Text style={styles.count}>{"  "}{t("{count}편", { count })}</Text>
+      </Text>
       {loading && (
         <>
-          <Text accessibilityLiveRegion="polite" style={ui.muted}>{t("같은 별점의 영화를 불러오고 있어요.")}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.description}>{t("같은 별점의 영화를 불러오고 있어요.")}</Text>
           <View style={styles.loading}>
             {Array.from({ length: Math.min(5, count) }, (_, index) => (
               <View key={index} style={styles.tile}>
-                <SkeletonBlock style={{ width: 64, aspectRatio: 2 / 3 }} />
+                <SkeletonBlock style={{ width: 80, aspectRatio: 2 / 3 }} />
                 <SkeletonBlock style={{ width: 60, height: 19 }} />
               </View>
             ))}
@@ -103,7 +106,9 @@ export const RatingComparison = memo(function RatingComparison({
         </Pressable>
       )}
       {!loading && !failed && (
-        <Text style={ui.muted}>{peers.length ? t("포스터를 눌러 지난 감상과 비교해 보세요.") : t("아직 같은 점수를 준 다른 영화가 없어요.")}</Text>
+        <Text style={styles.description}>{peers.length
+          ? t("이 영화에도 같은 마음인가요? 포스터를 눌러 당시 감상과 비교해 보세요.")
+          : t("아직 같은 점수를 준 다른 영화가 없어요. 이 점수의 첫 기준이 되어줄 영화네요.")}</Text>
       )}
       {peers.length > 0 && (
         <FlatList horizontal key={rating} data={peers} keyExtractor={item => item.movie.id}
@@ -112,7 +117,7 @@ export const RatingComparison = memo(function RatingComparison({
             <Pressable style={styles.tile} accessibilityRole="button" accessibilityLabel={t("{title} 감상 비교", { title: item.movie.title })}
               accessibilityState={{ selected: selectedId === item.log.id }}
               onPress={() => setSelectedId(selectedId === item.log.id ? undefined : item.log.id)}>
-              <Poster movie={item.movie} origin={origin} />
+              <Poster movie={item.movie} origin={origin} style={styles.poster} />
               <Text numberOfLines={1} style={selectedId === item.log.id ? styles.active : ui.muted}>{item.movie.title}</Text>
             </Pressable>
           )} />
@@ -133,10 +138,14 @@ export const RatingComparison = memo(function RatingComparison({
 });
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  block: { gap: 6 },
+  block: { gap: 8, marginTop: 18, paddingTop: 18, borderTopWidth: 1, borderColor: colors.border },
+  heading: { fontSize: 19, fontWeight: "700", letterSpacing: -0.4, color: colors.text },
+  count: { fontSize: 15, fontWeight: "600", color: colors.muted },
+  description: { fontSize: 16, lineHeight: 26, color: colors.muted },
+  poster: { width: 80, aspectRatio: 2 / 3, borderRadius: 6 },
   loading: { flexDirection: "row", overflow: "hidden" },
   retry: { minHeight: 44, justifyContent: "center" },
-  tile: { width: 70, gap: 4, marginRight: 8 },
+  tile: { width: 80, gap: 8, marginRight: 12 },
   review: { backgroundColor: colors.subtle, padding: 14, gap: 8, borderRadius: 14 },
   active: { color: colors.accent, fontSize: 14, fontWeight: "700" },
   text: { color: colors.text, fontSize: 15, lineHeight: 22 },

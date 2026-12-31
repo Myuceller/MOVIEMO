@@ -1,12 +1,13 @@
 import { defineMessage, type Translator } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
-import { Alert, Switch, View } from "react-native";
+import { Switch, View } from "react-native";
 import { Text } from "../typography";
 import type { CollectionVisibility, OwnProfile } from "@moviemo/types";
 import { useAppearance } from "../appearance";
 import { describeSharedFields, supportsFieldSharing, type VisibilityDraft } from "./model";
 import { useAccount } from "./requests";
 import { Action, useSocialStyles } from "./ui";
+import { showAlert } from "../app-alert";
 
 export function useVisibilityLabels(): Record<CollectionVisibility, string> {
   const { t } = useI18n();
@@ -36,7 +37,7 @@ export function confirmProfileSave(
     t(descriptions[draft.collectionVisibility]),
     t("이전 기록에도 적용돼요."),
   ];
-  Alert.alert(t("기록 공개 범위 변경"), notice.join("\n"), [
+  showAlert(t("기록 공개 범위 변경"), notice.join("\n"), [
     { text: t("취소"), style: "cancel" },
     { text: t("저장"), onPress: save },
   ]);
@@ -54,7 +55,7 @@ export function VisibilityFields({ profile, draft, saving, onChange }: Visibilit
   const styles = useSocialStyles();
   const labels = useVisibilityLabels();
   const { colors } = useAppearance();
-  const { isMember } = useAccount();
+  const { userId } = useAccount();
   const canChooseFields = supportsFieldSharing(profile);
   const fields = [
     { key: "shareRatings", label: t("별점 공개") },
@@ -93,7 +94,7 @@ export function VisibilityFields({ profile, draft, saving, onChange }: Visibilit
       <Text style={styles.note} accessibilityLiveRegion="polite">
         {t(descriptions[draft.collectionVisibility])}
       </Text>
-      {isMember && (
+      {userId && (
         <Text style={styles.caption}>{t("영화 리스트와 티어표의 공개 범위는 각각 설정할 수 있어요.")}</Text>
       )}
     </>

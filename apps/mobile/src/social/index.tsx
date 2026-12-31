@@ -5,11 +5,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { Text } from "../typography";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
-import { GuestNotice } from "../workspace-header";
-import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
-import { Community, FriendDirectory, MemberProfile } from "./friends";
+import { FriendDirectory, MemberProfile, PublicProfile, SharedLinkEntry } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
 import { socialViewer, type SocialScreenProps } from "./model";
 import { ProfilePlaceholder, TitlePlaceholder } from "./placeholders";
@@ -17,6 +15,7 @@ import { SharedListDetail } from "./shares";
 import { ProfileEditor, ProfileSummary } from "./profile";
 import { Resource, SocialContext, useAccount, useSocialRefresh } from "./requests";
 import { Action, IconButton, Loading, Page, SectionTabs, useSocialStyles } from "./ui";
+import { GuideTarget } from "../onboarding";
 
 export { SafetySettings as SettingsSafety } from "./safety";
 
@@ -33,25 +32,6 @@ export function AccountBoundary({
     >
       {children}
     </SocialContext.Provider>
-  );
-}
-
-function ConnectAccount() {
-  const { t } = useI18n();
-  const styles = useSocialStyles();
-  const { openLogin } = useAuth();
-  const { userId } = useAccount();
-  const { saving } = useArchive();
-  return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{userId ? t("게스트 계정") : t("기기에 저장한 기록")}</Text>
-      <Text style={styles.note}>
-        {userId
-          ? t("새로 가입하면 지금 쓰는 프로필을 유지해요. 기존 계정으로 로그인하면 기록과 친구, 그룹을 그 계정에 합칠 수 있어요.")
-          : t("계정을 연결하면 기기 기록을 백업하고 친구와 그룹 투표를 할 수 있어요.")}
-      </Text>
-      <Action label={t("계정 연결")} primary disabled={saving} onPress={openLogin} />
-    </View>
   );
 }
 
@@ -74,41 +54,28 @@ export function ProfileScreen(props: ProfileProps) {
 function MyProfile({ showAchievements, onSettings, onCollection }: ProfileActions) {
   const { t } = useI18n();
   const styles = useSocialStyles();
-  const { userId, isMember } = useAccount();
+  const { userId } = useAccount();
   const { revision } = useSocialRefresh();
-  const [tab, setTab] = useState<"profile" | "achievements">(isMember && showAchievements ? "achievements" : "profile");
-  const shortcuts = (
-    <View style={styles.wrap}>
-      <Action label={t("내 컬렉션")} onPress={() => onCollection()} />
-      <Action label={userId ? t("프로필 · 계정 설정") : t("설정")} onPress={onSettings} />
-    </View>
-  );
-  if (!userId) {
-    return (
-      <Page>
-        {shortcuts}
-        <ConnectAccount />
-      </Page>
-    );
-  }
+  const [tab, setTab] = useState<"profile" | "achievements">(userId && showAchievements ? "achievements" : "profile");
   return (
     <Page>
-      {isMember && (
-        <SectionTabs
-          labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
-          selected={tab}
-          onSelect={setTab}
-        />
-      )}
-      {tab === "profile" && shortcuts}
-      {!isMember && <ConnectAccount />}
-      <Resource<OwnProfile>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          {userId && <SectionTabs
+            labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
+            selected={tab}
+            onSelect={setTab}
+          />}
+        </View>
+        <IconButton icon="settings-outline" label={t("계정 설정")} onPress={onSettings} />
+      </View>
+      {userId && <Resource<OwnProfile>
         key={revision}
         path="/api/profile"
         placeholder={tab === "achievements" ? <TitlePlaceholder /> : <ProfilePlaceholder />}
       >
         {profile => <ProfileSummary profile={profile} showAchievements={tab === "achievements"} onCollection={onCollection} />}
-      </Resource>
+      </Resource>}
     </Page>
   );
 }
@@ -135,7 +102,7 @@ function ViewedProfile({ profileId }: { profileId: string }) {
   const { userId } = useAccount();
   const { refresh } = useSocialRefresh();
   if (!userId) {
-    return <Community profileId={profileId} />;
+    return <PublicProfile profileId={profileId} />;
   }
   return <MemberProfile id={profileId} onChange={refresh} />;
 }
@@ -150,81 +117,66 @@ export function GroupScreen(props: SocialScreenProps & { groupId: string; shared
   );
 }
 
-type Tab = "friends" | "groups" | "public";
-interface InitialSelection {
+type FriendsTab = "friends" | "groups";
+interface FriendsHomeProps {
   profile?: OwnProfile;
-  initialTab?: Tab;
-  onSettings?: () => void;
+  onSettings: () => void;
 }
 
-export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
+export function FriendsScreen(props: SocialScreenProps & FriendsHomeProps) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome profile={props.profile} initialTab={props.initialTab} onSettings={props.onSettings} />
+      <FriendsHome profile={props.profile} onSettings={props.onSettings} />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
+function FriendsHome({ onSettings, profile }: FriendsHomeProps) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
-  const { userId, isMember } = useAccount();
-  const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
+  const { userId } = useAccount();
+  const { openLogin } = useAuth();
+  const [tab, setTab] = useState<FriendsTab>("friends");
   const { revision, refresh } = useSocialRefresh();
-  const community = !userId || tab === "public";
 
   // 목록을 교체하지 않고 상세 화면을 쌓아 검색어, 페이지, 스크롤 위치를 유지한다.
   function openProfile(id: string) {
     navigation.push("MemberProfile", { id });
   }
 
-  if (community) {
-    return (
-      <Page floatingMenu={initialTab !== "public"} onRefresh={refresh}>
-        {!userId && initialTab !== "public" && (
-          <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 14 }}>
-            <GuestNotice />
-          </View>
-        )}
-        <Community revision={revision} onProfile={openProfile} onSettings={onSettings} />
-      </Page>
-    );
-  }
-
   return (
-    <Page key={tab} floatingMenu onRefresh={refresh}>
+    <Page key={tab} floatingMenu onRefresh={userId ? refresh : undefined}>
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구들의 장면")}</Text>
-        <IconButton icon="globe-outline" label={t("공개 기록")} onPress={() => navigation.push("Community")} />
-        {onSettings && <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />}
+        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구")}</Text>
+        <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />
       </View>
-      <SectionTabs<"groups" | "friends">
-        labels={{ groups: t("그룹"), friends: t("친구") }}
-        selected={tab}
-        onSelect={setTab}
-      />
-      {tab === "friends" && !isMember && profile?.id === userId && (
-        <View style={styles.row}>
-          <Text style={[styles.label, styles.grow]}>{t("내 닉네임 · {name}", { name: profile.displayName })}</Text>
-          <Action label={t("닉네임 변경")} onPress={onSettings ?? (() => navigation.push("Settings"))} />
-        </View>
-      )}
-      {tab === "groups" && (
+      <GuideTarget step="friends">
+        {userId ? (
+          <SectionTabs<FriendsTab>
+            labels={{ groups: t("그룹"), friends: t("친구") }}
+            selected={tab}
+            onSelect={setTab}
+          />
+        ) : (
+          <Action label={t("가입 없이 친구·그룹 이용하기")} onPress={openLogin} />
+        )}
+      </GuideTarget>
+      {userId && tab === "groups" && (
         <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
           {summary => summary.incomingRequests > 0 && (
             <Action label={t("받은 친구 요청 {count}", { count: summary.incomingRequests })} onPress={() => setTab("friends")} />
           )}
         </Resource>
       )}
-      {tab === "groups" && (
+      {userId && tab === "groups" && (
         <GroupDirectory
           revision={revision}
           onChange={refresh}
           onOpen={id => navigation.push("Group", { id })}
         />
       )}
-      {tab === "friends" && (
+      {userId && tab === "friends" && (
         <FriendDirectory
           profile={profile}
           onProfile={openProfile}
@@ -233,6 +185,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
           revision={revision}
         />
       )}
+      {tab === "friends" && <SharedLinkEntry />}
     </Page>
   );
 }

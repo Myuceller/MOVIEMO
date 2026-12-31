@@ -8,6 +8,7 @@ export const signupPolicy = {
 
 // 이전 가입 시점에 서버에 저장한 문서 조합만 인정한다. 신규 제출은 현재 버전만 받는다.
 const priorPolicies = [
+  { termsVersion: "2026-12-29.1", privacyVersion: "2026-12-29.1" },
   { termsVersion: "2026-12-25.1", privacyVersion: "2026-12-25.1" },
   { termsVersion: "2026-12-23.1", privacyVersion: "2026-12-23.2" },
   { termsVersion: "2026-12-22-draft.1", privacyVersion: "2026-12-22-draft.1" },

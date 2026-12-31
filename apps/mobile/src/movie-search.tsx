@@ -16,6 +16,7 @@ import { Poster, SkeletonBlock } from "./archive/components";
 import { useSocialRefresh } from "./social/requests";
 import { MemberSearch, SearchPlaceholders } from "./member-search";
 import { loadMovies } from "./movie-data";
+import { GuideTarget } from "./onboarding";
 import type { Movie, MovieListResponse } from "@moviemo/types";
 
 type FilmsPageProps = {
@@ -136,7 +137,7 @@ export function FilmsPage({
           <Feather name="arrow-right" size={19} color={colors.onAction} />
         </Pressable>
       </View>
-      {!waiting && !query && !unified && <Text accessibilityRole="header" style={styles.title}>{t("다음 장면을 골라볼까요?")}</Text>}
+      {!waiting && !query && !unified && <Text accessibilityRole="header" style={styles.title}>{t("영화 둘러보기")}</Text>}
       {!waiting && unified && token && (
         <MemberSearch key={JSON.stringify([socialRevision, attempt, query])} origin={baseUrl} query={query} token={token}
           onRecord={onRecord} onDetails={onDetails} onProfile={onProfile} onMovieSearch={() => setMoviesOnly(true)} />
@@ -218,7 +219,7 @@ function MovieGrid({ movies, onRecord, origin }: MovieGridProps) {
 
   return (
     <View style={[styles.grid, isWide && styles.wideGrid]}>
-      {movies.map((movie) => (
+      {movies.map((movie, index) => (
         <Pressable
           key={movie.id}
           accessibilityRole="link"
@@ -230,7 +231,11 @@ function MovieGrid({ movies, onRecord, origin }: MovieGridProps) {
             pressed && styles.pressed,
           ]}
         >
-          <Poster movie={movie} origin={origin} style={styles.poster} />
+          {index === 0 ? (
+            <GuideTarget step="poster">
+              <Poster movie={movie} origin={origin} style={styles.poster} />
+            </GuideTarget>
+          ) : <Poster movie={movie} origin={origin} style={styles.poster} />}
           <Text style={[styles.movieTitle, isWide && styles.wideMovieTitle]}>
             {movie.title}
           </Text>

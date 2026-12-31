@@ -2,7 +2,7 @@ import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ArchiveLog, ArchiveMovie } from "@moviemo/types";
 import { useRef, useState } from "react";
-import { Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import { createThemedStyles, useAppearance } from "../appearance";
@@ -11,6 +11,8 @@ import { ArchiveEmpty } from "./archive-heading";
 import { ArchivePoster } from "./archive-poster";
 import { useArchive } from "./context";
 import { seoulDate } from "./model";
+import { useSheetDrag } from "../sheet-drag";
+import { AlertHost } from "../app-alert";
 
 export type DiarySelection = { day: string; pickingMovie: boolean };
 
@@ -51,11 +53,15 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
     if (Platform.OS !== "ios") finishDismissal();
   }
 
+  const drag = useSheetDrag({ onDismiss: () => dismiss() });
+
   return (
     <Modal visible={visible} transparent animationType="fade" onDismiss={Platform.OS === "ios" ? finishDismissal : undefined} onRequestClose={() => dismiss()}>
       <View style={styles.backdrop}>
         <FeedbackButton accessibilityRole="button" accessibilityLabel={t("닫기")} style={StyleSheet.absoluteFill} onPress={() => dismiss()} />
-        <View style={styles.sheet}>
+        <Animated.View style={[styles.sheet, drag.style]}>
+          <View {...drag.handlers}>
+          <View style={styles.grabber} />
           <View style={styles.header}>
             <Text style={styles.title} accessibilityRole="header">
               {selection.pickingMovie ? t("영화 선택") : t("{date}의 장면", { date: dateLabel })}
@@ -64,6 +70,7 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
               <Ionicons name="close" size={22} color={colors.text} />
             </FeedbackButton>
           </View>
+          </View>
           <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {selection.pickingMovie ? (
               <MoviePicker exclude={new Set()} onAdd={movie => dismiss(() => addViewing(movie, day))} />
@@ -71,7 +78,10 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
               <>
                 {entries.length > 1 && <Text style={styles.helper}>{t("달력에 보여줄 대표 포스터를 골라주세요.")}</Text>}
                 {coverError && <Text style={styles.helper} accessibilityRole="alert">{coverError}</Text>}
-                {!entries.length && <ArchiveEmpty title={t("아직 붙이지 않은 포스터")} description={t("이날 본 영화가 있다면 기록해 보세요.")} />}
+                {!entries.length && (
+                  <ArchiveEmpty title={t("아직 붙이지 않은 포스터")} description={t("이날 본 영화가 있다면 기록해 보세요.")}
+                    onPress={future ? undefined : () => onChange({ day, pickingMovie: true })} />
+                )}
                 {entries.map(log => {
                   const movie = catalog.get(log.movieId);
                   if (!movie) return null;
@@ -108,8 +118,9 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
               </>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
+      <AlertHost />
     </Modal>
   );
 }
@@ -118,8 +129,9 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "#0007", justifyContent: "flex-end" },
   sheet: {
     backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, maxHeight: "88%",
+    paddingHorizontal: 20, paddingTop: 14, paddingBottom: 40, maxHeight: "88%",
   },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, marginBottom: 14, backgroundColor: colors.border },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
   title: { flex: 1, color: colors.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.7 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.subtle },
@@ -136,9 +148,9 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   selected: { backgroundColor: colors.tint },
   chosen: { color: colors.accentText },
   add: {
-    backgroundColor: colors.action, borderRadius: 26, minHeight: 48, flexDirection: "row", gap: 7,
+    backgroundColor: colors.action, borderRadius: 28, minHeight: 56, flexDirection: "row", gap: 8,
     alignItems: "center", justifyContent: "center", marginTop: 20,
   },
   disabled: { opacity: 0.5 },
-  actionText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
+  actionText: { fontSize: 17, fontWeight: "700", color: colors.onAction },
 }));

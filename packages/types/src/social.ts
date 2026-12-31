@@ -2,6 +2,7 @@ import type { ArchiveMovie } from "./archive-movie";
 
 export type CollectionVisibility = "private" | "friends" | "public";
 export interface OwnProfile {
+  savedAvatars?: { sourceId: string; url: string | null }[];
   id: string;
   displayName: string;
   collectionVisibility: CollectionVisibility;

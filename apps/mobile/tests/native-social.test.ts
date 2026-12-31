@@ -13,7 +13,7 @@ import {
 import {
   availablePollSuggestions, describePollVotes, describeSharedFields,
   friendshipActions, getProfileChanges, getVisibilityDraft, hasWatcherListChanged,
-  orderedCandidates, pollDate, pollDeadline, publicQuery, supportsFieldSharing,
+  orderedCandidates, pollDate, pollDeadline, publicProfileQuery, supportsFieldSharing,
   readSharedCollection, sharedListQuery, socialQuery, socialViewer, toggleSelection, watcherPermissions,
 } from "../src/social/model";
 
@@ -159,21 +159,21 @@ test("차단한 당사자의 프로필에서만 목록으로 돌아가고 다른
   assert.equal(isBlockedMemberProfile(profile, "member"), true);
   assert.equal(isBlockedMemberProfile(profile, "other"), false);
   assert.equal(isBlockedMemberProfile({ name: "Group", params: { id: "member" } }, "member"), false);
-  assert.equal(isBlockedMemberProfile({ name: "Community" }, "member"), false);
+  assert.equal(isBlockedMemberProfile({ name: "Home" }, "member"), false);
 });
 
 test("한국 시각으로 새해 새벽에 접수해도 웹과 동일한 신고 원본 날짜를 표시한다", () => {
   assert.equal(reportDate("2026-12-31T15:30:00Z"), "2026-12-31");
 });
 
-test("검색어의 기호와 공개 기록 커서가 다른 쿼리로 해석되지 않는다", () => {
+test("친구 검색어와 개별 프로필 페이지 커서의 기호가 다른 쿼리로 해석되지 않는다", () => {
   const origin = "https://unit.test";
   const member = new URL(socialQuery("discover", "  김&민 + ?  ", 2), origin);
   assert.equal(member.pathname, "/api/social");
   assert.deepEqual(Object.fromEntries(member.searchParams), { tab: "discover", page: "2", q: "김&민 + ?" });
-  const publicPage = new URL(publicQuery("민", "a_b", "next_2"), origin);
+  const publicPage = new URL(publicProfileQuery("a_b", "next_2&q=민"), origin);
   assert.equal(publicPage.pathname, "/api/public/social");
-  assert.deepEqual(Object.fromEntries(publicPage.searchParams), { profile: "a_b", cursor: "next_2", q: "민" });
+  assert.deepEqual(Object.fromEntries(publicPage.searchParams), { profile: "a_b", cursor: "next_2&q=민" });
   assert.equal(sharedListQuery("blue", "list"), "/api/groups?id=blue&list=list");
 });
 
@@ -287,9 +287,10 @@ test("명단 편집 중 다른 멤버가 빠지거나 교체되면 저장을 막
   assert.equal(hasWatcherListChanged(expected, [me, { ...friend, id: "another" }]), true);
 });
 
-test("공개 피드에서 회원과 서버 게스트의 차단을 적용하고, 기기만 쓰는 방문자는 인증 없이 읽는다", async context => {
+test("개별 공개 프로필 조회 시 회원과 게스트는 인증하고 기기 전용 방문자는 인증 없이 읽는다", async context => {
   const headers: (string | null)[] = [];
-  context.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+  context.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, "https://unit.test/api/public/social?profile=profile-id");
     headers.push(new Headers(init.headers).get("Authorization"));
     return Response.json({ records: [] });
   });
@@ -300,7 +301,7 @@ test("공개 피드에서 회원과 서버 게스트의 차단을 적용하고, 
   assert.deepEqual(anonymous, { userId: "guest", token: "anonymous-session", isMember: false });
   assert.deepEqual(visitor, { userId: null, token: undefined, isMember: false });
   for (const viewer of [member, anonymous, visitor]) {
-    await requestJson("https://unit.test", publicQuery(""), viewer.token);
+    await requestJson("https://unit.test", publicProfileQuery("profile-id"), viewer.token);
   }
   assert.deepEqual(headers, ["Bearer member-session", "Bearer anonymous-session", null]);
 });

@@ -35,6 +35,16 @@ export interface RecordWrite {
 }
 export type RecordResponse = RecordWrite;
 
+export interface RecordDelete {
+  logId: string;
+  movieId: string;
+  revision: number;
+}
+
+export interface RecordDeleteResponse extends RecordDelete {
+  removedMovie: boolean;
+}
+
 export type WatchlistWrite = { revision: number } & (
   { saved: true; movie: ArchiveMovie } | { saved: false; movieId: string }
 );

@@ -17,6 +17,9 @@ interface RequestOptions {
   method?: string;
   body?: unknown;
   signal?: AbortSignal;
+  creationKey?: string;
+  guestDeletion?: boolean;
+  expectedJsonStatus?: number;
 }
 
 export async function requestJson<T>(
@@ -32,6 +35,8 @@ export async function requestJson<T>(
     throw new Error(t("잘못된 API 주소예요."));
   }
   const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": locale };
+  if (options.guestDeletion) headers["X-Account-Type"] = "guest";
+  if (options.creationKey) headers["Idempotency-Key"] = options.creationKey;
   if (token) headers.Authorization = "Bearer " + token;
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
@@ -48,6 +53,9 @@ export async function requestJson<T>(
     signal: options.signal ?? AbortSignal.timeout(30_000),
   });
   if (response.status === 204) return undefined as T;
+  if (response.ok && options.expectedJsonStatus !== undefined && response.status !== options.expectedJsonStatus) {
+    throw new ApiError(response.status, "INVALID_RESPONSE", t("서버 주소와 연결 상태를 확인해 주세요."));
+  }
   let result: unknown;
   try {
     result = await response.json();

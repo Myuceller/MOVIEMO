@@ -64,7 +64,7 @@ export function FriendsTab({
 
   if (profileId) {
     return (
-      <section className={`${styles.page} ${styles.profilePage}`} aria-label={t("친구들의 장면")}>
+      <section className={`${styles.page} ${styles.profilePage}`} aria-label={t("친구")}>
         <Suspense fallback={<ProfilePageSkeleton onBack={leaveProfile} />}>
           <FriendProfilePage
             key={profileId}
@@ -89,7 +89,7 @@ export function FriendsTab({
     </div>
   );
 
-  return <section className={styles.page} aria-label={isInsideGroup ? t("내 그룹") : t("친구들의 장면")}>
+  return <section className={styles.page} aria-label={isInsideGroup ? t("내 그룹") : t("친구")}>
     {!isInsideGroup && (
       <FriendsHeader selectedMenu={selectedMenu} incomingRequests={incomingRequests} onSelect={selectMenu} />
     )}

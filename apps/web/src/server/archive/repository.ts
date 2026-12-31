@@ -8,6 +8,8 @@ import {
   emptyArchive,
   type ArchiveResponse,
   type ArchiveWrite,
+  type RecordDelete,
+  type RecordDeleteResponse,
   type RecordWrite,
   type RecordResponse,
   type WatchlistWrite,
@@ -241,6 +243,40 @@ export function createArchiveRepository(getDb: () => DatabasePool = getDatabaseP
             [userId, JSON.stringify(movie), JSON.stringify(log)],
           );
           return { movie, log, revision: saved.revision };
+        });
+      } catch (error) {
+        return throwArchiveDatabaseError(error);
+      }
+    },
+    async deleteLog(userId: string, body: RecordDelete): Promise<RecordDeleteResponse> {
+      const { logId, movieId, revision } = body;
+      try {
+        return await inTransaction(getDb(), async client => {
+          // 다른 기록 저장과 같은 소유자 행을 잠근다. 삭제 대상이 없으면 버전 변경도 롤백한다.
+          const { rows: [owner] } = await client.query<{ revision: number }>(
+            `UPDATE moviemo.archive_owners SET revision = revision + 1, updated_at = now()
+             WHERE user_id = $1 AND revision = $2 RETURNING revision::float8 AS revision`,
+            [userId, revision],
+          );
+          if (!owner) {
+            throw new ApiError(409, "ARCHIVE_CONFLICT", "다른 곳에서 기록이 변경됐어요. 최신 기록을 확인해 주세요.");
+          }
+          const deleted = await client.query(
+            `DELETE FROM moviemo.viewing_logs
+             WHERE user_id = $1 AND movie_id = $2 AND id = $3 RETURNING id`,
+            [userId, movieId, logId],
+          );
+          if (!deleted.rows.length) {
+            throw new ApiError(409, "ARCHIVE_CONFLICT", "이 영화의 관람 기록을 찾을 수 없어요.");
+          }
+          const unusedMovie = await client.query(
+            `DELETE FROM moviemo.archive_movies WHERE user_id = $1 AND movie_id = $2
+               AND NOT EXISTS (SELECT 1 FROM moviemo.viewing_logs WHERE user_id = $1 AND movie_id = $2)
+               AND NOT EXISTS (SELECT 1 FROM moviemo.watchlist WHERE user_id = $1 AND movie_id = $2)
+             RETURNING movie_id`,
+            [userId, movieId],
+          );
+          return { logId, movieId, revision: owner.revision, removedMovie: unusedMovie.rows.length > 0 };
         });
       } catch (error) {
         return throwArchiveDatabaseError(error);

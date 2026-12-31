@@ -1,11 +1,11 @@
 import "server-only";
-import { authenticate } from "@/server/auth/authenticate";
+import { authenticateMemberOrGuest } from "@/server/auth/authenticate";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { isAchievementId } from "@/lib/achievements";
 import { achievementRepository } from "./repository";
 import type { SocialActor } from "@/server/social/repository";
 const headers = { "Cache-Control": "private, no-store", Vary: "Authorization" };
-export function createAchievementHandlers(deps: { authenticate: (request: Request) => Promise<SocialActor>; repository: typeof achievementRepository } = { authenticate, repository: achievementRepository }) {
+export function createAchievementHandlers(deps: { authenticate: (request: Request) => Promise<SocialActor>; repository: typeof achievementRepository } = { authenticate: authenticateMemberOrGuest, repository: achievementRepository }) {
   return {
     async GET(request: Request) {
       try { return Response.json(await deps.repository.read(await deps.authenticate(request)), { headers }); }

@@ -174,10 +174,8 @@ export function getMemberToken(viewer: { isMember: boolean; token?: string }) {
   return viewer.isMember ? viewer.token : undefined;
 }
 
-export function publicQuery(query: string, profileId?: string, cursor?: string) {
-  const params = new URLSearchParams();
-  if (profileId) params.set("profile", profileId);
-  if (query.trim()) params.set("q", query.trim());
+export function publicProfileQuery(profileId: string, cursor?: string) {
+  const params = new URLSearchParams({ profile: profileId });
   if (cursor) params.set("cursor", cursor);
   return "/api/public/social?" + params;
 }

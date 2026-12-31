@@ -7,10 +7,8 @@ import { useFocusEffect } from "@react-navigation/native";
 import Feather from "@expo/vector-icons/Feather";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { useArchive } from "./archive/context";
 import { useAuth } from "./auth";
 import { requestJson } from "./native-api";
-import { useGuide } from "./onboarding";
 import { socialViewer } from "./social/model";
 import { useSocialRefresh } from "./social/requests";
 import { Avatar } from "./social/ui";
@@ -24,7 +22,7 @@ interface AccountSummary {
 }
 
 export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
-  const { session, loading } = useAuth();
+  const { session, loading, sessionFailed } = useAuth();
   const { revision } = useSocialRefresh();
   const [account, setAccount] = useState<AccountSummary>();
   const { userId, token } = socialViewer(session);
@@ -71,35 +69,13 @@ export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
   }, [origin, token, userId, revision, friendsVisible]));
 
   const current = userId && account?.userId === userId && account.revision === revision ? account : undefined;
-  const action = getWorkspaceAccountAction({ loading, session });
+  const action = getWorkspaceAccountAction({ loading, session, sessionFailed });
   return {
     action,
     hasSession: action === "profile",
     profile: current?.profile,
     notifications: current?.notifications ?? 0,
   };
-}
-
-export function GuestNotice() {
-  const { t } = useI18n();
-  const { session, loading, openLogin } = useAuth();
-  const { saving } = useArchive();
-  const { openGuide } = useGuide();
-  const styles = useStyles();
-  if (loading || (session && !session.user.is_anonymous)) return null;
-  const notice = session
-    ? t("게스트 기록은 서버에 저장돼요. 앱 삭제나 기기 변경 전에 계정을 연결해 주세요.")
-    : t("지금은 이 기기에만 기록이 남아요. 계정을 연결하면 백업할 수 있어요.");
-  return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeText}>
-        {notice}{"  "}
-        <Text accessibilityRole="button" disabled={saving} onPress={openLogin} style={styles.more}>{t("계정 연결 ↗")}</Text>
-        {"  "}
-        <Text accessibilityRole="button" onPress={openGuide} style={styles.more}>{t("무비모 소개 ↗")}</Text>
-      </Text>
-    </View>
-  );
 }
 
 export function Brand({ onPress }: { onPress: () => void }) {
@@ -126,10 +102,10 @@ interface HeaderProps {
   onHome: () => void;
   onPrint: () => void;
   onSearch: () => void;
-  onProfile: () => void;
+  onAccount: () => void;
 }
 
-export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, onPrint, onSearch, onProfile }: HeaderProps) {
+export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, onPrint, onSearch, onAccount }: HeaderProps) {
   const { t } = useI18n();
   const { openLogin } = useAuth();
   const styles = useStyles();
@@ -156,17 +132,21 @@ export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, 
         />
       )}
       {action === "profile" && (
-        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onProfile}>
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onAccount}>
           <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? t("나의 계정")}
             size={38} titleId={profile?.equippedTitle} />
         </FeedbackButton>
       )}
-      {action === "connect" && (
-        <FeedbackButton accessibilityRole="button" disabled={saving} onPress={openLogin}
-          style={[styles.login, compact && styles.smallLogin, saving && styles.busy]}>
-          <Text style={styles.loginText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.25}>
-            {t("계정 연결")}
-          </Text>
+      {action === "settings" && (
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("계정 설정")}
+          style={[styles.circle, spotlight && styles.outline]} onPress={onAccount}>
+          <Feather name="settings" size={19} color={colors.text} />
+        </FeedbackButton>
+      )}
+      {action === "retry" && (
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("다시 연결하기")}
+          disabled={saving} onPress={openLogin} style={[styles.circle, saving && styles.busy]}>
+          <Feather name="cloud-off" size={19} color={colors.accent} />
         </FeedbackButton>
       )}
     </View>
@@ -191,11 +171,5 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   outline: { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
   avatar: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   active: { backgroundColor: colors.action },
-  login: { minHeight: 44, borderRadius: 26, paddingHorizontal: 22, backgroundColor: colors.action, justifyContent: "center" },
-  smallLogin: { paddingHorizontal: 12, maxWidth: 108 },
-  loginText: { fontWeight: "700", fontSize: 15, letterSpacing: -0.2, color: colors.onAction },
   busy: { opacity: 0.5 },
-  notice: { paddingVertical: 16, paddingHorizontal: 24, backgroundColor: colors.notice },
-  noticeText: { lineHeight: 25, color: colors.noticeText, textAlign: "center", fontSize: 14 },
-  more: { textDecorationLine: "underline" },
 }));

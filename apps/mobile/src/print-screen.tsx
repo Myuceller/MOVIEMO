@@ -2,7 +2,7 @@ import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentRef } from "react";
 import {
-  AccessibilityInfo, Alert, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View,
+  AccessibilityInfo, Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View,
   useWindowDimensions,
 } from "react-native";
 import { Text, TextInput } from "./typography";
@@ -11,7 +11,6 @@ import { useArchive } from "./archive";
 import Feather from "@expo/vector-icons/Feather";
 import { Action, LoadNotice, Poster, accent, useUiStyles } from "./archive/components";
 import { createThemedStyles, useAppearance } from "./appearance";
-import { GuestNotice } from "./workspace-header";
 import { usePrintCompletion } from "./print-completion";
 import { initialPrintJob, printDurationMs, updatePrintJob } from "./print-job";
 import {
@@ -19,6 +18,8 @@ import {
   type Edition, type PrintItem, type PrintTheme,
 } from "./print-items";
 import { shareImage } from "./share-image";
+import { GuideTarget, useGuideScroll } from "./onboarding";
+import { showAlert } from "./app-alert";
 
 const defaultTitle = "MY SCENE COLLECTION";
 const previewPadding = 17;
@@ -115,13 +116,13 @@ function Receipt({
 
   function reportShareError() {
     if (single && total > rowsPerPage) {
-      Alert.alert(t("한 장으로 만들지 못했어요"), t("여러 장으로 나눠서 모든 영화를 공유할 수 있어요."), [
+      showAlert(t("한 장으로 만들지 못했어요"), t("여러 장으로 나눠서 모든 영화를 공유할 수 있어요."), [
         { text: t("취소"), style: "cancel" },
         { text: t("나눠서 보기"), onPress: onSplit },
       ]);
       return;
     }
-    Alert.alert(t("이미지를 공유하지 못했어요"), t("공유 기능을 사용할 수 있는지 확인한 후 다시 시도해 주세요."));
+    showAlert(t("이미지를 공유하지 못했어요"), t("공유 기능을 사용할 수 있는지 확인한 후 다시 시도해 주세요."));
   }
 
   async function share() {
@@ -289,19 +290,22 @@ export function PrintScreen({ accountName }: { accountName?: string }) {
     dispatch({ type: "start" });
   }
 
+  const scrollToGuide = useCallback((y: number) => {
+    scroll.current?.scrollTo({ y, animated: false });
+  }, [scroll]);
+  const guide = useGuideScroll("print", scrollToGuide);
+
   return (
-    <ScrollView ref={scroll} contentContainerStyle={form.page} keyboardShouldPersistTaps="handled"
+    <ScrollView ref={scroll} scrollEnabled={!guide.isScrollLocked} contentContainerStyle={form.page} keyboardShouldPersistTaps="handled"
       onLayout={event => setContentWidth(event.nativeEvent.layout.width)}
       automaticallyAdjustKeyboardInsets removeClippedSubviews={false}>
-      <GuestNotice />
       <View style={form.intro}>
-        <Text style={form.caption}>06 / THE PRINT ROOM</Text>
-        <Text style={form.title}>{t("취향을 한 장에.")} <Text style={form.english}>Print it.</Text></Text>
-        <Text style={form.lead}>{t("모아둔 장면을 꺼내어, 나만의 영화 포스터로.")}</Text>
+        <Text accessibilityRole="header" style={form.title}>{t("프린트룸")}</Text>
+        <Text style={form.lead}>{t("내 기록으로 영화 포스터를 만들어요")}</Text>
       </View>
       {error && <LoadNotice loading={loading} error={error} refresh={refresh} />}
       {(ready || loading) && (
-        <View style={form.options}>
+        <View style={form.options} onLayout={guide.onTargetLayout}>
           <Text style={form.caption}>PRINT OPTIONS</Text>
           <Text style={form.label}>{t("프린트 제목")}</Text>
           <TextInput accessibilityLabel={t("프린트 제목")} value={title} style={form.input} maxLength={36}
@@ -309,14 +313,16 @@ export function PrintScreen({ accountName }: { accountName?: string }) {
             onChangeText={text => { setTitle(text); dispatch({ type: "reset" }); }}
             placeholder={defaultTitle} placeholderTextColor={colors.muted} returnKeyType="done" />
           <Text style={form.label}>{t("어떻게 모아볼까요?")}</Text>
-          <View style={form.switch} accessibilityRole="radiogroup">
-            {(["rating", "tier"] as const).map(value => (
-              <Pressable key={value} disabled={optionsLocked} accessibilityRole="radio" accessibilityState={{ checked: edition === value }}
-                style={[form.option, edition === value && form.checked]} onPress={() => chooseEdition(value)}>
-                <Text style={[form.choice, edition === value && form.bold]}>{value === "rating" ? t("별점순") : t("티어별")}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <GuideTarget step="print">
+            <View style={form.switch} accessibilityRole="radiogroup">
+              {(["rating", "tier"] as const).map(value => (
+                <Pressable key={value} disabled={optionsLocked} accessibilityRole="radio" accessibilityState={{ checked: edition === value }}
+                  style={[form.option, edition === value && form.checked]} onPress={() => chooseEdition(value)}>
+                  <Text style={[form.choice, edition === value && form.bold]}>{value === "rating" ? t("별점순") : t("티어별")}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </GuideTarget>
           {edition === "rating" && (
             <>
               <Text style={form.label}>{t("평가 기준")}</Text>

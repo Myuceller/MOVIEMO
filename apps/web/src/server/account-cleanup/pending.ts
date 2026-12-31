@@ -19,7 +19,7 @@ export function requireRecentSession(pool: DatabasePool, userId: string, session
   });
 }
 
-export function beginAccountCleanup(pool: DatabasePool, userId: string) {
+export function beginAccountCleanup(pool: DatabasePool, userId: string, guestSessionId?: string) {
   return inTransaction(pool, async client => {
     // Auth 삭제 후에야 앱 정리 권한 부족을 발견하면 회원이 공개 기록을 직접 회수할 수 없다.
     const unavailable = await client.query(`
@@ -27,6 +27,7 @@ export function beginAccountCleanup(pool: DatabasePool, userId: string) {
         ('moviemo.profiles', 'SELECT UPDATE DELETE'),
         ('moviemo.archive_owners', 'SELECT DELETE'),
         ('moviemo.viewing_logs', 'SELECT'),
+        ('moviemo.merged_avatar_folders', 'SELECT DELETE'),
         ('moviemo.film_lists', 'SELECT'),
         ('moviemo.tier_lists', 'SELECT'),
         ('moviemo.friend_groups', 'SELECT UPDATE'),
@@ -43,6 +44,19 @@ export function beginAccountCleanup(pool: DatabasePool, userId: string) {
     // 외부 API를 호출하기 전에 복구 단서를 커밋한다. 끊긴 요청은 5분 뒤 다시 시도할 수 있다.
     // 병합이 먼저 시작되었다면 두 계정의 데이터 이전이 끝날 때까지 기다린다.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
+    // 익명 계정에는 다시 로그인할 수단이 없다. 원래 기기의 세션과 현재 익명 상태를 함께 확인한다.
+    if (guestSessionId) {
+      const active = await client.query(
+        `SELECT 1 FROM auth.sessions s JOIN auth.users u ON u.id = s.user_id
+         WHERE s.id = $1::uuid AND u.id = $2::uuid AND u.is_anonymous IS TRUE AND u.deleted_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM moviemo.archive_owners WHERE user_id = $2::text AND merged_into_user_id IS NOT NULL
+           )
+         FOR SHARE OF u`,
+        [guestSessionId, userId],
+      );
+      if (!active.rows.length) throw new ApiError(409, "ACCOUNT_CHANGED", "게스트 계정 상태가 변경됐어요.");
+    }
     const reservation = await client.query(`
       INSERT INTO moviemo.pending_account_cleanups (user_id) VALUES ($1)
       ON CONFLICT (user_id) DO UPDATE SET requested_at = now()

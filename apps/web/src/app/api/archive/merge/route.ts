@@ -1,19 +1,25 @@
 import { authenticateMember, verifyMergeSource } from "@/server/auth/authenticate";
-import { mergeIntoMember } from "@/server/auth/merge-account";
+import { requireCompletedGuestMerge } from "@/server/auth/legacy-merge";
 import { ApiError, errorResponse } from "@/server/http/errors";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function readLegacyMerge(request: Request) {
   try {
-    // 기록만 이전하는 구버전 동의로 친구·그룹까지 옮기지 않는다.
     if (request.headers.get("x-merge-scope") !== "account") {
-      throw new ApiError(400, "MERGE_SCOPE_REQUIRED", "기록과 친구·그룹을 함께 합칠지 확인해 주세요.");
+      throw new ApiError(400, "MERGE_SCOPE_REQUIRED", "이전 요청의 범위를 확인할 수 없어요.");
     }
-    const [source, target] = await Promise.all([verifyMergeSource(request), authenticateMember(request)]);
-    await mergeIntoMember(source, target);
+    const [guest, member] = await Promise.all([
+      verifyMergeSource(request),
+      authenticateMember(request),
+    ]);
+    await requireCompletedGuestMerge(guest, member);
     return Response.json({ merged: true }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return errorResponse(error);
   }
 }
+
+export const GET = readLegacyMerge;
+// 구버전의 재시도 역시 조회만 허용한다.
+export const POST = readLegacyMerge;

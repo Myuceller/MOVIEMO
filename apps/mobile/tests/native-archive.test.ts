@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getTranslator } from "@moviemo/i18n";
+import { getRecordDeletionDetails } from "@moviemo/domain/personal-archive";
 import type { ArchiveLog, ArchiveMovie, ArchiveResponse, PersonalArchive } from "@moviemo/types";
 import {
   archiveSessionKey,
@@ -144,6 +145,38 @@ test("편집을 닫고 복귀한 경우 다른 기기의 찜 변경만 받고 �
   assert.equal(store.getSnapshot().historyMovieId, undefined);
 });
 
+test("찜한 영화의 첫 관람을 저장하지 못하면 재시도 후에만 기록이 생긴다", async () => {
+  const { store } = mockStore(
+    empty,
+    { saved: true, movieId: movie.id, movie, removedMovie: false, revision: 1 },
+    new Error("offline"),
+    { log, movie, revision: 2 },
+  );
+  await store.refresh();
+  await store.saveWatchlist(movie, true);
+  assert.equal(await store.saveRecord(movie, log), false);
+  assert.deepEqual(store.getSnapshot().archive.logs, []);
+  assert.equal(await store.saveRecord(movie, log), true);
+  assert.deepEqual(store.getSnapshot().archive.logs, [log]);
+
+  const reopened = mockStore(stored).store;
+  await reopened.refresh();
+  assert.deepEqual(reopened.getSnapshot().archive.logs, [log]);
+});
+
+test("발견에서 새 영화를 선택해도 다른 영화의 별점 없는 관람은 요약에 남는다", async () => {
+  for (const count of [0, 1]) {
+    const overview = summary(count, 0);
+    if (count) overview.watchedRatings = [["other", null]];
+    const { store } = mockArchive(true, [overview, empty]);
+    await store.refresh();
+    store.selectMovie(movie.id);
+    await waitForRead(store);
+    assert.equal(store.getSnapshot().archive.logs.length, 0);
+    assert.deepEqual(store.getSnapshot().overview?.watchedRatings, overview.watchedRatings);
+  }
+});
+
 test("한 편 저장 후 최신 요약을 불러오고 완료되지 않은 저장은 성공으로 처리하지 않는다", async () => {
   const updated = summary(10, 3);
   const { store, requests } = mockArchive(true, [
@@ -176,6 +209,78 @@ test("기록이 저장되고 요약 갱신만 실패해도 찜에서 빠진 영�
   assert.deepEqual(current.archive.watchlist, []);
   assert.deepEqual(current.overview?.watchedRatings, [[movie.id, log.rating]]);
   assert.equal(current.overview?.firstWatchedMovies[0].id, movie.id);
+});
+
+test("같은 날 본 재관람을 구분하고 선택한 회차만 서버에서 삭제한다", async () => {
+  const second = { ...log, id: "view-2", review: "재관람", rating: 0, createdAt: "2026-02-09T12:00:00.000Z" };
+  const logs = [log, second];
+  const details = getRecordDeletionDetails(logs, second, getTranslator("ko"));
+  assert.equal(details.summary, "2회차, 2026-02-09, ★ 0.0");
+  const { store, requests } = mockStore(
+    { ...stored, archive: { ...stored.archive, logs } },
+    { revision: 3, logId: second.id, movieId: movie.id, removedMovie: false },
+    { revision: 4, logId: log.id, movieId: movie.id, removedMovie: true },
+  );
+  await store.refresh();
+  assert.equal(await store.deleteRecord(second), true);
+  assert.equal(requests[1].method, "DELETE");
+  assert.equal(requests[1].path, "/api/archive/log");
+  assert.deepEqual(requests[1].body, { logId: second.id, movieId: movie.id, revision: 2 });
+  assert.deepEqual(store.getSnapshot().archive, stored.archive);
+  assert.equal(await store.deleteRecord(second), false);
+  assert.equal(requests.length, 2);
+  assert.equal(await store.deleteRecord(log), true);
+  assert.deepEqual(store.getSnapshot().archive, empty.archive);
+});
+
+test("기기 저장 모드는 계정으로 전송하지 않고 다른 회차와 찜을 보존한다", async () => {
+  const second = { ...log, id: "view-2" };
+  let device: ArchiveResponse = {
+    revision: 2, archive: { ...stored.archive, logs: [log, second], watchlist: [movie.id] },
+  };
+  const store = createArchiveStore(async () => assert.fail("서버 요청 금지"), undefined, {
+    read: async () => device,
+    write: async next => { device = next; },
+  });
+  await store.refresh();
+  assert.equal(await store.deleteRecord(log), true);
+  assert.deepEqual(device.archive.logs, [second]);
+  assert.equal(await store.deleteRecord(second), true);
+  assert.deepEqual(device, { revision: 4, archive: { catalog: [movie], logs: [], watchlist: [movie.id] } });
+});
+
+test("바뀐 기록, 응답 유실, 다른 회차 응답을 삭제 완료로 처리하지 않는다", async () => {
+  const { store, requests } = mockStore(stored, new Error("offline"), {
+    logId: "wrong-id", movieId: movie.id, revision: 3, removedMovie: true,
+  });
+  await store.refresh();
+  assert.equal(await store.deleteRecord({ ...log, review: "오래된 기록" }), false);
+  assert.equal(requests.length, 1);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal(await store.deleteRecord(log), false);
+    assert.deepEqual(store.getSnapshot().archive, stored.archive);
+    assert.equal(store.getSnapshot().revision, stored.revision);
+    assert.ok(store.getSnapshot().error);
+  }
+  assert.equal(requests.length, 3);
+});
+
+test("마지막 회차 삭제 뒤 요약 갱신만 실패해도 본 영화와 평가 수에서 빠진다", async () => {
+  const { store } = mockArchive(true, [
+    summary(10), stored,
+    { logId: log.id, movieId: movie.id, removedMovie: true, revision: 3 },
+    new Error("offline"),
+  ]);
+  await store.refresh();
+  store.selectMovie(movie.id);
+  await waitForRead(store);
+  assert.equal(await store.deleteRecord(log), true);
+  await waitForRead(store);
+  const current = store.getSnapshot();
+  assert.equal(current.revision, 3);
+  assert.equal(current.overview?.hero.ratedCount, 9);
+  assert.equal(current.overview?.watchedRatings.some(([id]) => id === movie.id), false);
+  assert.equal(current.overview?.firstWatchedMovies.some(item => item.id === movie.id), false);
 });
 
 test("늦은 요약이 컬렉션 전체 조회의 결과를 덮지 않는다", async () => {

@@ -17,6 +17,11 @@ type PendingSignup = GuestSignup & {
   privacyVersion: string;
 };
 
+function hasCurrentDocuments(pending: PendingSignup) {
+  return pending.termsVersion === signupDocuments.termsVersion &&
+    pending.privacyVersion === signupDocuments.privacyVersion;
+}
+
 function readPendingSignup(stored: string): PendingSignup {
   try {
     const pending = JSON.parse(stored);
@@ -45,7 +50,13 @@ async function installSession(auth: InstanceType<typeof AuthClient>, tokens: Tok
   return data.session;
 }
 
-export function createAccount(origin: string, config: PublicConfig, storage: Storage, request = fetch) {
+export function createAccount(
+  origin: string,
+  config: PublicConfig,
+  storage: Storage,
+  request = fetch,
+  onDraftTransfer?: (sourceId: string, targetId: string) => Promise<void>,
+) {
   const storageKey = "sb-" + new URL(config.url).hostname.split(".")[0] + "-auth-token";
   const options = {
     url: config.url + "/auth/v1",
@@ -62,6 +73,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
   const auth = new AuthClient({ ...options, storageKey, storage, persistSession: true });
   const pendingSignupKey = storageKey + "-pending-signup";
   let signupAwaitingLogin: PendingSignup | undefined;
+  let signupConsentMember: Session | undefined;
   let passwordSetupUserId: string | undefined;
 
   // 인증 중인 계정이 현재 세션을 덮어쓰지 않도록 로그인과 인증번호 교환은 메모리에서 처리한다.
@@ -74,8 +86,9 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
     storage,
     storageKey,
     requireStorage: storage.requireAvailable,
-    request: (_, init) => request(origin + "/api/archive/merge", init),
-    restoreTarget: tokens => installSession(createCandidate(), tokens),
+    onDraftTransfer,
+    request: (path, init) => request(origin + path, init),
+    validateSession: tokens => installSession(createCandidate(), tokens),
   });
 
   async function completeGuestSignup(
@@ -97,36 +110,79 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
       const linked = await guests.acceptLinkedSession(guestId, member);
       await storage.removeItem(pendingSignupKey);
       signupAwaitingLogin = undefined;
+      signupConsentMember = undefined;
       return linked;
     } catch {
       throw authFailure("signup_pending");
     }
   }
 
-  async function resumeGuestSignup(member: Session, signal: AbortSignal) {
+  async function resumeGuestSignup(member: Session, signal: AbortSignal, renewedAgreements?: Agreements) {
     const pending = signupAwaitingLogin;
     if (!pending) throw authFailure("account_changed");
-    if (member.user.id !== pending.guestId) throw authFailure("signup_account_mismatch");
-    return completeGuestSignup(pending, member, pending.method, signal);
+    if (member.user.id !== pending.guestId || member.user.is_anonymous !== false) {
+      throw authFailure("signup_account_mismatch");
+    }
+    // 버전 변경 전의 체크값은 재사용하지 않고 재인증으로 갱신된 토큰만 보관한다.
+    if (!hasCurrentDocuments(pending) && !renewedAgreements) {
+      const tokens = { access_token: member.access_token, refresh_token: member.refresh_token };
+      await storage.setItem(pendingSignupKey, JSON.stringify({ ...pending, tokens }));
+      signupConsentMember = member;
+      return null;
+    }
+    const signup = { guestId: pending.guestId, agreements: renewedAgreements ?? pending.agreements };
+    const linked = await completeGuestSignup(signup, member, pending.method, signal);
+    if (pending.method === "email") passwordSetupUserId = linked.user.id;
+    return linked;
   }
 
-  async function openSession(deviceArchive: Pick<LocalArchive, "read">) {
+  async function signOutWithdrawnUser(userId: string) {
+    const { data, error } = await auth.getSession();
+    if (error) throw error;
+    if (data.session?.user.id !== userId) return;
+
+    const { error: signOutError } = await auth.signOut({ scope: "local" });
+    if (signOutError) {
+      // 기기에서 로그아웃된 뒤 서버의 토큰 폐기 요청만 실패할 수도 있다.
+      const current = await auth.getSession();
+      if (current.error || current.data.session?.user.id === userId) throw signOutError;
+    }
+  }
+
+  async function clearWithdrawnSignup(userId: string) {
+    if (signupAwaitingLogin?.guestId !== userId || signupConsentMember?.user.id !== userId) return;
+    signupAwaitingLogin = undefined;
+    signupConsentMember = undefined;
+    try {
+      const stored = await storage.getItem(pendingSignupKey);
+      if (stored && readPendingSignup(stored).guestId === userId) {
+        await storage.removeItem(pendingSignupKey);
+      }
+    } finally {
+      // 재동의 중에는 같은 ID의 게스트 세션이 남아 있다. 그사이 바뀐 계정은 유지한다.
+      await signOutWithdrawnUser(userId);
+    }
+  }
+
+  async function openSession(
+    deviceArchive: Pick<LocalArchive, "read">,
+    hasDeviceTierDraft?: () => Promise<boolean>,
+  ) {
     // 복원할 계정이 없을 때만 검사한다. 기기에 남은 기록은 백업을 승인하기 전까지 그대로 연다.
     const restored = await guests.open({
-      createAnonymous: async () => !hasDeviceRecords(await deviceArchive.read()),
+      createAnonymous: async () => {
+        if (hasDeviceRecords(await deviceArchive.read())) return false;
+        return !(await hasDeviceTierDraft?.());
+      },
     });
     const stored = await storage.getItem(pendingSignupKey);
     if (!stored) return restored;
     const pending = readPendingSignup(stored);
-    // 로그아웃하거나 동의 문서가 바뀌었다면 저장된 선택을 다른 시점이나 계정에 적용하지 않는다.
-    if (pending.guestId !== restored?.user.id ||
-        pending.termsVersion !== signupDocuments.termsVersion ||
-        pending.privacyVersion !== signupDocuments.privacyVersion) {
+    if (pending.guestId !== restored?.user.id) {
       await storage.removeItem(pendingSignupKey);
       return restored;
     }
     const signal = new AbortController().signal;
-    let linked = restored;
     if (restored.user.is_anonymous) {
       let member: Session;
       try {
@@ -137,15 +193,18 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
         signupAwaitingLogin = pending;
         return restored;
       }
-      linked = await completeGuestSignup(pending, member, pending.method, signal);
-    } else {
-      // 재실행 중 SDK가 이미 갱신한 동일 계정도 동의 확인을 마쳐야 한다.
+      signupAwaitingLogin = pending;
+      const linked = await resumeGuestSignup(member, signal);
+      return linked ?? restored;
+    }
+    // SDK가 이미 회원으로 갱신했다면 바뀐 문서의 동의는 MembershipBoundary에서 다시 받는다.
+    if (hasCurrentDocuments(pending)) {
       const status = await prepareMembership(origin, restored, signal, pending.agreements);
       if (status !== "ready") throw authFailure("CONSENT_REQUIRED");
-      await storage.removeItem(pendingSignupKey);
     }
-    if (pending.method === "email") passwordSetupUserId = linked.user.id;
-    return linked;
+    await storage.removeItem(pendingSignupKey);
+    if (pending.method === "email") passwordSetupUserId = restored.user.id;
+    return restored;
   }
 
   async function createLinkCandidate({ guestId, agreements }: GuestSignup) {
@@ -162,7 +221,7 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
 
   async function acceptSession(member: Session, guestId?: string) {
     if (signupAwaitingLogin || member.user.is_anonymous) throw authFailure("account_changed");
-    if (guestId) return guests.merge(guestId, member);
+    if (guestId) return guests.signInSeparately(guestId, member);
     const { data, error } = await auth.getSession();
     if (error) throw error;
     if (data.session) throw authFailure("account_changed");
@@ -207,7 +266,8 @@ export function createAccount(origin: string, config: PublicConfig, storage: Sto
 
   return {
     auth, guests, openSession, createCandidate, createLinkCandidate, completeGuestSignup,
-    resumeGuestSignup,
+    resumeGuestSignup, clearWithdrawnSignup,
+    get signupConsentMember() { return signupConsentMember; },
     get signupLoginRequired() { return Boolean(signupAwaitingLogin); },
     get passwordSetupUserId() { return passwordSetupUserId; },
     acceptSession, signInWithProvider, origin, project: config.url,

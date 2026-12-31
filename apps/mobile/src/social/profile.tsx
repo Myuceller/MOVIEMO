@@ -1,7 +1,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useState } from "react";
 import { File } from "expo-file-system";
-import { Alert, Share, View } from "react-native";
+import { Share, View } from "react-native";
 import { Text, TextInput } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import { findAchievement, withExpectedSharing } from "@moviemo/domain";
@@ -14,6 +14,7 @@ import { pickPhoto } from "./photo";
 import { Resource, useAccount, useMutation, useSocialRefresh } from "./requests";
 import { Action, Avatar, confirmAction, useSocialStyles } from "./ui";
 import { confirmProfileSave, useVisibilityLabels, VisibilityFields } from "./visibility";
+import { showAlert } from "../app-alert";
 
 export function VisibilityLine({ profile }: { profile?: OwnProfile }) {
   const { userId } = useAccount();
@@ -91,18 +92,18 @@ export function ProfileSummary({ profile, showAchievements, onCollection }: Prof
   const { t } = useI18n();
   const visibilityLabels = useVisibilityLabels();
   const styles = useSocialStyles();
-  const { origin, isMember } = useAccount();
+  const { origin, userId } = useAccount();
   const [equippedTitle, setEquippedTitle] = useState(profile.equippedTitle);
 
   async function shareProfile() {
     try {
       await Share.share({ message: origin + "/people/" + encodeURIComponent(profile.id) });
     } catch {
-      Alert.alert(t("프로필 링크를 공유하지 못했어요."));
+      showAlert(t("프로필 링크를 공유하지 못했어요."));
     }
   }
 
-  if (showAchievements && isMember) {
+  if (showAchievements && userId) {
     return (
       <TitleGallery
         userId={profile.id}
@@ -132,14 +133,14 @@ export function ProfileSummary({ profile, showAchievements, onCollection }: Prof
           <Action label={t("공개 프로필 링크 공유")} onPress={shareProfile} />
         )}
       </View>
-      {isMember && <ProfileLists />}
+      {userId && <ProfileLists />}
     </>
   );
 }
 
 export function ProfileEditor({ profile }: { profile: OwnProfile }) {
   const { t } = useI18n();
-  const { isMember } = useAccount();
+  const { userId } = useAccount();
   const styles = useSocialStyles();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
@@ -158,7 +159,7 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
     setDisplayName(updated.displayName);
     setVisibility(getVisibilityDraft(updated));
     refresh();
-    Alert.alert(t("프로필을 저장했어요."));
+    showAlert(t("프로필을 저장했어요."));
   }
 
   async function changeAvatar() {
@@ -172,6 +173,13 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
       setAvatarUrl(updated.avatarUrl);
       refresh();
     }
+  }
+
+  async function applySavedPhoto(sourceId: string) {
+    const updated = await save<OwnProfile>("/api/profile/avatar", "PATCH", { sourceId });
+    if (!updated) return;
+    setAvatarUrl(updated.avatarUrl);
+    refresh();
   }
 
   async function removeAvatar() {
@@ -198,7 +206,7 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
           <Text style={styles.title}>{displayName || savedProfile.displayName}</Text>
         </View>
       </View>
-      {isMember && (
+      {userId && (
         <View style={styles.wrap}>
           <Action label={t("사진 변경")} disabled={saving} onPress={changeAvatar} />
           {!!avatarUrl && (
@@ -210,6 +218,13 @@ export function ProfileEditor({ profile }: { profile: OwnProfile }) {
           )}
         </View>
       )}
+      {profile.savedAvatars?.map(photo => (
+        <View key={photo.sourceId} style={styles.row}>
+          <Avatar name={displayName} uri={photo.url} size={48} />
+          <Action disabled={saving} label={t("연결 전 사진 사용")}
+            onPress={() => confirmAction(t("연결 전 사진 사용"), t("현재 사진을 이 사진으로 교체할까요?"), () => applySavedPhoto(photo.sourceId))} />
+        </View>
+      ))}
       <Text style={styles.caption}>{t("공개 닉네임")}</Text>
       <TextInput
         style={styles.field}

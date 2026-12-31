@@ -1,6 +1,6 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, FlatList, ScrollView, View, useWindowDimensions } from "react-native";
+import { FlatList, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "./typography";
 import { FeedbackButton } from "./press-feedback";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -22,6 +22,7 @@ import { AccountBoundary } from "./social";
 import { Resource, useAccount, useMutation } from "./social/requests";
 import { SafetyActions } from "./social/safety";
 import { Action, Choices, MovieRow, confirmAction, useSocialStyles } from "./social/ui";
+import { showAlert } from "./app-alert";
 
 interface ExposureProps {
   list: FilmList;
@@ -62,7 +63,7 @@ export function ListExposure({ list, token, saving, onSavingChange }: ExposurePr
       });
       setListed(exposure.listed);
     } catch (error) {
-      Alert.alert(t("소개 설정을 변경하지 못했어요"), error instanceof ApiError ? error.message : t("연결 상태를 확인해 주세요."));
+      showAlert(t("소개 설정을 변경하지 못했어요"), error instanceof ApiError ? error.message : t("연결 상태를 확인해 주세요."));
     } finally {
       onSavingChange(false);
     }
@@ -145,7 +146,7 @@ function DetailResource({ id, onCategory }: DetailProps & { id: string }) {
 
 function Bookmark({ list }: { list: DiscoveryList }) {
   const { t } = useI18n();
-  const { isMember } = useAccount();
+  const { token } = useAccount();
   const { openLogin } = useAuth();
   const { saving: savingArchive } = useArchive();
   const { save, saving } = useMutation();
@@ -156,7 +157,7 @@ function Bookmark({ list }: { list: DiscoveryList }) {
     void save(listPath(list.id) + "/saved", "PUT", body, () => setSaved(body.saved));
   }
 
-  if (!isMember) return <Action label={t("계정 연결하고 저장하기")} disabled={savingArchive} onPress={openLogin} />;
+  if (!token) return <Action label={t("계정 연결하고 저장하기")} disabled={savingArchive} onPress={openLogin} />;
   return <Action label={saved ? t("저장 취소") : t("리스트 저장")} primary={!saved} disabled={saving} onPress={toggleBookmark} />;
 }
 

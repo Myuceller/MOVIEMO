@@ -1,12 +1,11 @@
 // Run against the local member-fixture build used by scripts/quality/ux.mjs.
-// From apps/web with the fixture at 127.0.0.1:4631, run node tests/member-safety.browser.mjs.
+// From apps/web, run node tests/member-safety.browser.mjs. All pages use the isolated local server.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const fixtureOrigin = "http://127.0.0.1:4631";
 const authOrigin = "http://127.0.0.1:4628";
 const user = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -41,7 +40,7 @@ async function expectText(page, selector, text) {
     document.querySelector(selector)?.textContent.includes(text), {}, selector, text);
 }
 
-function mockRequests(origin, member) {
+function mockRequests(origin, member, landing) {
   const reports = [];
   const changes = [];
   let blocked = false;
@@ -68,6 +67,10 @@ function mockRequests(origin, member) {
     if (url.origin !== origin) return reject();
     if (!path.startsWith("/api/")) {
       if (auth || method !== "GET") return reject();
+      if (landing && ["/", "/app", "/login"].includes(path) &&
+          (request.isNavigationRequest() || request.headers().rsc === "1")) {
+        return request.continue();
+      }
       if (["/app", "/community", "/settings"].includes(path) && request.isNavigationRequest()) {
         return request.continue();
       }
@@ -75,6 +78,15 @@ function mockRequests(origin, member) {
       return request.respond({ status: 204 });
     }
 
+    if (landing && method === "GET" && !auth) {
+      if (path === "/api/movies/login-posters") return json({ posters: [] });
+      if (path === "/api/list-discovery" && url.searchParams.get("view") === "preview") {
+        return json({ lists: [] });
+      }
+      if (path === "/api/movies") {
+        return json({ data: [record.movie], pagination: { page: 1, totalPages: 1, totalResults: 1 } });
+      }
+    }
     if (path === "/api/public/social" && method === "GET") {
       feedReads.push(Boolean(auth));
       return json({ profiles: [], records: blocked ? [] : [record], page: 1, hasNext: false, nextCursor: null });
@@ -176,11 +188,30 @@ async function checkReportAndBlock(page, origin, state, publicFeed) {
   }
 }
 
-export async function checkMemberSafety(page, origin, { member, publicFeed = false }) {
+async function checkLandingEntry(page, origin) {
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  const headerLinks = await page.$$eval("header a", links => links.map(link => link.getAttribute("href")));
+  assert.deepEqual(headerLinks, ["/", "/login"]);
+  assert.equal(await page.$('main a[href^="/films"], main a[href^="/community"]'), null);
+  await page.locator('main a[href="/app"]').click();
+  await page.waitForSelector('section[aria-labelledby="discover-title"] article button', { visible: true });
+  assert.equal(new URL(page.url()).pathname, "/app");
+  assert.equal(await page.$("dialog[open]"), null);
+
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await expectText(page, 'main a[href="/login"]', "로그인하기");
+  await page.locator('main a[href="/login"]').click();
+  await page.waitForSelector('input[autocomplete="current-password"]', { visible: true });
+  assert.equal(page.url(), origin + "/login");
+  await page.locator('button:has(strong) ::-p-text(회원가입)').click();
+  await page.waitForSelector('input[name="nickname"]', { visible: true });
+}
+
+export async function checkMemberSafety(page, origin, { member, publicFeed = false, landing = false }) {
   assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
   assert.equal(page.url(), "about:blank");
   assert.notEqual(page.browserContext(), page.browser().defaultBrowserContext());
-  const state = mockRequests(origin, member);
+  const state = mockRequests(origin, member, landing);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(8000);
@@ -197,6 +228,13 @@ export async function checkMemberSafety(page, origin, { member, publicFeed = fal
     }, { origin, token, user });
   }
   try {
+    if (landing) {
+      await checkLandingEntry(page, origin);
+      assert.deepEqual(state.unexpected, []);
+      assert.deepEqual(state.changes, []);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await page.goto(origin + (publicFeed ? "/community" : "/app#friends"), { waitUntil: "domcontentloaded" });
     if (member) {
       await checkReportAndBlock(page, origin, state, publicFeed);
@@ -204,7 +242,13 @@ export async function checkMemberSafety(page, origin, { member, publicFeed = fal
       await page.waitForSelector('.public-community article a[href="/support#reports"][target="_blank"]', { visible: true });
       assert.equal(await page.$(reviewButton), null);
       assert.equal(await page.$('input[aria-label="공개 닉네임 검색"]'), null);
-      assert.deepEqual(state.feedReads, [false]);
+      if (publicFeed) {
+        assert.equal(await page.$("header nav"), null);
+        await page.waitForSelector('header a[href="/login"]', { visible: true });
+        const recordLink = await page.$eval('main a[href^="/login"]', link => link.href);
+        assert.equal(new URL(recordLink).searchParams.get("next"), "/app?compose=1#discover");
+      }
+      assert.deepEqual(state.feedReads, publicFeed ? [] : [false]);
       assert.deepEqual(state.changes, []);
     }
     assert.deepEqual(state.unexpected, []);
@@ -259,13 +303,17 @@ async function main() {
   try {
     fixture = await servePublicFixture();
     for (const width of [1280, 390]) {
-      for (const scenario of [{ member: false }, { member: true }, { member: true, publicFeed: true }]) {
+      for (const scenario of [
+        { member: false, landing: true },
+        { member: false }, { member: true }, { member: false, publicFeed: true }, { member: true, publicFeed: true },
+      ]) {
         const context = await browser.createBrowserContext();
         try {
           const page = await context.newPage();
           await page.setViewport({ width, height: 850, isMobile: width < 500, hasTouch: width < 500 });
-          await checkMemberSafety(page, scenario.publicFeed ? fixture.origin : fixtureOrigin, scenario);
-          console.log("PASS", width, scenario.publicFeed ? "community" : scenario.member ? "profile" : "guest");
+          await checkMemberSafety(page, fixture.origin, scenario);
+          const screen = scenario.publicFeed ? "community" : "friends";
+          console.log("PASS", width, scenario.landing ? "landing" : screen, scenario.member ? "member" : "guest");
         } finally {
           await context.close();
         }

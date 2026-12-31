@@ -1,6 +1,6 @@
 import { personalArchiveState } from "@moviemo/domain/personal-archive";
 import type { SceneState } from "./scene-model";
-import type { PersonalArchive, RecordResponse } from "@/types/archive";
+import type { PersonalArchive, RecordDeleteResponse, RecordResponse } from "@/types/archive";
 import { mergeMovieCatalog } from "./archive-movies";
 
 /** Apply the confirmed single-record response without replacing unrelated local records. */
@@ -14,6 +14,16 @@ export function applyRecord(state: SceneState, record: RecordResponse): SceneSta
       : [...state.logs, log],
     watchlist: state.watchlist.filter(item => item.userId !== state.userId || item.movieId !== log.movieId),
   };
+}
+
+export function applyRecordDeletion(state: SceneState, result: RecordDeleteResponse): SceneState {
+  const logs = state.logs.filter(log =>
+    log.userId !== state.userId || log.movieId !== result.movieId || log.id !== result.logId
+  );
+  const catalog = result.removedMovie
+    ? state.catalog?.filter(movie => movie.id !== result.movieId)
+    : state.catalog;
+  return { ...state, logs, catalog };
 }
 
 export function toPersonalArchive(state: SceneState): PersonalArchive {

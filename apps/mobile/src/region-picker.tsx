@@ -6,6 +6,7 @@ import { setClientRegion, useI18n } from "@moviemo/i18n/client";
 import { getRegionName, getRegionOptions } from "@moviemo/i18n/region";
 import { createThemedStyles, useAppearance } from "./appearance";
 import { saveRegionPreference } from "./region-preference";
+import { AlertHost } from "./app-alert";
 
 export function RegionPicker({ detectedRegion }: { detectedRegion?: string }) {
   const { locale, region, t } = useI18n();
@@ -77,6 +78,7 @@ export function RegionPicker({ detectedRegion }: { detectedRegion?: string }) {
             )}
           />
         </SafeAreaView>
+        <AlertHost />
       </Modal>
     </>
   );

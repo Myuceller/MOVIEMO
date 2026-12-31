@@ -7,12 +7,14 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppRoutes } from "../navigation";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
-  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform,
+  ActivityIndicator, Image, KeyboardAvoidingView, Platform,
   RefreshControl, ScrollView, StyleSheet, View,
 } from "react-native";
 import { Text, TextInput } from "../typography";
 import { FeedbackButton } from "../press-feedback";
 import type { Movie } from "@moviemo/types";
+import { useGuide } from "../onboarding";
+import { showAlert } from "../app-alert";
 export { Avatar } from "./avatar";
 
 export const useSocialStyles = createThemedStyles(colors => StyleSheet.create({
@@ -70,10 +72,12 @@ export function Page({ children, floatingMenu, onRefresh, backToTop }: {
   const styles = useSocialStyles();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const { isGuideVisible } = useGuide();
   return (
     <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView
         ref={scroll}
+        scrollEnabled={!isGuideVisible}
         scrollEventThrottle={backToTop ? 100 : undefined}
         onScroll={backToTop ? event => setShowBackToTop(event.nativeEvent.contentOffset.y > 180) : undefined}
         keyboardShouldPersistTaps="handled"
@@ -252,7 +256,7 @@ export function confirmAction(
   style: "destructive" | "default" = "destructive",
 ) {
   const t = getTranslator(getClientLocale());
-  Alert.alert(label, message, [
+  showAlert(label, message, [
     { text: t("취소"), style: "cancel" },
     { text: label, style, onPress: onConfirm },
   ]);

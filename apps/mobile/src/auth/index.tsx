@@ -1,6 +1,7 @@
-import { useI18n } from "@moviemo/i18n/client";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Alert, AppState } from "react-native";
+import { getTranslator } from "@moviemo/i18n";
+import { getClientLocale, useI18n } from "@moviemo/i18n/client";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
 import type { Session } from "@supabase/supabase-js";
 import { createDeviceArchive, type LocalArchive } from "../archive/device-archive";
 import { createArchiveStorage, createDeviceStorage, quarantineDeviceSession } from "../session-crypto";
@@ -12,15 +13,20 @@ import { preparePKCE } from "./pkce";
 import { authMessage } from "./messages";
 import { BackupUnavailable, LoginSheet } from "./login-sheet";
 import { recoveryProject } from "./recovery";
+import { guestDraftScope } from "../list-guest-store";
+import { guestTierDrafts } from "../tier-draft-storage";
 import { loginMethods } from "./login-methods";
+import { showAlert } from "../app-alert";
 
 interface AuthValue {
   deviceArchive: LocalArchive;
   project?: string;
   session: Session | null;
   loading: boolean;
+  sessionFailed: boolean;
   loginVisible: boolean;
   openLogin: () => void;
+  registerPendingBoard: () => () => void;
   openPasswordReset: () => void;
   openWithdrawal: () => void;
   signOut: () => Promise<void>;
@@ -46,6 +52,13 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   const [problem, setProblem] = useState<{ message: string; project?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
+  const pendingBoards = useRef(new Set<symbol>());
+  const registerPendingBoard = useCallback(() => {
+    const board = Symbol();
+    pendingBoards.current.add(board);
+    return () => { pendingBoards.current.delete(board); };
+  }, []);
+
   useAppleCredential(account, session);
 
   useEffect(() => {
@@ -60,15 +73,33 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       project = config.url;
       const storage = await createDeviceStorage(origin, project);
       if (!active) return;
-      const current = createAccount(origin, config, storage);
+      const current = createAccount(origin, config, storage, fetch, (sourceId, targetId) =>
+        guestTierDrafts.moveToAccount(origin, config.url, sourceId, targetId),
+      );
       const { auth } = current;
       disconnect = () => { void auth.dispose(); };
-      const restored = await current.openSession(deviceArchive);
+      const restored = await current.openSession(deviceArchive, async () => {
+        // 기기 전용 초안은 사용자가 편집기에서 선택한 계정에만 넘긴다.
+        const scope = guestDraftScope(origin, config.url, undefined);
+        return guestTierDrafts.read(scope).then(draft => draft !== null, () => true);
+      });
+      if (restored) {
+        const userId = restored.user.id;
+        // 이전 버전에서 편집기를 거치지 않고 가입한 경우에도 본인 초안을 복구한다.
+        await guestTierDrafts.moveToAccount(origin, config.url, userId, userId).catch(() => {
+          if (!active) return;
+          const t = getTranslator(getClientLocale());
+          showAlert(t("로그인 전 초안은 기기에 남아 있어요."), t("저장 공간을 확인하고 앱을 다시 열어 주세요."));
+        });
+      }
       if (!active) return;
       setAccount(current);
       setSession(restored);
-      if (current.guests.mergeLoginRequired || current.signupLoginRequired) setLoginVisible(true);
-      if (restored && !restored.user.is_anonymous) setLoginVisible(Boolean(current.passwordSetupUserId));
+      if (current.guests.recoveryLoginRequired || current.signupLoginRequired) {
+        setLoginVisible(true);
+      } else if (restored) {
+        setLoginVisible(Boolean(current.passwordSetupUserId));
+      }
       const { data } = auth.onAuthStateChange((event, nextSession) => {
         if (!active || event === "INITIAL_SESSION") return;
         setSession(nextSession);
@@ -116,7 +147,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }
 
   function confirmFreshLogin(project: string) {
-    Alert.alert(
+    showAlert(
       t("계정 연결을 다시 시작할까요?"),
       t("기기 기록은 유지하고 기존 인증 파일은 따로 보관해요. 연결했던 계정으로 다시 인증할 수 있어요. 계정에 연결하지 않은 서버의 익명 기록은 다시 열지 못할 수 있어요."),
       [
@@ -135,12 +166,16 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       setLoginVisible(true);
     } catch {
       setLoading(false);
-      Alert.alert(t("기존 파일을 보관하지 못했어요"), t("계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요."));
+      showAlert(t("기존 파일을 보관하지 못했어요"), t("계정 연결을 시작하지 않았어요. 잠금과 저장 공간을 확인해 주세요."));
     }
   }
 
   function openLogin() {
     if (loading) return;
+    if (session?.user.is_anonymous && pendingBoards.current.size > 0) {
+      showAlert(t("저장하지 않은 초안이 있어요"), t("계정을 연결하기 전에 리스트와 티어표의 초안을 저장하거나 버려 주세요."));
+      return;
+    }
     setLoginVisible(true);
   }
 
@@ -151,13 +186,13 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
   }
 
   function openWithdrawal() {
-    if (!session || session.user.is_anonymous || loading) return;
+    if (!session || loading || loginVisible) return;
     setWithdrawalId(session.user.id);
   }
 
-  async function signOut() {
+  async function signOut(afterDeletion = false) {
     if (!account || !session || loading) return;
-    if (session.user.is_anonymous) {
+    if (session.user.is_anonymous && !afterDeletion) {
       openLogin();
       return;
     }
@@ -165,7 +200,7 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
       const { error } = await account.auth.signOut({ scope: "local" });
       if (error) throw error;
     } catch {
-      Alert.alert(t("로그아웃하지 못했어요"), t("연결 상태를 확인한 뒤 다시 시도해 주세요."));
+      showAlert(t("로그아웃하지 못했어요"), t("연결 상태를 확인한 뒤 다시 시도해 주세요."));
     }
   }
 
@@ -174,10 +209,10 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
     ? loginMethods(session.user).recoveryEmail : undefined;
   return (
     <AuthContext.Provider value={{
-      session, loading, deviceArchive,
+      session, loading, deviceArchive, sessionFailed: problem !== null,
       loginVisible: loginVisible || Boolean(withdrawalId || recoveryEmail),
       openPasswordReset,
-      openLogin, openWithdrawal, signOut, project: account?.project,
+      openLogin, openWithdrawal, registerPendingBoard, signOut: () => signOut(), project: account?.project,
     }}>
       {session && !session.user.is_anonymous ? (
         <MembershipBoundary key={session.user.id} member={session} origin={origin} onExit={signOut}>
@@ -194,6 +229,11 @@ export function AuthProvider({ origin, children }: { origin: string; children: R
           )}
         </MembershipBoundary>
       ) : children}
+      {session?.user.is_anonymous && withdrawalId === session.user.id && (
+        <WithdrawalSheet key={withdrawalId} member={session} origin={origin}
+          onClose={() => setWithdrawalId(undefined)}
+          onExit={() => { setWithdrawalId(undefined); void signOut(true); }} />
+      )}
       {loginVisible && !account && (
         <BackupUnavailable
           loading={loading}

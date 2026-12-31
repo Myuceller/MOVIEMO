@@ -117,6 +117,7 @@ type WorkspaceStore = {
   loadRemainingTopFilms?: (revision: number, signal: AbortSignal) => Promise<TasteCardFilmTitle[]>;
   update: (fn: (state: SceneState) => SceneState) => Promise<boolean>;
   saveRecord: (movie: Movie, log: FilmLog, historyRevision?: number) => Promise<boolean>;
+  deleteRecord?: (entry: FilmLog, historyRevision?: number) => Promise<boolean>;
   saveWatchlist: (movie: Movie, saved: boolean) => Promise<boolean>;
   storageError?: boolean;
   saving?: boolean;
@@ -627,6 +628,14 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
     trackFeature("record_saved");
     closeRecord(); notify(t("기록을 저장했어요."));
   }
+  async function deleteLog(entry: FilmLog) {
+    if (!user || entry.movieId !== selectedRecord?.movie.id) return;
+    const deleted = await store.deleteRecord?.(entry, selectedRecord.historyRevision);
+    if (!deleted) return;
+    closeRecord();
+    notify(t("관람 기록을 삭제했어요."));
+  }
+
   async function refreshRecordHistory() {
     const latest = await store.refreshAfterConflict?.();
     if (latest) setSelectedRecord(current => current && { ...current, historyRevision: undefined });
@@ -740,8 +749,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>
-              <span className={styles.eyebrow}>01 / FIND YOUR NEXT SCENE</span>
-              <h2 id="discover-title">{t("다음 장면을 골라볼까요?")}{!showPersonalLogin && <span>({discoveryCount})</span>}</h2>
+              <h2 id="discover-title">{t("영화 둘러보기")}{!showPersonalLogin && <span>({discoveryCount})</span>}</h2>
             </div>
             <label className={styles.search}>
               <Search size={18} />
@@ -845,9 +853,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
       )}
 
       {view === "collection" && !listLocation?.listId && <CollectionFrame
-        accountName={accountName}
         view={activeCollectionView}
-        count={myLogs.length}
         isGuest={isGuest}
         onChange={changeCollectionView}
       >
@@ -995,6 +1001,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
         state={!fullState && selectedRecord.movieLogs ? { ...state, logs: selectedRecord.movieLogs } : state}
         watchedRatings={overview ? watchedRatings : undefined}
         onSave={saveLog}
+        onDelete={store.deleteRecord ? deleteLog : undefined}
         onDismissGuide={guide.step === "record" ? guide.dismiss : undefined}
         onRecommend={() => navigate("friends")}
         onRewatch={() => setSelectedRecord({ ...selectedRecord, entry: undefined, date: getTodayInSeoul() })}

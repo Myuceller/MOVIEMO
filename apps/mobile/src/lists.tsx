@@ -3,7 +3,7 @@ import { getClientLocale, useI18n } from "@moviemo/i18n/client";
 import { createThemedStyles } from "./appearance";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, View,
+  ActivityIndicator, AppState, Keyboard, Modal, Pressable, ScrollView, Share, StyleSheet, View,
 } from "react-native";
 import { Text, TextInput } from "./typography";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,13 +13,12 @@ import { randomUUID } from "expo-crypto";
 import { listVisibilityLabels, type FilmListSummary, type ListVisibility, type Movie, type TierListSummary } from "@moviemo/types";
 import { useSocialRefresh } from "./social/requests";
 import { createVisibleRequest } from "./social/visible-request";
-import { getMemberToken, socialViewer } from "./social/model";
 import { useAuth } from "./auth";
 import { useArchive } from "./archive";
 import { Action, Chip } from "./archive/components";
 import { toArchiveMovie } from "./archive/model";
 import { finishTransfer, GuestDraftDirectory, GuestRecovery, useGuestDraft, useGuestTransfer } from "./list-guest-draft";
-import { useMemberDrafts } from "./member-draft-provider";
+import { useMemberDrafts, usePendingBoard } from "./member-draft-provider";
 import { resumeDraft } from "./member-drafts";
 import { guestDraftScope, guestTransferKey, memberTransferScope } from "./list-guest-store";
 import { ListImagePreview } from "./list-image-preview";
@@ -39,6 +38,7 @@ import {
   moveWithinRank, removeRank, reorder, type BoardDraft, type SavedBoard,
 } from "./list-model";
 import type { AppRoutes } from "./navigation";
+import { AlertHost, showAlert } from "./app-alert";
 
 type Props = NativeStackScreenProps<AppRoutes, "Lists"> & {
   onConnectForTier: (draft: BoardDraft) => void;
@@ -59,7 +59,7 @@ export function ListsScreen(props: Props) {
   const focused = useIsFocused();
   const guestScope = guestDraftScope(origin, project, session?.user.is_anonymous ? session.user.id : undefined);
   const { kind, id, discoveryId, browseLists } = props.route.params;
-  const token = getMemberToken(socialViewer(session));
+  const token = session?.access_token;
   if (kind === "lists" && !id) {
     return (
       <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
@@ -69,8 +69,8 @@ export function ListsScreen(props: Props) {
       </SafeAreaView>
     );
   }
-  const requiresMember = !id || (id === "new" && kind === "lists");
-  if (!token && requiresMember) {
+  const requiresSession = !id || (id === "new" && kind === "lists");
+  if (!token && requiresSession) {
     return (
       <SafeAreaView edges={["bottom", "left", "right"]} style={styles.page}>
         <ScrollView contentContainerStyle={styles.content}>
@@ -140,7 +140,7 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
       });
       if (navigation.isFocused()) navigation.push("Lists", { kind, id: board.id });
     } catch (reason) {
-      Alert.alert(t("기본 티어표를 열지 못했어요"), failureMessage(reason));
+      showAlert(t("기본 티어표를 열지 못했어요"), failureMessage(reason));
     } finally {
       setCreating(false);
     }
@@ -165,7 +165,7 @@ function Directory({ route, navigation, token }: Props & { token?: string }) {
           <View style={styles.row}>
             <Chip label={t("이어서 편집")} onPress={() =>
               navigation.push("Lists", { kind, id: item.boardId, draftKey: item.key })} />
-            <Chip label={t("초안 버리기")} onPress={() => Alert.alert(t("보관한 초안을 버릴까요?"), t("버린 초안은 복구할 수 없어요."), [
+            <Chip label={t("초안 버리기")} onPress={() => showAlert(t("보관한 초안을 버릴까요?"), t("버린 초안은 복구할 수 없어요."), [
               { text: t("취소"), style: "cancel" },
               { text: t("버리기"), style: "destructive", onPress: async () => {
                 await finishTransfer(transferScope, item.guestTransfer);
@@ -216,7 +216,6 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const endpoint = isNew ? root : root + "/" + encodeURIComponent(id ?? "");
   const { revision: socialRevision } = useSocialRefresh();
   const focused = useIsFocused();
-  // 공유 링크는 게스트의 차단 관계도 확인한다. 편집과 저장에는 회원 토큰만 사용한다.
   const viewerToken = session?.access_token;
   const [loaded, setLoaded] = useState<{ board: SavedBoard; socialRevision: number }>();
   // 회원 차단 뒤 타인의 공유 내용은 재확인한다. 내가 편집 중인 초안은 유지한다.
@@ -230,6 +229,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const pending = token && !resumedTier
     ? memberDrafts.drafts.find(item => item.key === draftKey && item.kind === kind && item.boardId === id)
     : undefined;
+  const [copyKey] = useState(() => pending?.copyKey ?? randomUUID());
   const [viewingLatest, setViewingLatest] = useState(false);
   const [draft, setDraft] = useState<BoardDraft>(() => {
     if (pending && isNew) return pending.draft;
@@ -247,6 +247,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   const [selectedId, setSelectedId] = useState<string>();
   const canWrite = Boolean(token && (isNew || ownBoard));
   const editable = editing && (canWrite || guestEditing) && !saving;
+  usePendingBoard(Boolean(token) && (dirty || saving));
 
   const guestStorage = useGuestDraft(
     guestEditing ? guestDraftScope(origin, project, session?.user.id) : undefined,
@@ -262,7 +263,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       guestStorage.confirmExit(() => navigation.dispatch(data.action));
       return;
     }
-    Alert.alert(t("잠시 보관할까요?"), t("이 앱을 종료하거나 로그아웃하기 전까지 목록에서 이어서 편집할 수 있어요."), [
+    showAlert(t("잠시 보관할까요?"), t("이 앱을 종료하거나 로그아웃하기 전까지 목록에서 이어서 편집할 수 있어요."), [
       { text: t("계속 편집"), style: "cancel" },
       { text: t("초안 버리기"), style: "destructive", onPress: async () => {
         await finishTransfer(transferScope, guestTransfer);
@@ -271,7 +272,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       } },
       { text: t("초안 보관"), onPress: () => {
         if (!canWrite || !id) return;
-        memberDrafts.retain({ key: draftKey, kind, boardId: id, revision: board?.revision, conflicted, draft, guestTransfer });
+        memberDrafts.retain({ key: draftKey, copyKey, kind, boardId: id, revision: board?.revision, conflicted, draft, guestTransfer });
         navigation.dispatch(data.action);
       } },
     ]);
@@ -325,7 +326,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
 
   function openLatestAndKeepDraft() {
     if (!ownBoard || !board || !conflicted || saving) return;
-    memberDrafts.retain({ key: draftKey, kind, boardId: board.id, revision: board.revision, conflicted, draft });
+    memberDrafts.retain({ key: draftKey, copyKey, kind, boardId: board.id, revision: board.revision, conflicted, draft });
     setViewingLatest(true);
     setDirty(false);
     setEditing(false);
@@ -362,7 +363,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
 
   function confirmSave() {
     if (cancelsGroupSharing && !conflicted) {
-      Alert.alert(t("나만 보기로 저장할까요?"), t("모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요."), [
+      showAlert(t("나만 보기로 저장할까요?"), t("모든 그룹에서 공유가 취소돼요. 다시 공개해도 그룹에는 직접 올려야 해요."), [
         { text: t("취소"), style: "cancel" },
         { text: t("나만 보기로 저장"), onPress: () => void save() },
       ]);
@@ -373,7 +374,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
 
   async function save() {
     if (!editable || !draft.title.trim() || (tiers && draft.ranks.some(rank => !rank.name.trim()))) {
-      Alert.alert(t("제목과 등급 이름을 확인해 주세요."));
+      showAlert(t("제목과 등급 이름을 확인해 주세요."));
       return;
     }
     Keyboard.dismiss();
@@ -393,12 +394,14 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       const content = listContent(kind, conflicted ? { ...draft, visibility: "private" } : draft);
       const creating = isNew || conflicted;
       const saved = isNew && guestTransfer && !conflicted && "ranks" in content
-        ? await createTransferredTier(origin, token, content)
+        ? await createTransferredTier(origin, token, content, guestTransfer.transferId)
         : await requestJson<SavedBoard>(origin, creating ? root : endpoint, token, {
-          method: creating ? "POST" : "PUT", body: creating ? content : { content, revision: board?.revision },
+          method: creating ? "POST" : "PUT",
+          creationKey: creating ? (conflicted ? copyKey : draftKey) : undefined,
+          body: creating ? content : { content, revision: board?.revision },
         });
       if (!saved) {
-        Alert.alert(t("다른 기기에서 기본 티어표를 만들었어요."), t("초안은 그대로 보관했어요. 다시 저장하면 별도의 티어표로 만들어요."));
+        showAlert(t("다른 기기에서 기본 티어표를 만들었어요."), t("초안은 그대로 보관했어요. 다시 저장하면 별도의 티어표로 만들어요."));
         return;
       }
       await finishTransfer(transferScope, guestTransfer);
@@ -411,10 +414,12 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       setDraft(makeDraft(saved));
       if (creating) navigation.setParams({ id: saved.id, guestTier: undefined, draftKey: undefined });
     } catch (reason) {
-      if (!isNew && !conflicted && reason instanceof ApiError && (reason.status === 409 || reason.status === 404)) {
+      const savedEarlier = reason instanceof ApiError && reason.code === "CREATION_CHANGED";
+      const staleBoard = !isNew && reason instanceof ApiError && (reason.status === 409 || reason.status === 404);
+      if (!conflicted && (savedEarlier || staleBoard)) {
         setConflicted(true);
       } else {
-        Alert.alert(t("저장하지 못했어요"), failureMessage(reason));
+        showAlert(t("저장하지 못했어요"), failureMessage(reason));
       }
     } finally {
       setSaving(false);
@@ -431,7 +436,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
       requestAnimationFrame(() => navigation.goBack());
     } catch (reason) {
       setSaving(false);
-      Alert.alert(t("삭제하지 못했어요"), failureMessage(reason));
+      showAlert(t("삭제하지 못했어요"), failureMessage(reason));
     }
   }
 
@@ -530,7 +535,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
             : <Chip label={t("편집")} onPress={() => setEditing(true)} />)}
           {board && board.visibility !== "private" && (
             <Chip label={t("링크 공유")} onPress={() => {
-              void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => Alert.alert(t("링크를 공유하지 못했어요.")));
+              void Share.share({ message: origin + "/" + kind + "/" + board.id }).catch(() => showAlert(t("링크를 공유하지 못했어요.")));
             }} />
           )}
           {tiers ? (
@@ -546,7 +551,9 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
         <AccountBoundary origin={origin} onMovie={movieId => navigation.push("Movie", { id: movieId })}
           onOpenList={listId => navigation.push("Lists", { kind: "lists", id: listId })}
           onOpenTier={tierId => navigation.push("Lists", { kind: "tier-lists", id: tierId })}>
-          <SafetyActions name={board.ownerName} target={{ targetType: "profile", targetUserId: board.ownerId }} />
+          <SafetyActions name={board.ownerName}
+            target={{ targetType: "profile", targetUserId: board.ownerId }}
+            initialDetails={`[${kind}/${board.id}]\n`} />
           {"listed" in board && board.listed === true && (
             <Action secondary label={t("리스트 저장 및 관람률 보기")}
               onPress={() => navigation.push("Lists", { kind: "lists", discoveryId: board.id })} />
@@ -612,6 +619,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
               <Action label={t("완료")} onPress={() => setSelectedId(undefined)} />
             </ScrollView>
           </View>
+          <AlertHost />
         </Modal>
       )}
       {editing && <Text style={styles.muted}>{tiers
@@ -627,7 +635,7 @@ function Board({ route, navigation, token, onConnectForTier }: Props & { token?:
   );
   const deleteAction = canWrite && !editing && !isDefault && !viewingLatest ? (
     <Action secondary disabled={saving} label={tiers ? t("티어표 삭제") : t("리스트 삭제")}
-      onPress={() => Alert.alert(t("정말 삭제할까요?"), draft.title, [
+      onPress={() => showAlert(t("정말 삭제할까요?"), draft.title, [
         { text: t("취소"), style: "cancel" }, { text: t("삭제"), style: "destructive", onPress: remove },
       ])} />
   ) : undefined;

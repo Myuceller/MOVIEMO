@@ -7,7 +7,7 @@ import type {
   PersonalArchive,
 } from "@moviemo/types";
 
-import { themes } from "@moviemo/domain";
+export { isSameLog } from "@moviemo/domain/film-log";
 
 // 게스트가 같은 ID로 계정을 연결해도 초안과 기록 저장소는 회원용으로 다시 만든다.
 export function archiveSessionKey(
@@ -76,19 +76,6 @@ export function calendarWeeks(month: string) {
     weeks.push(days.slice(start, start + 7));
   }
   return weeks;
-}
-
-export function isSameLog(previous: FilmLog | undefined, current: FilmLog | undefined) {
-  if (!previous || !current) return previous === current;
-  return previous.id === current.id
-    && previous.movieId === current.movieId
-    && previous.watchedOn === current.watchedOn
-    && previous.createdAt === current.createdAt
-    && previous.review === current.review
-    && previous.spoiler === current.spoiler
-    && previous.rating === current.rating
-    && previous.tier === current.tier
-    && themes.every(({ key }) => previous.themes[key] === current.themes[key]);
 }
 
 export const sortLabels = {

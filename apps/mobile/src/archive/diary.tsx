@@ -2,9 +2,10 @@ import { formatMonth } from "../language-preference";
 import { useI18n } from "@moviemo/i18n/client";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createThemedStyles, useAppearance } from "../appearance";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef, type ComponentRef } from "react";
 import {
-  FlatList,
+  RefreshControl,
+  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -18,9 +19,10 @@ import { ArchiveHeading } from "./archive-heading";
 import { DiaryDay, type DiarySelection } from "./diary-day";
 import { DiaryCalendar } from "./calendar";
 import { calendarCoverScope, createCalendarCoverStore, dayCover, type CalendarCovers } from "./calendar-covers";
-import { ArchiveRow, LoadNotice, useUiStyles } from "./components";
+import { LoadNotice, useUiStyles } from "./components";
 import { ArchivePoster } from "./archive-poster";
 import { indexLogs, seoulDate } from "./model";
+import { GuideTarget, useGuideScroll } from "../onboarding";
 
 const coverStore = createCalendarCoverStore(createArchiveStorage);
 
@@ -42,13 +44,17 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
   const styles = useStyles();
   const { colors } = useAppearance();
   const uiStyles = useUiStyles();
-  const { archive, origin, ready, error, loading, refresh, openMovie } = useArchive();
+  const { archive, origin, ready, error, loading, refresh } = useArchive();
   const [selection, setSelection] = useState<DiarySelection>();
-  const [showMonthly, setShowMonthly] = useState(false);
   const [covers, setCovers] = useState<CalendarCovers>();
   const [coverError, setCoverError] = useState<string>();
   const [pendingCoverSaves, setPendingCoverSaves] = useState(0);
   const [preview, setPreview] = useState(false);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollToGuide = useCallback((y: number) => {
+    list.current?.scrollTo({ y: Math.max(0, y - 60), animated: false });
+  }, []);
+  const guide = useGuideScroll("diary", scrollToGuide);
   const catalog = useMemo(() => new Map(archive.catalog.map(movie => [movie.id, movie])), [archive]);
   const monthly = useMemo(() => archive.logs
     .filter(log => log.watchedOn.startsWith(month + "-"))
@@ -86,11 +92,6 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
     }
   }
 
-  function changeMonth(next: string) {
-    setShowMonthly(false);
-    onMonth(next);
-  }
-
   function getCover(day: string) {
     const entry = coverByDay.get(day);
     return entry && catalog.get(entry.movieId);
@@ -116,59 +117,41 @@ function Diary({ scope, profileName, month, onMonth }: DiaryProps & { scope: str
 
   return (
     <>
-      <FlatList
-        data={showMonthly ? monthly : []}
-        keyExtractor={log => log.id}
+      <ScrollView
+        ref={list}
+        scrollEnabled={!guide.isScrollLocked}
         style={uiStyles.page}
         contentContainerStyle={styles.content}
-        onRefresh={refresh}
-        refreshing={ready && loading}
-        ListHeaderComponent={(
-          <>
-            <ArchiveHeading label="02 / DAYS IN FILM" title={t("달력에 남은")} emphasis={t("장면들.")}
-              description={t("본 날짜에 포스터를 붙이고, 그날의 감상을 꺼내보세요.")}>
-              <FeedbackButton accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
-                onPress={() => setSelection({ day: seoulDate(), pickingMovie: true })}>
-                <Ionicons name="add" size={18} color={colors.onAction} />
-                <Text style={styles.addText}>{t("관람 기록")}</Text>
-              </FeedbackButton>
-            </ArchiveHeading>
-            <View style={styles.paper}>
-              <DiaryCalendar month={month} onMonth={changeMonth}
-                onDay={day => setSelection({ day, pickingMovie: false })}
-                disabled={!ready} posterForDay={dayPoster}
-                countForDay={day => logsByDay.get(day)?.length ?? 0}
-              />
-            </View>
-            {coverError && <Text accessibilityRole="alert" style={uiStyles.muted}>{coverError}</Text>}
-            {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
-            {ready && covers && monthly.length > 0 && (
-              <FeedbackButton accessibilityRole="button" style={styles.save} disabled={pendingCoverSaves > 0}
-                accessibilityHint={profileName ? t("{name}의 관람 달력 공유하기", { name: profileName }) : t("나의 관람 달력 공유하기")}
-                onPress={() => setPreview(true)}>
-                <Ionicons name="download-outline" size={18} color={colors.text} />
-                <Text style={styles.saveText}>
-                  {pendingCoverSaves > 0 ? t("준비 중…") : t("{month} 달력 이미지로 저장", { month: monthName })}
-                </Text>
-              </FeedbackButton>
-            )}
-            <Text style={styles.helper}>
-              {t("날짜를 눌러 기록을 보거나 대표 포스터를 선택하세요. 관람일이 없는 영화는 컬렉션에 보관돼요.")}</Text>
-            {ready && monthly.length > 0 && (
-              <FeedbackButton style={styles.monthly} accessibilityRole="button" accessibilityState={{ expanded: showMonthly }}
-                onPress={() => setShowMonthly(!showMonthly)}>
-                <Text style={styles.saveText}>{t("{month} 관람 기록 {count}회", { month: monthName, count: monthly.length })}</Text>
-                <Ionicons name={showMonthly ? "chevron-up" : "chevron-down"} size={18} color={colors.text} />
-              </FeedbackButton>
-            )}
-          </>
+        refreshControl={<RefreshControl refreshing={ready && loading} onRefresh={refresh} />}
+      >
+        <ArchiveHeading title={t("일지")}>
+          <FeedbackButton accessibilityRole="button" disabled={!ready} style={[styles.add, !ready && styles.disabled]}
+            onPress={() => setSelection({ day: seoulDate(), pickingMovie: true })}>
+            <Ionicons name="add" size={18} color={colors.onAction} />
+            <Text style={styles.addText}>{t("관람 기록")}</Text>
+          </FeedbackButton>
+        </ArchiveHeading>
+        <View style={styles.paper} onLayout={guide.onTargetLayout}>
+          <DiaryCalendar month={month} onMonth={onMonth}
+            onDay={day => setSelection({ day, pickingMovie: false })}
+            disabled={!ready} posterForDay={dayPoster}
+            countForDay={day => logsByDay.get(day)?.length ?? 0}
+          />
+          <GuideTarget step="diary" style={styles.guideArea} />
+        </View>
+        {coverError && <Text accessibilityRole="alert" style={uiStyles.muted}>{coverError}</Text>}
+        {(!ready || error) && <LoadNotice error={error} loading={loading} refresh={refresh} />}
+        {ready && covers && monthly.length > 0 && (
+          <FeedbackButton accessibilityRole="button" style={styles.save} disabled={pendingCoverSaves > 0}
+            accessibilityHint={profileName ? t("{name}의 관람 달력 공유하기", { name: profileName }) : t("나의 관람 달력 공유하기")}
+            onPress={() => setPreview(true)}>
+            <Ionicons name="download-outline" size={18} color={colors.text} />
+            <Text style={styles.saveText}>
+              {pendingCoverSaves > 0 ? t("준비 중…") : t("{month} 달력 이미지로 저장", { month: monthName })}
+            </Text>
+          </FeedbackButton>
         )}
-        renderItem={({ item }) => {
-          const movie = catalog.get(item.movieId);
-          if (!movie) return null;
-          return <ArchiveRow origin={origin} movie={movie} log={item} onPress={() => openMovie(movie, item)} />;
-        }}
-      />
+      </ScrollView>
       {preview && (
         <ListImagePreview origin={origin} owner={profileName} calendar={{ month, logs: monthly, coverByDay, catalog }}
           onClose={() => setPreview(false)} />
@@ -191,6 +174,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   addText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
   disabled: { opacity: 0.5 },
   paper: { backgroundColor: colors.background },
+  guideArea: { position: "absolute", top: 0, left: 0, right: 0, height: 300 },
   dayPoster: { width: "100%", height: "100%", aspectRatio: undefined, borderRadius: 0 },
   rating: {
     position: "absolute", bottom: 0, left: 0, right: 0, paddingLeft: 3,
@@ -202,9 +186,4 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
     borderRadius: 24, borderColor: colors.border, borderWidth: 1, minHeight: 48,
   },
   saveText: { color: colors.text, fontWeight: "600", fontSize: 15 },
-  helper: { color: colors.muted, fontSize: 14, lineHeight: 23, marginTop: 18 },
-  monthly: {
-    marginTop: 20, borderTopColor: colors.border, borderTopWidth: 1, minHeight: 52,
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-  },
 }));

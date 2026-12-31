@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { FilmLog, SceneState } from "@/lib/scene-model";
-import { applyRecord, fromPersonalArchive, toPersonalArchive } from "@/lib/personal-archive";
-import { ArchiveRequestError, requestArchive, requestArchiveResource, requestRecord, requestWatchlist } from "@/lib/api/archive";
+import { isSameLog } from "@moviemo/domain/film-log";
+import { applyRecord, applyRecordDeletion, fromPersonalArchive, toPersonalArchive } from "@/lib/personal-archive";
+import {
+  ArchiveRequestError, requestArchive, requestArchiveResource,
+  requestRecord, requestRecordDeletion, requestWatchlist,
+} from "@/lib/api/archive";
 import { mergeArchiveMovie, mergeMovieCatalog, type ArchiveMovie } from "@/lib/archive-movies";
 import { subscribeToLocation } from "@/lib/group-navigation";
 import { getWorkspaceArchiveMode } from "@/lib/workspace-archive";
@@ -165,7 +169,7 @@ export function useCloudArchive(user: User) {
     const controller = new AbortController();
     pendingRequestControllersRef.current.add(controller);
     try {
-      // 요약만 있을 때는 버전을 검증하는 단건 PUT만 허용한다. 부분 기록은 전체 저장에 사용하지 않는다.
+      // 요약만 있을 때는 버전을 검증하는 단건 변경만 허용한다. 부분 기록은 전체 저장에 사용하지 않는다.
       if (overview && changeFromOverview && !session.fullRequest && currentSnapshotRef.current?.key !== key) {
         session.summaryWrite = changeFromOverview(overview, controller.signal);
         await session.summaryWrite;
@@ -240,15 +244,49 @@ export function useCloudArchive(user: User) {
       return { state: fromPersonalArchive(userId, result.archive), revision: result.revision, key };
     });
   }
-  async function saveRecord(movie: ArchiveMovie, entry: FilmLog, historyRevision?: number): Promise<boolean> {
-    function writeRecord(revision: number, signal: AbortSignal, storedMovie?: ArchiveMovie) {
-      if (entry.userId !== userId) {
-        throw new Error("로그인한 계정은 변경할 수 없습니다.");
-      }
-      // 편집 도중 다른 탭의 전체 조회가 끝나도 이전 초안에 새 버전을 붙여 저장하지 않는다.
-      if (historyRevision !== undefined && revision !== historyRevision) {
+  function assertRecordVersion(entry: FilmLog, revision: number, historyRevision?: number) {
+    if (entry.userId !== userId) {
+      throw new Error("로그인한 계정은 변경할 수 없습니다.");
+    }
+    // 편집 도중 전체 조회가 끝나도 이전 초안에 새 버전을 붙이지 않는다.
+    if (historyRevision !== undefined && revision !== historyRevision) {
+      throw new ArchiveRequestError(409, "다른 곳에서 기록이 변경됐어요. 최신 기록을 확인해 주세요.");
+    }
+  }
+
+  async function refreshAfterRecordChange(signal: AbortSignal) {
+    if (signal.aborted) return;
+    // 변경에 성공한 뒤 요약 조회만 실패하면 읽기만 재시도한다.
+    try {
+      await refreshDiscovery(signal);
+    } catch {
+      if (!signal.aborted) setAttempt(value => value + 1);
+    }
+  }
+
+  async function deleteRecord(entry: FilmLog, historyRevision?: number) {
+    function removeViewing(revision: number, signal: AbortSignal) {
+      assertRecordVersion(entry, revision, historyRevision);
+      return requestRecordDeletion(userId, signal, {
+        logId: entry.id, movieId: entry.movieId, revision,
+      });
+    }
+    return applyArchiveChange(async (previous, signal) => {
+      const current = previous.state.logs.find(log => log.userId === userId && log.id === entry.id);
+      if (!isSameLog(entry, current)) {
         throw new ArchiveRequestError(409, "다른 곳에서 기록이 변경됐어요. 최신 기록을 확인해 주세요.");
       }
+      const result = await removeViewing(previous.revision, signal);
+      return { state: applyRecordDeletion(previous.state, result), revision: result.revision, key };
+    }, async (previous, signal) => {
+      await removeViewing(previous.revision, signal);
+      await refreshAfterRecordChange(signal);
+    });
+  }
+
+  async function saveRecord(movie: ArchiveMovie, entry: FilmLog, historyRevision?: number): Promise<boolean> {
+    function writeRecord(revision: number, signal: AbortSignal, storedMovie?: ArchiveMovie) {
+      assertRecordVersion(entry, revision, historyRevision);
       const { userId: owner, ...log } = entry;
       void owner;
       return requestRecord(userId, signal, {
@@ -263,13 +301,7 @@ export function useCloudArchive(user: User) {
       return { state: applyRecord(previous.state, result), revision: result.revision, key };
     }, async (previous, signal) => {
       await writeRecord(previous.revision, signal);
-      if (signal.aborted) return;
-      // 재관람 순서, 취향 분석과 첫 페이지는 서버가 계산한다. 저장 성공 후 요약 실패는 읽기만 재시도한다.
-      try {
-        await refreshDiscovery(signal);
-      } catch {
-        if (!signal.aborted) setAttempt(value => value + 1);
-      }
+      await refreshAfterRecordChange(signal);
     });
   }
   async function saveWatchlist(movie: ArchiveMovie, saved: boolean): Promise<boolean> {
@@ -335,6 +367,7 @@ export function useCloudArchive(user: User) {
     loadRemainingTopFilms,
     update,
     saveRecord,
+    deleteRecord,
     saveWatchlist,
     saving,
     error: failure?.key === key ? failure.message : null,

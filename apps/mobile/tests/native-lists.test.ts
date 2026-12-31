@@ -26,6 +26,7 @@ test("영화 리스트 메모와 티어표 배치를 서로 다른 API 계약에
 test("첫 인계는 기본 표, 기존 기본 표가 있으면 일반 새 표로 저장하고 동시 생성 충돌은 구분한다", async context => {
   const content = defaultBoard({ catalog: [], watchlist: [], logs: [] });
   const origin = "https://example.test";
+  const key = "4383f096-372c-478c-b0af-67554f3f326e";
   let existing = false;
   let race = false;
   const requests: string[] = [];
@@ -35,16 +36,17 @@ test("첫 인계는 기본 표, 기존 기본 표가 있으면 일반 새 표로
     assert.equal(new Headers(options.headers).get("Authorization"), "Bearer member");
     if (path === "/api/tier-lists?summary=1") return Response.json([{ isDefault: existing }]);
     assert.equal(options.method, "POST");
+    assert.equal(new Headers(options.headers).get("Idempotency-Key"), key);
     assert.deepEqual(JSON.parse(String(options.body)), content);
     const saved = { ...content, isDefault: path.endsWith("/default"), title: race ? "다른 표" : content.title };
     return Response.json(saved);
   });
-  assert.equal((await createTransferredTier(origin, "member", content))?.isDefault, true);
+  assert.equal((await createTransferredTier(origin, "member", content, key))?.isDefault, true);
   existing = true;
-  assert.equal((await createTransferredTier(origin, "member", content))?.isDefault, false);
+  assert.equal((await createTransferredTier(origin, "member", content, key))?.isDefault, false);
   existing = false;
   race = true;
-  assert.equal(await createTransferredTier(origin, "member", content), null);
+  assert.equal(await createTransferredTier(origin, "member", content, key), null);
   assert.deepEqual(requests, [
     "/api/tier-lists?summary=1", "/api/tier-lists/default",
     "/api/tier-lists?summary=1", "/api/tier-lists",

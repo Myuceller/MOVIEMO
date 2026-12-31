@@ -13,13 +13,13 @@ import { describeSharedCounts, getProfileTasteFacts } from "@moviemo/domain/soci
 import type {
   FriendshipAction, OwnProfile, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialSummary, SocialTab,
 } from "@moviemo/types";
-import { friendshipActions, publicQuery, readSharedCollection, socialQuery } from "./model";
+import { friendshipActions, publicProfileQuery, readSharedCollection, socialQuery } from "./model";
 import { RecordPoster, Review, ReviewPlaceholders } from "./review";
 import { DirectoryPlaceholder, ProfilePlaceholder } from "./placeholders";
 import { VisibilityLine } from "./profile";
 import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
-import { Action, Avatar, confirmAction, IconButton, Pager, SearchField, useSocialStyles } from "./ui";
+import { Action, Avatar, confirmAction, Pager, SearchField, useSocialStyles } from "./ui";
 
 type OpenProfile = (id: string) => void;
 
@@ -227,7 +227,22 @@ export function MemberProfile({ id, onChange }: { id: string; onChange: () => vo
   );
 }
 
-function SharedLinkEntry() {
+export function SharedLinkEntry() {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <Action
+        label={t("리스트 · 티어표 공유 링크")}
+        selected={expanded}
+        onPress={() => setExpanded(!expanded)}
+      />
+      {expanded && <SharedLinkForm />}
+    </>
+  );
+}
+
+function SharedLinkForm() {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const { colors } = useAppearance();
@@ -243,7 +258,6 @@ function SharedLinkEntry() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.label}>{t("리스트 · 티어표 공유 링크")}</Text>
       <TextInput
         style={styles.field}
         accessibilityLabel={t("공유 링크")}
@@ -265,121 +279,67 @@ function SharedLinkEntry() {
   );
 }
 
-type CommunityProps =
-  | { profileId: string; onProfile?: never }
-  | { profileId?: never; onProfile: OpenProfile; revision: number; onSettings?: () => void };
-
-function PublicHeading({ profileName, onSettings }: { profileName?: string; onSettings?: () => void }) {
+function PublicProfileHeading({ name }: { name: string }) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
-  const [showLink, setShowLink] = useState(false);
   return (
-    <>
-      <View style={{ gap: 14 }}>
-        <View style={styles.row}>
-          <View style={[styles.grow, { gap: 12 }]}>
-            <Text style={[styles.caption, { fontSize: 9, letterSpacing: 1.5, lineHeight: 12 }]}>SCENES WE SHARE</Text>
-            <Text accessibilityRole="header" style={[styles.heading, { fontSize: 28, letterSpacing: -1.6 }]}>
-              {profileName ? t("{name}의 장면", { name: profileName }) : t("함께 보는 영화 기록")}
-            </Text>
-          </View>
-          {onSettings && <IconButton icon="settings-outline" label={t("설정")} onPress={onSettings} />}
-        </View>
-        <Text style={[styles.caption, { fontSize: 15, lineHeight: 24 }]}>{t("공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.")}</Text>
-        <View style={styles.row}>
-          <Pressable
-            style={[styles.grow, { minHeight: 44, justifyContent: "center" }]}
-            accessibilityRole="button"
-            onPress={() => navigation.push("Movies", { query: "", page: 1 })}
-          >
-            <Text style={[styles.label, { fontSize: 13 }]}>{t("기록 남기기 ↗")}</Text>
-          </Pressable>
-          {!profileName && (
-            <IconButton icon="link-outline" label={t("리스트 · 티어표 공유 링크")} onPress={() => setShowLink(!showLink)} />
-          )}
-        </View>
-      </View>
-      {showLink && <SharedLinkEntry />}
-    </>
+    <View style={{ gap: 14 }}>
+      <Text accessibilityRole="header" style={[styles.heading, { fontSize: 28, letterSpacing: -1.6 }]}>
+        {t("{name}님의 기록", { name })}
+      </Text>
+      <Text style={[styles.caption, { fontSize: 15, lineHeight: 24 }]}>{t("공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.")}</Text>
+      <Pressable
+        style={{ minHeight: 44, justifyContent: "center" }}
+        accessibilityRole="button"
+        onPress={() => navigation.push("Movies", { query: "", page: 1 })}
+      >
+        <Text style={[styles.label, { fontSize: 13 }]}>{t("기록 남기기 ↗")}</Text>
+      </Pressable>
+    </View>
   );
 }
 
-export function Community(props: CommunityProps) {
+export function PublicProfile({ profileId }: { profileId: string }) {
   const { t } = useI18n();
-  const { onProfile, profileId } = props;
   const styles = useSocialStyles();
-  const { userId } = useAccount();
-  const [query, setQuery] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
-  const showProfiles = Boolean(userId && query);
-
-  function search(text: string) {
-    setCursors([]);
-    setQuery(text);
-  }
   return (
-    <>
-      {profileId === undefined && <PublicHeading onSettings={props.onSettings} />}
-      {userId && !profileId && <SearchField placeholder={t("공개 프로필 검색")} onSearch={search} />}
-      <Resource<PublicSocial>
-        key={profileId === undefined ? props.revision : profileId}
-        path={publicQuery(query, profileId, cursors.at(-1))}
-        placeholder={<ReviewPlaceholders />}
-        refreshWhileVisible
-        revalidateAccess
-      >
-        {({ profiles, records, nextCursor, page }) => (
-          <>
-            {profileId && <PublicHeading profileName={profiles[0]?.displayName} />}
-            {showProfiles && profiles.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-                {profiles.map(profile => (
-                  <Pressable
-                    key={profile.id}
-                    style={[styles.card, { maxWidth: 230 }]}
-                    accessibilityRole={profileId ? "text" : "button"}
-                    disabled={!!profileId}
-                    onPress={() => onProfile?.(profile.id)}
-                  >
-                    <Text style={styles.title} numberOfLines={1}>{profile.displayName}</Text>
-                    <Text style={styles.caption}>
-                      {describeSharedCounts(profile, t)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
-            {profileId && profiles.length > 0 && (
+    <Resource<PublicSocial>
+      key={profileId}
+      path={publicProfileQuery(profileId, cursors.at(-1))}
+      placeholder={<ReviewPlaceholders />}
+      refreshWhileVisible
+      revalidateAccess
+    >
+      {({ profiles, records, nextCursor, page }) => (
+        <>
+          {profiles[0] && (
+            <>
+              <PublicProfileHeading name={profiles[0].displayName} />
               <SafetyActions
                 name={profiles[0].displayName}
                 target={{ targetType: "profile", targetUserId: profileId }}
               />
-            )}
-            {!records.length && (
-              <Text style={[styles.caption, { textAlign: "center", paddingVertical: 108 }]}>
-                {page === 1 ? t("아직 공개된 영화 기록이 없어요.") : t("이 페이지에 남은 공개 기록이 없어요.")}
-              </Text>
-            )}
-            {records.map(record => (
-              <Review
-                key={record.userId + ":" + record.id}
-                record={record}
-                onProfile={profileId ? undefined : onProfile}
-              />
-            ))}
-            <Pager
-              page={page}
-              hasNext={!!nextCursor}
-              onPage={target => {
-                if (target < page) setCursors(cursors.slice(0, -1));
-                else if (nextCursor) setCursors([...cursors, nextCursor]);
-              }}
-            />
-          </>
-        )}
-      </Resource>
-    </>
+            </>
+          )}
+          {!records.length && (
+            <Text style={[styles.caption, { textAlign: "center", paddingVertical: 108 }]}>
+              {page === 1 ? t("아직 공개된 영화 기록이 없어요.") : t("이 페이지에 남은 공개 기록이 없어요.")}
+            </Text>
+          )}
+          {records.map(record => <Review key={record.id} record={record} />)}
+          <Pager
+            page={page}
+            hasNext={!!nextCursor}
+            onPage={target => {
+              if (target < page) setCursors(cursors.slice(0, -1));
+              else if (nextCursor) setCursors([...cursors, nextCursor]);
+            }}
+          />
+        </>
+      )}
+    </Resource>
   );
 }
 

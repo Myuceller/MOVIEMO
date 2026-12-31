@@ -14,6 +14,7 @@ import {
   fetchFilmography, searchMembersAndMovies, type Person, type SearchCategory, type SearchGroup, type SearchResponse,
 } from "./member-search-api";
 import { getHttpsUrl } from "./movie-detail/watch-providers";
+import { AlertHost } from "./app-alert";
 
 interface MemberSearchProps {
   origin: string;
@@ -262,6 +263,7 @@ function Filmography({ origin, person, onClose, onDetails }: FilmographyProps) {
           />
         )}
       </SafeAreaView>
+      <AlertHost />
     </Modal>
   );
 }

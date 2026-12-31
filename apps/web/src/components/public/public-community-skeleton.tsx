@@ -22,8 +22,7 @@ export function PublicFeedHeading({ profileName, viewerId, checkingViewer, group
   return (
     <div className={styles.heading}>
       <div>
-        <span className={styles.eyebrow}>SCENES WE SHARE</span>
-        <h1 id="public-records-title">{profileName ? t("{profileName}의 장면", { profileName }) : t("함께 보는 영화 기록")}</h1>
+        <h1 id="public-records-title">{profileName ? t("{profileName}님의 기록", { profileName }) : t("공개 기록")}</h1>
         <p>{t("공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.")}</p>
       </div>
       <div className={styles.feedActions}>

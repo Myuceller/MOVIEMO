@@ -1,8 +1,11 @@
 import "server-only";
 import { ApiError, errorResponse } from "@/server/http/errors";
 import { ServerTiming } from "@/server/http/server-timing";
-import { movie as archiveMovieSchema, readArchiveBody, readRecordBody, readWatchlistBody } from "./schema";
-import type { ArchiveResponse, ArchiveWrite, RecordResponse, RecordWrite, WatchlistWrite, WatchlistResponse } from "@/types/archive";
+import { movie as archiveMovieSchema, readArchiveBody, readRecordBody, readRecordDeleteBody, readWatchlistBody } from "./schema";
+import type {
+  ArchiveResponse, ArchiveWrite, RecordDelete, RecordDeleteResponse,
+  RecordResponse, RecordWrite, WatchlistWrite, WatchlistResponse,
+} from "@/types/archive";
 
 interface Dependencies {
   authenticate: (request: Request) => Promise<{ id: string }>;
@@ -45,6 +48,24 @@ export function createRecordHandler({ authenticate, repository }: {
     } catch (error) { return errorResponse(error); }
   };
 }
+export function createRecordDeleteHandler({ authenticate, repository }: {
+  authenticate: Dependencies["authenticate"];
+  repository: { deleteLog: (userId: string, body: RecordDelete) => Promise<RecordDeleteResponse> };
+}) {
+  return async (request: Request) => {
+    try {
+      const user = await authenticate(request);
+      const body = await readRecordDeleteBody(request);
+      const result = await repository.deleteLog(user.id, body);
+      return Response.json(result, {
+        headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
+      });
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
 export function createWatchlistHandler({ authenticate, repository }: {
   authenticate: Dependencies["authenticate"];
   repository: { writeWatchlist: (id: string, body: WatchlistWrite) => Promise<WatchlistResponse> };

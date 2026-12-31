@@ -1,7 +1,7 @@
 import type { TasteCardBounds } from "./taste-deck-layout";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useCallback } from "react";
 import {
   FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent,
@@ -22,9 +22,8 @@ import { CatalogStatus, Pager, SearchBox, useCatalog, YearFilter } from "./catal
 import { DiscoveryHero } from "./discovery-hero";
 import { DiscoveryLists } from "./discovery-lists";
 import { getCatalogReleaseLabel } from "./discovery-model";
-import { useGuide } from "./onboarding";
+import { GuideTarget, useGuide, useGuideScroll } from "./onboarding";
 import { useTaste } from "./use-taste";
-import { GuestNotice } from "./workspace-header";
 
 interface DiscoverProps {
   obscured?: boolean;
@@ -73,7 +72,10 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
   const focused = useIsFocused();
   const isFigureActive = focused && !obscured && figureOnScreen && !dialogVisible && !loginVisible && !isGuideVisible;
   const list = useRef<FlatList<Movie>>(null);
-  const [noticeHeight, setNoticeHeight] = useState(0);
+  const scrollToGuide = useCallback((y: number) => {
+    list.current?.scrollToOffset({ offset: Math.max(0, y - 80), animated: false });
+  }, []);
+  const guide = useGuideScroll("discover", scrollToGuide);
   const [viewportHeight, setViewportHeight] = useState(0);
   const sectionTop = useRef(0);
   const { width, height } = useWindowDimensions();
@@ -92,7 +94,7 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
   });
   const ownMovies = useMemo(() => {
     if (isCatalog || !ready) return [];
-    if (filter === "watched" && session && !session.user.is_anonymous) {
+    if (filter === "watched" && session) {
       // /archive/watched와 같이 저장된 영화 순서를 쓴다. 관람일로 정렬하면 탭 전환 시 페이지가 바뀐다.
       return archive.catalog.filter(movie => watchedRatings.has(movie.id) && matchesDiscoveryQuery(movie, query.term));
     }
@@ -147,9 +149,9 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { contentOffset, layoutMeasurement } = event.nativeEvent;
-    const visible = contentOffset.y < figureBottom.current + noticeHeight;
+    const visible = contentOffset.y < figureBottom.current;
     if (visible !== figureOnScreen) setFigureOnScreen(visible);
-    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current + noticeHeight) {
+    if (!listsApproached && contentOffset.y + layoutMeasurement.height >= figureBottom.current) {
       setListsApproached(true);
     }
   }
@@ -187,21 +189,19 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
       onLayout={event => setViewportHeight(event.nativeEvent.layout.height)}
       contentContainerStyle={styles.content} columnWrapperStyle={styles.row}
       keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-      scrollEnabled={!dragging} onScroll={handleScroll} scrollEventThrottle={100}
+      scrollEnabled={!dragging && !guide.isScrollLocked} onScroll={handleScroll} scrollEventThrottle={100}
       onRefresh={refresh} refreshing={Boolean(ready || overview) && loading && !dialogVisible}
       removeClippedSubviews={false}
       ListHeaderComponent={
         <View>
-          <View style={styles.notice} onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)}>
-            <GuestNotice />
-          </View>
           <DiscoveryHero
-            availableHeight={viewportHeight - noticeHeight}
+            availableHeight={viewportHeight}
             width={contentWidth} taste={taste} active={isFigureActive} onDrag={setDragging}
             onSearch={onSearch} onDiary={onDiary} onTaste={onTaste}
             onFigureLayout={bottom => { figureBottom.current = bottom; }}
           />
-          <View style={styles.metrics}>
+          <View style={styles.metrics} onLayout={guide.onTargetLayout}>
+            <GuideTarget step="discover" style={StyleSheet.absoluteFill} />
             <View style={styles.byline}>
               <View style={styles.dot} />
               <Text style={styles.archiveName} numberOfLines={1}>{archiveName}’s ARCHIVE</Text>
@@ -216,8 +216,7 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
           <DiscoveryLists enabled={listsApproached && focused} onBrowseLists={onBrowseLists} />
           <View style={styles.search} onLayout={event => { sectionTop.current = event.nativeEvent.layout.y; }}>
             <View>
-              <Text style={styles.eyebrow}>01 / FIND YOUR NEXT SCENE</Text>
-              <Text style={styles.heading} accessibilityRole="header">{t("다음 장면을 골라볼까요?")}{"  "}
+              <Text style={styles.heading} accessibilityRole="header">{t("영화 둘러보기")}{"  "}
                 <Text style={styles.count}>({movieCount?.toLocaleString(locale) ?? "—"})</Text>
               </Text>
             </View>
@@ -336,7 +335,7 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   content: { paddingHorizontal: pageInset, paddingBottom: 108 },
   notice: { marginHorizontal: -pageInset },
   metrics: {
-    marginTop: 22, paddingTop: 20, paddingBottom: 18, borderTopWidth: 2, borderTopColor: colors.text,
+    marginTop: 8, paddingTop: 20, paddingBottom: 18, borderTopWidth: 2, borderTopColor: colors.text,
     borderBottomWidth: 1, borderBottomColor: colors.border, gap: 12,
   },
   byline: { flexDirection: "row", gap: 8, alignItems: "center" },

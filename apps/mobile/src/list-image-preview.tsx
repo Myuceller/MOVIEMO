@@ -1,7 +1,7 @@
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Text } from "./typography";
 import type { ArchiveMovie, TierListContent } from "@moviemo/types";
 import { createThemedStyles } from "./appearance";
@@ -10,6 +10,7 @@ import { ArchivePoster } from "./archive/archive-poster";
 import { summarizeCalendar, type CalendarImage } from "./archive/calendar-image";
 import { CalendarImageView } from "./archive/calendar-image-view";
 import { shareImage } from "./share-image";
+import { AlertHost, showAlert } from "./app-alert";
 
 type PreviewProps = {
   origin: string;
@@ -101,7 +102,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
     try {
       await shareImage(image, { useRenderInContext: true });
     } catch {
-      Alert.alert(t("이미지를 공유하지 못했어요."), t("잠시 후 다시 시도해 주세요."));
+      showAlert(t("이미지를 공유하지 못했어요."), t("잠시 후 다시 시도해 주세요."));
     } finally {
       setSharing(false);
     }
@@ -143,8 +144,11 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
           ))}
         </View>
         <View ref={image} collapsable={false}
-          style={{ width, height, backgroundColor, padding: width * 0.045, alignSelf: "center", justifyContent: "space-between" }}>
-          {month && <CalendarImageView month={month} story={story} width={width} ink={ink} line={line} poster={poster} />}
+          style={{ width, height, backgroundColor, padding: month ? 0 : width * 0.045, alignSelf: "center", justifyContent: "space-between" }}>
+          {month && (
+            <CalendarImageView month={month} owner={owner ?? ""} story={story} dark={shape === "black"}
+              width={width} height={height} poster={poster} />
+          )}
           {board && (
             <View style={styles.top}>
               <Text style={[styles.title, { color: ink, fontSize: width * 0.061 }]} adjustsFontSizeToFit numberOfLines={2} allowFontScaling={false}>
@@ -167,10 +171,12 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
               ))}
             </View>
           )}
-          <View style={styles.top}>
-            <Text style={[styles.owner, { color: ink }]} numberOfLines={1} allowFontScaling={false}>{owner}</Text>
-            <Text style={[styles.brand, { color: ink }]} allowFontScaling={false}>{t("무비모")}</Text>
-          </View>
+          {tier && (
+            <View style={styles.top}>
+              <Text style={[styles.owner, { color: ink }]} numberOfLines={1} allowFontScaling={false}>{owner}</Text>
+              <Text style={[styles.brand, { color: ink }]} allowFontScaling={false}>{t("무비모")}</Text>
+            </View>
+          )}
         </View>
         {tier && <Text style={styles.note}>{t("미분류 영화는 공유 이미지에 포함되지 않아요.")}</Text>}
         {!waitingForPosters && missingTitles.size > 0 && (
@@ -183,6 +189,7 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
         )}
         <Action label={saveLabel} disabled={sharing || waitingForPosters} onPress={() => void saveImage()} />
       </ScrollView>
+      <AlertHost />
     </Modal>
   );
 }
