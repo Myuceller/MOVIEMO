@@ -7,7 +7,7 @@ import type { SocialRecord } from "@moviemo/types";
 import { useAppearance } from "../appearance";
 import { useAccount } from "./requests";
 import { SafetyActions } from "./safety";
-import { Action, Avatar, useSocialStyles } from "./ui";
+import { Action, useSocialStyles } from "./ui";
 
 export function RecordPoster({ record }: { record: SocialRecord }) {
   const styles = useSocialStyles();
@@ -22,10 +22,7 @@ export function RecordPoster({ record }: { record: SocialRecord }) {
   );
 }
 
-export function Review({ record, onProfile }: {
-  record: SocialRecord;
-  onProfile?: (id: string) => void;
-}) {
+export function Review({ record }: { record: SocialRecord }) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const { colors } = useAppearance();
@@ -33,13 +30,6 @@ export function Review({ record, onProfile }: {
   const [revealed, setRevealed] = useState(false);
   return (
     <View style={styles.card}>
-      {onProfile && (
-        <Pressable style={styles.row} accessibilityRole="button" onPress={() => onProfile(record.userId)}>
-          <Avatar name={record.displayName} uri={record.avatarUrl} titleId={record.equippedTitle} size={34} animate={false} />
-          <Text style={[styles.label, styles.grow, { fontSize: 13 }]} numberOfLines={1}>{record.displayName}</Text>
-          <Text style={[styles.caption, { fontSize: 11 }]}>{record.createdAt.slice(0, 10).replaceAll("-", ".")}</Text>
-        </Pressable>
-      )}
       <Pressable style={styles.row} accessibilityRole="button" onPress={() => onMovie(record.movie.id)}>
         <RecordPoster record={record} />
         <View style={styles.grow}>

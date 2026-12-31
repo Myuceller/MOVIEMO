@@ -16,7 +16,7 @@ import { MovieDetailPage } from "./src/movie-detail/movie-detail-page";
 import { FilmsPage } from "./src/movie-search";
 import { type AppRoutes } from "./src/navigation";
 import { MovieLayout } from "./src/movie-layout";
-import { FriendsScreen, GroupScreen, MemberProfileScreen, ProfileScreen } from "./src/social";
+import { GroupScreen, MemberProfileScreen, ProfileScreen } from "./src/social";
 import { SocialRefreshProvider } from "./src/social/requests";
 import { MainTabs } from "./src/main-tabs";
 import { TasteDialog } from "./src/taste-dialog";
@@ -32,7 +32,6 @@ import { AlertHost } from "./src/app-alert";
 const Stack = createNativeStackNavigator<AppRoutes>();
 type AccountScreenProps =
   | NativeStackScreenProps<AppRoutes, "Profile">
-  | NativeStackScreenProps<AppRoutes, "Community">
   | NativeStackScreenProps<AppRoutes, "MemberProfile">
   | NativeStackScreenProps<AppRoutes, "Group">;
 
@@ -95,11 +94,8 @@ function AccountScreen({ route, navigation }: AccountScreenProps) {
   if (route.name === "MemberProfile") {
     return <MemberProfileScreen {...props} profileId={route.params.id} />;
   }
-  if (route.name === "Group") {
-    return <GroupScreen {...props} groupId={route.params.id} sharedListId={route.params.sharedListId}
-      onLeave={navigation.goBack} />;
-  }
-  return <FriendsScreen {...props} initialTab="public" />;
+  return <GroupScreen {...props} groupId={route.params.id} sharedListId={route.params.sharedListId}
+    onLeave={navigation.goBack} />;
 }
 
 function NativeApp({ origin, pendingTierRef }: {
@@ -160,7 +156,6 @@ function NativeApp({ origin, pendingTierRef }: {
           }} />
           <Stack.Screen name="Movies" component={MoviesScreen} options={{ title: t("영화 검색") }} />
           <Stack.Screen name="Movie" component={MovieScreen} options={{ title: t("영화 상세") }} />
-          <Stack.Screen name="Community" component={AccountScreen} options={{ title: t("공개 기록") }} />
           <Stack.Screen name="MemberProfile" component={AccountScreen} options={{ title: t("회원 프로필") }} />
           <Stack.Screen name="Group" component={AccountScreen} options={({ route }) => ({
             title: route.params.sharedListId ? t("공유 리스트") : t("그룹"),

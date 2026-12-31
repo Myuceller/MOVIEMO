@@ -8,7 +8,7 @@ import type { OwnProfile, SocialSummary } from "@moviemo/types";
 import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
-import { Community, FriendDirectory, MemberProfile } from "./friends";
+import { FriendDirectory, MemberProfile, PublicProfile, SharedLinkEntry } from "./friends";
 import { GroupDirectory, GroupPage } from "./groups";
 import { socialViewer, type SocialScreenProps } from "./model";
 import { ProfilePlaceholder, TitlePlaceholder } from "./placeholders";
@@ -137,7 +137,7 @@ function ViewedProfile({ profileId }: { profileId: string }) {
   const { userId } = useAccount();
   const { refresh } = useSocialRefresh();
   if (!userId) {
-    return <Community profileId={profileId} />;
+    return <PublicProfile profileId={profileId} />;
   }
   return <MemberProfile id={profileId} onChange={refresh} />;
 }
@@ -152,72 +152,66 @@ export function GroupScreen(props: SocialScreenProps & { groupId: string; shared
   );
 }
 
-type Tab = "friends" | "groups" | "public";
-interface InitialSelection {
+type FriendsTab = "friends" | "groups";
+interface FriendsHomeProps {
   profile?: OwnProfile;
-  initialTab?: Tab;
-  onSettings?: () => void;
+  onSettings: () => void;
 }
 
-export function FriendsScreen(props: SocialScreenProps & InitialSelection) {
+export function FriendsScreen(props: SocialScreenProps & FriendsHomeProps) {
   return (
     <AccountBoundary {...props}>
-      <FriendsHome profile={props.profile} initialTab={props.initialTab} onSettings={props.onSettings} />
+      <FriendsHome profile={props.profile} onSettings={props.onSettings} />
     </AccountBoundary>
   );
 }
 
-function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
+function FriendsHome({ onSettings, profile }: FriendsHomeProps) {
   const { t } = useI18n();
   const styles = useSocialStyles();
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   const { userId } = useAccount();
-  const [tab, setTab] = useState<Tab>(initialTab ?? "friends");
+  const { openLogin } = useAuth();
+  const [tab, setTab] = useState<FriendsTab>("friends");
   const { revision, refresh } = useSocialRefresh();
-  const community = !userId || tab === "public";
 
   // 목록을 교체하지 않고 상세 화면을 쌓아 검색어, 페이지, 스크롤 위치를 유지한다.
   function openProfile(id: string) {
     navigation.push("MemberProfile", { id });
   }
 
-  if (community) {
-    return (
-      <Page floatingMenu={initialTab !== "public"} onRefresh={refresh}>
-        <Community revision={revision} onProfile={openProfile} onSettings={onSettings} />
-      </Page>
-    );
-  }
-
   return (
-    <Page key={tab} floatingMenu onRefresh={refresh}>
+    <Page key={tab} floatingMenu onRefresh={userId ? refresh : undefined}>
       <View style={styles.row}>
         <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구들의 장면")}</Text>
-        <IconButton icon="globe-outline" label={t("공개 기록")} onPress={() => navigation.push("Community")} />
-        {onSettings && <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />}
+        <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />
       </View>
       <GuideTarget step="friends">
-        <SectionTabs<"groups" | "friends">
-          labels={{ groups: t("그룹"), friends: t("친구") }}
-          selected={tab}
-          onSelect={setTab}
-        />
+        {userId ? (
+          <SectionTabs<FriendsTab>
+            labels={{ groups: t("그룹"), friends: t("친구") }}
+            selected={tab}
+            onSelect={setTab}
+          />
+        ) : (
+          <Action label={t("가입 없이 친구·그룹 이용하기")} onPress={openLogin} />
+        )}
       </GuideTarget>
-      {tab === "groups" && (
+      {userId && tab === "groups" && (
         <Resource<SocialSummary> key={revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
           {summary => summary.incomingRequests > 0 && (
             <Action label={t("받은 친구 요청 {count}", { count: summary.incomingRequests })} onPress={() => setTab("friends")} />
           )}
         </Resource>
       )}
-      {tab === "groups" && (
+      {userId && tab === "groups" && (
         <GroupDirectory
           revision={revision}
           onChange={refresh}
           onOpen={id => navigation.push("Group", { id })}
         />
       )}
-      {tab === "friends" && (
+      {userId && tab === "friends" && (
         <FriendDirectory
           profile={profile}
           onProfile={openProfile}
@@ -226,6 +220,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
           revision={revision}
         />
       )}
+      {tab === "friends" && <SharedLinkEntry />}
     </Page>
   );
 }
