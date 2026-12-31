@@ -58,3 +58,15 @@
 .sampleSheet div { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px dashed #b9b4a8; font-size: 13px; }
 .sampleSheet img { object-fit: cover; }
 .sampleSheet b { font-variant-numeric: tabular-nums; }
+
+.friends {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(56px, 12vh, 140px) 0;
+  word-break: keep-all;
+}
+.friends h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); }
+.friends p { margin: 12px 0 28px; color: var(--muted); }
+.friends > div { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.friends .action + .action { color: var(--ink); background: transparent; }

@@ -42,13 +42,10 @@ export async function checkTabCodeLoading(page, base) {
 
     const publicFeedPath = "/api/public/social";
     assert.equal(await countScriptsContaining(publicFeedPath), 0, "Discovery does not load the public feed");
-    await Promise.all([
-      page.waitForResponse(response => new URL(response.url()).pathname === publicFeedPath),
-      page.locator('nav a[href="#friends"]').click(),
-    ]);
-    await page.waitForSelector('.public-community:not(:has([role="status"], [role="alert"]))');
+    await page.locator('nav a[href="#friends"]').click();
+    await page.waitForSelector("main:not([aria-busy]) #guest-friends-title");
     await checkGuestLoginDestination("/app#friends");
-    assert.equal(await countScriptsContaining(publicFeedPath), 1, "Friends loads one copy of the public feed");
+    assert.equal(await countScriptsContaining(publicFeedPath), 0, "Friends skips public profile code");
     await page.locator('nav a[href="#collection"]').click();
     await page.waitForSelector('main input[aria-label="영화 기록 검색"]', { visible: true });
     assert.equal(await countScriptsContaining(collectionHistoryId), 1, "Returning to collection reuses its code");
@@ -74,7 +71,7 @@ async function checkBackMotion(page) {
     return result;
   });
   await page.goBack();
-  await page.waitForSelector("#public-records-title");
+  await page.waitForSelector("#guest-friends-title");
   await page.waitForFunction(result => result.frames, {}, transition);
   const { frames, scrollBehavior } = await transition.jsonValue();
   assert.ok(frames.some(frame => frame.transform && frame.transform !== "none"), "Back still slides the incoming tab");
@@ -165,7 +162,7 @@ function readBookmark(page, selector) {
 async function checkRestoredCatalog(page, card) {
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.tap('nav a[href="#friends"]');
-  await page.waitForSelector("#public-records-title", { visible: true });
+  await page.waitForSelector("#guest-friends-title", { visible: true });
 
   // Record the first commit. Waiting for the next intersection notification
   // would miss a frame of empty posters when Back restores the scroll position.
@@ -229,7 +226,7 @@ export async function checkDiscoveryEntry(page, base) {
 
   try {
     await page.goto(new URL("/app#friends", base).href, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#public-records-title", { visible: true });
+    await page.waitForSelector("#guest-friends-title", { visible: true });
     assert.deepEqual(posters, [], "A direct friends visit should not request discovery artwork");
     assert.equal(await page.evaluate(() =>
       performance.getEntriesByType("resource").some(entry => entry.name.includes("/glass-figure/"))
@@ -248,16 +245,13 @@ export async function checkDiscoveryEntry(page, base) {
     assert.ok(earlyPoster.ok(), "The poster loads before hydration");
     const expected = isMobile ? "portrait" : "wide";
     assert.deepEqual(posters, [expected]);
-    const guestLink = 'p[data-pending] a[href="/"]';
-    await page.waitForSelector(guestLink, { visible: true });
-    assert.ok(await page.$eval(guestLink, link => link.parentElement.textContent.includes("로그인 없이")));
+    const pendingMain = await page.waitForSelector("header + main[aria-busy]");
     const loadingLayout = await readFigureLayout(page);
     assert.equal(await page.evaluate(() =>
       performance.getEntriesByType("resource").some(entry => entry.name.includes("/fonts/workspace/"))
     ), false, "Placeholder text should not compete with the discovery poster for the workspace font");
     // Hold the deferred workspace separately. The initial menu should become
     // interactive without replacing the content that is already on screen.
-    const pendingMain = await page.waitForSelector("main[aria-busy]");
     const poster = await page.waitForSelector('main[aria-busy] [elementtiming="discovery-poster"]', { visible: true });
     const firstPaint = await page.evaluateHandle(element => {
       const result = { painted: false };
@@ -284,6 +278,7 @@ export async function checkDiscoveryEntry(page, base) {
     assert.equal(filmPageRequests, 0, "The header does not load the films page on entry");
     assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
     await page.evaluate(async () => { await document.fonts.ready; });
+    assert.ok(await page.$("header + main"), "Discovery starts directly after the header");
     const interactiveLayout = await readFigureLayout(page);
     assert.ok(await page.$eval("main h1", heading =>
       getComputedStyle(heading).fontFamily.includes("Moviemo Workspace") &&
@@ -337,7 +332,7 @@ export async function checkDiscoveryEntry(page, base) {
     assert.ok(await page.$("main[aria-busy]"), "Navigation works before the workspace finishes loading");
     workspaceScripts.resolve();
     await page.waitForSelector(
-      'main:not([aria-busy]) .public-community:not(:has([role="status"], [role="alert"])) #public-records-title',
+      'main:not([aria-busy]) #guest-friends-title',
       { visible: true },
     );
     assert.equal(new URL(page.url()).hash, "#friends", "The loaded workspace keeps the selected tab");

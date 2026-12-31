@@ -14,7 +14,6 @@ export const loadFriendsTab = () => import("@/components/social/friends-tab");
 export const loadListDiscovery = () => import("./list-discovery");
 export const loadGuestTasteHero = () => import("./taste-hero-frame");
 export const loadTasteHero = () => import("./taste-hero");
-export const loadPublicCommunity = () => import("@/components/public/public-community");
 export const loadPrintRoom = () => import("./print-room");
 export const loadCollectionViews = () => import("./collection-views");
 
@@ -26,7 +25,7 @@ function loadEntryTab() {
       if (startsOnMemberDiscovery) return;
       return hasSavedSession ? loadTasteHero() : loadGuestTasteHero();
     case "friends":
-      return hasSavedSession ? loadFriendsTab() : loadPublicCommunity();
+      return hasSavedSession ? loadFriendsTab() : undefined;
     case "print":
       return loadPrintRoom();
     case "collection": {
@@ -41,7 +40,6 @@ export interface EntryTab {
   GuestTasteHero?: typeof import("./taste-hero-frame").GuestTasteHero;
   TasteHero?: typeof import("./taste-hero").TasteHero;
   FriendsTab?: typeof import("@/components/social/friends-tab").FriendsTab;
-  PublicCommunity?: typeof import("@/components/public/public-community").PublicCommunity;
   PrintRoom?: typeof import("./print-room").PrintRoom;
   VhsArchive?: typeof import("./collection-views").VhsArchive;
   ListDiscovery?: typeof import("./list-discovery").ListDiscovery;

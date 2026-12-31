@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { BackIcon } from "@/components/ui/back-icon";
 import { BackLink } from "@/components/layout/back-link";
 import { PublicLayout } from "@/components/public/public-layout";
-import { PublicCommunity } from "@/components/public/public-community";
+import { PublicProfileRecords } from "@/components/public/public-profile-records";
 import { publicPageMetadata } from "@/lib/public-metadata";
 import { readPublicSocial } from "@/server/social/public-repository";
 import { ApiError } from "@/server/http/errors";
@@ -34,10 +34,10 @@ export default async function Page({ params }: Props) {
   return (
     <PublicLayout>
       <main id="main" className={styles.page}>
-        <BackLink href="/community" className={styles.backLink}>
-          <BackIcon />{t("공개 기록으로")}
+        <BackLink href="/app" className={styles.backLink}>
+          <BackIcon />{t("돌아가기")}
         </BackLink>
-        <PublicCommunity profileId={id} initialData={data} />
+        <PublicProfileRecords profileId={id} initialData={data} />
       </main>
     </PublicLayout>
   );

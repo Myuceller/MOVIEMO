@@ -26,7 +26,7 @@
 
 | 순서 | 동작 | 적용 위치 |
 | --- | --- | --- |
-| 1. 비회원과 전체 공개 | 비회원은 [통합검색](../apps/web/src/app/api/search/route.ts)에서 닉네임으로 전체 공개 컬렉션의 프로필만 찾을 수 있다. 공개 피드에 따로 회원 명단을 싣지 않는다. 전체 공개 기록과 작성자, 개별 공개 프로필은 비회원에게도 보인다. | [공개 API](../apps/web/src/app/api/public/social/route.ts), [공개 피드](../apps/web/src/components/public/public-community.tsx), [컬렉션 설정](../apps/web/src/components/profile/social-settings.tsx) |
+| 1. 비회원과 전체 공개 | 비회원은 [통합검색](../apps/web/src/app/api/search/route.ts)에서 닉네임으로 전체 공개 컬렉션의 프로필만 찾을 수 있다. 웹의 친구들 탭에서 비회원에게는 로그인 안내만 표시한다. 직접 방문한 개별 공개 프로필에서는 전체 공개로 설정한 항목만 볼 수 있다. | [공개 API](../apps/web/src/app/api/public/social/route.ts), [개별 공개 프로필](../apps/web/src/components/public/public-profile-records.tsx), [컬렉션 설정](../apps/web/src/components/profile/social-settings.tsx) |
 | 2. 비공개 리스트 | ‘나만 보기’는 소유자만 읽는다. 비공개로 저장하면 모든 그룹 공유가 취소된다. ‘친구만 보기’와 ‘전체 공개’만 그룹에 올릴 수 있고, 공유 대상과 영화별 메모 공개를 확인한 다음 전송한다. | [리스트 편집](../apps/web/src/components/moviemo/film-lists.tsx), [그룹 공유](../apps/web/src/components/social/group-share-sheet.tsx), [그룹 저장소](../apps/web/src/server/groups/repository.ts) |
 | 3. 친구 삭제와 초대 | 삭제 확인 단계에서 함께 가입한 그룹을 보여 준다. 확정하면 서로 보낸 대기 초대만 취소한다. 기존 멤버 자격과 제3자의 초대는 유지한다. | [삭제 확인](../apps/web/src/components/social/friendship-actions.tsx), [친구 관계](../apps/web/src/server/social/repository.ts), [그룹 초대](../apps/web/src/server/groups/invitations.ts) |
 | 4. 명단과 투표 | 함께 본 영화는 본인만 기본 선택하고 직접 동행자를 고른다. 기록 작성자가 명단을 편집하며 다른 사람은 본인만 뺄 수 있다. 공개·익명 투표를 만들 때 선택하고 참여 전에 공개 범위를 안내한다. | [관람자](../apps/web/src/components/social/group-watched.tsx), [새 투표](../apps/web/src/components/social/group-poll-form.tsx), [투표 결과](../apps/web/src/components/social/group-poll-sheet.tsx) |
@@ -47,7 +47,7 @@
 
 | 대상과 열람 경로 | 본인 | 비회원 | 무관한 회원 | 친구 | 그룹원 |
 | --- | --- | --- | --- | --- | --- |
-| 닉네임으로 다른 회원 검색 | 회원으로 가능 | 불가 | 가능 | 가능 | 가능 |
+| 닉네임으로 다른 회원 검색 | 회원으로 가능 | 통합검색에서 전체 공개만 | 가능 | 가능 | 가능 |
 | 나만 보기 컬렉션의 별점·리뷰·평가 편수·리뷰 수 | 가능 | 불가 | 불가 | 불가 | 불가 |
 | 친구만 보기 컬렉션 | 가능 | 불가 | 불가 | 가능 | 불가 |
 | 전체 공개 컬렉션 | 가능 | 가능 | 가능 | 가능 | 가능 |
@@ -56,7 +56,7 @@
 | ‘친구만 보기’·‘전체 공개’ 리스트를 직접 공유받은 그룹에서 열기 | 가능 | 불가 | 불가 | 그룹 가입 필요 | 가능 |
 | 이메일·개인 찜·개별 도전과제 진행도 | 본인만 | 불가 | 불가 | 불가 | 불가 |
 
-- [공개 피드](../apps/web/src/server/social/public-repository.ts)와 [공개 프로필 통계](../apps/web/src/server/social/public-profile-stats.ts)는 전체 공개 계정만 다룬다. 공개 피드에는 재관람 내역도 여러 건 나올 수 있다. 스포일러 본문은 응답에 포함되며 [화면에서 가린다](../apps/web/src/components/social/social-cards.tsx). 기록에 표시하는 날짜는 작성일이다.
+- [공개 기록 API](../apps/web/src/server/social/public-repository.ts)와 [공개 프로필 통계](../apps/web/src/server/social/public-profile-stats.ts)는 전체 공개 계정만 다룬다. 개별 공개 프로필에는 재관람 내역도 여러 건 나올 수 있다. 스포일러 본문은 응답에 포함되며 [화면에서 가린다](../apps/web/src/components/social/social-cards.tsx). 기록에 표시하는 날짜는 작성일이다.
 - [회원 검색·프로필](../apps/web/src/server/social/repository.ts)은 비공개 컬렉션이어도 닉네임·프로필 사진·장착 칭호·친구 수·공개 범위 등을 반환한다. [프로필 화면](../apps/web/src/components/social/friend-profile-page.tsx)의 평가·리뷰 통계와 영화별 최근 기록은 공개 범위에 따른다. 가입 전 [닉네임 확인](../apps/web/src/app/api/public/nickname/route.ts)은 사용 가능 여부만 알려 준다. [업로드한 사진](../apps/web/src/server/supabase/storage.ts)은 주소를 알면 로그인 없이 열 수 있다.
 - [영화 리스트](../apps/web/src/server/film-lists/repository.ts)와 [티어표](../apps/web/src/server/tier-lists/repository.ts)는 컬렉션과 별개다. 일반 링크는 열 때마다 해당 항목의 설정을 따른다. 친구 공개 링크를 전달받은 다른 회원은 열 수 없다. 영화 리스트는 제목·설명과 각 영화에 붙인 메모까지 공유한다. 수정·삭제는 소유자만 가능하고 기본 티어표는 삭제할 수 없다. [기본 티어표 편집 화면](../apps/web/src/components/moviemo/topic-tier-lists.tsx)에는 자동 추가 안내가 이미 있다.
 - [그룹 리스트](../apps/web/src/components/social/group-shared-list.tsx)는 원본을 읽는다. 명시적으로 공유하면 친구가 아닌 그룹원과 이후 가입한 그룹원도 최신 영화별 메모를 본다. 그룹에서 공유를 취소하면 해당 그룹의 열람 경로만 사라진다. ‘나만 보기’로 바꾸면 모든 그룹의 공유가 사라지며 다시 공개하더라도 직접 재공유해야 한다. 원본을 삭제하면 [연결된 그룹 공유도 삭제된다](../db/migrations/0010_friend_groups.sql).
@@ -89,7 +89,7 @@
 
 ### 자동 검증과 로컬 확인
 
-- [검색·페이지 이동](../apps/web/tests/public-feed-pagination.test.ts)과 [공개 기록](../apps/web/tests/public-social.test.ts)에서 모의 인증과 PGlite로 세션 없는 검색 거절, 게스트·회원 검색과 다음 페이지, 공개 피드·개별 프로필 유지를 확인했다.
+- [검색·페이지 이동](../apps/web/tests/public-feed-pagination.test.ts)과 [공개 기록](../apps/web/tests/public-social.test.ts)에서 모의 인증과 PGlite로 비회원 통합검색의 공개 범위, 비회원의 피드 닉네임 필터 거절, 게스트·회원 검색과 다음 페이지, 공개 API·개별 프로필 유지를 확인했다.
 - [리스트](../apps/web/tests/film-lists.test.ts)와 [그룹](../apps/web/tests/groups.test.ts)에서 두 그룹에 공유한 뒤 비공개 전환, 과거 공유의 목록·상세 차단, 재공개·재공유, 저장 실패 시 기존 공유 유지를 확인했다.
 - [친구와 초대](../apps/web/tests/social-summary.test.ts)에서 삭제 시 양쪽 초대와 알림 제거, 제3자 초대와 기존 가입 유지, 친구 재등록 후 과거 초대 거절과 새 초대 수락, 삭제 실패 시 원상 복구를 확인했다.
 - 임시 PostgreSQL과 모의 인증으로 그룹 공유와 비공개 전환을 12번, 초대 발송·수락과 친구 삭제를 12번 동시에 요청했다. 완료 후 비공개 공유와 미수락 초대가 남지 않았다. 기존 가입은 유지됐다.
@@ -97,7 +97,7 @@
 
 ### 다음 변경 시 확인할 일
 
-- [ ] **비회원과 공개 기록** — 새 기록·이전 기록·재관람·스포일러가 있는 테스트 계정으로 공개 전환 전후에 공개 피드·프로필·통계를 확인한다. 다시 비공개로 바꾸면 다음 조회부터 이전 공개 주소에서 기록이 보이지 않아야 한다.
+- [ ] **비회원과 공개 기록** — 새 기록·이전 기록·재관람·스포일러가 있는 테스트 계정으로 공개 전환 전후에 개별 공개 프로필·통계를 확인한다. 다시 비공개로 바꾸면 다음 조회부터 이전 공개 주소에서 기록이 보이지 않아야 한다.
 - [ ] **공유 범위 조합** — 컬렉션, 리스트, 기본·일반 티어표를 서로 다르게 설정하고 일반 링크와 두 그룹의 공유를 대조한다. 한 그룹에서 취소했을 때 다른 그룹과 일반 링크는 각 설정을 따라야 한다. 기본 티어표에는 새 평가를 추가해 미래 항목 노출도 확인한다.
 - [ ] **관계 변경** — 여러 기기에서 친구 삭제 직전·직후의 목록과 초대 알림을 비교한다. 나가기·내보내기·재가입 후 접근과 과거 공유의 처리를 확인한다.
 - [x] **그룹 활동** — [투표 API](../apps/web/tests/group-poll-privacy.test.ts)와 [명단 테스트](../apps/web/tests/groups.test.ts)에서 모의 인증과 PGlite로 공개·익명 투표의 참여·취소·마감·동점, 본인 제외, 이전 명단 덮어쓰기 거부와 기존 기록 보존을 확인했다. 모바일 Chrome에서는 샘플 멤버와 모의 응답으로 관람자 선택과 투표 공개 안내를 확인했다.

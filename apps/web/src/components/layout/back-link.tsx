@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
 interface BackLinkProps {
-  href: "/app" | "/settings" | "/films" | "/community";
+  href: "/app" | "/settings" | "/films";
   className?: string;
   label?: string;
   children: ReactNode;
@@ -26,8 +26,8 @@ function canReturnToPreviousPage(fallback: BackLinkProps["href"]) {
   if (origin !== window.location.origin) return false;
   if (pathname === fallback) return true;
 
-  // 영화는 검색 결과, 공개 기록, 회원별 기록에서 열 수 있다.
-  return fallback === "/films" && (pathname === "/community" || pathname.startsWith("/people/"));
+  // 영화는 검색 결과와 회원별 기록에서 열 수 있다.
+  return fallback === "/films" && pathname.startsWith("/people/");
 }
 
 export function BackLink({ href, className, label, children }: BackLinkProps) {

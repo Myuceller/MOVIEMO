@@ -166,8 +166,5 @@
 @media(max-width:600px) {
   .collectionToolbar { min-width:0; }
 }
-/* Count the header and notice toward the viewport, keeping the footer below a short feed. */
+/* Count the header toward the viewport, keeping the footer below a short feed. */
 .viewportFrame { min-block-size:100svh; }
-script[data-saved-session] ~ div .guestNotice[data-pending] { display:none; }
-.guestNotice { margin:0; padding:16px 24px; background:light-dark(#f0eee9, #28282d); color:light-dark(#4e493f, #c8c8d0); text-align:center; font-size:14px; line-height:1.8; }
-.guestNotice a { text-decoration:underline; margin-left:10px; }

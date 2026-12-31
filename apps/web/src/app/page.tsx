@@ -48,11 +48,10 @@ export default async function HomePage() {
           <p className={styles.lead}>{t("좋아한 영화, 잊고 싶지 않은 감상.")}<br />{t("별점 하나부터 시작하는 나만의 영화 아카이브.")}</p>
           <div className={styles.actions}>
             <Link className={styles.primary} prefetch={false} href="/app">
-              {t("로그인 없이 둘러보기")} <span aria-hidden="true">↗</span>
+              {t("영화 둘러보기")} <span aria-hidden="true">↗</span>
             </Link>
             <Link className={styles.secondary} prefetch={false} href="/login">{t("로그인하기")}</Link>
           </div>
-          <p className={styles.note}>{t("둘러보기는 자유롭게. 기록을 남길 때 로그인하세요.")}</p>
         </div>
         <ScenePreview />
       </section>
@@ -63,10 +62,10 @@ export default async function HomePage() {
           <article><span>03 / COLLECTION</span><h3>{t("나만의 순서로 모으기")}</h3><p>{t("별점순, 관람순, 나만의 티어로 정리하세요. 좋아하는 영화를 한 장의 포스터로 만드는 프린트룸도 있어요.")}</p><Link prefetch={false} href="/app#collection">{t("컬렉션 둘러보기 ↗")}</Link></article>
         </div>
       </section>
-      <section className={styles.invite}><p className={styles.eyebrow}>FIND YOUR NEXT SCENE</p><h2>{t("다음 장면은,\n어떤 영화인가요?")}</h2><p>{t("영화를 검색하고, 다른 사람의 공개된 감상을 읽어보세요.")}</p><Link className={styles.primary} prefetch={false} href="/app">{t("영화 둘러보기 ↗")}</Link></section>
+      <section className={styles.invite}><p className={styles.eyebrow}>FIND YOUR NEXT SCENE</p><h2>{t("다음 장면은,\n어떤 영화인가요?")}</h2><p>{t("다음에 볼 영화를 찾아보세요.")}</p><Link className={styles.primary} prefetch={false} href="/app">{t("영화 둘러보기 ↗")}</Link></section>
       <section className={styles.faq} aria-labelledby="faq-title"><h2 id="faq-title">{t("시작하기 전에")}</h2>
-        <details><summary>{t("로그인 없이 어디까지 볼 수 있나요?")}</summary><p>{t("영화 목록과 검색, 상세 정보, 공개된 영화 기록을 볼 수 있어요. 관람일지와 컬렉션 화면도 둘러볼 수 있습니다. 별점·감상 작성과 저장은 로그인이 필요해요.")}</p></details>
-        <details><summary>{t("내 기록이 모두 공개되나요?")}</summary><p>{t("기록의 공개 범위는 프로필 설정에서 선택합니다. 비공개 또는 친구 공개 기록은 누구나 읽을 수 있는 공개 목록에 표시되지 않아요.")}</p></details>
+        <details><summary>{t("로그인 없이 어디까지 볼 수 있나요?")}</summary><p>{t("영화를 검색하고 상세 정보를 볼 수 있어요. 관람일지와 컬렉션 화면도 둘러볼 수 있습니다. 별점·감상 작성과 저장은 로그인이 필요해요.")}</p></details>
+        <details><summary>{t("내 기록이 모두 공개되나요?")}</summary><p>{t("기록의 공개 범위는 프로필 설정에서 선택합니다.")}</p></details>
         <details><summary>{t("영화를 다시 봤을 때도 기록할 수 있나요?")}</summary><p>{t("재관람 기록을 추가해 날짜마다 달라진 별점과 감상을 남길 수 있어요. 나의 컬렉션에서 지난 기록을 함께 확인하세요.")}</p></details>
       </section>
     </main>
