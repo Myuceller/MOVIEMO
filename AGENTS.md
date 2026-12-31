@@ -12,6 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 `apps/web`은 Next.js 웹·API, `apps/mobile`은 Expo 앱, `packages/`는 두 클라이언트의 공통 계약이다. 명령은 저장소 루트에서 실행한다. `.nvmrc`의 Node 버전을 우선하고 아래에서 작업과 관련된 문서만 읽는다.
 
+스킬 이름을 따로 요청하지 않아도 아래 표에서 작업에 맞는 스킬을 선택하고 [해당 스킬](.agents/skills/)의 `SKILL.md`를 읽어 적용한다. 기존 대화를 이어 갈 때는 작업 중이던 Worktree와 브랜치를 먼저 확인하고 그곳에서 작업을 계속한다.
+
 | 작업 | 먼저 읽을 문서 | 첫 확인 |
 | --- | --- | --- |
 | 웹 버튼 겹침·로딩 | [버튼](docs/control-layout.md) · [스켈레톤](docs/skeleton-layout.md) · [검사 환경](docs/page-quality.md) | `$moviemo-ui-check`로 해당 화면을 재현한다. `npm run quality:pages -- --list`는 경로 목록만 검사한다. |
