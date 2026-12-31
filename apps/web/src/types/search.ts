@@ -16,8 +16,11 @@ export interface SearchGroup<T> {
   hasNext: boolean;
   error?: string;
 }
+export type UserSearchResult = Pick<SocialProfile,
+  "id" | "displayName" | "avatarUrl" | "equippedTitle" | "canViewCollection" | "ratedCount" | "reviewCount"
+>;
 export interface SearchResponse {
   movies: SearchGroup<Movie> | null;
   people: SearchGroup<PersonSearchResult> | null;
-  users: SearchGroup<SocialProfile> | null;
+  users: SearchGroup<UserSearchResult> | null;
 }

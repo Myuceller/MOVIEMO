@@ -26,7 +26,7 @@
 
 | 순서 | 동작 | 적용 위치 |
 | --- | --- | --- |
-| 1. 비회원과 전체 공개 | 비회원은 닉네임으로 회원을 검색할 수 없다. 공개 피드에 따로 회원 명단을 싣지 않는다. 전체 공개 기록과 작성자, 개별 공개 프로필은 비회원에게도 보인다. | [공개 API](../apps/web/src/app/api/public/social/route.ts), [공개 피드](../apps/web/src/components/public/public-community.tsx), [컬렉션 설정](../apps/web/src/components/profile/social-settings.tsx) |
+| 1. 비회원과 전체 공개 | 비회원은 [통합검색](../apps/web/src/app/api/search/route.ts)에서 닉네임으로 전체 공개 컬렉션의 프로필만 찾을 수 있다. 공개 피드에 따로 회원 명단을 싣지 않는다. 전체 공개 기록과 작성자, 개별 공개 프로필은 비회원에게도 보인다. | [공개 API](../apps/web/src/app/api/public/social/route.ts), [공개 피드](../apps/web/src/components/public/public-community.tsx), [컬렉션 설정](../apps/web/src/components/profile/social-settings.tsx) |
 | 2. 비공개 리스트 | ‘나만 보기’는 소유자만 읽는다. 비공개로 저장하면 모든 그룹 공유가 취소된다. ‘친구만 보기’와 ‘전체 공개’만 그룹에 올릴 수 있고, 공유 대상과 영화별 메모 공개를 확인한 다음 전송한다. | [리스트 편집](../apps/web/src/components/moviemo/film-lists.tsx), [그룹 공유](../apps/web/src/components/social/group-share-sheet.tsx), [그룹 저장소](../apps/web/src/server/groups/repository.ts) |
 | 3. 친구 삭제와 초대 | 삭제 확인 단계에서 함께 가입한 그룹을 보여 준다. 확정하면 서로 보낸 대기 초대만 취소한다. 기존 멤버 자격과 제3자의 초대는 유지한다. | [삭제 확인](../apps/web/src/components/social/friendship-actions.tsx), [친구 관계](../apps/web/src/server/social/repository.ts), [그룹 초대](../apps/web/src/server/groups/invitations.ts) |
 | 4. 명단과 투표 | 함께 본 영화는 본인만 기본 선택하고 직접 동행자를 고른다. 기록 작성자가 명단을 편집하며 다른 사람은 본인만 뺄 수 있다. 공개·익명 투표를 만들 때 선택하고 참여 전에 공개 범위를 안내한다. | [관람자](../apps/web/src/components/social/group-watched.tsx), [새 투표](../apps/web/src/components/social/group-poll-form.tsx), [투표 결과](../apps/web/src/components/social/group-poll-sheet.tsx) |

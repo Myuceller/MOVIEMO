@@ -109,6 +109,7 @@
 }
 @media(max-width:900px) {
   .app .headerInner { padding:14px 20px; display:flex; }
+  .app .headerActions { position:relative; }
   .app { padding-bottom:calc(98px + env(safe-area-inset-bottom)); }
   .app .nav { position:fixed; z-index:40; left:14px; right:14px; bottom:calc(12px + env(safe-area-inset-bottom)); justify-content:space-between; gap:0; padding:7px; background:light-dark(#fffffff5, #202024f5); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:0 10px 30px #0000001f; }
   .app .nav a { flex:1; min-width:0; flex-direction:column; gap:3px; padding:8px 0; font-size:13px; color:var(--muted); }
