@@ -70,12 +70,13 @@ test("목록은 항상 색인에서 제외하고 비회원에게 공개된 제�
 test("사이트맵은 대표 도메인의 공개 화면과 중복 없는 영화 상세 주소만 안내한다", () => {
   assert.equal(robots().sitemap, `${siteUrl}/sitemap.xml`);
   const urls = sitemap().map(entry => entry.url);
+  assert.ok(!urls.includes(siteUrl + "/community"));
   const movieUrls = curatedLists.flatMap(list =>
     list.items.map(({ movie }) => `${siteUrl}/movies/${parseMovieId(movie.id)}`),
   );
   assert.equal(new Set(urls).size, urls.length);
-  assert.deepEqual(new Set(urls), new Set([siteUrl + "/", siteUrl + "/films", siteUrl + "/community", ...movieUrls]));
-  for (const path of ["/", "/films", "/community", "/movies/496243"]) {
+  assert.deepEqual(new Set(urls), new Set([siteUrl + "/", siteUrl + "/films", ...movieUrls]));
+  for (const path of ["/", "/films", "/movies/496243"]) {
     assert.ok(urls.includes(siteUrl + path));
   }
   for (const url of urls) {
@@ -83,7 +84,7 @@ test("사이트맵은 대표 도메인의 공개 화면과 중복 없는 영화 
     assert.equal(origin, siteUrl);
     assert.equal(search, "");
     assert.equal(hash, "");
-    assert.match(pathname, /^\/(films|community|movies\/[1-9]\d*)?$/);
+    assert.match(pathname, /^\/(films|movies\/[1-9]\d*)?$/);
   }
 });
 

@@ -8,26 +8,23 @@ import hero from "./taste-hero.module.css";
 import figure from "./glass-figure.module.css";
 import styles from "./workspace-skeleton.module.css";
 import { parseGroupLocation, parseProfileLocation, readLocationHash, subscribeToLocation } from "@/lib/group-navigation";
+import { GuestFriends } from "./guest-friends";
 import { readListLocation } from "@/lib/list-navigation";
 import { LoadingIndicator } from "@/components/ui/loading-indicator";
 import { RecommendationSessionSkeleton } from "./recommendation-heading";
-import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
-import { loadFriendsTab, loadPublicCommunity, loadWorkspaceModule } from "./workspace-tab-modules";
+import { WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
+import { loadFriendsTab, loadWorkspaceModule } from "./workspace-tab-modules";
 import { readView, navigateWorkspace, type View } from "./workspace-navigation";
 
 // 첫 HTML에는 주소 해시를 확인하기 전에도 표시할 수 있는 화면만 포함한다.
 const DiscoveryPlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.DiscoveryPlaceholder));
 const ArchivePlaceholder = dynamic(() => loadWorkspaceModule().then(module => module.ArchivePlaceholder));
-function PendingCommunity() {
+function PendingFriends() {
   return <div className={styles.pendingView}><LoadingIndicator compact /></div>;
 }
 
-export const PublicCommunitySkeleton = dynamic(
-  () => loadPublicCommunity().then(module => module.PublicCommunitySkeleton),
-  { loading: PendingCommunity },
-);
 const FriendsTabSkeleton = dynamic(() => loadFriendsTab().then(module => module.FriendsTabSkeleton), {
-  loading: PendingCommunity,
+  loading: PendingFriends,
 });
 
 export function FriendsWorkspaceSkeleton() {
@@ -73,7 +70,6 @@ export const WorkspaceLoading = memo(function WorkspaceLoading({ isMember }: { i
           socialSummary={{ incomingRequests: 0, incomingGroupInvitations: 0 }}
           accountLoading
         />
-        <GuestNotice pending />
         <PendingMain>
           {(view === null || view === "themes") && (
             <section className={app.pageSection + " " + styles.themes}>
@@ -108,7 +104,7 @@ function InitialView({ view, isMember }: { view: View; isMember?: boolean }) {
   if (location && readListLocation(location.hash)) return <DiscoveryPlaceholder />;
   if (view === "friends") {
     const hasSession = isMember ?? (location && document.querySelector("script[data-saved-session]"));
-    return hasSession ? <FriendsWorkspaceSkeleton /> : <PublicCommunitySkeleton groupHash="#friends/groups" />;
+    return hasSession ? <FriendsWorkspaceSkeleton /> : <GuestFriends locationHash={location?.hash ?? ""} />;
   }
   if (view === "discover") return <DiscoveryHeroSkeleton />;
   return <ArchivePlaceholder view={view} location={location} />;

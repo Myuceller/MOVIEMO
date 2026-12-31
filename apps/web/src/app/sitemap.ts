@@ -14,6 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
-  const paths = ["/", "/films", "/community", ...Array.from(movieIds, id => `/movies/${id}`)];
+  const paths = ["/", "/films", ...Array.from(movieIds, id => `/movies/${id}`)];
   return paths.map(path => ({ url: `${siteUrl}${path}` }));
 }

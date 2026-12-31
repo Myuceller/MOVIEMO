@@ -7,23 +7,17 @@ import { memberAuthorization, SOCIAL_UPDATED } from "@/lib/api/social";
 import { SafetyActions } from "@/components/social/safety-actions";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { ArchiveMovie } from "@/lib/archive-movies";
 import type { PublicSocial } from "@/types/public-social";
 import { RecordCard, Pagination } from "@/components/social/social-cards";
-import { PublicCommunitySkeleton, PublicFeedHeading, PublicRecordsSkeleton } from "./public-community-skeleton";
+import { PublicProfileSkeleton, ProfileRecordsHeading, PublicRecordsSkeleton } from "./public-profile-records-skeleton";
 import styles from "@/components/social/friends-tab.module.css";
 
-export { PublicCommunitySkeleton };
-
-type PublicCommunityProps = {
+type PublicProfileRecordsProps = {
+  profileId: string;
   initialData?: PublicSocial;
-  groupHash?: string;
-  onRecord?: () => void;
-  profileId?: string;
-  onMovie?: (movie: ArchiveMovie) => void;
 };
 
-export function PublicCommunity(props: PublicCommunityProps) {
+export function PublicProfileRecords(props: PublicProfileRecordsProps) {
   const { t } = useI18n();
   const { user, loading, error } = useSupabaseUser({ deferGuestAuth: true });
   const [version, setVersion] = useState(0);
@@ -35,14 +29,14 @@ export function PublicCommunity(props: PublicCommunityProps) {
     return () => window.removeEventListener(SOCIAL_UPDATED, refresh);
   }, [user?.id]);
 
-  if (loading) return <PublicCommunitySkeleton profileId={props.profileId} groupHash={props.groupHash} />;
+  if (loading) return <PublicProfileSkeleton />;
   if (error) return <p role="alert">{t(error)}</p>;
   // 서버가 미리 읽은 비회원용 결과는 로그인한 회원에게 노출하지 않는다.
-  return <PublicFeed key={`${props.profileId}:${user?.id}:${version}`} {...props}
+  return <ProfileRecords key={`${props.profileId}:${user?.id}:${version}`} {...props}
     viewerId={user?.id} initialData={user ? undefined : props.initialData} />;
 }
 
-function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRecord }: PublicCommunityProps & { viewerId?: string }) {
+function ProfileRecords({ initialData, profileId, viewerId }: PublicProfileRecordsProps & { viewerId?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const feedRef = useRef<HTMLElement>(null);
@@ -59,7 +53,7 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRe
     const controller = new AbortController();
     const params = new URLSearchParams({ page: String(page) });
     if (cursor) params.set("cursor", cursor);
-    if (profileId) params.set("profile", profileId);
+    params.set("profile", profileId);
 
     async function loadPage() {
       try {
@@ -84,7 +78,7 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRe
   const pageError = requestedPage?.error;
   const reservePageHeight = !requestedPage && !initialPageData && previousPageHeight > 0;
   const previousPage = result?.data ?? initialData;
-  const profileName = profileId ? (pageData ?? previousPage)?.profiles[0]?.displayName : undefined;
+  const profileName = (pageData ?? previousPage)?.profiles[0]?.displayName;
 
   function changePage(targetPage: number) {
     if (targetPage === page - 1 && pageCursors?.length) {
@@ -105,15 +99,15 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRe
   return <section
     ref={feedRef}
     tabIndex={-1}
-    className={`${styles.page} public-community ${reservePageHeight ? styles.pendingFeed : ""}`}
+    className={`${styles.page} public-profile-records ${reservePageHeight ? styles.pendingFeed : ""}`}
     style={reservePageHeight ? { minHeight: previousPageHeight } : undefined}
     aria-labelledby="public-records-title"
   >
-    <PublicFeedHeading profileName={profileName} viewerId={viewerId} groupHash={groupHash} onRecord={onRecord} />
+    <ProfileRecordsHeading profileName={profileName} viewerId={viewerId} />
     {!pageData && !pageError && (
       <PublicRecordsSkeleton
         label={t("공개 기록을 불러오는 중")}
-        showProfileActions={!!profileId && profileId !== viewerId}
+        showProfileActions={profileId !== viewerId}
         previousRecordCount={previousPage?.records.length}
       />
     )}
@@ -124,7 +118,7 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRe
       </p>
     )}
     {pageData && <>
-      {profileId && pageData.profiles[0] && <SafetyActions viewerId={viewerId}
+      {pageData.profiles[0] && <SafetyActions viewerId={viewerId}
         label={t("{displayName} 회원", { displayName: pageData.profiles[0].displayName })} target={{ targetType: "profile", targetUserId: profileId }} />}
       <div className={styles.recordGrid}>
         {pageData.records.map(record => {
@@ -139,12 +133,9 @@ function PublicFeed({ initialData, profileId, onMovie, viewerId, groupHash, onRe
               record={record}
               viewerId={viewerId}
               profileHref={profileHref}
-              movieHref={onMovie ? undefined : movieHref}
+              movieHref={movieHref}
               onProfile={() => router.push(profileHref)}
-              onMovie={() => {
-                if (onMovie) onMovie(record.movie);
-                else router.push(movieHref);
-              }}
+              onMovie={() => router.push(movieHref)}
             />
           );
         })}

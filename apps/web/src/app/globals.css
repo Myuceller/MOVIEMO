@@ -48,6 +48,6 @@ body:has(dialog[open]) { overflow:hidden; }
 @media(max-width:600px) { .container { width:calc(100% - 32px); } }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { animation-duration:.01ms!important;transition-duration:.01ms!important; } }
 
-.public-community > div:first-child { flex-wrap:wrap; }
-.public-community > div:first-child p { line-height:1.8; color:light-dark(#666,#aaaab3); }
-.public-community > div:first-child > a { font-size:14px; white-space:nowrap; }
+.public-profile-records > div:first-child { flex-wrap:wrap; }
+.public-profile-records > div:first-child p { line-height:1.8; color:light-dark(#666,#aaaab3); }
+.public-profile-records > div:first-child > a { font-size:14px; white-space:nowrap; }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useI18n } from "@moviemo/i18n/client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
@@ -143,16 +142,6 @@ export function WorkspaceHeader({
         </div>
       </header>
     </>
-  );
-}
-
-export function GuestNotice({ pending = false }: { pending?: boolean }) {
-  const { t } = useI18n();
-  return (
-    <p className={styles.guestNotice} data-pending={pending || undefined}>
-      {t("로그인 없이 둘러보세요. 별점과 감상 기록은 로그인 후 남길 수 있어요.")}{" "}
-      <Link href="/" prefetch={false}>{t("무비모 소개 ↗")}</Link>
-    </p>
   );
 }
 
