@@ -11,7 +11,6 @@ export type AppRoutes = {
   Settings: undefined;
   Movies: { query: string; page: number; moviesOnly?: boolean };
   Movie: { id: string };
-  Community: undefined;
   MemberProfile: { id: string };
   Group: { id: string; sharedListId?: string };
   Profile: undefined;
