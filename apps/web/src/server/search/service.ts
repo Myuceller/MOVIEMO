@@ -3,7 +3,7 @@ import { getTranslator, type Locale } from "@moviemo/i18n";
 import { z } from "zod";
 import { tmdbRequest } from "@/server/tmdb/client";
 import { getMovies } from "@/server/movies/service";
-import { listSocial, type SocialActor } from "@/server/social/repository";
+import { listSocial, searchPublicProfiles, type SocialActor } from "@/server/social/repository";
 import type { PersonSearchResult, SearchCategory, SearchGroup, SearchResponse } from "@/types/search";
 
 const peopleSchema = z.object({
@@ -62,7 +62,7 @@ async function group<T>(work: () => Promise<SearchGroup<T>>, page: number, messa
 }
 
 export async function searchAll(
-  actor: SocialActor,
+  actor: SocialActor | null,
   query: string,
   category: SearchCategory,
   page: number,
@@ -80,7 +80,9 @@ export async function searchAll(
       t("인물 검색을 불러오지 못했어요. 다시 시도해 주세요."),
     ) : null,
     category === "all" || category === "user" ? group(async () => {
-      const result = await listSocial(actor, "discover", query, page);
+      const result = actor === null
+        ? await searchPublicProfiles(query, page)
+        : await listSocial(actor, "discover", query, page);
       return { items: result.users, total: null, page, hasNext: result.hasNext };
     }, page, t("유저 검색을 불러오지 못했어요. 다시 시도해 주세요.")) : null,
   ]);

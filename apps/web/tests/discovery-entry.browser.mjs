@@ -271,7 +271,8 @@ export async function checkDiscoveryEntry(page, base) {
     }, poster);
     await page.waitForFunction(result => result.painted, {}, firstPaint);
     await firstPaint.dispose();
-    assert.ok(await page.$('header a[href="/films"][aria-label="영화 검색"]'), "The search link exists before hydration");
+    assert.ok(await page.$('header button[aria-label="통합 검색 열기"]:disabled'), "Reserve the search button before hydration");
+    assert.equal(await page.$('header a[href="/films"]'), null);
     entryScripts = new Set(await page.$$eval("script[src]", nodes => nodes.map(node => node.src)));
     scripts.resolve();
     await page.waitForSelector('nav a[href="#discover"][aria-current="page"]', { visible: true });
@@ -280,7 +281,7 @@ export async function checkDiscoveryEntry(page, base) {
     await page.waitForSelector("main:not([aria-busy]) button[aria-controls][aria-expanded=false]", { visible: true });
     await page.waitForFunction(() => performance.getEntriesByType("resource")
       .some(entry => entry.name.endsWith("/glass-figure/glass-figure.js")));
-    assert.equal(filmPageRequests, 0, "The search link does not prefetch the films page on entry");
+    assert.equal(filmPageRequests, 0, "The header does not load the films page on entry");
     assert.deepEqual(posters, [expected], "The interactive view reuses the same art");
     await page.evaluate(async () => { await document.fonts.ready; });
     const interactiveLayout = await readFigureLayout(page);

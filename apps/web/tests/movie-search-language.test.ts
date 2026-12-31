@@ -8,7 +8,7 @@ import { getSupabaseAuth } from "../src/server/supabase/auth";
 import type { SearchResponse } from "../src/types/search";
 import { createCleanupDatabase } from "./cleanup-database";
 
-test("영어 통합 검색은 인증된 게스트와 회원에게만 열리고 인물과 출연작은 같은 언어로 조회한다", async context => {
+test("비회원, 앱 게스트, 회원 모두 영어 통합검색에서 인물과 출연작을 같은 언어로 조회한다", async context => {
   const { db, pool } = await createCleanupDatabase(context, { enableAuthTriggers: true });
   const guestId = randomUUID();
   const memberId = randomUUID();
@@ -64,13 +64,15 @@ test("영어 통합 검색은 인증된 게스트와 회원에게만 열리고 �
     }));
   }
 
-  assert.equal((await searchFor("q=Lee&category=person")).status, 401);
+  assert.equal((await searchFor("q=Lee&category=person", "invalid token")).status, 401);
+  assert.equal((await searchFor("q=%20")).status, 400);
+  assert.equal((await searchFor("q=%00")).status, 400);
   assert.equal((await searchFor("q=Lee&category=person&region=US", "member")).status, 400);
   assert.equal((await searchFor("q=Lee&category=person&language=ko", "member")).status, 400);
   assert.equal((await searchFor("q=Lee&category=person&extra=1", "member")).status, 400);
   assert.equal(calls.length, 0);
 
-  for (const token of ["guest", "member"]) {
+  for (const token of [undefined, "guest", "member"]) {
     const response = await searchFor("q=Lee&category=person", token);
     const result: SearchResponse = await response.json();
     assert.equal(response.status, 200);
@@ -90,6 +92,12 @@ test("영어 통합 검색은 인증된 게스트와 회원에게만 열리고 �
   assert.equal(data.movies[0].title, "The Hill");
   assert.equal(data.movies[0].character, "Alex");
   assert.deepEqual(data.movies[0].genres, ["드라마"]);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 7);
   assert.ok(calls.every(url => url.searchParams.get("language") === "en-US"));
+
+  const all: SearchResponse = await (await searchFor("q=Hill")).json();
+  assert.equal(all.movies?.items[0].title, "The Hill");
+  assert.equal(all.people?.items[0].name, "A. Lee");
+  assert.deepEqual(all.users?.items, []);
+  assert.equal(all.users?.error, undefined);
 });

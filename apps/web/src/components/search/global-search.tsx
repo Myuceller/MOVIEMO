@@ -7,7 +7,6 @@ import { useI18n } from "@moviemo/i18n/client";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Film, Search, UserRound, X } from "lucide-react";
-import { getSupabaseClient } from "@/lib/supabase/client";
 import { normalizeMovie, type ArchiveMovie } from "@/lib/archive-movies";
 import type { PersonSearchResult, SearchCategory, SearchGroup, SearchResponse } from "@/types/search";
 import { UserAvatar } from "@/components/profile/user-avatar";
@@ -25,9 +24,9 @@ const categories: { id: SearchCategory; label: string }[] = [
 
 const previewCount = 5;
 
-export function GlobalSearch({ userId, onMovie, onUser }: { userId: string; onMovie: (movie: ArchiveMovie) => void; onUser: (id: string) => void }) {
+export function GlobalSearch({ userId, onMovie, onUser }: { userId: string | null; onMovie: (movie: ArchiveMovie) => void; onUser: (id: string) => void }) {
   const { locale, t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [selectedPerson, setSelectedPerson] = useState<PersonSearchResult | null>(null);
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
@@ -60,11 +59,16 @@ export function GlobalSearch({ userId, onMovie, onUser }: { userId: string; onMo
     if (!open || !query || waiting) return;
     const controller = new AbortController();
     async function run() {
-      const { data, error } = await getSupabaseClient().auth.getSession();
-      if (error || !data.session || data.session.user.id !== userId) throw new Error(t("다시 로그인해 주세요."));
+      const headers = new Headers();
+      if (userId !== null) {
+        const { getSupabaseClient } = await import("@/lib/supabase/client");
+        const { data, error } = await getSupabaseClient().auth.getSession();
+        if (error || !data.session || data.session.user.id !== userId) throw new Error(t("다시 로그인해 주세요."));
+        headers.set("Authorization", `Bearer ${data.session.access_token}`);
+      }
       const params = new URLSearchParams({ q: query, category, page: String(page) });
       if (locale === "en") params.set("language", locale);
-      const res = await fetch(`/api/search?${params}`, { cache: "no-store", signal: controller.signal, headers: { Authorization: `Bearer ${data.session.access_token}` } });
+      const res = await fetch(`/api/search?${params}`, { cache: "no-store", signal: controller.signal, headers });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error?.message ?? t("검색하지 못했어요. 다시 시도해 주세요."));
       if (!controller.signal.aborted) setResponse({ key, data: payload });

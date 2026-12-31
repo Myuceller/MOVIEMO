@@ -7,14 +7,14 @@ import { searchAll } from "@/server/search/service";
 
 export const runtime = "nodejs";
 const schema = z.object({
-  q: z.string().trim().min(1).max(60),
+  q: z.string().trim().min(1).max(60).refine(value => !value.includes("\0")),
   category: z.enum(["all", "movie", "person", "user"]).default("all"),
   page: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(500)).default(1),
 }).strict();
 
 export async function GET(request: Request) {
   try {
-    const user = await authenticateMemberOrGuest(request);
+    const user = request.headers.has("authorization") ? await authenticateMemberOrGuest(request) : null;
     const params = new URL(request.url).searchParams;
     const language = parseMovieLanguage(params);
     params.delete("language");

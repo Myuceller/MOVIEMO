@@ -2,8 +2,9 @@
 
 import { useI18n } from "@moviemo/i18n/client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Printer, Search } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
@@ -29,14 +30,49 @@ function PendingAccount() {
 const AuthControls = dynamic(() => loadMemberHeader().then(module => module.AuthControls), {
   loading: PendingAccount,
 });
-const GlobalSearch = dynamic(() => loadMemberHeader().then(module => module.GlobalSearch), {
-  loading: MovieSearchLink,
+function PendingSearch() {
+  return <span className={styles.printNav}><LoadingIndicator compact size="small" /></span>;
+}
+const MemberSearch = dynamic(() => loadMemberHeader().then(module => module.GlobalSearch), {
+  loading: PendingSearch,
+});
+const GuestSearch = dynamic(() => import("@/components/search/global-search").then(module => module.GlobalSearch), {
+  loading: PendingSearch,
 });
 
-function MovieSearchLink() {
+function HeaderSearch({ userId, onOpenMovie }: {
+  userId: string | null;
+  onOpenMovie?: (movie: Movie) => void;
+}) {
   const { t } = useI18n();
-  // 비회원과 세션 확인 중에는 검색 링크만 표시하고 영화 목록은 이동할 때 받는다.
-  return <Link className={styles.printNav} href="/films" prefetch={false} aria-label={t("영화 검색")}><Search size={19} /></Link>;
+  const router = useRouter();
+  const [hasOpenedSearch, setHasOpenedSearch] = useState(false);
+
+  function openProfile(profileId: string) {
+    if (userId === null) {
+      router.push(`/people/${encodeURIComponent(profileId)}`);
+      return;
+    }
+    navigateToHash(formatProfileLocation(profileId));
+  }
+
+  // 비회원은 검색을 열 때도 회원 설정을 받지 않는다. 회원은 프로필과 아바타 코드를 공유한다.
+  if (hasOpenedSearch && onOpenMovie) {
+    const GlobalSearch = userId === null ? GuestSearch : MemberSearch;
+    return <GlobalSearch userId={userId} onMovie={onOpenMovie} onUser={openProfile} />;
+  }
+  return (
+    <button
+      type="button"
+      className={styles.printNav}
+      aria-label={t("통합 검색 열기")}
+      aria-expanded={false}
+      disabled={!onOpenMovie}
+      onClick={() => setHasOpenedSearch(true)}
+    >
+      <Search size={19} />
+    </button>
+  );
 }
 
 export function WorkspaceHeader({
@@ -60,10 +96,6 @@ export function WorkspaceHeader({
   const { t } = useI18n();
   const { incomingRequests, incomingGroupInvitations } = socialSummary;
   const notificationCount = incomingRequests + incomingGroupInvitations;
-
-  function openProfile(profileId: string) {
-    navigateToHash(formatProfileLocation(profileId));
-  }
 
   return (
     <>
@@ -93,7 +125,7 @@ export function WorkspaceHeader({
             <button className={`${styles.printNav} ${view === "print" ? styles.activePrintNav : ""}`} aria-label={t("프린트룸")} onClick={() => navigate("print")}>
               <Printer size={17} /><span>{t("프린트룸")}</span>
             </button>
-            {user && onOpenMovie ? <GlobalSearch userId={user.id} onMovie={onOpenMovie} onUser={openProfile} /> : <MovieSearchLink />}
+            <HeaderSearch key={user?.id} userId={user?.id ?? null} onOpenMovie={onOpenMovie} />
             {!user && accountLoading && <LoadingIndicator compact label={t("계정 확인 중…")} />}
             {user && (
               <AuthControls

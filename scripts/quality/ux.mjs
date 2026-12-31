@@ -10,7 +10,7 @@ import { checkGuestSettingsLayout, checkLoginFeedback } from '../../apps/web/tes
 import { checkDiscoveryEntry, checkTabCodeLoading, checkTastePreview } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkLanguageLoading } from '../../apps/web/tests/language-loading.browser.mjs';
 import { checkListDiscovery, checkListLoginResume, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
-import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
+import { checkGuestGlobalSearch, checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
@@ -376,6 +376,7 @@ try {
       ['Load English translations only for English visits and language switches', page => checkLanguageLoading(page, base)],
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['Request only the new search when leaving page two', page => checkMovieSearchRequests(page, base)],
+      ['Guest global search and public profile navigation', page => checkGuestGlobalSearch(page, base)],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back through login and movie before changing tabs', checkDialogBack],
       ['Dismiss a direct movie link and reload without reopening it', checkMovieLinkDismissal],

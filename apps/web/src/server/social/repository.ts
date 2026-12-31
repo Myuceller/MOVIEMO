@@ -4,6 +4,7 @@ import { filterSharedRecord } from "@/server/moderation/content-filter";
 import { findAchievement } from "@/lib/achievements";
 import type { User } from "@supabase/supabase-js";
 import { initialProfileName } from "@/lib/profile-name";
+import type { UserSearchResult } from "@/types/search";
 import { getDatabasePool, type DatabaseClient } from "@/server/db/pool";
 import { cancelGroupInvitationsBetween, INVITATION_FRIENDSHIP } from "@/server/groups/invitations";
 import { ApiError } from "@/server/http/errors";
@@ -35,14 +36,8 @@ const PAGE_SIZE = 10;
 const OWN_PROFILE = `user_id AS id, display_name AS "displayName", collection_visibility AS "collectionVisibility",
   share_ratings AS "shareRatings", share_reviews AS "shareReviews",
   avatar_path AS "avatarPath", equipped_title AS "equippedTitle"`;
-const PROFILE = `p.user_id AS id, p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", p.collection_visibility AS "collectionVisibility",
+const SEARCH_PROFILE = `p.user_id AS id, p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle",
   ${CAN_VIEW_COLLECTION_SQL} AS "canViewCollection",
-  COALESCE((SELECT CASE WHEN f.status = 'accepted' THEN 'friends'
-    WHEN f.requester_id = $1 THEN 'outgoing' ELSE 'incoming' END FROM moviemo.friendships f
-    WHERE (f.requester_id = $1 AND f.recipient_id = p.user_id)
-       OR (f.recipient_id = $1 AND f.requester_id = p.user_id)), 'none') AS friendship,
-  (SELECT count(*)::int FROM moviemo.friendships WHERE status = 'accepted'
-    AND (requester_id = p.user_id OR recipient_id = p.user_id)) AS "friendCount",
   CASE WHEN ${CAN_VIEW_COLLECTION_SQL} AND ${CAN_VIEW_RATINGS_SQL} THEN
     (SELECT count(*)::int FROM (SELECT DISTINCT ON (movie_id) rating_tenths FROM moviemo.viewing_logs
       WHERE user_id = p.user_id ORDER BY movie_id, created_at DESC, position DESC) latest WHERE rating_tenths IS NOT NULL)
@@ -50,6 +45,13 @@ const PROFILE = `p.user_id AS id, p.display_name AS "displayName", p.avatar_path
   CASE WHEN ${CAN_VIEW_COLLECTION_SQL} AND ${CAN_VIEW_REVIEWS_SQL} THEN
     (SELECT count(*)::int FROM moviemo.viewing_logs WHERE user_id = p.user_id AND btrim(review) <> '')
     ELSE NULL END AS "reviewCount"`;
+const PROFILE = `${SEARCH_PROFILE}, p.collection_visibility AS "collectionVisibility",
+  COALESCE((SELECT CASE WHEN f.status = 'accepted' THEN 'friends'
+    WHEN f.requester_id = $1 THEN 'outgoing' ELSE 'incoming' END FROM moviemo.friendships f
+    WHERE (f.requester_id = $1 AND f.recipient_id = p.user_id)
+       OR (f.recipient_id = $1 AND f.requester_id = p.user_id)), 'none') AS friendship,
+  (SELECT count(*)::int FROM moviemo.friendships WHERE status = 'accepted'
+    AND (requester_id = p.user_id OR recipient_id = p.user_id)) AS "friendCount"`;
 const RECORD = `l.id, l.user_id AS "userId", p.display_name AS "displayName", p.avatar_path AS "avatarPath", p.equipped_title AS "equippedTitle", m.metadata AS movie,
   ${sharedRecordFieldsSql("social")},
   to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
@@ -104,6 +106,25 @@ export function readSocialProfile(actor: SocialActor, target = actorId(actor), p
 
 function numericRating(record: WithAvatarPath<SocialRecord>): SocialRecord {
   return filterSharedRecord({ ...withAvatar(record), rating: record.rating === null ? null : Number(record.rating) });
+}
+
+// 비회원은 프로필을 생성하지 않고 /people/[id]로 열 수 있는 공개 계정만 찾는다.
+export async function searchPublicProfiles(query: string, page: number) {
+  if (!query.trim()) return { users: [], hasNext: false };
+  const client = await getDatabasePool().connect();
+  try {
+    const { rows } = await client.query<WithAvatarPath<UserSearchResult>>(`
+      SELECT ${SEARCH_PROFILE} FROM moviemo.profiles p
+      WHERE p.collection_visibility = 'public'
+        AND strpos(lower(p.display_name), lower($2)) > 0
+        AND NOT moviemo.members_blocked($1, p.user_id)
+      ORDER BY p.display_name, p.user_id LIMIT $3 OFFSET $4`,
+      [null, query, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE],
+    );
+    return { users: rows.slice(0, PAGE_SIZE).map(withAvatar), hasNext: rows.length > PAGE_SIZE };
+  } finally {
+    client.release();
+  }
 }
 
 export function listSocial(actor: SocialActor, tab: SocialTab, query: string, page: number): Promise<SocialList> {
