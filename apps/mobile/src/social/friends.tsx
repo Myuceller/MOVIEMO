@@ -278,11 +278,13 @@ function PublicHeading({ profileName, onSettings }: { profileName?: string; onSe
     <>
       <View style={{ gap: 14 }}>
         <View style={styles.row}>
-          <View style={[styles.grow, { gap: 12 }]}>
-            <Text style={[styles.caption, { fontSize: 9, letterSpacing: 1.5, lineHeight: 12 }]}>SCENES WE SHARE</Text>
-            <Text accessibilityRole="header" style={[styles.heading, { fontSize: 28, letterSpacing: -1.6 }]}>
-              {profileName ? t("{name}의 장면", { name: profileName }) : t("함께 보는 영화 기록")}
-            </Text>
+          {/* 전체 공개 기록은 상단 줄의 제목만 쓴다. */}
+          <View style={styles.grow}>
+            {profileName && (
+              <Text accessibilityRole="header" style={[styles.heading, { fontSize: 28, letterSpacing: -1.6 }]}>
+                {t("{name}님의 기록", { name: profileName })}
+              </Text>
+            )}
           </View>
           {onSettings && <IconButton icon="settings-outline" label={t("설정")} onPress={onSettings} />}
         </View>

@@ -192,7 +192,7 @@ function FriendsHome({ initialTab, onSettings, profile }: InitialSelection) {
   return (
     <Page key={tab} floatingMenu onRefresh={refresh}>
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구들의 장면")}</Text>
+        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구")}</Text>
         <IconButton icon="globe-outline" label={t("공개 기록")} onPress={() => navigation.push("Community")} />
         {onSettings && <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />}
       </View>

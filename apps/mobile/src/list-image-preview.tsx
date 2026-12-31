@@ -144,8 +144,11 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
           ))}
         </View>
         <View ref={image} collapsable={false}
-          style={{ width, height, backgroundColor, padding: width * 0.045, alignSelf: "center", justifyContent: "space-between" }}>
-          {month && <CalendarImageView month={month} story={story} width={width} ink={ink} line={line} poster={poster} />}
+          style={{ width, height, backgroundColor, padding: month ? 0 : width * 0.045, alignSelf: "center", justifyContent: "space-between" }}>
+          {month && (
+            <CalendarImageView month={month} owner={owner ?? ""} story={story} dark={shape === "black"}
+              width={width} height={height} poster={poster} />
+          )}
           {board && (
             <View style={styles.top}>
               <Text style={[styles.title, { color: ink, fontSize: width * 0.061 }]} adjustsFontSizeToFit numberOfLines={2} allowFontScaling={false}>
@@ -168,10 +171,12 @@ export function ListImagePreview({ origin, owner, tier, calendar, onClose }: Pre
               ))}
             </View>
           )}
-          <View style={styles.top}>
-            <Text style={[styles.owner, { color: ink }]} numberOfLines={1} allowFontScaling={false}>{owner}</Text>
-            <Text style={[styles.brand, { color: ink }]} allowFontScaling={false}>{t("무비모")}</Text>
-          </View>
+          {tier && (
+            <View style={styles.top}>
+              <Text style={[styles.owner, { color: ink }]} numberOfLines={1} allowFontScaling={false}>{owner}</Text>
+              <Text style={[styles.brand, { color: ink }]} allowFontScaling={false}>{t("무비모")}</Text>
+            </View>
+          )}
         </View>
         {tier && <Text style={styles.note}>{t("미분류 영화는 공유 이미지에 포함되지 않아요.")}</Text>}
         {!waitingForPosters && missingTitles.size > 0 && (

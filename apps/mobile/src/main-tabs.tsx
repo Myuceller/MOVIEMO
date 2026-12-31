@@ -102,7 +102,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
                 setTab("diary");
               }} />}
             {tab === "diary" && <DiaryScreen month={diaryMonth} onMonth={setDiaryMonth} profileName={account.profile?.displayName} />}
-            {tab === "collection" && <CollectionScreen profileName={account.profile?.displayName}
+            {tab === "collection" && <CollectionScreen
               onAddMovie={route.params?.collectionFilter === "reviews" ? undefined : search}
               key={route.params?.collectionFilter ?? "all"} filter={route.params?.collectionFilter}
               onShowAll={() => setTab("collection")}

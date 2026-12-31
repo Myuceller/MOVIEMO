@@ -175,7 +175,7 @@ export function DiscoveryHero({ taste, active, width, availableHeight, onDrag, o
 }
 
 const useStyles = createThemedStyles(colors => StyleSheet.create({
-  hero: { paddingTop: 20, paddingBottom: 28 },
+  hero: { paddingTop: 20, paddingBottom: 10 },
   eyebrow: { color: colors.muted, fontWeight: "600", fontSize: 17, marginBottom: 4 },
   headline: { fontSize: 27, lineHeight: 34, fontWeight: "800", letterSpacing: -1, color: colors.text, marginBottom: 14 },
   accent: { color: colors.accent, fontWeight: "800" },

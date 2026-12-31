@@ -224,7 +224,7 @@ test("같은 날 본 재관람을 구분하고 선택한 회차만 서버에서 
   const second = { ...log, id: "view-2", review: "재관람", rating: 0, createdAt: "2026-02-09T12:00:00.000Z" };
   const logs = [log, second];
   const details = getRecordDeletionDetails(logs, second, getTranslator("ko"));
-  assert.equal(details.summary, "2회차 · 2026-02-09 · ★ 0.0");
+  assert.equal(details.summary, "2회차, 2026-02-09, ★ 0.0");
   const { store, requests } = mockStore(
     { ...stored, archive: { ...stored.archive, logs } },
     { revision: 3, logId: second.id, movieId: movie.id, removedMovie: false },

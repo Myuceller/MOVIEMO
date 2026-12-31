@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import english from "../../../packages/i18n/src/en.json" with { type: "json" };
 
-const heading = "다음 장면을 골라볼까요?";
+const heading = "영화 둘러보기";
 const search = "영화 검색";
 const catalogMarkers = [english[heading], english["영화 기록 미리보기"], english["로그인 없이 어디까지 볼 수 있나요?"]];
 

@@ -749,8 +749,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
         <section ref={discoverySectionRef} className={styles.discoverSection} aria-labelledby="discover-title">
           <div className={styles.sectionHeading}>
             <div>
-              <span className={styles.eyebrow}>01 / FIND YOUR NEXT SCENE</span>
-              <h2 id="discover-title">{t("다음 장면을 골라볼까요?")}{!showPersonalLogin && <span>({discoveryCount})</span>}</h2>
+              <h2 id="discover-title">{t("영화 둘러보기")}{!showPersonalLogin && <span>({discoveryCount})</span>}</h2>
             </div>
             <label className={styles.search}>
               <Search size={18} />
@@ -854,9 +853,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
       )}
 
       {view === "collection" && !listLocation?.listId && <CollectionFrame
-        accountName={accountName}
         view={activeCollectionView}
-        count={myLogs.length}
         isGuest={isGuest}
         onChange={changeCollectionView}
       >

@@ -78,7 +78,10 @@ export function DiaryDay({ selection, onChange, entries, catalog, coverId, cover
               <>
                 {entries.length > 1 && <Text style={styles.helper}>{t("달력에 보여줄 대표 포스터를 골라주세요.")}</Text>}
                 {coverError && <Text style={styles.helper} accessibilityRole="alert">{coverError}</Text>}
-                {!entries.length && <ArchiveEmpty title={t("아직 붙이지 않은 포스터")} description={t("이날 본 영화가 있다면 기록해 보세요.")} />}
+                {!entries.length && (
+                  <ArchiveEmpty title={t("아직 붙이지 않은 포스터")} description={t("이날 본 영화가 있다면 기록해 보세요.")}
+                    onPress={future ? undefined : () => onChange({ day, pickingMovie: true })} />
+                )}
                 {entries.map(log => {
                   const movie = catalog.get(log.movieId);
                   if (!movie) return null;
@@ -145,9 +148,9 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   selected: { backgroundColor: colors.tint },
   chosen: { color: colors.accentText },
   add: {
-    backgroundColor: colors.action, borderRadius: 26, minHeight: 48, flexDirection: "row", gap: 7,
+    backgroundColor: colors.action, borderRadius: 28, minHeight: 56, flexDirection: "row", gap: 8,
     alignItems: "center", justifyContent: "center", marginTop: 20,
   },
   disabled: { opacity: 0.5 },
-  actionText: { fontSize: 15, fontWeight: "600", color: colors.onAction },
+  actionText: { fontSize: 17, fontWeight: "700", color: colors.onAction },
 }));
