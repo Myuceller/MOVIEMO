@@ -8,12 +8,15 @@ import { FeedbackButton } from "./press-feedback";
 import { useSheetDrag } from "./sheet-drag";
 import { Text } from "./typography";
 
+// summary는 지우거나 바꾸는 대상을 문구와 따로 카드에 보여줄 때 쓴다.
+type AppAlertOptions = AlertOptions & { summary?: { title: string; detail: string } };
+
 interface AlertRequest {
   id: number;
   title: string;
   message?: string;
   buttons: AlertButton[];
-  options?: AlertOptions;
+  options?: AppAlertOptions;
 }
 
 let requests: AlertRequest[] = [];
@@ -35,7 +38,7 @@ function subscribe(listener: () => void) {
 }
 
 /** 시스템 Alert.alert와 같은 인자를 받아 앱 디자인의 확인 창을 띄운다. */
-export function showAlert(title: string, message?: string, buttons?: AlertButton[], options?: AlertOptions) {
+export function showAlert(title: string, message?: string, buttons?: AlertButton[], options?: AppAlertOptions) {
   const fallback = [{ text: getTranslator(getClientLocale())("확인") }];
   requests = [...requests, { id: ++nextId, title, message, buttons: buttons?.length ? buttons : fallback, options }];
   publish();
@@ -70,7 +73,7 @@ export function AlertHost({ root = false }: { root?: boolean }) {
 function AlertSheet({ request }: { request: AlertRequest }) {
   const styles = useStyles();
   const { title, message, buttons, options } = request;
-  // 시스템 창처럼 마지막 선택지가 주 동작이고, 취소는 항상 맨 아래에 둔다.
+  // 시스템 창처럼 마지막 선택지가 주 동작이다. 두 개면 취소를 왼쪽에 나란히, 셋 이상이면 취소를 맨 아래에 둔다.
   const actions = buttons.filter(button => button.style !== "cancel").reverse();
   const cancels = buttons.filter(button => button.style === "cancel");
 
@@ -94,6 +97,10 @@ function AlertSheet({ request }: { request: AlertRequest }) {
     canSlide: isNotice || cancels.length > 0 || Boolean(options?.cancelable),
   });
 
+  const sideBySide = buttons.length === 2;
+  const main = actions[0];
+  const ordered = sideBySide ? [...actions, ...cancels].reverse() : [...actions, ...cancels];
+
   return (
     <Modal visible transparent animationType="fade" onRequestClose={dismiss}>
       <View style={styles.backdrop}>
@@ -104,15 +111,21 @@ function AlertSheet({ request }: { request: AlertRequest }) {
           </View>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.copy}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+            {options?.summary && (
+              <View style={styles.summary}>
+                <Text style={styles.summaryTitle}>{options.summary.title}</Text>
+                <Text style={styles.summaryDetail}>{options.summary.detail}</Text>
+              </View>
+            )}
             {!!message && <Text style={styles.message}>{message}</Text>}
           </ScrollView>
-          <View style={styles.buttons}>
-            {[...actions, ...cancels].map((button, index) => {
-              const primary = index === 0 && button.style !== "cancel";
+          <View style={[styles.buttons, sideBySide && styles.row]}>
+            {ordered.map((button, index) => {
+              const primary = button === main && button.style !== "cancel";
               const destructive = button.style === "destructive";
               return (
                 <FeedbackButton key={index + (button.text ?? "")} accessibilityRole="button" onPress={() => press(button)}
-                  style={[styles.button, primary && styles.primary, primary && destructive && styles.danger]}>
+                  style={[styles.button, sideBySide && styles.half, primary && styles.primary, primary && destructive && styles.danger]}>
                   <Text style={[styles.label, primary && styles.primaryLabel, !primary && destructive && styles.dangerLabel]}>
                     {button.text}
                   </Text>
@@ -137,12 +150,17 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   copy: { gap: 10, paddingBottom: 22 },
   title: { color: colors.text, fontSize: 24, fontWeight: "800", letterSpacing: -0.8, lineHeight: 31 },
   message: { color: colors.muted, fontSize: 16, lineHeight: 25 },
+  summary: { gap: 4, paddingHorizontal: 18, paddingVertical: 16, borderRadius: 16, backgroundColor: colors.subtle },
+  summaryTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  summaryDetail: { color: colors.muted, fontSize: 15 },
   buttons: { gap: 10 },
-  button: { minHeight: 52, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 26, borderWidth: 1.5,
+  row: { flexDirection: "row" },
+  half: { flex: 1, paddingHorizontal: 12 },
+  button: { minHeight: 56, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 28, borderWidth: 1.5,
     borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   primary: { borderColor: colors.action, backgroundColor: colors.action },
-  danger: { borderColor: colors.error, backgroundColor: colors.error },
+  danger: { borderColor: colors.accent, backgroundColor: colors.accent },
   label: { color: colors.text, fontSize: 17, fontWeight: "700", textAlign: "center" },
   primaryLabel: { color: colors.onAction },
-  dangerLabel: { color: colors.error },
+  dangerLabel: { color: colors.accentText },
 }));

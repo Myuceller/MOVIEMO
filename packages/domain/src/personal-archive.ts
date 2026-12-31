@@ -12,10 +12,10 @@ export function getRecordDeletionDetails(history: ArchiveLog[], entry: ArchiveLo
   const date = entry.watchedOn || t("관람일 미정");
   const rating = entry.rating === null ? t("미평가") : "★ " + entry.rating.toFixed(1);
   return {
-    summary: [viewing, date, rating].filter(Boolean).join(" · "),
+    summary: [viewing, date, rating].filter(Boolean).join(", "),
     description: history.length > 1
-      ? t("이 회차의 별점과 감상, 세부 평가가 삭제돼요. 다른 회차는 그대로 남아요.")
-      : t("별점과 감상, 세부 평가가 삭제되고 내가 본 영화에서 빠져요."),
+      ? t("다른 회차의 기록은 남아요.")
+      : t("내가 본 영화에서도 빠져요."),
   };
 }
 

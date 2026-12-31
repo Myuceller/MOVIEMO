@@ -285,9 +285,8 @@ function PublicProfileHeading({ name }: { name: string }) {
   const navigation = useNavigation<NativeStackNavigationProp<AppRoutes>>();
   return (
     <View style={{ gap: 14 }}>
-      <Text style={[styles.caption, { fontSize: 9, letterSpacing: 1.5, lineHeight: 12 }]}>SCENES WE SHARE</Text>
       <Text accessibilityRole="header" style={[styles.heading, { fontSize: 28, letterSpacing: -1.6 }]}>
-        {t("{name}의 장면", { name })}
+        {t("{name}님의 기록", { name })}
       </Text>
       <Text style={[styles.caption, { fontSize: 15, lineHeight: 24 }]}>{t("공개로 설정된 별점과 감상을 로그인 없이 읽어보세요.")}</Text>
       <Pressable

@@ -62,19 +62,6 @@ export function Chip({ label, selected, onPress }: {
   );
 }
 
-export function AddMovieButton({ onPress }: { onPress: () => void }) {
-  const { t } = useI18n();
-  const { colors } = useAppearance();
-  const styles = useStyles();
-  return (
-    <FeedbackButton accessibilityRole="button" accessibilityLabel={t("영화 추가하기")} onPress={onPress}
-      style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-      <Ionicons name="add" size={21} color={colors.onAction} />
-      <Text style={[styles.addLabel, { color: colors.onAction }]}>{t("영화 추가하기")}</Text>
-    </FeedbackButton>
-  );
-}
-
 export function Action({ label, onPress, disabled, secondary }: {
   label: string;
   onPress: () => void;
@@ -200,8 +187,6 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   pressed: { opacity: 0.55 },
   white: { color: colors.onAction },
   dark: { color: colors.text },
-  add: { minHeight: 56, borderRadius: 30, backgroundColor: colors.action, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },
-  addLabel: { fontSize: 18, fontWeight: "700" },
   action: { backgroundColor: colors.action, paddingVertical: 14, paddingHorizontal: 20, minHeight: 48, borderRadius: 32, alignItems: "center", justifyContent: "center" },
   actionText: { color: colors.onAction, fontSize: 16, fontWeight: "700", textAlign: "center" },
   secondary: { backgroundColor: colors.subtle },

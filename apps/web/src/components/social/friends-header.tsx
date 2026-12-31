@@ -28,7 +28,7 @@ export function FriendsHeader({ selectedMenu, incomingRequests = 0, onSelect }: 
   return (
     <>
       <div className={styles.titleRow}>
-        <h1>{t("친구들의 장면")}</h1>
+        <h1>{t("친구")}</h1>
         {onSelect ? (
           <Link href="/settings" className={styles.gear} aria-label={t("프로필 설정")}>{gear}</Link>
         ) : (

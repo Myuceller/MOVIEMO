@@ -105,9 +105,10 @@ interface MemberProps {
   origin: string;
   member: Session;
   onExit: () => void;
+  onWithdrawn?: (userId: string) => Promise<void>;
 }
 
-export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onCancel }: MemberProps & {
+export function Withdrawal({ origin, member, onExit, onWithdrawn, disabled, onBusyChange, onCancel }: MemberProps & {
   disabled?: boolean;
   onBusyChange?: (value: boolean) => void;
   onCancel?: () => void;
@@ -143,6 +144,10 @@ export function Withdrawal({ origin, member, onExit, disabled, onBusyChange, onC
       const status = await withdrawMember(origin, member, confirmation, requestCode);
       if (status === "cancelled") return;
       onExit();
+      // 서버가 확인한 탈퇴와 기기 로그인 정리 실패를 구분한다.
+      void onWithdrawn?.(member.user.id).catch(() => {
+        showAlert(t("로그아웃하지 못했어요"), t("잠금과 저장 공간을 확인한 뒤 앱을 다시 열어 주세요."));
+      });
       const message = status === "cleanup_pending"
         ? t("계정을 삭제했어요. 남은 데이터는 정리 중이에요. 진행 상황은 계정 문의에서 확인할 수 있어요.")
         : t("무비모 계정을 삭제했어요. 기기에 따로 보관한 기록과 백업은 직접 관리해 주세요.");
@@ -208,7 +213,7 @@ export function WithdrawalSheet({ origin, member, onExit, onClose }: MemberProps
   );
 }
 
-export function PendingAccount({ origin, member, onExit, onAccept, busy, setBusy }: MemberProps & {
+export function PendingAccount({ origin, member, onExit, onWithdrawn, onAccept, busy, setBusy }: MemberProps & {
   onAccept: (value: Agreements) => void;
   busy: boolean;
   setBusy: (value: boolean) => void;
@@ -227,7 +232,10 @@ export function PendingAccount({ origin, member, onExit, onAccept, busy, setBusy
       <SignupAgreements value={agreements} onChange={setAgreements} disabled={busy} />
       <Action label={t("가입 완료")} primary disabled={busy || !hasAllAgreements(agreements)} onPress={() => onAccept(agreements)} />
       <Action label={t("가입하지 않고 나가기")} disabled={busy} onPress={onExit} />
-      <Withdrawal origin={origin} member={member} onExit={onExit} disabled={busy} onBusyChange={setBusy} />
+      <Withdrawal
+        origin={origin} member={member} onExit={onExit} onWithdrawn={onWithdrawn}
+        disabled={busy} onBusyChange={setBusy}
+      />
       <ServiceInfo />
     </>
   );

@@ -22,7 +22,7 @@ interface AccountSummary {
 }
 
 export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
-  const { session, loading } = useAuth();
+  const { session, loading, sessionFailed } = useAuth();
   const { revision } = useSocialRefresh();
   const [account, setAccount] = useState<AccountSummary>();
   const { userId, token } = socialViewer(session);
@@ -69,7 +69,7 @@ export function useWorkspaceAccount(origin: string, friendsVisible: boolean) {
   }, [origin, token, userId, revision, friendsVisible]));
 
   const current = userId && account?.userId === userId && account.revision === revision ? account : undefined;
-  const action = getWorkspaceAccountAction({ loading, session });
+  const action = getWorkspaceAccountAction({ loading, session, sessionFailed });
   return {
     action,
     hasSession: action === "profile",
@@ -102,10 +102,10 @@ interface HeaderProps {
   onHome: () => void;
   onPrint: () => void;
   onSearch: () => void;
-  onProfile: () => void;
+  onAccount: () => void;
 }
 
-export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, onPrint, onSearch, onProfile }: HeaderProps) {
+export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, onPrint, onSearch, onAccount }: HeaderProps) {
   const { t } = useI18n();
   const { openLogin } = useAuth();
   const styles = useStyles();
@@ -132,17 +132,21 @@ export function WorkspaceHeader({ account, saving, printing, spotlight, onHome, 
         />
       )}
       {action === "profile" && (
-        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onProfile}>
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("내 프로필")} style={styles.avatar} onPress={onAccount}>
           <Avatar uri={profile?.avatarUrl ?? null} name={profile?.displayName ?? t("나의 계정")}
             size={38} titleId={profile?.equippedTitle} />
         </FeedbackButton>
       )}
-      {action === "connect" && (
-        <FeedbackButton accessibilityRole="button" disabled={saving} onPress={openLogin}
-          style={[styles.login, compact && styles.smallLogin, saving && styles.busy]}>
-          <Text style={styles.loginText} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.25}>
-            {t("계정 연결")}
-          </Text>
+      {action === "settings" && (
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("계정 설정")}
+          style={[styles.circle, spotlight && styles.outline]} onPress={onAccount}>
+          <Feather name="settings" size={19} color={colors.text} />
+        </FeedbackButton>
+      )}
+      {action === "retry" && (
+        <FeedbackButton accessibilityRole="button" accessibilityLabel={t("다시 연결하기")}
+          disabled={saving} onPress={openLogin} style={[styles.circle, saving && styles.busy]}>
+          <Feather name="cloud-off" size={19} color={colors.accent} />
         </FeedbackButton>
       )}
     </View>
@@ -167,8 +171,5 @@ const useStyles = createThemedStyles(colors => StyleSheet.create({
   outline: { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
   avatar: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   active: { backgroundColor: colors.action },
-  login: { minHeight: 44, borderRadius: 26, paddingHorizontal: 22, backgroundColor: colors.action, justifyContent: "center" },
-  smallLogin: { paddingHorizontal: 12, maxWidth: 108 },
-  loginText: { fontWeight: "700", fontSize: 15, letterSpacing: -0.2, color: colors.onAction },
   busy: { opacity: 0.5 },
 }));

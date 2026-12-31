@@ -84,9 +84,10 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
       <WorkspaceHeader account={account} saving={saving} printing={tab === "print"} spotlight={tab === "themes"}
         onHome={() => setTab("discover")} onPrint={() => setTab("print")}
         onSearch={account.hasSession ? () => setSearchVisible(open => !open) : search}
-        onProfile={() => {
+        onAccount={() => {
           setSearchVisible(false);
-          navigation.push("Profile");
+          if (account.hasSession) navigation.push("Profile");
+          else navigation.push("Settings");
         }} />
       {account.hasSession && <DeviceBackupNotice />}
       <SafeAreaView style={styles.full} edges={["bottom"]}>
@@ -102,7 +103,7 @@ export function MainTabs({ navigation, route }: NativeStackScreenProps<AppRoutes
                 setTab("diary");
               }} />}
             {tab === "diary" && <DiaryScreen month={diaryMonth} onMonth={setDiaryMonth} profileName={account.profile?.displayName} />}
-            {tab === "collection" && <CollectionScreen profileName={account.profile?.displayName}
+            {tab === "collection" && <CollectionScreen
               onAddMovie={route.params?.collectionFilter === "reviews" ? undefined : search}
               key={route.params?.collectionFilter ?? "all"} filter={route.params?.collectionFilter}
               onShowAll={() => setTab("collection")}

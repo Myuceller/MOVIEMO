@@ -7,6 +7,26 @@ export function authFailure(code: string) {
   return Object.assign(new Error(code), { code });
 }
 
+// 첫 실행 때 네트워크가 늦게 연결되면 읽기 전용 설정 요청만 한 번 더 보낸다.
+// 익명 가입과 세션 복원은 재시도 범위에 포함하지 않는다.
+async function requestPublicConfig(origin: string, request: typeof fetch) {
+  const read = () => request(origin + "/api/auth/mobile-config", {
+    signal: AbortSignal.timeout(12_000),
+    redirect: "error",
+  });
+  let response: Response;
+  try {
+    response = await read();
+  } catch (error) {
+    if (!(error instanceof TypeError) && !(error instanceof Error && error.name === "TimeoutError")) {
+      throw error;
+    }
+    return read();
+  }
+  if ([502, 503, 504].includes(response.status)) return read();
+  return response;
+}
+
 export async function loadPublicConfig(origin: string, development: boolean, request = fetch): Promise<PublicConfig> {
   const server = new URL(origin);
   const loopback = ["127.0.0.1", "localhost"].includes(server.hostname);
@@ -20,10 +40,7 @@ export async function loadPublicConfig(origin: string, development: boolean, req
   if (url && key) {
     config = { url, key };
   } else {
-    const response = await request(origin + "/api/auth/mobile-config", {
-      signal: AbortSignal.timeout(12_000),
-      redirect: "error",
-    });
+    const response = await requestPublicConfig(origin, request);
     if (!response.ok) throw authFailure("supabase_not_configured");
     config = await response.json();
   }

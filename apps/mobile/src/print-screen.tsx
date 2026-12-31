@@ -300,9 +300,8 @@ export function PrintScreen({ accountName }: { accountName?: string }) {
       onLayout={event => setContentWidth(event.nativeEvent.layout.width)}
       automaticallyAdjustKeyboardInsets removeClippedSubviews={false}>
       <View style={form.intro}>
-        <Text style={form.caption}>06 / THE PRINT ROOM</Text>
-        <Text style={form.title}>{t("취향을 한 장에.")} <Text style={form.english}>Print it.</Text></Text>
-        <Text style={form.lead}>{t("모아둔 장면을 꺼내어, 나만의 영화 포스터로.")}</Text>
+        <Text accessibilityRole="header" style={form.title}>{t("프린트룸")}</Text>
+        <Text style={form.lead}>{t("내 기록으로 영화 포스터를 만들어요")}</Text>
       </View>
       {error && <LoadNotice loading={loading} error={error} refresh={refresh} />}
       {(ready || loading) && (

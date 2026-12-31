@@ -5,7 +5,6 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { Text } from "../typography";
 import type { OwnProfile, SocialSummary } from "@moviemo/types";
-import { useArchive } from "../archive";
 import { useAuth } from "../auth";
 import type { AppRoutes } from "../navigation";
 import { FriendDirectory, MemberProfile, PublicProfile, SharedLinkEntry } from "./friends";
@@ -36,29 +35,6 @@ export function AccountBoundary({
   );
 }
 
-function ConnectAccount() {
-  const { t } = useI18n();
-  const styles = useSocialStyles();
-  const { openLogin } = useAuth();
-  const { userId } = useAccount();
-  const { saving } = useArchive();
-  if (userId) {
-    return (
-      <View style={styles.row}>
-        <Text style={[styles.caption, styles.grow]}>{t("계정을 연결하면 기기를 바꿔도 기록을 불러올 수 있어요.")}</Text>
-        <Action label={t("계정 연결")} disabled={saving} onPress={openLogin} />
-      </View>
-    );
-  }
-  return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{t("기기에 저장한 기록")}</Text>
-      <Text style={styles.note}>{t("계정을 연결하면 기기 기록을 백업하고 친구와 그룹 투표를 할 수 있어요.")}</Text>
-      <Action label={t("계정 연결")} primary disabled={saving} onPress={openLogin} />
-    </View>
-  );
-}
-
 interface ProfileActions {
   showAchievements?: boolean;
   onSettings: () => void;
@@ -78,39 +54,28 @@ export function ProfileScreen(props: ProfileProps) {
 function MyProfile({ showAchievements, onSettings, onCollection }: ProfileActions) {
   const { t } = useI18n();
   const styles = useSocialStyles();
-  const { userId, isMember } = useAccount();
+  const { userId } = useAccount();
   const { revision } = useSocialRefresh();
   const [tab, setTab] = useState<"profile" | "achievements">(userId && showAchievements ? "achievements" : "profile");
-  const shortcuts = (
-    <View style={styles.wrap}>
-      <Action label={t("내 컬렉션")} onPress={() => onCollection()} />
-      <Action label={userId ? t("프로필 · 계정 설정") : t("설정")} onPress={onSettings} />
-    </View>
-  );
-  if (!userId) {
-    return (
-      <Page>
-        {shortcuts}
-        <ConnectAccount />
-      </Page>
-    );
-  }
   return (
     <Page>
-      <SectionTabs
-        labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
-        selected={tab}
-        onSelect={setTab}
-      />
-      {tab === "profile" && shortcuts}
-      {!isMember && tab === "profile" && <ConnectAccount />}
-      <Resource<OwnProfile>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          {userId && <SectionTabs
+            labels={{ profile: t("내 프로필"), achievements: t("도전과제") }}
+            selected={tab}
+            onSelect={setTab}
+          />}
+        </View>
+        <IconButton icon="settings-outline" label={t("계정 설정")} onPress={onSettings} />
+      </View>
+      {userId && <Resource<OwnProfile>
         key={revision}
         path="/api/profile"
         placeholder={tab === "achievements" ? <TitlePlaceholder /> : <ProfilePlaceholder />}
       >
         {profile => <ProfileSummary profile={profile} showAchievements={tab === "achievements"} onCollection={onCollection} />}
-      </Resource>
+      </Resource>}
     </Page>
   );
 }
@@ -183,7 +148,7 @@ function FriendsHome({ onSettings, profile }: FriendsHomeProps) {
   return (
     <Page key={tab} floatingMenu onRefresh={userId ? refresh : undefined}>
       <View style={styles.row}>
-        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구들의 장면")}</Text>
+        <Text accessibilityRole="header" style={[styles.heading, styles.grow]}>{t("친구")}</Text>
         <IconButton icon="settings-outline" label={t("프로필 설정")} onPress={onSettings} />
       </View>
       <GuideTarget step="friends">
