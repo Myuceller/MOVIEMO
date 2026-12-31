@@ -128,7 +128,7 @@ export function createGuestDraftStore(openStorage: (scope: string) => Promise<Dr
         await source.setItem(storageKey, JSON.stringify({ ...stored, claimed: true }));
       });
     },
-    // 같은 ID로 가입하거나 서버에서 병합 성공을 확인한 두 계정 사이에서만 호출한다.
+    // 같은 ID로 가입하거나 구버전에서 이미 완료된 이전을 복구할 때만 호출한다.
     // 대상에 먼저 복사한다. 기록 중단 후 같은 인계를 반복해도 중복되지 않는다.
     moveToAccount(origin: string, project: string, sourceId: string, targetId: string) {
       const sourceScope = guestDraftScope(origin, project, sourceId);

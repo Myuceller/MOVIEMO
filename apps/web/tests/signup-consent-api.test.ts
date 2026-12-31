@@ -66,7 +66,11 @@ test("처리방침 안내 개정 전의 유효한 서버 기록만 유지하고 
   const priorAppReceipt = { ...receipt, termsVersion: "2026-12-25.1", privacyVersion: "2026-12-25.1" };
   const priorAppMember = { ...newMember, app_metadata: { [signupConsentKey]: priorAppReceipt } };
   assert.equal(requireSignupConsent(priorAppMember), priorAppMember);
+  const december29Receipt = { ...receipt, termsVersion: "2026-12-29.1", privacyVersion: "2026-12-29.1" };
+  const existingMember = { ...newMember, app_metadata: { [signupConsentKey]: december29Receipt } };
+  assert.equal(requireSignupConsent(existingMember), existingMember);
   for (const invalidReceipt of [
+    { ...december29Receipt, termsVersion: signupPolicy.termsVersion },
     { ...priorAppReceipt, termsVersion: signupPolicy.termsVersion },
     { ...previousReceipt, termsVersion: signupPolicy.termsVersion },
     { ...previousReceipt, privacyVersion: signupPolicy.privacyVersion },
@@ -84,6 +88,7 @@ test("처리방침 안내 개정 전의 유효한 서버 기록만 유지하고 
 
   const save = context.mock.fn(async () => {});
   const accept = createSignupConsentHandler(async () => newMember, save);
+  assert.equal((await accept(consentRequest(december29Receipt))).status, 400);
   assert.equal((await accept(consentRequest(priorAppReceipt))).status, 400);
   assert.equal((await accept(consentRequest(previousReceipt))).status, 400);
   assert.equal((await accept(consentRequest(priorConsent))).status, 400);

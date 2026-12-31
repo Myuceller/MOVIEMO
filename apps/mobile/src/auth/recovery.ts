@@ -6,7 +6,8 @@ export function failureCode(reason: unknown) {
 
 export function recoveryProject(reason: unknown, project?: string) {
   const code = failureCode(reason);
-  return code === "session_storage_unavailable" || code === "legacy_guest_session" ? project : undefined;
+  return ["session_storage_unavailable", "legacy_guest_session", "guest_session_expired"].includes(code)
+    ? project : undefined;
 }
 
 interface SessionDirectory {

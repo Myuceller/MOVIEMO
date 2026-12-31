@@ -64,7 +64,7 @@ test("헤더 로그인 복귀 주소는 잘못된 탭·그룹이나 임의의 �
 });
 
 test("앱의 읽기 화면만 복귀 주소로 받아들이고 외부 주소·인증 페이지·우회 경로는 거부한다", () => {
-  for (const accepted of ["/settings", "/movies/157336", "/films?query=SF", "/community", "/people/guest_1", "/app?compose=1#discover"]) {
+  for (const accepted of ["/settings", "/movies/157336", "/films?query=SF", "/people/guest_1", "/app?compose=1#discover"]) {
     assert.equal(safeAuthReturnPath(accepted), accepted);
   }
   for (const invalid of ["https://example.org/", "//example.org", "/\\example.org", "/app/../outside",
@@ -74,4 +74,20 @@ test("앱의 읽기 화면만 복귀 주소로 받아들이고 외부 주소·�
     assert.equal(safeAuthReturnPath(invalid), "/app");
     assert.equal(authCallbackUrl(new URL("/login?" + new URLSearchParams({ next: invalid }), origin)), origin + "/auth/callback");
   }
+});
+
+test("기존 공개 기록 로그인 링크는 발견으로 이동하고 기록 작성을 선택하면 작성 화면으로 돌아간다", () => {
+  for (const oldPath of ["/community", "/community?page=2#records"]) {
+    const oldLogin = new URL("/login", origin);
+    oldLogin.searchParams.set("next", oldPath);
+    assert.equal(safeAuthReturnPath(oldPath), "/app");
+    assert.equal(loginHref(oldPath), "/login");
+    assert.equal(authCallbackUrl(oldLogin), origin + "/auth/callback");
+  }
+
+  const composePath = "/app?compose=1#discover";
+  const login = new URL(loginHref(composePath), origin);
+  const callback = new URL(authCallbackUrl(login));
+  assert.equal(login.searchParams.get("next"), composePath);
+  assert.equal(new URLSearchParams(callback.hash.slice(1)).get("next"), composePath);
 });

@@ -46,7 +46,7 @@ test("연령·약관·처리방침 중 하나라도 빠지면 동의를 전송�
     assert.equal(init.method, "POST");
     assert.equal(init.redirect, "error");
     assert.deepEqual(JSON.parse(String(init.body)), {
-      termsVersion: "2026-12-29.1", privacyVersion: "2026-12-29.1", ...agreed,
+      termsVersion: "2026-12-31.1", privacyVersion: "2026-12-31.1", ...agreed,
     });
     return new Response(null, { status: 204 });
   });
