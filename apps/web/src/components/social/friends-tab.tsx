@@ -91,7 +91,12 @@ export function FriendsTab({
 
   return <section className={styles.page} aria-label={isInsideGroup ? t("내 그룹") : t("친구")}>
     {!isInsideGroup && (
-      <FriendsHeader selectedMenu={selectedMenu} incomingRequests={incomingRequests} onSelect={selectMenu} />
+      <FriendsHeader
+        selectedMenu={selectedMenu}
+        incomingRequests={incomingRequests}
+        invitationNotice={selectedMenu === "friends" && invitationNotice}
+        onSelect={selectMenu}
+      />
     )}
     {isInsideGroup && invitationNotice}
     {groupLocation ? (
@@ -108,15 +113,12 @@ export function FriendsTab({
       </Suspense>
     ) : (
       <Suspense fallback={
-        <FriendsDirectorySkeleton incomingRequests={incomingRequests} isSummaryPending={isSummaryPending}>
-          {invitationNotice}
-        </FriendsDirectorySkeleton>
+        <FriendsDirectorySkeleton incomingRequests={isSummaryPending ? undefined : incomingRequests} />
       }>
         <FriendsDirectory
           userId={userId}
           incomingRequests={incomingRequests}
           isSummaryPending={isSummaryPending}
-          invitationNotice={invitationNotice}
           onOpenProfile={openProfile}
         />
       </Suspense>

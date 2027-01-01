@@ -179,7 +179,7 @@ async function checkMemberHeader(page, origin) {
     const sources = await Promise.all(scripts.map(response => response.text()));
     const workspaceScripts = scripts.filter((_, index) => sources[index].includes("discover-title"));
     assert.equal(workspaceScripts.length, 1, "Discovery and the diary placeholder reuse one workspace");
-    assert.equal(sources.some(source => source.includes('("내 기록 공개 범위")')), false, "Visibility settings wait for Friends");
+    assert.equal(sources.some(source => source.includes('("내 기록 공개 범위")')), false, "Visibility settings wait for account settings");
     assert.equal(sources.some(source => source.includes('"buildDiscoveryHero"')), false, "The overview skips local taste analysis");
     assert.equal(sources.some(source => source.includes("comment-body")), false, "The comment editor waits for a record or discussion");
     // 도전과제 목록에 한 번만 등장하는 고정 ID로 같은 파일 안에 복제된 경우도 확인한다.

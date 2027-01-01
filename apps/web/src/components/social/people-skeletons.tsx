@@ -5,16 +5,6 @@ import type { SocialTab } from "@moviemo/types";
 import { AvatarPlaceholder, LoadingRegion, TextPlaceholder } from "./social-placeholder";
 import styles from "./friends-tab.module.css";
 
-export function FriendsListSkeleton() {
-  const { t } = useI18n();
-  return (
-    <section aria-busy="true">
-      <h2 className={styles.sectionLabel}>{t("친구")}</h2>
-      <PeopleSkeletons tab="friends" label={t("친구 요청과 초대를 확인하는 중")} />
-    </section>
-  );
-}
-
 function FriendshipPlaceholder({ tab }: { tab: SocialTab }) {
   if (tab === "friends") {
     return <span className={styles.state}><TextPlaceholder width="3em" /></span>;
