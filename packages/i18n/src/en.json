@@ -1,4 +1,5 @@
 {
+  "기생충": "Parasite",
   "보안 확인에 실패했어요. 새로고침 후 다시 시도해 주세요.": "Security check failed. Refresh and try again.",
   "브라우저 저장 공간이 부족해요. 여유 공간을 확인해 주세요.": "Browser storage is full. Free up some space and try again.",
   "브라우저에서 접근을 차단했어요. 사이트 권한을 확인해 주세요.": "Your browser blocked access. Check site permissions.",
@@ -1169,6 +1170,7 @@
   "로그인하면 이 브라우저에서 작성한 티어표를 이어서 저장할 수 있어요.": "Sign in to keep editing and save the tier list you started in this browser.",
   "로그인하면 찜한 영화를 다른 기기에서도 볼 수 있어요.": "Sign in to access your watchlist on any device.",
   "로그인하지 않은 사람도 지금까지 남긴 별점과 리뷰, 앞으로 남길 기록을 볼 수 있어요.": "Anyone, including signed-out visitors, can see your previous and future ratings and reviews.",
+  "추천 영화": "Featured movies",
   "컬렉션을 전체 공개하면 로그인하지 않은 방문자도 닉네임으로 내 프로필을 검색할 수 있습니다. 컬렉션을 비공개로 해도 다른 회원에게 닉네임, 사진, 장착한 칭호와 친구 수가 보일 수 있습니다. 사진은 파일 주소로도 열립니다. 원치 않으면 사진을 올리지 않거나 설정에서 삭제하세요.": "If your collection is public, visitors can find your profile by nickname without signing in. Other members may see your nickname, photo, equipped title and friend count even if your collection is private. Photos also open directly via their URLs. If you prefer, don’t upload a photo or remove it in settings.",
   "로그인한 회원은 프로필·감상 기록·그룹 공유 글에서 신고 사유를 선택해 접수할 수 있어요. 계정 설정에서 신고 상태와 차단한 회원을 확인하세요. 차단하거나 로그아웃해 대상이 보이지 않으면 이메일을 이용해 주세요.": "Signed-in members can report a profile, review or group post by selecting a reason. Check report status and blocked members in Settings. If you can’t see the content after blocking a member or signing out, email us.",
   "로그인한 회원의 요청은 서버에서 인증과 접근 범위를 확인합니다. 계정별 기록은 소유자에 따라 구분하며 관리용 비밀 키는 브라우저에 제공하지 않습니다. 프로필 사진은 크기와 형식을 검증한 뒤 변환해 저장합니다.": "The server verifies authentication and access rights for requests from signed-in members. Account entries are separated by owner. The browser does not receive administrative secret keys. We check the size and format of profile pictures before converting and storing them.",
@@ -3139,6 +3141,7 @@
   "함께 본 영화에 담았어요": "Added to watched together",
   "함께 본 영화에는 실제로 관람한 멤버만 추가해 주세요. 새 기록에는 작성자만 기본 선택됩니다. 작성자가 명단을 수정하며, 명단에 있는 그룹원은 본인 이름을 뺄 수 있습니다. 그룹을 나간 뒤에도 영화 추천과 동반 관람 표시는 남을 수 있습니다.": "Only add members who actually watched the movie together. A new entry selects only its author by default. The author can edit the list of viewers, and members on that list can remove themselves. Recommendations and shared viewing credits may remain after you leave a group.",
   "함께 본 영화의 작성자는 그룹원을 명단에 추가하거나 제외할 수 있습니다. 명단은 그룹에 표시되며, 그룹원은 본인을 제외할 수 있습니다. 그룹을 나가도 영화 추천이나 함께 본 사람 표시는 남을 수 있습니다. 직접 고칠 수 없으면 아래 연락처로 정정을 요청해 주세요.": "The author of a shared viewing entry can add or remove members from its list of viewers. The group sees this list and members can remove themselves. Recommendations and viewing credits may remain after you leave a group. Contact us below to request a correction if you can’t make it yourself.",
+  "함께 볼 만한 영화": "You might also like",
   "함께 봄": "Watched together",
   "함께 봤어요": "Watched together",
   "함께 쓰는 그룹": "Groups you share",

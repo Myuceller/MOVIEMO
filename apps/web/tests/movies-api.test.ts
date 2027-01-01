@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, mock } from "node:test";
 import { GET as listMovies } from "../src/app/api/movies/route";
 import { GET as movieDetail } from "../src/app/api/movies/[id]/route";
+import { getPublicMovie } from "../src/server/movies/public-movie";
 import type { MovieListResponse } from "../src/types/movie";
 
 const originalToken = process.env.TMDB_READ_ACCESS_TOKEN;
@@ -333,4 +334,33 @@ test("영어 화면에서도 한국과 일본의 영화 개봉 필터가 독립�
   const queries = calls.filter(({ url }) => url.pathname.endsWith("/discover/movie"));
   assert.deepEqual(queries.map(({ url }) => url.searchParams.get("region")), ["KR", "JP"]);
   assert.ok(queries.every(({ url }) => url.searchParams.get("language") === "en-US"));
+});
+
+test("공개 상세는 한 번의 조회에서 현재 작품과 중복, 성인물, 잘못된 추천을 빼고 여섯 편만 연결한다", async () => {
+  const results = [
+    { id: movie.id, title: movie.title, adult: false },
+    { id: 30, title: "제외", adult: true },
+    { id: -1, title: "잘못된 주소", adult: false },
+    { id: 40, title: "  ", adult: false },
+    { id: 1, title: " First ", adult: false },
+    ...Array.from({ length: 7 }, (_, index) => ({ id: index + 1, title: String(index), adult: false })),
+  ];
+  const calls = mockTmdb({ ...details, recommendations: { results } });
+  const { relatedMovies } = await getPublicMovie(movie.id, "en");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.searchParams.get("append_to_response"), "credits,recommendations");
+  assert.equal(calls[0].url.searchParams.get("language"), "en-US");
+  assert.deepEqual(relatedMovies.map(item => item.id), ["1", "2", "3", "4", "5", "6"]);
+  assert.equal(relatedMovies[0].title, "First");
+});
+
+test("공개 상세는 추천이 없거나 응답 형식이 달라도 본문과 감독을 유지한다", async () => {
+  for (const recommendations of [undefined, { results: null }, { results: [] }]) {
+    mockTmdb({ ...details, recommendations });
+    const result = await getPublicMovie(movie.id, "ko");
+    assert.equal(result.movie.title, movie.title);
+    assert.equal(result.movie.director, "크리스토퍼 놀란");
+    assert.deepEqual(result.relatedMovies, []);
+    mock.restoreAll();
+  }
 });

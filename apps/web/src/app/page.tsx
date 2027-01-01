@@ -4,6 +4,7 @@ import { landingFontUrl } from "@/lib/landing-font";
 import { ScenePreview } from "@/components/public/scene-preview";
 import Link from "next/link";
 import { LegacyEntry } from "@/components/public/legacy-entry";
+import { MovieLinks } from "@/components/public/movie-links";
 import { PublicLayout } from "@/components/public/public-layout";
 import { brandMetadata, homeDescription, homeTitle, serializeJsonLd } from "@/lib/public-metadata";
 import { siteUrl } from "@/lib/site-url";
@@ -68,6 +69,14 @@ export default async function HomePage() {
         <details><summary>{t("내 기록이 모두 공개되나요?")}</summary><p>{t("기록의 공개 범위는 프로필 설정에서 선택합니다.")}</p></details>
         <details><summary>{t("영화를 다시 봤을 때도 기록할 수 있나요?")}</summary><p>{t("재관람 기록을 추가해 날짜마다 달라진 별점과 감상을 남길 수 있어요. 나의 컬렉션에서 지난 기록을 함께 확인하세요.")}</p></details>
       </section>
+      <MovieLinks
+        heading={t("추천 영화")}
+        movies={[
+          { id: "157336", title: t("인터스텔라") },
+          { id: "120467", title: t("그랜드 부다페스트 호텔") },
+          { id: "496243", title: t("기생충") },
+        ]}
+      />
     </main>
   </PublicLayout>;
 }
