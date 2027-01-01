@@ -11,12 +11,11 @@ import { Text, TextInput } from "../typography";
 import { findAchievement } from "@moviemo/domain";
 import { describeSharedCounts, getProfileTasteFacts } from "@moviemo/domain/social-taste";
 import type {
-  FriendshipAction, OwnProfile, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialSummary, SocialTab,
+  FriendshipAction, PublicSocial, SocialCollection, SocialList, SocialProfile, SocialSummary, SocialTab,
 } from "@moviemo/types";
 import { friendshipActions, publicProfileQuery, readSharedCollection, socialQuery } from "./model";
 import { RecordPoster, Review, ReviewPlaceholders } from "./review";
 import { DirectoryPlaceholder, ProfilePlaceholder } from "./placeholders";
-import { VisibilityLine } from "./profile";
 import { SafetyActions } from "./safety";
 import { Resource, useAccount, useMutation } from "./requests";
 import { Action, Avatar, confirmAction, Pager, SearchField, useSocialStyles } from "./ui";
@@ -386,9 +385,8 @@ function PeopleList({ tab, query = "", onProfile, onChange, revision }: Director
   );
 }
 
-export function FriendDirectory({ onOpenGroups, profile, ...props }: DirectoryProps & {
+export function FriendDirectory({ onOpenGroups, ...props }: DirectoryProps & {
   onOpenGroups: () => void;
-  profile?: OwnProfile;
 }) {
   const { t } = useI18n();
   const styles = useSocialStyles();
@@ -397,7 +395,6 @@ export function FriendDirectory({ onOpenGroups, profile, ...props }: DirectoryPr
 
   return (
     <>
-      <VisibilityLine profile={profile} />
       <SearchField key={query} placeholder={t("닉네임으로 친구 찾기")} initialQuery={query} onSearch={setQuery} />
       <Resource<SocialSummary> key={props.revision} path="/api/social?tab=summary" refreshWhileVisible placeholder={false}>
         {summary => (

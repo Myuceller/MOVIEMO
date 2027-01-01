@@ -8,7 +8,7 @@ import {
   prepareLoginCallback,
   takeLoginAction,
 } from "../src/lib/login-action";
-import { authCallbackUrl } from "../src/lib/supabase/auth-return-path";
+import { authCallbackUrl, loginHref, safeAuthReturnPath } from "../src/lib/supabase/auth-return-path";
 
 const listUrl = new URL("https://moviemo.example/app#lists/bong-joon-ho");
 const saveList = { kind: "save-list", listId: "bong-joon-ho", title: "봉준호 감독의 영화들" } as const;
@@ -36,6 +36,18 @@ function setUpTab(context: TestContext) {
   });
   return storage;
 }
+
+test("공개 감독과 시상 부문에서 시작한 로그인은 원래 주소로 복귀한다", () => {
+  for (const path of ["/directors/bong-joon-ho", "/awards/oscars-adapted"]) {
+    for (const start of [path, loginHref(path)]) {
+      const url = new URL(authCallbackUrl(new URL(start, listUrl)));
+      assert.equal(new URLSearchParams(url.hash.slice(1)).get("next"), path);
+    }
+  }
+  for (const path of ["//directors/other", "/directors/../app", "/awards/abc/sub", "/awards/%2f%2fexample.org"]) {
+    assert.equal(safeAuthReturnPath(path), "/app");
+  }
+});
 
 function startListLogin() {
   const url = new URL(prepareLoginCallback(callback, createLoginRequest(saveList, listUrl)));

@@ -17,8 +17,8 @@ import type { ArchiveMovie as Movie } from "@/lib/archive-movies";
 import type { Movie as CatalogMovie } from "@/types/movie";
 import { getLatestLogsByMovie, newId, getTodayInSeoul, type FilmLog, type SceneState } from "@/lib/scene-store";
 import { buildCollectionViewUrl, readCollectionViewFromUrl } from "@/lib/collection-navigation";
-import { parseGroupLocation } from "@/lib/group-navigation";
-import { readListLocation } from "@/lib/list-navigation";
+import { curatedListPath, readListLocation } from "@/lib/list-navigation";
+import { siteUrl } from "@/lib/site-url";
 import type { ListDirectorySnapshot } from "@/lib/api/list-discovery";
 import { DiscoveryPlaceholder, PreviewPlaceholder } from "./list-discovery-loading";
 import listStyles from "./list-discovery-frame.module.css";
@@ -41,19 +41,20 @@ import { DiaryPage } from "./diary-page";
 import { FilmListsSkeleton, PrintRoomSkeleton, TierListsSkeleton, VhsArchiveSkeleton } from "./archive-skeletons";
 import { FirstRecordPrompt, RecommendationPageSkeleton } from "./recommendation-layout";
 import { RecordDialog, type OpeningRecord } from "./record-dialog";
-import { DiscoveryHeroSkeleton, FriendsWorkspaceSkeleton, PendingMain, PublicCommunitySkeleton } from "./workspace-skeleton";
+import { DiscoveryHeroSkeleton, FriendsWorkspaceSkeleton, PendingMain } from "./workspace-skeleton";
 import { ArchivePlaceholder } from "./archive-placeholder";
 import type { WorkspaceMember } from "./workspace-member";
 import {
   loadCollectionViews, loadFriendsTab, loadGuestTasteHero, loadListDiscovery,
-  loadPrintRoom, loadPublicCommunity, loadTasteHero, type EntryTab,
+  loadPrintRoom, loadTasteHero, type EntryTab,
 } from "./workspace-tab-modules";
 import { useLoginAction } from "@/hooks/use-login-action";
 import { createLoginRequest, type LoginAction, type LoginRequest } from "@/lib/login-action";
 import { WorkspaceLogin } from "./workspace-login";
 import guestStyles from "./guest-actions.module.css";
+import { GuestFriends } from "./guest-friends";
 import { GuestLoginLink } from "./guest-login-link";
-import { GuestNotice, WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
+import { WorkspaceHeader, WorkspaceFooter } from "./workspace-shell";
 import { FilmCalendar, DayRecords } from "./film-calendar";
 import { buildMonthSummary } from "@/lib/month-summary";
 import { CatalogMode, CatalogFeedback, CatalogPagination, type LibraryMode } from "./catalog-controls";
@@ -65,9 +66,6 @@ import { LoadingIndicator } from "@/components/ui/loading-indicator";
 // 탭별 로딩 화면과 본문이 같은 달력과 목록 레이아웃을 공유한다.
 export { ArchivePlaceholder, DiscoveryPlaceholder };
 
-const DeferredPublicCommunity = dynamic(() => loadPublicCommunity().then(module => module.PublicCommunity), {
-  loading: () => <PublicCommunitySkeleton groupHash="#friends/groups" />,
-});
 const DeferredGuestTasteHero = dynamic(() => loadGuestTasteHero().then(module => module.GuestTasteHero), {
   loading: DiscoveryHeroSkeleton,
 });
@@ -140,7 +138,6 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const user = member?.user ?? null;
   const store: WorkspaceStore = member?.store ?? guestStore;
   const {
-    PublicCommunity = DeferredPublicCommunity,
     GuestTasteHero = DeferredGuestTasteHero,
     TasteHero = DeferredTasteHero,
     FriendsTab = DeferredFriendsTab,
@@ -154,11 +151,19 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const socialSummary = member?.socialSummary ?? guestSummary;
   const accountName = profile?.displayName || user?.user_metadata?.full_name || t("나의 계정");
   // 탭, 리스트, 관람 월을 같은 브라우저 기록에서 읽어 중간 화면을 그리지 않는다.
-  const href = useSyncExternalStore(subscribeWorkspaceUrl, () => window.location.href, () => "");
-  const workspaceUrl = useMemo(() => href ? new URL(href) : null, [href]);
+  const initialList = entryTab.initialList;
+  const initialHref = initialList && initialList.kind !== "member"
+    ? curatedListPath(initialList.kind, initialList.id)
+    : "";
+  const href = useSyncExternalStore(
+    subscribeWorkspaceUrl,
+    () => location.pathname + location.search + location.hash,
+    () => initialHref,
+  );
+  const workspaceUrl = useMemo(() => href ? new URL(href, siteUrl) : null, [href]);
   const locationHash = workspaceUrl?.hash ?? "";
   const view = readView(locationHash);
-  const listLocation = readListLocation(locationHash);
+  const listLocation = readListLocation(locationHash, workspaceUrl?.pathname);
   const listDirectory = useRef<ListDirectorySnapshot | null>(null);
   const isOnDiscoveryHome = view === "discover" && !listLocation;
   // 목록과 상세를 오갈 때만 위로 이동한다. 같은 시상식의 부문 전환은 위치를 유지한다.
@@ -414,6 +419,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
 
   const guestLoginLink = !user && (
     <GuestLoginLink
+      listPath={listLocation && !locationHash ? workspaceUrl?.pathname : undefined}
       locationHash={locationHash}
       collectionView={collectionView}
       diaryMonth={month}
@@ -682,12 +688,24 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
   const selectedDayLogs = allMyLogs.filter(l => l.watchedOn === selectedDay);
 
 
-  const listBrowser = listLocation && (
-    <Suspense fallback={<DiscoveryPlaceholder />}>
-      <ListDiscovery key={state.userId} userId={user?.id ?? null} directoryRef={listDirectory} {...listLocation}
-        onLogin={requestLogin} onOpen={openMovie} watchedRatings={watchedRatings} watchlist={watchlistControls} />
-    </Suspense>
+  const listContent = listLocation && (
+    <ListDiscovery
+      key={state.userId}
+      userId={user?.id ?? null}
+      directoryRef={listDirectory}
+      {...listLocation}
+      initialList={initialList}
+      Detail={entryTab.ListDetail}
+      onLogin={requestLogin}
+      onOpen={openMovie}
+      watchedRatings={watchedRatings}
+      watchlist={watchlistControls}
+    />
   );
+  // 공개 주소는 목록 코드도 함께 받는다. 로딩 화면 뒤에 첫 HTML을 숨기지 않는다.
+  const listBrowser = !listContent || entryTab.ListDiscovery
+    ? listContent
+    : <Suspense fallback={<DiscoveryPlaceholder />}>{listContent}</Suspense>;
   const activeCollectionView = listLocation?.saved ? "lists" : collectionView;
   const workspaceContent = <>
     <WorkspaceHeader
@@ -704,7 +722,6 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
       onOpenMovie={movie => openMovie(movie)}
       guestLoginLink={guestLoginLink}
     />
-    {isGuest && view !== "themes" && <GuestNotice />}
     {storageError && <p className={styles.storageWarning} role="alert">{t("브라우저 저장소에 접근할 수 없어 새로고침 시 기록이 사라질 수 있어요.")}</p>}
     {error && !isRecordVisible && !needsWatchlistMovies && <div className={styles.storageWarning} role="alert">{error} <button onClick={reload} disabled={saving}>{t("최신 기록 불러오기")}</button></div>}
     {saving && <p className="sr-only" role="status">{t("기록을 저장하는 중입니다…")}</p>}
@@ -835,7 +852,6 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
           month={month}
           actions={{
             recordCount: monthLogs.length,
-            addRecord: () => chooseFilm(),
             shiftMonth,
             showCurrentMonth: () => changeDiaryMonth(getTodayInSeoul().slice(0, 7)),
             saveCalendar: () => setIsMonthImageDialogOpen(true),
@@ -906,11 +922,7 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
           onOpenMovie={movie => openMovie(movie)}
         />
       ) : (
-        <PublicCommunity
-          onMovie={movie => openMovie(movie)}
-          groupHash={parseGroupLocation(locationHash) ? locationHash : "#friends/groups"}
-          onRecord={() => chooseFilm()}
-        />
+        <GuestFriends locationHash={locationHash} />
       ))}
       {view === "print" && (
         <PrintRoom key={state.userId} movies={movies} logs={myLogs} user={accountName} notify={notify}
@@ -918,7 +930,6 @@ export function Workspace({ member, entryTab }: { member?: WorkspaceMember; entr
       )}
       </div>
     </main>
-    {isGuest && view === "themes" && <GuestNotice />}
   </>;
 
   return <div className={styles.app}>

@@ -5,6 +5,7 @@ import sitemap from "../src/app/sitemap";
 import { catalogMetadata, catalogPath } from "../src/app/films/catalog-metadata";
 import { brandMetadata, publicPageMetadata, sharedListMetadata } from "../src/lib/public-metadata";
 import { curatedLists } from "../src/server/film-lists/curated";
+import { findPublicList, getPublicListDetail, publicListMetadata } from "../src/server/film-lists/public-lists";
 import { parseMovieId } from "../src/server/movies/validation";
 import { getShareOrigin, productionSiteUrl, siteUrl } from "../src/lib/site-url";
 
@@ -67,15 +68,40 @@ test("목록은 항상 색인에서 제외하고 비회원에게 공개된 제�
   }
 });
 
-test("사이트맵은 대표 도메인의 공개 화면과 중복 없는 영화 상세 주소만 안내한다", () => {
+test("감독과 시상 부문은 각자 대표 주소와 제목을 갖고 회원 정보 없이 열린다", () => {
+  for (const list of curatedLists) {
+    const directory = list.kind === "director" ? "directors" : "awards";
+    const canonical = `${siteUrl}/${directory}/${list.id}`;
+    assert.equal(findPublicList(list.kind, list.id), list);
+    assert.equal(findPublicList(list.kind === "director" ? "award" : "director", list.id), undefined);
+    const metadata = publicListMetadata(list, "ko");
+    assert.equal(metadata.alternates.canonical, canonical);
+    assert.equal(metadata.openGraph.url, canonical);
+    assert.ok(metadata.description.includes(list.items[0].movie.title));
+    const detail = getPublicListDetail(list);
+    assert.equal(detail.saved, false);
+    assert.equal(detail.items.length, list.items.length);
+    assert.ok(detail.items.every(item => !item.watched && item.rating === null));
+  }
+  const adapted = findPublicList("award", "oscars-adapted");
+  assert.ok(adapted);
+  assert.equal(publicListMetadata(adapted, "ko").title, "아카데미 각색상");
+  assert.equal(findPublicList("director", "not-a-director"), undefined);
+});
+
+test("사이트맵에는 공개 고정 목록과 중복 없는 영화 상세 주소를 포함한다", () => {
   assert.equal(robots().sitemap, `${siteUrl}/sitemap.xml`);
   const urls = sitemap().map(entry => entry.url);
+  assert.ok(!urls.includes(siteUrl + "/community"));
   const movieUrls = curatedLists.flatMap(list =>
     list.items.map(({ movie }) => `${siteUrl}/movies/${parseMovieId(movie.id)}`),
   );
   assert.equal(new Set(urls).size, urls.length);
-  assert.deepEqual(new Set(urls), new Set([siteUrl + "/", siteUrl + "/films", siteUrl + "/community", ...movieUrls]));
-  for (const path of ["/", "/films", "/community", "/movies/496243"]) {
+  const listUrls = curatedLists.map(list =>
+    siteUrl + (list.kind === "director" ? "/directors/" : "/awards/") + list.id,
+  );
+  assert.deepEqual(new Set(urls), new Set([siteUrl + "/", siteUrl + "/films", ...listUrls, ...movieUrls]));
+  for (const path of ["/", "/films", "/movies/496243"]) {
     assert.ok(urls.includes(siteUrl + path));
   }
   for (const url of urls) {
@@ -83,7 +109,7 @@ test("사이트맵은 대표 도메인의 공개 화면과 중복 없는 영화 
     assert.equal(origin, siteUrl);
     assert.equal(search, "");
     assert.equal(hash, "");
-    assert.match(pathname, /^\/(films|community|movies\/[1-9]\d*)?$/);
+    assert.match(pathname, /^\/(films|movies\/[1-9]\d*|(?:directors|awards)\/[a-z0-9-]+)?$/);
   }
 });
 

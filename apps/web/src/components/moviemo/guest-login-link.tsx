@@ -5,15 +5,16 @@ import { loginHref, workspaceAuthReturnPath } from "@/lib/supabase/auth-return-p
 import styles from "./workspace-shell.module.css";
 
 interface GuestLoginLinkProps {
+  listPath?: string;
   locationHash: string;
   collectionView: string;
   diaryMonth: string;
   onGuestLogin: (sameTab: boolean) => string | null | undefined;
 }
 
-export function GuestLoginLink({ locationHash, collectionView, diaryMonth, onGuestLogin }: GuestLoginLinkProps) {
+export function GuestLoginLink({ listPath, locationHash, collectionView, diaryMonth, onGuestLogin }: GuestLoginLinkProps) {
   const { t } = useI18n();
-  const guestLoginHref = loginHref(workspaceAuthReturnPath(locationHash, collectionView, diaryMonth));
+  const guestLoginHref = loginHref(listPath ?? workspaceAuthReturnPath(locationHash, collectionView, diaryMonth));
 
   function handleGuestLogin(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 && event.button !== 1) return;

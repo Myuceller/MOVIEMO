@@ -197,7 +197,7 @@ export function DiscoverScreen({ obscured, accountName, onSearch, onThemes, onTa
           <DiscoveryHero
             availableHeight={viewportHeight}
             width={contentWidth} taste={taste} active={isFigureActive} onDrag={setDragging}
-            onSearch={onSearch} onDiary={onDiary} onTaste={onTaste}
+            onSearch={onSearch} onTaste={onTaste}
             onFigureLayout={bottom => { figureBottom.current = bottom; }}
           />
           <View style={styles.metrics} onLayout={guide.onTargetLayout}>

@@ -1,6 +1,7 @@
 // Run against the local member-fixture build used by scripts/quality/ux.mjs.
 // From apps/web, run node tests/member-safety.browser.mjs. All pages use the isolated local server.
 import assert from "node:assert/strict";
+import { checkProfileRecordsLayout } from "./profile-records-layout.browser.mjs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -24,6 +25,7 @@ const record = {
   createdAt: "2026-12-22T12:00:00Z", rating: 4, review: "신고와 차단 확인용 감상", spoiler: false,
   movie: { id: "157336", title: "인터스텔라", year: 2014, genres: [], poster: "/images/interstellar.jpg" },
 };
+const profilePath = `/people/${author.id}`;
 const reviewButton = 'button[aria-label$="기록 신고 또는 차단"]';
 const historySection = 'section[aria-labelledby="safety-heading"]';
 
@@ -71,7 +73,7 @@ function mockRequests(origin, member, landing) {
           (request.isNavigationRequest() || request.headers().rsc === "1")) {
         return request.continue();
       }
-      if (["/app", "/community", "/settings"].includes(path) && request.isNavigationRequest()) {
+      if (["/app", profilePath, "/settings"].includes(path) && request.isNavigationRequest()) {
         return request.continue();
       }
       if (/^\/(?:_next\/static|fonts|images)\//.test(path)) return request.continue();
@@ -88,8 +90,9 @@ function mockRequests(origin, member, landing) {
       }
     }
     if (path === "/api/public/social" && method === "GET") {
+      if (url.searchParams.get("profile") !== author.id) unexpected.push("Missing profile");
       feedReads.push(Boolean(auth));
-      return json({ profiles: [], records: blocked ? [] : [record], page: 1, hasNext: false, nextCursor: null });
+      return json({ profiles: blocked ? [] : [author], records: blocked ? [] : [record], page: 1, hasNext: false, nextCursor: null });
     }
     if (!member || !auth) {
       unexpected.push(method + " " + path);
@@ -134,8 +137,8 @@ async function waitForDialog(page, selector) {
   ).then(() => undefined));
 }
 
-async function checkReportAndBlock(page, origin, state, publicFeed) {
-  if (!publicFeed) {
+async function checkReportAndBlock(page, origin, state, publicProfile) {
+  if (!publicProfile) {
     await page.waitForSelector("main article button:has(strong)", { visible: true });
     await page.click("main article button:has(strong)");
     await page.waitForSelector('main button[aria-label$="회원 신고 또는 차단"]', { visible: true });
@@ -163,8 +166,8 @@ async function checkReportAndBlock(page, origin, state, publicFeed) {
   await clickText(page, dialogButtons, "차단하기");
   await page.waitForSelector("dialog[open]", { hidden: true });
   assert.deepEqual(state.changes.at(-1), { method: "POST", path: "/api/blocks", body: { userId: author.id } });
-  if (publicFeed) {
-    await expectText(page, ".public-community", "아직 공개된 영화 기록이 없어요");
+  if (publicProfile) {
+    await expectText(page, ".public-profile-records", "아직 공개된 영화 기록이 없어요");
     assert.deepEqual(state.feedReads, [true, true]);
   } else {
     await page.waitForFunction(() => location.hash === "#friends");
@@ -181,8 +184,8 @@ async function checkReportAndBlock(page, origin, state, publicFeed) {
   await expectText(page, historySection, "접수 번호 report-1");
   assert.equal(state.changes.length, 3);
   assert.deepEqual(state.changes.at(-1), { method: "DELETE", path: "/api/blocks", body: { userId: author.id } });
-  if (publicFeed) {
-    await page.goto(origin + "/community", { waitUntil: "domcontentloaded" });
+  if (publicProfile) {
+    await page.goto(origin + profilePath, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(reviewButton, { visible: true });
     assert.deepEqual(state.feedReads, [true, true, true]);
   }
@@ -207,7 +210,7 @@ async function checkLandingEntry(page, origin) {
   await page.waitForSelector('input[name="nickname"]', { visible: true });
 }
 
-export async function checkMemberSafety(page, origin, { member, publicFeed = false, landing = false }) {
+export async function checkMemberSafety(page, origin, { member, publicProfile = false, landing = false, profileLayout = false }) {
   assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin));
   assert.equal(page.url(), "about:blank");
   assert.notEqual(page.browserContext(), page.browser().defaultBrowserContext());
@@ -217,7 +220,7 @@ export async function checkMemberSafety(page, origin, { member, publicFeed = fal
   page.setDefaultTimeout(8000);
   await page.setBypassServiceWorker(true);
   await page.setRequestInterception(true);
-  page.on("request", state.intercept);
+  if (!profileLayout) page.on("request", state.intercept);
   if (member) {
     await page.evaluateOnNewDocument(({ origin, token, user }) => {
       if (location.origin !== origin || window !== window.top || localStorage.length) return;
@@ -228,6 +231,12 @@ export async function checkMemberSafety(page, origin, { member, publicFeed = fal
     }, { origin, token, user });
   }
   try {
+    if (profileLayout) {
+      await checkProfileRecordsLayout(page, origin + profilePath, state.intercept);
+      assert.deepEqual(state.unexpected, []);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (landing) {
       await checkLandingEntry(page, origin);
       assert.deepEqual(state.unexpected, []);
@@ -235,20 +244,23 @@ export async function checkMemberSafety(page, origin, { member, publicFeed = fal
       assert.deepEqual(errors, []);
       return;
     }
-    await page.goto(origin + (publicFeed ? "/community" : "/app#friends"), { waitUntil: "domcontentloaded" });
+    await page.goto(origin + (publicProfile ? profilePath : "/app#friends"), { waitUntil: "domcontentloaded" });
     if (member) {
-      await checkReportAndBlock(page, origin, state, publicFeed);
-    } else {
-      await page.waitForSelector('.public-community article a[href="/support#reports"][target="_blank"]', { visible: true });
+      await checkReportAndBlock(page, origin, state, publicProfile);
+    } else if (publicProfile) {
+      await page.waitForSelector('.public-profile-records article a[href="/support#reports"][target="_blank"]', { visible: true });
       assert.equal(await page.$(reviewButton), null);
       assert.equal(await page.$('input[aria-label="공개 닉네임 검색"]'), null);
-      if (publicFeed) {
-        assert.equal(await page.$("header nav"), null);
-        await page.waitForSelector('header a[href="/login"]', { visible: true });
-        const recordLink = await page.$eval('main a[href^="/login"]', link => link.href);
-        assert.equal(new URL(recordLink).searchParams.get("next"), "/app?compose=1#discover");
-      }
-      assert.deepEqual(state.feedReads, publicFeed ? [] : [false]);
+      assert.equal(await page.$("header nav"), null);
+      await page.waitForSelector('header a[href="/login"]', { visible: true });
+      const recordLink = await page.$eval('main a[href^="/login"]', link => link.href);
+      assert.equal(new URL(recordLink).searchParams.get("next"), "/app?compose=1#discover");
+      assert.deepEqual(state.feedReads, []);
+      assert.deepEqual(state.changes, []);
+    } else {
+      await page.waitForSelector("main:not([aria-busy]) #guest-friends-title", { visible: true });
+      assert.equal(await page.$("main article"), null);
+      assert.deepEqual(state.feedReads, []);
       assert.deepEqual(state.changes, []);
     }
     assert.deepEqual(state.unexpected, []);
@@ -260,14 +272,18 @@ export async function checkMemberSafety(page, origin, { member, publicFeed = fal
   }
 }
 
-// /community reads a guest snapshot during SSR. Never connect this runner to a database.
+// The public profile reads a guest snapshot during SSR. Never connect this runner to a database.
 async function servePublicFixture() {
   process.env.DATABASE_URL = "";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   globalThis.moviemoPool = {
     async connect() {
       return {
-        async query(sql) {
+        async query(sql, params) {
+          assert.equal(params[0], author.id);
+          if (sql.includes("SELECT directory.user_id AS id")) {
+            return { rows: [{ ...author, shareRatings: true, shareReviews: true, counts: { ratedCount: 1, reviewCount: 1 } }] };
+          }
           assert.match(sql, /SELECT l\.id, l\.user_id/);
           return { rows: [{ ...record, avatarPath: null }] };
         },
@@ -302,18 +318,24 @@ async function main() {
   let fixture;
   try {
     fixture = await servePublicFixture();
+    const removedPage = await fetch(fixture.origin + "/community", { redirect: "manual", signal: AbortSignal.timeout(12000) });
+    assert.equal(removedPage.status, 404);
+    assert.doesNotMatch(await removedPage.text(), /id="public-records-title"/);
+    console.log("PASS removed community page returns 404");
     for (const width of [1280, 390]) {
       for (const scenario of [
         { member: false, landing: true },
-        { member: false }, { member: true }, { member: false, publicFeed: true }, { member: true, publicFeed: true },
+        { member: true, profileLayout: true },
+        { member: false }, { member: true }, { member: false, publicProfile: true }, { member: true, publicProfile: true },
       ]) {
         const context = await browser.createBrowserContext();
         try {
           const page = await context.newPage();
           await page.setViewport({ width, height: 850, isMobile: width < 500, hasTouch: width < 500 });
           await checkMemberSafety(page, fixture.origin, scenario);
-          const screen = scenario.publicFeed ? "community" : "friends";
-          console.log("PASS", width, scenario.landing ? "landing" : screen, scenario.member ? "member" : "guest");
+          const screen = scenario.publicProfile ? "profile" : "friends";
+          const fixtureName = scenario.landing ? "landing" : screen;
+          console.log("PASS", width, scenario.profileLayout ? "profile layout" : fixtureName, scenario.member ? "member" : "guest");
         } finally {
           await context.close();
         }

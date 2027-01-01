@@ -3,6 +3,7 @@ import { CalendarDays, ChartPie, Compass, LibraryBig, Users } from "lucide-react
 import { isFriendsLocation, navigateToHash, subscribeToLocation } from "@/lib/group-navigation";
 import { readListLocation } from "@/lib/list-navigation";
 import { getActionScrollBehavior } from "@/lib/scroll-behavior";
+import type { MouseEvent } from "react";
 
 export const workspaceViews = [
   { id: "discover", label: defineMessage("발견"), short: defineMessage("발견"), icon: Compass },
@@ -15,6 +16,17 @@ export const workspaceViews = [
 export type View = (typeof workspaceViews)[number]["id"] | "print";
 
 const subviewChange = "moviemo:subview-change";
+
+// 링크 자체는 새 탭에서도 동작한다. 같은 탭에서는 검색어와 시상 부문 필터를 유지한다.
+export function followListLink(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.currentTarget;
+  if (link.getAttribute("href")?.startsWith("#")) return;
+  event.preventDefault();
+  if (link.href === window.location.href) return;
+  window.history.pushState(null, "", link.href);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
 
 export function subscribeWorkspaceUrl(listener: () => void) {
   const unsubscribe = subscribeToLocation(listener);

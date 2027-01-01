@@ -22,7 +22,7 @@
 - **수정** · 페이지 버튼을 누를 때 공개 기록 영역으로 포커스와 스크롤을 한 번 옮긴다. 로딩 중에만 이전 높이를 확보하고 실패하면 바로 해제한다.
 - **확인** · 360px와 390px 화면에서 두 번째 페이지의 첫 기록이 23번에서 13번으로 바뀌었다. 이전 페이지로 돌아가면 1번부터 보인다. 390px에서 재시도 버튼의 상단은 화면 기준 −1,146px에서 264px가 됐다. 로딩 중 120px를 더 내려도 응답 후 위치가 유지됐다.
 
-관련 코드 · [공개 기록](../apps/web/src/components/public/public-community.tsx) · [로딩 레이아웃](../apps/web/src/components/social/friends-tab.module.css)
+관련 코드 · [공개 기록](../apps/web/src/components/public/public-profile-records.tsx) · [로딩 레이아웃](../apps/web/src/components/social/friends-tab.module.css)
 
 ### 3. 그룹 공유 리스트가 중간부터 열리고 뒤로가면 투표 탭으로 이동함
 
@@ -76,6 +76,6 @@ node scripts/quality/ux.mjs --base=http://127.0.0.1:3046
 ~~~
 
 - **기존 검사** · 앱 진입, 탭 전환, 티어표에서 취향으로 이동, 영화 상세와 로그인 창의 Esc 닫기, 포커스 복귀, 빈 화면과 느린 로딩을 다시 검사한다. 메뉴가 교체되는 순간과 새로고침 후 스크롤 복원 중에 클릭이 빗나가지 않도록 검사 시점을 조정했다. 초기 메뉴가 본문 로딩 전에 동작해야 한다는 조건은 유지한다.
-- **새 검사와 확장한 검사** · [티어표 터치](../apps/web/tests/tier-mobile.browser.mjs), [중첩 창 뒤로가기](../scripts/quality/ux.mjs), [공개 기록 전환과 오류](../apps/web/tests/friends-layout.browser.mjs), [그룹 목록 복귀와 재시도](../apps/web/tests/member-directory.browser.mjs), [재관람 리뷰 필터](../apps/web/tests/collection-insights.test.ts)를 확인한다. 그룹 검사는 로컬 전용 `--member-fixture` 옵션에서 실행한다.
+- **새 검사와 확장한 검사** · [티어표 터치](../apps/web/tests/tier-mobile.browser.mjs), [중첩 창 뒤로가기](../scripts/quality/ux.mjs), [공개 기록 전환과 오류](../apps/web/tests/profile-records-layout.browser.mjs), [그룹 목록 복귀와 재시도](../apps/web/tests/member-directory.browser.mjs), [재관람 리뷰 필터](../apps/web/tests/collection-insights.test.ts)를 확인한다. 그룹 검사는 로컬 전용 `--member-fixture` 옵션에서 실행한다.
 - **추가 재현** · 공개 영화 검색과 페이지 버튼은 네 가지 너비에서 확인했다. 프로필과 개인 영화 목록, 그룹은 브라우저에서 가상 회원 응답을 사용했다. 실제 회원의 데이터를 읽거나 저장하지 않았다.
 - **범위** · 로컬 프로덕션 빌드에서 Chrome 데스크톱과 모바일 터치 에뮬레이션으로 점검했다. 실제 iPhone Safari, Android 시스템 뒤로가기 제스처와 운영 계정은 별도 실기기 확인 대상이다.

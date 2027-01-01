@@ -2,22 +2,23 @@
 export function pageRoutes({ movieId = '157336', personId, listId, tierListId } = {}) {
   const loginForm = 'main form:has(button[data-provider="google"]):has(button[data-provider="kakao"]) input[autocomplete="current-password"]';
   const filmResults = 'main article a[href^="/movies/"]';
-  const publicRecords = '.public-community:not(:has([role="alert"], [role="status"])) #public-records-title';
+  const publicRecords = '.public-profile-records:not(:has([role="alert"], [role="status"])) #public-records-title';
   const guestCatalog = 'section[aria-labelledby="discover-title"] article button';
   const guestTabs = [
     ['diary', '달력에 남은'],
     ['collection', '나의 영화', 'main input[aria-label="영화 기록 검색"]'],
-    ['friends', '함께 보는 영화 기록', publicRecords],
+    ['friends', '친구들', 'main:not([aria-busy]) #guest-friends-title'],
     ['print', 'Print it.', 'main input[aria-label="프린트 제목"]'],
   ];
   return [
     { id: 'landing', path: '/', selector: 'main [aria-label="영화 기록 미리보기"]' },
     { id: 'films', path: '/films', selector: filmResults },
+    { id: 'director', template: '/directors/[id]', path: '/directors/christopher-nolan', selector: filmResults },
+    { id: 'award', template: '/awards/[id]', path: '/awards/oscars', selector: filmResults },
     { id: 'films-page-2', template: '/films', path: '/films?page=2', selector: filmResults },
     { id: 'film-search', template: '/films', path: '/films?query=인터스텔라', selector: filmResults, noindex: true },
     { id: 'movie', template: '/movies/[id]', path: '/movies/' + encodeURIComponent(movieId), selector: 'main article dl' },
-    { id: 'community', path: '/community', selector: publicRecords },
-    { id: 'person', template: '/people/[id]', path: personId && '/people/' + encodeURIComponent(personId), fixture: '--person-id', selector: publicRecords, heading: '의 장면' },
+    { id: 'person', template: '/people/[id]', path: personId && '/people/' + encodeURIComponent(personId), fixture: '--person-id', selector: publicRecords, heading: '님의 기록' },
     { id: 'shared-list', template: '/lists/[id]', path: listId && '/lists/' + encodeURIComponent(listId), fixture: '--list-id', selector: 'main h1', noindex: true },
     {
       id: 'shared-tier-list',

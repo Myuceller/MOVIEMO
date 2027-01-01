@@ -10,7 +10,7 @@ import { checkGuestSettingsLayout, checkLoginFeedback } from '../../apps/web/tes
 import { checkDiscoveryEntry, checkTabCodeLoading, checkTastePreview } from '../../apps/web/tests/discovery-entry.browser.mjs';
 import { checkLanguageLoading } from '../../apps/web/tests/language-loading.browser.mjs';
 import { checkListDiscovery, checkListLoginResume, checkMemberListDiscovery, checkWithdrawnList } from '../../apps/web/tests/list-discovery.browser.mjs';
-import { checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
+import { checkGuestGlobalSearch, checkMovieSearchRequests } from '../../apps/web/tests/movie-search.browser.mjs';
 import { checkMemberMovie } from '../../apps/web/tests/member-movie.browser.mjs';
 import { checkEntryFonts } from '../../apps/web/tests/entry-fonts.browser.mjs';
 import { checkThemeEntry } from '../../apps/web/tests/theme-entry.browser.mjs';
@@ -376,6 +376,7 @@ try {
       ['Load English translations only for English visits and language switches', page => checkLanguageLoading(page, base)],
       ['Start each catalog page at the discovery heading', checkCatalogPagingFromTop],
       ['Request only the new search when leaving page two', page => checkMovieSearchRequests(page, base)],
+      ['Guest global search and public profile navigation', page => checkGuestGlobalSearch(page, base)],
       ['First movie open, login gate and focus on dismissal', checkMovieLoginAndFocus],
       ['Back through login and movie before changing tabs', checkDialogBack],
       ['Dismiss a direct movie link and reload without reopening it', checkMovieLinkDismissal],
@@ -385,14 +386,14 @@ try {
       ...(device === 'mobile' ? [['Edit ranks, keep search filters and drag a poster while scrolling', page => checkTierMobile(page, base)]] : []),
       ['Visible menu names and skip to current content', checkMenuAndSkipLink],
       ['Guest recommendation prompt opens sign-in', checkGuestRecommendations],
-      ['Theme heading and notice before hydration', page => checkThemeEntry(page, base)],
+      ['Theme heading before and after hydration', page => checkThemeEntry(page, base)],
       ['Landing and document layout during font loading', page => checkEntryFonts(page, base)],
       ['Responsive discovery artwork before hydration', page => checkDiscoveryEntry(page, base)],
       ['Head tap, sample card entrance and reduced motion', page => checkTastePreview(page, base)],
       ['Load the active tab code once and defer the character until discovery', page => checkTabCodeLoading(page, base)],
-      ['Show the collection notice before fonts and keep the search usable', page => checkCollectionEntry(page, base)],
+      ['Keep the collection stable while loading fonts and check search', page => checkCollectionEntry(page, base)],
       ['Guest settings during session and poster loading', page => checkGuestSettingsLayout(page, base)],
-      ['Guest friends during loading, failure, retry and results', page => checkGuestFriendsLayout(page, base)],
+      ['Guest friends and group login destinations without public records', page => checkGuestFriendsLayout(page, base)],
       ['Print and collection while their editors load', page => checkArchiveLayout(page, base)],
       ['Stable record action during provider lookup', page => checkMovieProvidersLayout(page, base)],
     ]) {

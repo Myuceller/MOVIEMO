@@ -60,7 +60,7 @@ function waitForDiscoveryPaint(signal: AbortSignal) {
 }
 
 function isDiscoveryVisible() {
-  return !document.hidden && (!location.hash || location.hash === "#discover");
+  return !document.hidden && location.pathname === "/app" && (!location.hash || location.hash === "#discover");
 }
 
 function loadWorkspaceCode() {
@@ -87,11 +87,11 @@ function preloadPaintedDiscovery() {
 
 const initialDiscovery = preloadPaintedDiscovery();
 
-export function MoviemoApp() {
-  const [canCheckSession, setCanCheckSession] = useState(!hasSavedSession);
+export function MoviemoApp({ initialWorkspace }: { initialWorkspace?: WorkspaceModule }) {
+  const [canCheckSession, setCanCheckSession] = useState(!!initialWorkspace || !hasSavedSession);
   const session = useSupabaseUser({ deferGuestAuth: true, enabled: canCheckSession });
   const isMember = !!session.user;
-  const [workspace, setWorkspace] = useState<WorkspaceModule | null>(null);
+  const [workspace, setWorkspace] = useState<WorkspaceModule | null>(initialWorkspace ?? null);
   const [memberModule, setMemberModule] = useState<MemberModule | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
 
@@ -108,6 +108,7 @@ export function MoviemoApp() {
   }, [isMember]);
 
   useEffect(() => {
+    if (initialWorkspace) return;
     const controller = new AbortController();
 
     async function prepareWorkspace() {
@@ -128,7 +129,7 @@ export function MoviemoApp() {
 
     void prepareWorkspace().catch(setLoadError);
     return () => controller.abort();
-  }, []);
+  }, [initialWorkspace]);
 
   useEffect(() => {
     // Here the fragment selects a workspace view. Skip to its main landmark
@@ -149,7 +150,7 @@ export function MoviemoApp() {
 
   if (session.pendingSignup) return <SignupCompletion key={session.pendingSignup.session.user.id} {...session.pendingSignup} />;
   if (loadError) throw loadError;
-  if (session.loading) return <WorkspaceLoading isMember={hasSavedSession} />;
+  if (session.loading && !initialWorkspace) return <WorkspaceLoading isMember={hasSavedSession} />;
   if (!session.user) {
     if (!workspace) return <WorkspaceLoading isMember={false} />;
     return <workspace.Workspace entryTab={workspace.entryTab} />;

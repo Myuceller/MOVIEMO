@@ -16,7 +16,7 @@
 .printSummary { composes:printSummary from "./workspace-shell.module.css"; }
 .printStage { composes:printStage from "./workspace-shell.module.css"; }
 .machineCaption { composes:machineCaption from "./workspace-shell.module.css"; }
-.guestNotice { composes:guestNotice from "./workspace-shell.module.css"; }
+.recordLogin { margin:0; padding:16px 24px; background:light-dark(#f0eee9, #28282d); color:light-dark(#4e493f, #c8c8d0); text-align:center; font-size:14px; line-height:1.8; }
 
 :global(body):has(.app) { font-family:"Moviemo Workspace","Moviemo Sans",Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
 .liveDot { width:6px; height:6px; background:var(--accent); border-radius:50%; display:inline-block; }
