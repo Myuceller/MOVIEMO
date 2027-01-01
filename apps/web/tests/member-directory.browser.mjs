@@ -31,7 +31,11 @@ const sharedList = {
 };
 
 function directory(tab) {
-  const names = { friends: ["예시 친구"], incoming: ["첫 요청", "둘째 요청"], outgoing: [] };
+  const names = {
+    friends: ["예시 친구", ...Array.from({ length: 9 }, (_, index) => `친구 ${index + 2}`)],
+    incoming: ["첫 요청", "둘째 요청"],
+    outgoing: ["보낸 상대"],
+  };
   const users = names[tab].map((displayName, index) => ({
     id: `fixture-${tab}-${index}`, displayName, avatarUrl: null, friendship: tab, canViewCollection: true,
   }));
@@ -196,17 +200,40 @@ export async function checkDelayedMemberDirectory(page, base) {
   }, { origin, storageKey, token, user });
   try {
     await page.goto(origin + "/app#friends", { waitUntil: "domcontentloaded" });
-    // Wait for the directory's deadline to expose the friend before releasing the summary.
+    // 요청 수와 그룹 초대가 늦게 도착해도 친구를 먼저 표시한다.
     const friendTop = () => readTop(page, "main article strong", "예시 친구");
     const before = await friendTop();
     summary.resolve();
     const notice = 'main a[href="#friends/groups"]';
     await page.waitForSelector(notice, { visible: true });
     const notified = await friendTop();
+    assert.ok(Math.abs(notified - before) <= 1, "Late requests moved the friend");
+
+    const received = await page.waitForSelector('main ::-p-aria([role="button"][name="받은 요청 2"])');
+    const sent = await page.waitForSelector('main ::-p-aria([role="button"][name="보낸 요청 1"])');
+    for (const button of [received, sent]) {
+      const reachable = await button.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return rect.height >= 44 && rect.bottom <= innerHeight && element.contains(target);
+      });
+      assert.ok(reachable, "친구가 10명이어도 첫 화면에서 요청 버튼을 누를 수 있어야 합니다.");
+    }
+    await sent.click();
+    await readTop(page, "main article strong", "보낸 상대");
+    await page.waitForSelector('main ::-p-aria([role="button"][name="요청 취소"])', { visible: true });
+    await received.click();
+    assert.equal(await sent.evaluate(button => button.ariaExpanded), "false");
+    await page.waitForSelector('main [aria-label="받은 요청"][aria-busy="true"]', { visible: true });
+    const pendingRequests = await friendTop();
     incoming.resolve();
     await readTop(page, "main article strong", "둘째 요청");
     const loaded = await friendTop();
-    assert.ok(Math.max(Math.abs(notified - before), Math.abs(loaded - before)) <= 1, "Late requests moved the friend");
+    assert.ok(Math.abs(loaded - pendingRequests) <= 1, "Loading received requests moved the friend");
+    await received.click();
+    assert.ok(Math.abs(await friendTop() - before) <= 1, "Closing requests restores the friend list");
+    await received.click();
+    await readTop(page, "main article strong", "첫 요청");
     await checkAccept(page, "첫 요청", "/api/social", "PUT", { userId: "fixture-incoming-0" });
     await page.click(notice);
     const createTop = () => readTop(page, 'main [aria-label="내 그룹"] button', "＋ 새 그룹");
@@ -270,7 +297,7 @@ export async function checkDelayedMemberDirectory(page, base) {
     await page.click("main [data-collapsed] > button:first-child");
     await friendTop();
     assert.equal(new URL(page.url()).hash, "#friends");
-    return { friendTop: [before, notified, loaded], createGroupTop: [pending, ready], footerTop };
+    return { friendTop: [before, notified], expandedTop: [pendingRequests, loaded], createGroupTop: [pending, ready], footerTop };
   } finally {
     directoryModule?.resolve();
     friendsResponse?.resolve();

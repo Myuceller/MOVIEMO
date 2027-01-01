@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useI18n } from "@moviemo/i18n/client";
 import { describeSharedCounts } from "@moviemo/domain/social-taste";
 import { useRef, useState, type ReactNode } from "react";
@@ -52,8 +53,9 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
               <strong>{person.displayName}</strong>
               <small>{person.canViewCollection ? describeSharedCounts(person, t) : t("비공개 컬렉션")}</small>
             </span>
+            {people.tab === "friends" && <ChevronRight size={18} aria-hidden="true" />}
           </button>
-          <FriendshipActions userId={userId} person={person} />
+          {people.tab !== "friends" && <FriendshipActions userId={userId} person={person} />}
         </article>)}
       </div>
       {!list.data.users.length && <div className={styles.empty}>{emptyContent}</div>}

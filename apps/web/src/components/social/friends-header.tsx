@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { SlidingGroup } from "@/components/ui/sliding-group";
@@ -18,10 +19,11 @@ const menuItems: { id: FriendsMenu; label: string }[] = [
 interface FriendsHeaderProps {
   selectedMenu: FriendsMenu;
   incomingRequests?: number;
+  invitationNotice?: ReactNode;
   onSelect?: (menu: FriendsMenu) => void;
 }
 
-export function FriendsHeader({ selectedMenu, incomingRequests = 0, onSelect }: FriendsHeaderProps) {
+export function FriendsHeader({ selectedMenu, incomingRequests = 0, invitationNotice, onSelect }: FriendsHeaderProps) {
   const { t } = useI18n();
   const gear = <Settings size={20} aria-hidden="true" />;
 
@@ -29,6 +31,7 @@ export function FriendsHeader({ selectedMenu, incomingRequests = 0, onSelect }: 
     <>
       <div className={styles.titleRow}>
         <h1>{t("친구")}</h1>
+        {invitationNotice}
         {onSelect ? (
           <Link href="/settings" className={styles.gear} aria-label={t("프로필 설정")}>{gear}</Link>
         ) : (
