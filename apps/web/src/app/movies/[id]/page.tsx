@@ -6,10 +6,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { BackIcon } from "@/components/ui/back-icon";
 import { serializeJsonLd } from "@/lib/public-metadata";
-import { getMovie } from "@/server/movies/service";
+import { getPublicMovie } from "@/server/movies/public-movie";
 import { parseMovieId } from "@/server/movies/validation";
 import { ApiError } from "@/server/http/errors";
 import { BackLink } from "@/components/layout/back-link";
+import { MovieLinks } from "@/components/public/movie-links";
 import { PublicLayout } from "@/components/public/public-layout";
 import { MovieWatchAvailability } from "@/components/movies/movie-watch-availability";
 import { buildMovieMetadata, buildMovieStructuredData } from "./movie-metadata";
@@ -17,17 +18,17 @@ import styles from "@/components/public/public.module.css";
 type Props = { params: Promise<{ id: string }> };
 const read = cache(async (id: string) => {
   const { locale } = await getServerI18n();
-  try { return await getMovie(parseMovieId(id), locale); }
+  try { return await getPublicMovie(parseMovieId(id), locale); }
   catch (error) { if (error instanceof ApiError && [400, 404].includes(error.status)) notFound(); throw error; }
 });
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const movie = await read((await params).id);
+  const { movie } = await read((await params).id);
   const { locale } = await getServerI18n();
   return buildMovieMetadata(movie, locale);
 }
 export default async function MoviePage({ params }: Props) {
   const { locale, t } = await getServerI18n();
-  const movie = await read((await params).id);
+  const { movie, relatedMovies } = await read((await params).id);
   return <PublicLayout><main id="main" className={styles.page}>
     <script
       type="application/ld+json"
@@ -59,5 +60,9 @@ export default async function MoviePage({ params }: Props) {
       </div>
       {/* 시청처 수와 요금 표시 여부에 따라 결과 높이가 달라져도 기록 버튼은 움직이지 않는다. */}
       <MovieWatchAvailability movieId={movie.id} title={movie.title} />
-    </div></article></main></PublicLayout>;
+    </div></article>
+    {relatedMovies.length > 0 && (
+      <MovieLinks heading={t("함께 볼 만한 영화")} movies={relatedMovies} />
+    )}
+  </main></PublicLayout>;
 }
