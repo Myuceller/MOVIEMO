@@ -3346,5 +3346,15 @@
   "현재 전체 프로필": "Current profiles",
   "확인 및 적용": "Confirm",
   "획득한 도전과제": "Achievements earned",
-  "희귀한 순": "Rarest first"
+  "희귀한 순": "Rarest first",
+  "획득 및 장착 현황": "Holders and usage",
+  "날짜": "Date",
+  "일별 상세": "Daily breakdown",
+  "CSV 저장": "Save CSV",
+  "직전 기간 {count}": "Previous period: {count}",
+  "신고 대기": "Pending reports",
+  "게스트 {count}명": "{count} guests",
+  "직전 {days}일 대비 증감": "Change vs. previous {days} days",
+  "보유자 없음": "No holders",
+  "칭호 상태": "Title status"
 }

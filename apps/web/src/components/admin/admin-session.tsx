@@ -10,16 +10,15 @@ import {
   ChevronRight,
   LayoutDashboard,
   RefreshCw,
-  ShieldCheck,
   Trophy,
   UsersRound,
 } from "lucide-react";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { loginHref } from "@/lib/supabase/auth-return-path";
-import type { Period } from "@/types/admin";
+import type { Period, UserFilter } from "@/types/admin";
 import { AdminContext } from "./admin-data";
 import { OverviewPanel } from "./overview";
-import { Directory, UserDialog } from "./directory";
+import { Directory, UserDialog, parseUserFilter } from "./directory";
 import { Titles } from "./titles";
 import s from "./admin.module.css";
 
@@ -84,6 +83,7 @@ export function AdminSession() {
 function Workspace({ userId }: { userId: string }) {
   const { t } = useI18n();
   const [panel, setPanel] = useState<Panel>("dashboard");
+  const [userFilter, setUserFilter] = useState<UserFilter>("all");
   const [period, setPeriod] = useState<Period>(30);
   const [revision, setRevision] = useState(0);
   const [access, setAccess] = useState<"pending" | "allowed" | "denied">("pending");
@@ -95,7 +95,9 @@ function Workspace({ userId }: { userId: string }) {
 
   useEffect(() => {
     function navigate() {
-      const current = panels.find((item) => "#" + item.id === location.hash);
+      const [destination, filter] = location.hash.slice(1).split("/");
+      const current = panels.find((item) => item.id === destination);
+      setUserFilter(parseUserFilter(filter));
       setPanel(current?.id ?? "dashboard");
       setSelected("");
       window.scrollTo(0, 0);
@@ -137,18 +139,17 @@ function Workspace({ userId }: { userId: string }) {
           </Link>
         </aside>
         <main id="main" className={s.main}>
-          <header className={s.top}>
-            <span>
-              <ShieldCheck size={17} /> {t("운영 관리")} <ChevronRight size={14} />{" "}
-              <strong>{t(title)}</strong>
-            </span>
-            <button onClick={refresh}>
-              <RefreshCw size={15} /> {t("새로고침")}
-            </button>
-          </header>
           <div className={s.body}>
             <div className={s.heading}>
               <h1>{t(title)}</h1>
+              <button
+                className={s.refresh}
+                onClick={refresh}
+                aria-label={t("새로고침")}
+                title={t("새로고침")}
+              >
+                <RefreshCw size={16} />
+              </button>
               {panel !== "users" && (
                 <div className={s.segment} role="group" aria-label={t("집계 기간")}>
                   {periods.map((days) => (
@@ -159,8 +160,13 @@ function Workspace({ userId }: { userId: string }) {
                 </div>
               )}
             </div>
-            {panel === "users" && <Directory onSelect={setSelected} />}
-            {panel === "achievements" && <Titles period={period} />}
+            {panel === "users" && (
+              <Directory
+                onSelect={setSelected}
+                routeFilter={{ value: userFilter, onChange: setUserFilter }}
+              />
+            )}
+            {panel === "achievements" && <Titles period={period} onSelect={setSelected} />}
             {(panel === "dashboard" || panel === "statistics") && (
               <OverviewPanel period={period} stats={panel === "statistics"} onSelect={setSelected} />
             )}

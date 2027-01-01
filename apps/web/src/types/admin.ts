@@ -1,6 +1,12 @@
 export type Period = 7 | 30 | 90;
 export type UserFilter = "all" | "members" | "guests" | "empty" | "restricted" | "reported";
 export type UserOrder = "newest" | "records" | "recent";
+export interface AchievementAudience {
+  id: string;
+  mode: "holders" | "equipped" | "recent";
+  period: Period;
+}
+
 export const pageSize = 12;
 
 export interface ProfileRow {
@@ -44,6 +50,9 @@ export interface Ranking {
 export interface Overview {
   profiles: number;
   guests: number;
+  reported: number;
+  restricted: number;
+  previous: Pick<Day, "joined" | "records" | "writers" | "reviews"> & { average: number | null };
   writers: number;
   rated: number;
   average: number | null;

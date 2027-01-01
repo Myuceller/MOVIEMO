@@ -76,6 +76,9 @@ test("관리자 전용 조회와 신고 단위 제한을 격리된 DB에서 검�
   const data = await response.json();
   assert.equal(data.profiles, 2);
   assert.equal(data.guests, 1);
+  assert.equal(data.reported, 1);
+  assert.equal(data.restricted, 0);
+  assert.deepEqual(data.previous, { average: 2, joined: 0, records: 1, writers: 1, reviews: 0 });
   assert.equal(data.writers, 1);
   assert.equal(data.days.length, 7);
   assert.equal(data.days.at(-1).records, 2);
@@ -100,6 +103,31 @@ test("관리자 전용 조회와 신고 단위 제한을 격리된 DB에서 검�
   assert.equal(stats.titles.find((row: { id: string }) => row.id === "first-seat").equipped, 2);
   assert.equal(stats.titles.find((row: { id: string }) => row.id === "first-seat").holders, 2);
 
+  // 한국 날짜 경계 양쪽에 획득 이력을 배치해 집계와 명단을 대조한다.
+  await db.exec(`
+    INSERT INTO moviemo.user_achievements(user_id, title_id, unlocked_at)
+    VALUES ('${guest}', 'horror-10', ((now() AT TIME ZONE 'Asia/Seoul')::date - 6)::timestamp AT TIME ZONE 'Asia/Seoul'),
+           ('${member}', 'horror-10', ((now() AT TIME ZONE 'Asia/Seoul')::date - 6)::timestamp AT TIME ZONE 'Asia/Seoul' - interval '1 second');
+    UPDATE moviemo.profiles SET equipped_title = 'horror-10' WHERE user_id = '${member}';
+  `);
+  const audience = { id: "horror-10", mode: "holders", period: 7 };
+  const directory = { ...users, filter: "all", search: "", audience };
+  const titleData = await (await call({ view: "titles", period: 7 })).json();
+  const title = titleData.titles.find((row: { id: string }) => row.id === audience.id);
+  assert.deepEqual(title, { id: "horror-10", holders: 2, equipped: 1, recent: 1 });
+  assert.equal((await (await call(directory)).json()).total, 2);
+  for (const [mode, expectedId] of [
+    ["recent", guest],
+    ["equipped", member],
+  ]) {
+    const results = await (await call({ ...directory, audience: { ...audience, mode } })).json();
+    assert.equal(results.total, 1);
+    assert.equal(results.items[0].id, expectedId);
+  }
+  assert.equal((await (await call({ ...directory, filter: "guests", search: "회원" })).json()).total, 0);
+  assert.equal((await call({ ...directory, audience: { ...audience, id: "unknown" } })).status, 400);
+  assert.equal((await call(directory, member)).status, 403);
+
   const decision = { userId: guest, caseId: report, action: "restrict", confirmed: true };
   assert.equal((await call(decision, member, "PATCH")).status, 403);
   assert.equal((await call({ ...decision, userId: admin }, admin, "PATCH")).status, 403);
@@ -108,6 +136,9 @@ test("관리자 전용 조회와 신고 단위 제한을 격리된 DB에서 검�
   assert.equal((await call({ ...decision, confirmed: false }, admin, "PATCH")).status, 400);
   assert.equal((await call(decision, admin, "PATCH")).status, 200);
   assert.equal((await call(decision, admin, "PATCH")).status, 409);
+  const afterDecision = await (await call(overview)).json();
+  assert.equal(afterDecision.reported, 0);
+  assert.equal(afterDecision.restricted, 1);
   assert.equal((await (await call({ ...users, filter: "restricted" })).json()).total, 1);
   assert.equal((await call({ ...decision, action: "restore" }, admin, "PATCH")).status, 200);
   assert.equal((await (await call({ ...users, filter: "restricted" })).json()).total, 0);

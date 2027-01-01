@@ -1,3 +1,4 @@
+import { isAchievementId } from "@/lib/achievements";
 import { z } from "zod";
 import { requireAdmin, isOperator } from "@/server/admin/access";
 import { listUsers, userDetail } from "@/server/admin/queries";
@@ -19,6 +20,13 @@ const querySchema = z.discriminatedUnion("view", [
     search: z.string().trim().max(80),
     filter: z.enum(["all", "members", "guests", "empty", "restricted", "reported"]),
     order: z.enum(["newest", "records", "recent"]),
+    audience: z
+      .strictObject({
+        id: z.string().refine(isAchievementId),
+        mode: z.enum(["holders", "equipped", "recent"]),
+        period,
+      })
+      .optional(),
     page: z.number().int().min(1).max(1000000),
   }),
 ]);

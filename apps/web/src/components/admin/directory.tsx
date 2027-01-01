@@ -3,7 +3,14 @@ import { defineMessage } from "@moviemo/i18n";
 import { useContext, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { findAchievement } from "@/lib/achievements";
-import { pageSize, type UserDetail, type UserFilter, type UserOrder, type Users } from "@/types/admin";
+import {
+  pageSize,
+  type AchievementAudience,
+  type UserDetail,
+  type UserFilter,
+  type UserOrder,
+  type Users,
+} from "@/types/admin";
 import { AdminContext, adminRequest, count, dateLabel, isDenied, useAdminQuery } from "./admin-data";
 import { Identity, Loading } from "./shared";
 import s from "./admin.module.css";
@@ -29,17 +36,45 @@ const targets: Record<string, string> = {
   group_post: defineMessage("그룹 글"),
 };
 
-export function Directory({ onSelect }: { onSelect: (id: string) => void }) {
+export function parseUserFilter(value: string | undefined): UserFilter {
+  return value && Object.hasOwn(filters, value) ? (value as UserFilter) : "all";
+}
+
+interface DirectoryProps {
+  onSelect: (id: string) => void;
+  routeFilter?: { value: UserFilter; onChange: (filter: UserFilter) => void };
+  audience?: AchievementAudience;
+}
+
+export function Directory({ onSelect, routeFilter, audience }: DirectoryProps) {
   const { t } = useI18n();
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<UserFilter>("all");
+  const [localFilter, setLocalFilter] = useState<UserFilter>("all");
+  const filter = routeFilter?.value ?? localFilter;
   const [order, setOrder] = useState<UserOrder>("newest");
   const [page, setPage] = useState(1);
-  const { data, error } = useAdminQuery<Users>({ view: "users", search, filter, order, page });
+  const { data, error } = useAdminQuery<Users>({ view: "users", search, filter, order, page, audience });
+  function changeFilter(value: UserFilter) {
+    setPage(1);
+    if (!routeFilter) {
+      setLocalFilter(value);
+    } else {
+      routeFilter.onChange(value);
+      const hash = value === "all" ? "#users" : "#users/" + value;
+      window.history.replaceState(window.history.state, "", hash);
+    }
+  }
+  function resetSearch() {
+    setText("");
+    setSearch("");
+    setOrder("newest");
+    changeFilter("all");
+  }
+
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
   return (
-    <section className={s.card}>
+    <section className={audience ? undefined : s.card}>
       <form
         className={s.toolbar}
         onSubmit={(event) => {
@@ -70,10 +105,7 @@ export function Directory({ onSelect }: { onSelect: (id: string) => void }) {
         <select
           aria-label={t("유저 유형 및 상태")}
           value={filter}
-          onChange={(event) => {
-            setFilter(event.target.value as UserFilter);
-            setPage(1);
-          }}
+          onChange={(event) => changeFilter(parseUserFilter(event.target.value))}
         >
           {Object.entries(filters).map(([key, label]) => (
             <option key={key} value={key}>
@@ -93,6 +125,14 @@ export function Directory({ onSelect }: { onSelect: (id: string) => void }) {
           <option value="records">{t("기록 많은 순")}</option>
           <option value="recent">{t("최근 기록순")}</option>
         </select>
+        <button
+          type="button"
+          onClick={resetSearch}
+          className={s.reset}
+          disabled={!text && !search && filter === "all" && order === "newest" && page === 1}
+        >
+          {t("초기화")}
+        </button>
       </form>
       {!data ? (
         <Loading error={error} />

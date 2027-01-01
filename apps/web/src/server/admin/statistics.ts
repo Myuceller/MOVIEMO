@@ -2,10 +2,10 @@ import "server-only";
 import { achievements } from "@/lib/achievements";
 import type { DatabaseClient } from "@/server/db/pool";
 import type { Overview, Period, TitleStats } from "@/types/admin";
-import { profiles } from "./queries";
+import { profiles, periodStart } from "./queries";
 
 const calendar = `SELECT (now() AT TIME ZONE 'Asia/Seoul')::date AS today`;
-const intervalStart = `((today - ($1::int - 1))::timestamp AT TIME ZONE 'Asia/Seoul')`;
+const intervalStart = periodStart("$1");
 
 // 기록 작성일과 영화 관람일은 다르다. 재관람은 매 회차를 집계한다.
 export async function overview(client: DatabaseClient, period: Period): Promise<Overview> {
@@ -13,14 +13,19 @@ export async function overview(client: DatabaseClient, period: Period): Promise<
     `
     WITH clock AS (${calendar}), accounts AS (${profiles}),
     dates AS (SELECT today - n AS day FROM clock, generate_series(0,$1::int - 1) n),
-    logs AS (
+    previous_logs AS (
+      SELECT user_id, rating_tenths, btrim(review, E' \\t\\n\\r') <> '' reviewed
+      FROM moviemo.viewing_logs JOIN accounts USING(user_id)
+      WHERE viewing_logs.created_at >= ${intervalStart} - ($1::int * interval '24 hours')
+        AND viewing_logs.created_at < ${intervalStart}
+    ), logs AS (
       SELECT l.user_id, l.movie_id, l.rating_tenths, btrim(l.review, E' \\t\\n\\r') <> '' reviewed,
         (l.created_at AT TIME ZONE 'Asia/Seoul')::date AS day
-      FROM moviemo.viewing_logs l JOIN accounts a USING(user_id) CROSS JOIN clock
+      FROM moviemo.viewing_logs l JOIN accounts a USING(user_id)
       WHERE l.created_at >= ${intervalStart} AND l.created_at <= now()
     ), joined AS (
       SELECT (created_at AT TIME ZONE 'Asia/Seoul')::date AS day, count(*) total
-      FROM accounts CROSS JOIN clock WHERE created_at >= ${intervalStart} AND created_at <= now() GROUP BY 1
+      FROM accounts WHERE created_at >= ${intervalStart} AND created_at <= now() GROUP BY 1
     ), daily AS (
       SELECT day, count(*) records, count(DISTINCT user_id) writers, count(*) FILTER (WHERE reviewed) reviews
       FROM logs GROUP BY day
@@ -39,6 +44,18 @@ export async function overview(client: DatabaseClient, period: Period): Promise<
       FROM logs WHERE rating_tenths IS NOT NULL GROUP BY rating_tenths ORDER BY rating_tenths DESC
     )
     SELECT (SELECT count(*)::int FROM accounts) profiles,
+      (SELECT count(*)::int FROM accounts a WHERE EXISTS (
+        SELECT 1 FROM moviemo.member_reports r WHERE r.target_user_id = a.user_id AND r.status = 'pending'
+      )) reported,
+      (SELECT count(*)::int FROM accounts a WHERE EXISTS (
+        SELECT 1 FROM moviemo.contribution_restrictions r WHERE r.user_id = a.user_id AND r.expires_at > now()
+      )) restricted,
+      (SELECT json_build_object(
+        'average', round(avg(rating_tenths) / 10, 2),
+        'records', count(*), 'writers', count(DISTINCT user_id), 'reviews', count(*) FILTER (WHERE reviewed),
+        'joined', (SELECT count(*) FROM accounts
+          WHERE created_at >= ${intervalStart} - ($1::int * interval '24 hours') AND created_at < ${intervalStart})
+      ) FROM previous_logs) previous,
       coalesce((SELECT json_agg(latest) FROM (
         SELECT user_id id, display_name name, guest, created_at joined
         FROM accounts ORDER BY created_at DESC, user_id LIMIT 5
@@ -60,9 +77,9 @@ export async function overview(client: DatabaseClient, period: Period): Promise<
 export async function titleStats(client: DatabaseClient, period: Period): Promise<TitleStats> {
   const { rows } = await client.query<TitleStats>(
     `
-    WITH clock AS (${calendar}), accounts AS (${profiles}), unlocked AS (
+    WITH accounts AS (${profiles}), unlocked AS (
       SELECT title_id, count(*) holders, count(*) FILTER (WHERE unlocked_at >= ${intervalStart} AND unlocked_at <= now()) recent
-      FROM moviemo.user_achievements JOIN accounts USING(user_id) CROSS JOIN clock GROUP BY title_id
+      FROM moviemo.user_achievements JOIN accounts USING(user_id) GROUP BY title_id
     ), worn AS (SELECT equipped_title, count(*) equipped FROM accounts GROUP BY equipped_title)
     SELECT (SELECT count(*)::int FROM accounts) profiles,
       json_agg(json_build_object('id', id, 'holders', coalesce(holders,0), 'equipped', coalesce(equipped,0),
