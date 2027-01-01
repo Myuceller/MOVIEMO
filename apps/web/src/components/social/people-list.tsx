@@ -41,6 +41,11 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
     listTop.current?.scrollIntoView({ block: "start", behavior: getActionScrollBehavior() });
   }
 
+  function describePerson(person: SocialList["users"][number]) {
+    if (people.tab === "discover" && person.friendship === "outgoing") return t("요청 보냄");
+    return person.canViewCollection ? describeSharedCounts(person, t) : t("비공개 컬렉션");
+  }
+
   return <div ref={listTop} className={styles.results} tabIndex={-1}>
     {list.error && <div className={styles.error} role="alert">{list.error} <button type="button" onClick={retry}>{t("다시 시도")}</button></div>}
     {list.loading && <PeopleSkeletons tab={people.tab} count={loadingCount} />}
@@ -51,11 +56,11 @@ export function PeopleList({ userId, people, loadingCount, emptyContent, onOpenP
             <UserAvatar userId={person.id} name={person.displayName} imageUrl={person.avatarUrl} titleId={person.equippedTitle} />
             <span>
               <strong>{person.displayName}</strong>
-              <small>{person.canViewCollection ? describeSharedCounts(person, t) : t("비공개 컬렉션")}</small>
+              <small aria-live="polite">{describePerson(person)}</small>
             </span>
             {people.tab === "friends" && <ChevronRight size={18} aria-hidden="true" />}
           </button>
-          {people.tab !== "friends" && <FriendshipActions userId={userId} person={person} />}
+          {people.tab !== "friends" && <FriendshipActions userId={userId} person={person} showSentStatus={false} />}
         </article>)}
       </div>
       {!list.data.users.length && <div className={styles.empty}>{emptyContent}</div>}

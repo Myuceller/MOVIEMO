@@ -3,7 +3,7 @@
 import { useI18n } from "@moviemo/i18n/client";
 import { useRef, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
-import { RequestButtons, type RequestTab } from "./request-buttons";
+import { DirectoryTabs, type DirectoryTab } from "./directory-tabs";
 import { PeopleList, usePeoplePage } from "./people-list";
 import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
@@ -26,16 +26,16 @@ export function FriendsDirectory({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState({ query: "", attempt: 0 });
-  const [expanded, setExpanded] = useState<RequestTab | null>(null);
+  const [selectedTab, setSelectedTab] = useState<DirectoryTab>("friends");
+  const friends = usePeoplePage(userId, "friends");
+  const friendPage = friends.list.data;
+  // 페이지가 더 있으면 첫 페이지 인원을 전체 친구 수로 표시하지 않는다.
+  const friendCount = friendPage && friends.page === 1 && !friendPage.hasNext ? friendPage.users.length : undefined;
   const sent = usePeoplePage(userId, "outgoing");
   const sentPage = sent.list.data;
-  const sentCount = sentPage && sent.page === 1
+  const sentCount = sentPage && sent.page === 1 && sentPage.users.length > 0
     ? `${sentPage.users.length}${sentPage.hasNext ? "+" : ""}`
     : undefined;
-
-  function toggleRequests(tab: RequestTab) {
-    setExpanded(current => current === tab ? null : tab);
-  }
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -44,7 +44,6 @@ export function FriendsDirectory({
       searchInputRef.current?.focus();
       return;
     }
-    setExpanded(null);
     setSearch(previous => ({ query, attempt: previous.attempt + 1 }));
   }
 
@@ -57,32 +56,11 @@ export function FriendsDirectory({
     <div className={styles.toolbar}>
       <form className={styles.search} role="search" onSubmit={submitSearch}>
         <Search size={18} aria-hidden="true" />
-        <input ref={searchInputRef} aria-label={t("공개 닉네임 검색")} placeholder={t("닉네임으로 친구 찾기")} maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} />
+        <input ref={searchInputRef} aria-label={t("공개 닉네임 검색")} placeholder={t("닉네임 검색")} maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} />
         <button type="submit">{t("검색")}</button>
       </form>
-      {!search.query && (
-        <RequestButtons
-          incomingCount={isSummaryPending ? undefined : incomingRequests}
-          outgoingCount={sentCount}
-          expanded={expanded}
-          onToggle={toggleRequests}
-        />
-      )}
+      <VisibilityLine userId={userId} />
     </div>
-    {expanded === "incoming" && (
-      <IncomingRequests userId={userId} requestCount={incomingRequests} onOpenProfile={onOpenProfile} />
-    )}
-    {expanded === "outgoing" && (
-      <section className={styles.requestList} aria-label={t("보낸 요청")}>
-        <PeopleList
-          userId={userId}
-          people={sent}
-          loadingCount={1}
-          emptyContent={<p>{t("보낸 친구 요청이 없어요.")}</p>}
-          onOpenProfile={onOpenProfile}
-        />
-      </section>
-    )}
     {search.query ? (
       <SearchResults
         key={`${search.query}:${search.attempt}`}
@@ -92,11 +70,42 @@ export function FriendsDirectory({
         onOpenProfile={onOpenProfile}
       />
     ) : (
-      <FriendList
-        userId={userId}
-        onFindFriends={() => searchInputRef.current?.focus()}
-        onOpenProfile={onOpenProfile}
-      />
+      <>
+        <DirectoryTabs
+          selected={selectedTab}
+          friendCount={friendCount}
+          incomingCount={isSummaryPending ? undefined : incomingRequests}
+          outgoingCount={sentCount}
+          onSelect={setSelectedTab}
+        />
+        {selectedTab === "friends" && (
+          <section aria-label={t("내 친구")} aria-busy={friends.list.loading}>
+            <PeopleList
+              userId={userId}
+              people={friends}
+              emptyContent={<>
+                <p>{t("아직 친구가 없어요.")}</p>
+                <button type="button" onClick={() => searchInputRef.current?.focus()}>{t("친구 찾기")}</button>
+              </>}
+              onOpenProfile={onOpenProfile}
+            />
+          </section>
+        )}
+        {selectedTab === "incoming" && (
+          <IncomingRequests userId={userId} requestCount={incomingRequests} onOpenProfile={onOpenProfile} />
+        )}
+        {selectedTab === "outgoing" && (
+          <section className={styles.requestList} aria-label={t("보낸 요청")} aria-busy={sent.list.loading}>
+            <PeopleList
+              userId={userId}
+              people={sent}
+              loadingCount={1}
+              emptyContent={<p>{t("보낸 친구 요청이 없어요.")}</p>}
+              onOpenProfile={onOpenProfile}
+            />
+          </section>
+        )}
+      </>
     )}
   </>;
 }
@@ -133,30 +142,6 @@ function IncomingRequests({ userId, requestCount, onOpenProfile }: {
       people={requests}
       loadingCount={pendingCount}
       emptyContent={<p>{t("받은 친구 요청이 없어요.")}</p>}
-      onOpenProfile={onOpenProfile}
-    />
-  </section>;
-}
-
-function FriendList({ userId, onFindFriends, onOpenProfile }: {
-  userId: string;
-  onFindFriends: () => void;
-  onOpenProfile: ProfileOpener;
-}) {
-  const { t } = useI18n();
-  const friends = usePeoplePage(userId, "friends");
-  const { data } = friends.list;
-  // The list is paged, so the total is only known when everyone fits on the first page.
-  const isWholeList = data !== undefined && friends.page === 1 && !data.hasNext;
-  return <section aria-busy={friends.list.loading}>
-    <div className={styles.listHeading}>
-      <h2 className={styles.sectionLabel}>{t("친구")}{" "}{isWholeList && <span>{data.users.length}</span>}</h2>
-      <VisibilityLine userId={userId} />
-    </div>
-    <PeopleList
-      userId={userId}
-      people={friends}
-      emptyContent={<><p>{t("아직 친구가 없어요.")}</p><button type="button" onClick={onFindFriends}>{t("친구 찾기")}</button></>}
       onOpenProfile={onOpenProfile}
     />
   </section>;

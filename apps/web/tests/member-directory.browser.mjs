@@ -223,15 +223,19 @@ export async function checkDelayedMemberDirectory(page, base) {
     await readTop(page, "main article strong", "보낸 상대");
     await page.waitForSelector('main ::-p-aria([role="button"][name="요청 취소"])', { visible: true });
     await received.click();
-    assert.equal(await sent.evaluate(button => button.ariaExpanded), "false");
-    await page.waitForSelector('main [aria-label="받은 요청"][aria-busy="true"]', { visible: true });
-    const pendingRequests = await friendTop();
+    assert.equal(await sent.evaluate(button => button.ariaPressed), "false");
+    assert.equal(await page.$('main [aria-label="보낸 요청"]'), null);
+    assert.equal(await page.$('main section[aria-label="내 친구"]'), null);
+    const pendingRow = 'main [aria-label="받은 요청"][aria-busy="true"] [inert] > div > div';
+    await page.waitForSelector(pendingRow, { visible: true });
+    const pendingTopOfRow = await page.$eval(pendingRow, row => row.getBoundingClientRect().top);
     incoming.resolve();
     await readTop(page, "main article strong", "둘째 요청");
-    const loaded = await friendTop();
-    assert.ok(Math.abs(loaded - pendingRequests) <= 1, "Loading received requests moved the friend");
-    await received.click();
-    assert.ok(Math.abs(await friendTop() - before) <= 1, "Closing requests restores the friend list");
+    const firstRow = 'main [aria-label="받은 요청"] article';
+    const loadedTopOfRow = await page.$eval(firstRow, row => row.getBoundingClientRect().top);
+    assert.ok(Math.abs(loadedTopOfRow - pendingTopOfRow) <= 1, "Loading requests moved the first row");
+    await page.click('main ::-p-aria([role="button"][name="내 친구 10"])');
+    assert.ok(Math.abs(await friendTop() - before) <= 1, "Switching back restores the friend list");
     await received.click();
     await readTop(page, "main article strong", "첫 요청");
     await checkAccept(page, "첫 요청", "/api/social", "PUT", { userId: "fixture-incoming-0" });
@@ -297,7 +301,7 @@ export async function checkDelayedMemberDirectory(page, base) {
     await page.click("main [data-collapsed] > button:first-child");
     await friendTop();
     assert.equal(new URL(page.url()).hash, "#friends");
-    return { friendTop: [before, notified], expandedTop: [pendingRequests, loaded], createGroupTop: [pending, ready], footerTop };
+    return { friendTop: [before, notified], requestRowTop: [pendingTopOfRow, loadedTopOfRow], createGroupTop: [pending, ready], footerTop };
   } finally {
     directoryModule?.resolve();
     friendsResponse?.resolve();

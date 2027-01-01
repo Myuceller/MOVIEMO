@@ -6,7 +6,7 @@ import { SharedRecordFields } from "./shared-record-fields";
 import { defineMessage } from "@moviemo/i18n";
 import { useI18n } from "@moviemo/i18n/client";
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Globe, LockKeyhole, Users } from "lucide-react";
 import { Modal } from "@/components/moviemo/ui";
 import { useOwnProfile } from "@/hooks/use-own-profile";
 import { notifyProfileUpdated } from "@/lib/api/profile";
@@ -33,10 +33,18 @@ export function VisibilityLine({ userId }: { userId: string }) {
   if (loading) return <VisibilityLineSkeleton />;
   if (!profile) return null;
 
+  const visibility = findChoice(profile.collectionVisibility);
+  const Icon = { private: LockKeyhole, public: Globe, friends: Users }[visibility.value];
   return <>
-    <button type="button" className={styles.line} onClick={() => setIsOpen(true)}>
-      <span>{t("내 기록 공개")}{" "}<b>{t(findChoice(profile.collectionVisibility).label)}</b></span>
-      <i aria-hidden="true">›</i>
+    <button
+      type="button"
+      className={styles.line}
+      aria-label={t("내 기록 공개") + " " + t(visibility.label)}
+      onClick={() => setIsOpen(true)}
+    >
+      <Icon size={16} aria-hidden="true" />
+      <span>{t("내 기록 공개")} <b>{t(visibility.label)}</b></span>
+      <small>{t("공개 범위")}</small>
     </button>
     {isOpen && <VisibilitySheet
       key={[profile.id, profile.collectionVisibility, profile.shareRatings, profile.shareReviews].join("/")}

@@ -2,7 +2,7 @@
 
 import { useI18n } from "@moviemo/i18n/client";
 import dynamic from "next/dynamic";
-import { RequestButtons } from "./request-buttons";
+import { DirectoryTabs } from "./directory-tabs";
 import { Search } from "lucide-react";
 import type { GroupLocation } from "@/lib/group-navigation";
 import { FriendsHeader } from "./friends-header";
@@ -50,17 +50,14 @@ export function FriendsDirectorySkeleton({ incomingRequests }: { incomingRequest
     <div inert aria-hidden="true" className={styles.toolbar}>
       <div className={styles.search}>
         <Search size={18} />
-        <input readOnly placeholder={t("닉네임으로 친구 찾기")} />
+        <input readOnly placeholder={t("닉네임 검색")} />
         <button type="button">{t("검색")}</button>
       </div>
-      <RequestButtons incomingCount={incomingRequests} />
+      <VisibilityLineSkeleton />
     </div>
-    <section aria-busy="true">
-      <div className={styles.listHeading}>
-        <h2 className={styles.sectionLabel}>{t("친구")}</h2>
-        <VisibilityLineSkeleton />
-      </div>
-      <PeopleSkeletons tab="friends" />
-    </section>
+    <div inert aria-hidden="true">
+      <DirectoryTabs incomingCount={incomingRequests} />
+    </div>
+    <PeopleSkeletons tab="friends" />
   </>;
 }
