@@ -35,12 +35,14 @@ export function Identity({ name, guest }: { name: string; guest: boolean }) {
 export function Metric({
   label,
   value,
+  change,
   detail,
   icon,
   tone,
 }: {
   label: string;
   value: string;
+  change?: ReactNode;
   detail: ReactNode;
   icon: ReactNode;
   tone: string;
@@ -51,7 +53,10 @@ export function Metric({
         {icon}
       </span>
       <span>{label}</span>
-      <strong>{value}</strong>
+      <div className={s.metricValue}>
+        <strong>{value}</strong>
+        {change}
+      </div>
       <small>{detail}</small>
     </article>
   );

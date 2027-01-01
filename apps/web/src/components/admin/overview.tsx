@@ -3,6 +3,8 @@ import { defineMessage } from "@moviemo/i18n";
 import { useState } from "react";
 import {
   ArrowUpRight,
+  Flag,
+  ShieldAlert,
   ChevronRight,
   Clapperboard,
   MessagesSquare,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Day, Overview, Period, Ranking } from "@/types/admin";
 import { count, dateLabel, percent, useAdminQuery } from "./admin-data";
+import { DailyActivity } from "./daily-activity";
 import { Identity, Loading, Metric } from "./shared";
 import s from "./admin.module.css";
 
@@ -125,8 +128,8 @@ function Composition({ profiles, guests }: Overview) {
   const { t } = useI18n();
   const members = profiles - guests;
   const groups = [
-    { label: t("회원"), total: members },
-    { label: t("게스트"), total: guests },
+    { label: t("회원"), total: members, href: "#users/members" },
+    { label: t("게스트"), total: guests, href: "#users/guests" },
   ];
   const ratio = profiles ? (100 * members) / profiles : 0;
   return (
@@ -146,13 +149,14 @@ function Composition({ profiles, guests }: Overview) {
           <span>{t("전체 유저")}</span>
         </div>
       </div>
-      {groups.map(({ label, total }) => (
-        <div className={s.legend} key={label}>
+      {groups.map(({ label, total, href }) => (
+        <a href={href} className={s.legend} key={label}>
           <i />
           <span>{label}</span>
           <b>{t("{count}명", { count: total })}</b>
           <small>{percent(total, profiles)}</small>
-        </div>
+          <ChevronRight size={14} />
+        </a>
       ))}
     </section>
   );
@@ -213,6 +217,49 @@ function Recent({ data, onSelect }: { data: Overview; onSelect: (id: string) => 
   );
 }
 
+interface ChangeProps {
+  current: number | null;
+  previous: number | null;
+  digits?: number;
+  unit?: string;
+}
+
+function Change({ current, previous, digits = 0, unit = "" }: ChangeProps) {
+  const { t } = useI18n();
+  if (current === null || previous === null) return null;
+  const difference = Number((current - previous).toFixed(digits));
+  const sign = difference > 0 ? "+" : "";
+  return (
+    <span
+      className={s.change}
+      data-direction={Math.sign(difference)}
+      title={t("직전 기간 {count}", { count: Number(previous.toFixed(digits)) })}
+    >
+      {sign}
+      {count(difference || 0)}
+      {unit}
+    </span>
+  );
+}
+
+function Queue({ data }: { data: Overview }) {
+  const { t } = useI18n();
+  return (
+    <div className={s.queue}>
+      <a href="#users/reported" data-active={data.reported > 0}>
+        <Flag size={16} />
+        {t("신고 대기")} <b>{t("{count}명", { count: data.reported })}</b>
+        <ChevronRight size={15} />
+      </a>
+      <a href="#users/restricted">
+        <ShieldAlert size={16} />
+        {t("작성 제한 중")} <b>{t("{count}명", { count: data.restricted })}</b>
+        <ChevronRight size={15} />
+      </a>
+    </div>
+  );
+}
+
 export function OverviewPanel({
   period,
   stats,
@@ -228,6 +275,7 @@ export function OverviewPanel({
   const sum = (field: Series) => data.days.reduce((result, day) => result + day[field], 0);
   const records = sum("records");
   const reviews = sum("reviews");
+  const previous = data.previous;
   const today = data.days[data.days.length - 1];
   return (
     <>
@@ -237,20 +285,30 @@ export function OverviewPanel({
             <Metric
               label={t("평균 별점")}
               value={data.average?.toFixed(2) ?? "—"}
+              change={<Change current={data.average} previous={previous.average} digits={2} />}
               detail={t("별점 {count}건", { count: data.rated })}
               tone="gold"
               icon={<Star />}
             />
             <Metric
               label={t("리뷰 작성률")}
-              value={percent(reviews, records)}
+              value={records ? percent(reviews, records) : "—"}
               detail={t("리뷰 {count}건", { count: reviews })}
+              change={
+                <Change
+                  current={records ? (100 * reviews) / records : null}
+                  previous={previous.records ? (100 * previous.reviews) / previous.records : null}
+                  digits={1}
+                  unit="%p"
+                />
+              }
               tone="blue"
               icon={<MessagesSquare />}
             />
             <Metric
               label={t("일평균 기록")}
               value={(records / period).toFixed(1)}
+              change={<Change current={records / period} previous={previous.records / period} digits={1} />}
               detail={t("최근 {days}일 기준", { days: period })}
               tone="orange"
               icon={<Clapperboard />}
@@ -258,6 +316,13 @@ export function OverviewPanel({
             <Metric
               label={t("인당 기록")}
               value={data.writers ? (records / data.writers).toFixed(1) : "—"}
+              change={
+                <Change
+                  current={data.writers ? records / data.writers : null}
+                  previous={previous.writers ? previous.records / previous.writers : null}
+                  digits={1}
+                />
+              }
               detail={t("기록한 유저 기준")}
               tone="teal"
               icon={<PenLine />}
@@ -268,7 +333,7 @@ export function OverviewPanel({
             <Metric
               label={t("전체 유저")}
               value={count(data.profiles)}
-              detail={t("현재 전체 프로필")}
+              detail={t("게스트 {count}명", { count: data.guests })}
               tone="orange"
               icon={<UsersRound />}
             />
@@ -276,6 +341,7 @@ export function OverviewPanel({
               label={t("신규 프로필")}
               value={count(sum("joined"))}
               detail={t("오늘 {count}명", { count: today.joined })}
+              change={<Change current={sum("joined")} previous={previous.joined} />}
               tone="blue"
               icon={<UserRoundPlus />}
             />
@@ -283,6 +349,7 @@ export function OverviewPanel({
               label={t("관람 기록")}
               value={count(records)}
               detail={t("오늘 {count}건", { count: today.records })}
+              change={<Change current={records} previous={previous.records} />}
               tone="teal"
               icon={<Clapperboard />}
             />
@@ -290,14 +357,23 @@ export function OverviewPanel({
               label={t("기록한 유저")}
               value={count(data.writers)}
               detail={t("오늘 {count}명", { count: today.writers })}
+              change={<Change current={data.writers} previous={previous.writers} />}
               tone="purple"
               icon={<PenLine />}
             />
           </>
         )}
       </div>
+      <div className={s.contextLine}>
+        <span>{t("직전 {days}일 대비 증감", { days: period })}</span>
+        {!stats && <Queue data={data} />}
+      </div>
       {stats ? (
         <>
+          <div className={s.columns}>
+            <Trend days={data.days} />
+            <DailyActivity days={data.days} />
+          </div>
           <div className={s.columns}>
             <Rankings title={t("인기 영화")} rows={data.movies} />
             <Rankings
@@ -305,14 +381,11 @@ export function OverviewPanel({
               rows={data.genres.map((row) => ({ ...row, name: t(row.name) }))}
             />
           </div>
-          <div className={s.columns}>
-            <Rankings
-              title={t("별점 분포")}
-              rows={data.ratings.map((row) => ({ ...row, name: "★ " + row.name }))}
-              unit="rating"
-            />
-            <Trend days={data.days} />
-          </div>
+          <Rankings
+            title={t("별점 분포")}
+            rows={data.ratings.map((row) => ({ ...row, name: "★ " + row.name }))}
+            unit="rating"
+          />
         </>
       ) : (
         <>

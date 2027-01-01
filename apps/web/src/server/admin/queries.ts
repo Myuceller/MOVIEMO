@@ -1,7 +1,14 @@
 import "server-only";
 import type { DatabaseClient } from "@/server/db/pool";
 import { ApiError } from "@/server/http/errors";
-import { pageSize, type UserFilter, type UserOrder, type Users, type UserDetail } from "@/types/admin";
+import {
+  pageSize,
+  type AchievementAudience,
+  type UserFilter,
+  type UserOrder,
+  type Users,
+  type UserDetail,
+} from "@/types/admin";
 
 // 프로필 생성 시점과 현재 계정 유형을 기준으로 집계한다. 과거 병합 원본과 정리 중인 계정은 제외한다.
 export const profiles = `
@@ -12,11 +19,17 @@ export const profiles = `
     AND NOT EXISTS (SELECT 1 FROM moviemo.pending_account_cleanups c WHERE c.user_id = u.id)
     AND NOT EXISTS (SELECT 1 FROM moviemo.archive_owners a WHERE a.user_id = p.user_id AND a.merged_into_user_id IS NOT NULL)`;
 
+// 도전과제 표와 보유자 검색에 같은 한국 시간 경계를 사용한다.
+export function periodStart(daysParameter: "$1" | "$6") {
+  return `(((now() AT TIME ZONE 'Asia/Seoul')::date - (${daysParameter}::int - 1))::timestamp AT TIME ZONE 'Asia/Seoul')`;
+}
+
 interface UserQuery {
   search: string;
   filter: UserFilter;
   order: UserOrder;
   page: number;
+  audience?: AchievementAudience;
 }
 
 const filters = {
@@ -34,10 +47,21 @@ const orders = {
 };
 
 export async function listUsers(client: DatabaseClient, query: UserQuery): Promise<Users> {
+  const { audience } = query;
   const { rows } = await client.query<Users>(
     `
     WITH accounts AS (${profiles}), candidates AS (
-      SELECT * FROM accounts WHERE $1 = '' OR strpos(lower(display_name), lower($1)) > 0 OR user_id = $1
+      SELECT accounts.* FROM accounts
+      WHERE CASE
+        WHEN $4::text IS NULL THEN true
+        WHEN $5 = 'equipped' THEN equipped_title = $4
+        ELSE EXISTS (
+          SELECT 1 FROM moviemo.user_achievements earned
+          WHERE earned.user_id = accounts.user_id AND earned.title_id = $4
+            AND ($5 = 'holders' OR earned.unlocked_at BETWEEN ${periodStart("$6")} AND now())
+        )
+      END
+        AND ($1 = '' OR strpos(lower(display_name), lower($1)) > 0 OR accounts.user_id = $1)
     ), counts AS (
       SELECT l.user_id, count(*)::int records,
         count(*) FILTER (WHERE btrim(l.review, E' \\t\\n\\r') <> '')::int reviews, max(l.created_at) latest
@@ -54,7 +78,7 @@ export async function listUsers(client: DatabaseClient, query: UserQuery): Promi
     SELECT count(*)::int total, coalesce((SELECT json_agg(page_rows) FROM (
       SELECT * FROM filtered ORDER BY ${orders[query.order]}, id LIMIT $2 OFFSET $3
     ) page_rows), '[]') items FROM filtered`,
-    [query.search, pageSize, (query.page - 1) * pageSize],
+    [query.search, pageSize, (query.page - 1) * pageSize, audience?.id, audience?.mode, audience?.period],
   );
   return rows[0];
 }
