@@ -5,7 +5,6 @@ import { useRef, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { DirectoryTabs, type DirectoryTab } from "./directory-tabs";
 import { PeopleList, usePeoplePage } from "./people-list";
-import { VisibilityLine } from "./visibility-line";
 import styles from "./friends-tab.module.css";
 
 type ProfileOpener = (profileId: string) => void;
@@ -53,14 +52,18 @@ export function FriendsDirectory({
   }
 
   return <>
-    <div className={styles.toolbar}>
-      <form className={styles.search} role="search" onSubmit={submitSearch}>
-        <Search size={18} aria-hidden="true" />
-        <input ref={searchInputRef} aria-label={t("공개 닉네임 검색")} placeholder={t("닉네임 검색")} maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} />
-        <button type="submit">{t("검색")}</button>
-      </form>
-      <VisibilityLine userId={userId} />
-    </div>
+    <form className={styles.search} role="search" onSubmit={submitSearch}>
+      <Search size={18} aria-hidden="true" />
+      <input
+        ref={searchInputRef}
+        aria-label={t("공개 닉네임 검색")}
+        placeholder={t("닉네임 검색")}
+        maxLength={60}
+        value={draft}
+        onChange={event => setDraft(event.target.value)}
+      />
+      <button type="submit">{t("검색")}</button>
+    </form>
     {search.query ? (
       <SearchResults
         key={`${search.query}:${search.attempt}`}

@@ -132,7 +132,7 @@ function ProfileForm({ profile, disabled, isSaving, onSavingChange }: SavingProp
       </label>
       {nicknameError && <p id="nickname-error" role="alert" className={styles.error}>{t(nicknameError)}</p>}
       <fieldset className={styles.sharing} disabled={disabled || !profile} aria-describedby="visibility-help">
-        <legend>{t("컬렉션 공개 범위")}</legend>
+        <legend>{t("내 기록 공개 범위")}</legend>
         <div className={styles.visibilityOptions}>
           {visibilityOptions.map(({ value, label, icon: Icon }) => (
             <label key={value} className={styles.visibilityOption}>

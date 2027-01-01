@@ -296,8 +296,16 @@ async function checkAccountNavigation(page) {
   await page.goto(origin + "/app#friends", { waitUntil: "domcontentloaded" });
   const settingsLink = 'a[aria-label="프로필 설정"]';
   await page.waitForSelector(settingsLink, { visible: true });
+  await page.waitForSelector('main form[role="search"]', { visible: true });
+  assert.doesNotMatch(await page.$eval("main", main => main.innerText), /내 기록 공개|공개 범위/);
   await page.click(settingsLink);
   await page.waitForSelector(nameInput, { visible: true });
+  const sharing = 'fieldset[aria-describedby="visibility-help"]';
+  assert.equal(await page.$eval(sharing + " legend", legend => legend.innerText), "내 기록 공개 범위");
+  const audiences = await page.$$eval(visibilityInput, inputs => inputs.map(input => input.value));
+  assert.deepEqual(audiences, ["private", "friends", "public"]);
+  assert.ok(await page.$(sharing + ' input[name="shareRatings"]'));
+  assert.ok(await page.$(sharing + ' input[name="shareReviews"]'));
   await page.waitForSelector(homeLogo, { visible: true });
 
   await page.click('a[href="/account/delete"]');

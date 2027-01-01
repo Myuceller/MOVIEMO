@@ -8,7 +8,6 @@ import type { GroupLocation } from "@/lib/group-navigation";
 import { FriendsHeader } from "./friends-header";
 import { PeopleSkeletons } from "./people-skeletons";
 import { ProfilePageSkeleton } from "./user-profile-skeleton";
-import visibility from "./visibility-line.module.css";
 import styles from "./friends-tab.module.css";
 
 export const GroupsPanelSkeleton = dynamic(() => import("./group-skeletons").then(module => module.GroupsPanelSkeleton));
@@ -40,20 +39,13 @@ export function FriendsTabSkeleton({ groupLocation, profileId }: {
   );
 }
 
-export function VisibilityLineSkeleton() {
-  return <div className={visibility.line} aria-hidden="true"><span className={visibility.placeholder} /></div>;
-}
-
 export function FriendsDirectorySkeleton({ incomingRequests }: { incomingRequests?: number }) {
   const { t } = useI18n();
   return <>
-    <div inert aria-hidden="true" className={styles.toolbar}>
-      <div className={styles.search}>
-        <Search size={18} />
-        <input readOnly placeholder={t("닉네임 검색")} />
-        <button type="button">{t("검색")}</button>
-      </div>
-      <VisibilityLineSkeleton />
+    <div inert aria-hidden="true" className={styles.search}>
+      <Search size={18} />
+      <input readOnly placeholder={t("닉네임 검색")} />
+      <button type="button">{t("검색")}</button>
     </div>
     <div inert aria-hidden="true">
       <DirectoryTabs incomingCount={incomingRequests} />
